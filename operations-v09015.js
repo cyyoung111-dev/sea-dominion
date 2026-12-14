@@ -8,7 +8,7 @@ function transaction(fn,ctx,args){
  const before=snapshot08(),prior={section8,aim8};
  depth=1;dirty=false;
  let value;
- try{value=fn.apply(ctx,args)}catch(e){
+ try{value=fn.apply(ctx,args);window.sd21JointResult?.()}catch(e){
   ({state,battle,mode,tab,selectedCity}=before);section8=prior.section8;aim8=prior.aim8;
   cancelAuto01();depth=0;dirty=false;
   try{render()}catch(redraw){console.error(redraw)}
