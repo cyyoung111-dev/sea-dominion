@@ -50,8 +50,11 @@ const leaderPhotos={
 '윈스턴 처칠':['Sir Winston Churchill (cropped).jpg','Yousuf Karsh · CC BY 2.0'],
 '이오시프 스탈린':['Stalin in 1943.png','미국 정부 사진'],
 '샤를 드골':['De Gaulle-OWI.jpg','Office of War Information'],
-'장제스':['Chiang Kai-shek（蔣中正）.jpg','Wikimedia Commons']};
-Object.assign(shipPhotos,{usCleveland:'USS Cleveland (CL-55) underway at sea in late 1942 (NH 55173).jpg',usWahoo:'USS Wahoo (SS-238) off the Mare Island Naval Shipyard, California (USA), on 14 July 1943 (19-N-48937).jpg',jpTakao:'IJN cruiser Takao on trial run in 1939.jpg',jpAtago:'Japanese cruiser Atago in 1939.jpg',nzAchilles:'HMNZS Achilles (AWM P03626-012).jpg',nzGambia:'HMS Gambia.jpg'});
+'장제스':['Chiang Kai-shek（蔣中正）.jpg','Wikimedia Commons'],
+'존 커틴':['JohnCurtin.jpg','Wikimedia Commons · 원본 출처'],
+'윌리엄 라이언 매켄지 킹':['WilliamLyonMackenzieKing.jpg','Wikimedia Commons · 원본 출처'],
+'클레먼트 애틀리':['Clement Attlee Potsdam 1945.jpg','Wikimedia Commons · 원본 출처']};
+Object.assign(shipPhotos,{usMissouri:'USS Missouri (BB-63) underway in August 1944.jpg',ukWarspite:'HMS Warspite, Indian Ocean 1942.jpg',usCleveland:'USS Cleveland (CL-55) underway at sea in late 1942 (NH 55173).jpg',usWahoo:'USS Wahoo (SS-238) off the Mare Island Naval Shipyard, California (USA), on 14 July 1943 (19-N-48937).jpg',jpTakao:'IJN cruiser Takao on trial run in 1939.jpg',jpAtago:'Japanese cruiser Atago in 1939.jpg',nzAchilles:'HMNZS Achilles (AWM P03626-012).jpg',nzGambia:'HMS Gambia.jpg'});
 function leaderPhoto(k,d){const x=leader04(k,d),v=x&&leaderPhotos[x[1]];return v?photo(v[0],x[1]).replace('실제 자료 · 출처',html8(v[1])):x?link(x[1]+' 1940 portrait'):''}
 const stats16=renderStats;renderStats=function(){stats16();const e=$('stats').querySelector('.leader04');if(e)e.insertAdjacentHTML('afterbegin',leaderPhoto(state.side))};
 const overview16=drawOverview03;drawOverview03=function(){overview16();if(!state)return;for(const tr of $('overview03').querySelectorAll('tbody tr')){const k=tr.querySelector('[data-filter03]')?.dataset.filter03,e=tr.querySelector('.leader-cell04');if(e&&k&&k!=='neutral')e.insertAdjacentHTML('afterbegin',leaderPhoto(k))}};
