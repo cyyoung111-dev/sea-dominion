@@ -94,7 +94,7 @@
     const own=c.owner===state.side, rel=own?'아군':(window.relation?relation(state.side,c.owner):'중립');
     const title=document.getElementById('sd13PortTitle');
     const meta=document.getElementById('sd13PortMeta');
-    title.textContent=`${window.name?name(i):'항구'} · ${ownerName(c.owner)}`;
+    title.textContent=`${name(i)} · ${ownerName(c.owner)}`;
     const role=portRole(i), size=portSize(i), intel=window.validReport03&&window.intel03?(()=>{try{const r=intel03().ports[i], k=c.owner; return validReport03(r,k)&&state.turn-r.turn<=r.life?`정찰 보고 ${r.lo===r.hi?r.hi+'척':r.lo+'~'+r.hi+'척'}`:'정찰 미확인'}catch{return '정찰 미확인'}})():'정찰 미확인';
     meta.textContent=`${rel} · 항구 규모 ${size} · ${role||'일반 항구'} · ${intel}`;
     const recon=document.getElementById('sd13Recon'), atk=document.getElementById('sd13Attack'), manage=document.getElementById('sd13Manage'), rec=document.getElementById('sd13Recommend');
@@ -118,7 +118,15 @@
     const glow=S('ellipse',{cx:vx+vw*.5,cy:vy+vh*.36,rx:vw*.42,ry:vh*.3,fill:'url(#sd13Glow)'}); g.append(glow);
     const lanes=S('g');
     const mkPath=(pts)=>pts.map((p,i)=>`${i?'L':'M'}${p[0]} ${p[1]}`).join(' ');
-    const route=(coords)=>{ const p=S('path',{d:mkPath(coords.map(([lon,lat])=>lonLatToXY(lon,lat))),class:'sd13-lane'}); lanes.append(p); };
+    const route=(coords)=>{
+      const points=[];
+      for(const [lon,lat] of coords){
+        let [x,y]=lonLatToXY(lon,lat);
+        if(points.length){const last=points[points.length-1][0];while(x-last>180)x-=360;while(last-x>180)x+=360;}
+        points.push([x,y]);
+      }
+      for(const shift of [-360,0,360,720]) lanes.append(S('path',{d:mkPath(points.map(([x,y])=>[x+shift,y])),class:'sd13-lane'}));
+    };
     route([[-74,40],[-50,43],[-20,45],[2,51]]); // NY-London
     route([[-5,36],[10,37],[29,32],[45,20],[72,19],[103,1],[121,14],[140,35]]); // Med-Indian-Pacific
     route([[-122,37],[-158,21],[139,35]]); // SF-Hawaii-Japan
@@ -127,7 +135,7 @@
     g.append(lanes);
     const zone=S('g',{class:'sd13-zone'});
     const labels=[['북대서양',-35,30],['지중해',18,35],['인도양',78,-15],['서태평양',145,22],['동태평양',-140,18],['남대서양',-20,-28]];
-    labels.forEach(([name,lon,lat])=>{const [x,y]=lonLatToXY(lon,lat);const t=S('text',{x,y,fill:'#b9d8ea','font-size':'4.2'});t.textContent=name;zone.append(t)});
+    labels.forEach(([name,lon,lat])=>{let [x,y]=lonLatToXY(lon,lat);const mid=vx+vw/2;while(x-mid>180)x-=360;while(mid-x>180)x+=360;const t=S('text',{x,y,fill:'#b9d8ea','font-size':'4.2'});t.textContent=name;zone.append(t)});
     g.append(zone);
     // selected port ring
     if(typeof selectedCity==='number' && GEO[selectedCity]){
