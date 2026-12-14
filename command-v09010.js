@@ -20,7 +20,7 @@ body.battle-mode8:not(.home09) #stats{display:none!important}
 #battleView.sd10-engage #combatSummary02 span{font-size:11px!important}
 #battleView.sd10-engage .battle-right8{order:0}
 #battleView.sd10-engage .combat-console{order:1}
-#battleView.sd10-engage #sd10BattleMore{display:block}
+#battleView.sd10-engage #sd10BattleMore{display:block;order:2}
 #battleView.sd10-engage #sd10BattleMore>summary{display:block;cursor:pointer;padding:8px;color:var(--gold)}
 #battleView.sd10-engage #sd10BattleDock{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:4px;margin:4px 0}
 #sd10BattleDock select{min-height:40px!important;font-size:13px!important;padding:4px}
@@ -71,6 +71,6 @@ const prevBattle=renderBattle;renderBattle=function(){prevBattle();updateDock()}
 const prevRender=render;render=function(){prevRender();updateBrief()};
 mobile.addEventListener('change',()=>{more.open=!mobile.matches||!battle||!!battle.deploy01||!!battle.done});
 const prevEco=drawEco06;drawEco06=function(){prevEco();if(ecoTab06!=='trade')return;const d=eco06(),panel=$('ecoPane06');if(!panel)return;const box=document.createElement('div');box.id='sd10TradeAdvice';const res=Object.keys(RES06).sort((a,b)=>d.res[a]-d.res[b]);box.innerHTML='<b>교역 도우미</b><p></p><button>부족 자원 수입 설정</button> <button>잉여 자원 수출 설정</button>';box.querySelector('p').textContent=res.map(k=>RES06[k]+' '+d.res[k]).join(' · ')+' (보유량 기준, 실제 소요량은 달라질 수 있음)';const buttons=box.querySelectorAll('button');for(let i=0;i<2;i++)buttons[i].onclick=()=>{selection06.r=i?res[res.length-1]:res[0];selection06.dir=i?'sell':'buy';selection06.qty=5;drawEco06()};panel.prepend(box)};
-const fast=document.createElement('button');fast.id='sd10Fast';fast.textContent='전투 연출 끄기';fast.onclick=()=>{let on=document.body.classList.toggle('sd10Fast');fast.textContent=on?'전투 연출 켜기':'전투 연출 끄기'};document.querySelector('header .actions').append(fast);
+const fast=document.createElement('button');fast.id='sd10Fast';fast.textContent='전투 연출 끄기';fast.onclick=()=>{let on=document.body.classList.toggle('sd10Fast');fast.textContent=on?'전투 연출 켜기':'전투 연출 끄기'};summary.after(fast);
 updateBrief();if(battle)updateDock();
 })();
