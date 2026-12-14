@@ -3,21 +3,21 @@
 const mobile=matchMedia('(max-width:760px)'), svg=$('atlas'), frame=document.querySelector('.atlas-frame'), panel=frame.closest('.atlas-panel');
 const css=document.createElement('style');css.textContent=`
 #sd14MapTools{display:flex;gap:5px;flex-wrap:wrap;margin:5px 0}
-#sd14MapTools button{flex:1;min-height:38px;font-size:12px;padding:5px 7px}
+#sd14MapTools button{flex:1;min-height:44px;font-size:12px;padding:5px 7px}
 #sd14Details>summary,#sd14Extras>summary{cursor:pointer;color:var(--gold);font-size:13px;padding:8px}
 #sd14Details,#sd14Extras{border:1px solid var(--line);border-radius:7px;margin:5px 0}
 #sd14Details[open]>summary,#sd14Extras[open]>summary{border-bottom:1px solid var(--line)}
 .sd14-map-note{font-size:11px;color:#aec3ce;margin:4px 0}
-@media(min-width:761px){#sd14Details,#sd14Extras{display:contents}#sd14Details>summary,#sd14Extras>summary{display:none}}
+@media(min-width:761px){#sd14Full{display:none}#sd14Details,#sd14Extras{display:contents}#sd14Details>summary,#sd14Extras>summary{display:none}}
 @media(max-width:760px){
 body:not(.home09) main{padding-left:5px!important;padding-right:5px!important}
 #mapWork8 .atlas-panel{padding:5px!important;min-width:0}
 #mapWork8 .atlas-head{margin:0!important;gap:4px!important}
 #mapWork8 .atlas-head .eyebrow{display:none}
 #mapWork8 .atlas-head h2{font-size:16px!important;margin:3px 0!important}
-#mapWork8 .atlas-tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;gap:3px!important}
+#mapWork8 .atlas-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;gap:3px!important}
 #mapWork8 .atlas-tools button{min-width:0;min-height:37px;padding:3px!important;font-size:12px!important}
-#mapWork8 #flagToggle,#mapWork8 #routeToggle,#mapWork8 #mapReset{display:none}
+#sd14Settings{display:flex;gap:4px;flex-wrap:wrap}#sd14Settings button{min-height:40px;font-size:12px}
 #mapWork8 #sd10MapTools{margin:3px 0!important}
 #mapWork8 #sd10MapTools>summary{min-height:32px!important;padding:2px}
 #mapWork8 .atlas-frame{height:clamp(330px,52dvh,520px)!important;max-height:none!important}
@@ -30,7 +30,7 @@ body:not(.home09) main{padding-left:5px!important;padding-right:5px!important}
 #mapWork8 #sd10Command{padding:6px!important;margin:4px 0!important}
 #mapWork8 #sd10Command .row{display:flex;gap:4px}
 #mapWork8 #sd10Command select{font-size:14px!important;min-width:0;min-height:42px}
-#mapWork8 #sd10Command .row:first-of-type select{flex:2;width:0}
+#mapWork8 #sd10Command .row:has(#sd10Fleet) select{flex:2;min-width:0;width:0}
 #mapWork8 #sd10Command button{font-size:13px!important;min-height:44px}
 #mapWork8 #sd10Target{font-size:14px!important}
 #mapWork8 #sd10Status{font-size:12px!important;line-height:1.4}
@@ -45,7 +45,7 @@ body.sd14-map-expanded #mapWork8 .atlas-panel>#sd10MapTools,body.sd14-map-expand
 body.sd14-map-expanded #mapWork8 .atlas-panel>#sd10Command{flex:0 0 auto}
 }
 `;document.head.append(css);
-const tools=document.createElement('div');tools.id='sd14MapTools';tools.innerHTML='<button id="sd14Local" class="primary">작전 해역</button><button id="sd14Center">선택 항구</button><button id="sd14Full">지도 전체화면</button>';frame.before(tools);
+const tools=document.createElement('div');tools.id='sd14MapTools';tools.innerHTML='<button id="sd14Local" class="primary">작전 해역</button><button id="sd14Center">선택 항구</button><button id="sd14Full">지도 전체화면</button>';frame.before(tools);const settings=document.createElement('div');settings.id='sd14Settings';$('sd10MapTools').append(settings);for(const id of ['flagToggle','routeToggle','mapReset'])settings.append($(id));
 const note=document.createElement('div');note.className='sd14-map-note';note.textContent='드래그 이동 · 두 손가락 확대/축소 · 항구 선택';$('sd10Command').after(note);
 const details=document.createElement('details');details.id='sd14Details';details.innerHTML='<summary>항구 상세 관리 · 전체 항구 목록 · 기록</summary>';const pp=document.querySelector('.port-panel8');pp.before(details);details.append(pp);details.open=!mobile.matches;
 const extras=document.createElement('details');extras.id='sd14Extras';extras.innerHTML='<summary>작전 예약 · 운영 위임 · 함대 추천</summary>';const brief=$('sd10Brief');brief.before(extras);for(const id of ['sd10Brief','sd11Turn','sd12Fleet','sd12Policy'])extras.append($(id));extras.open=!mobile.matches;
@@ -62,8 +62,8 @@ function closeFull(){if(!document.body.classList.contains('sd14-map-expanded'))r
 $('sd14Full').onclick=()=>{if(!mobile.matches){frame.scrollIntoView({block:'center'});return}if(document.body.classList.contains('sd14-map-expanded'))return closeFull();scrollY14=window.scrollY;document.body.classList.add('sd14-map-expanded');$('sd14Full').textContent='전체화면 닫기';requestAnimationFrame(()=>drawAtlas())};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('sd14-map-expanded'))closeFull()});
 const ns='http://www.w3.org/2000/svg';const node=(tag,attr)=>{let e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attr))e.setAttribute(k,v);return e};
-function enhance(){if(!state||home09||battle||!mobile.matches)return;const [x,y,w,h]=atlasView;const u=Math.max(w/Math.max(1,frame.clientWidth),h/Math.max(1,frame.clientHeight));if(!Number.isFinite(u)||u<=0)return;
-const overlay=svg.querySelector('#sd13Enhance');if(overlay){overlay.querySelectorAll('rect,ellipse').forEach(e=>e.setAttribute('opacity','.2'));overlay.querySelector('.sd13-zone')?.remove();overlay.querySelectorAll('.sd13-lane').forEach(e=>{e.setAttribute('stroke-width',.7*u);e.setAttribute('stroke-dasharray',3*u+' '+3*u);e.setAttribute('stroke-opacity',atlasMode==='world'?'.25':'.10')});overlay.querySelectorAll('circle').forEach(e=>e.remove())}
+function enhance(){if(!state||home09||battle||!mobile.matches||frame.clientWidth<1||frame.clientHeight<1)return;const [x,y,w,h]=atlasView;const u=Math.max(w/Math.max(1,frame.clientWidth),h/Math.max(1,frame.clientHeight));if(!Number.isFinite(u)||u<=0)return;
+const overlay=svg.querySelector('#sd13Enhance');if(overlay){overlay.querySelectorAll('rect,ellipse').forEach(e=>e.setAttribute('opacity','.2'));overlay.querySelector('.sd13-zone')?.remove();overlay.querySelectorAll('.sd13-lane').forEach(e=>{e.style.strokeWidth=.7*u;e.style.strokeDasharray=3*u+' '+3*u;e.style.strokeOpacity=atlasMode==='world'?'.25':'.10'});overlay.querySelectorAll('circle').forEach(e=>e.remove())}
 svg.querySelector('#sd14Labels')?.remove();const groups=[...svg.querySelectorAll('[data-port]')];const f=active(),adj=f?neighbors(f.city):[],p=groups.map(g=>({g,i:+g.dataset.port,xy:px(+g.dataset.port)}));const labels=node('g',{id:'sd14Labels','pointer-events':'none','clip-path':'url(#viewClip)'});let boxes=[];
 for(const q of p){q.g.querySelectorAll('text').forEach(e=>e.remove());const cs=q.g.querySelectorAll('circle');if(!cs.length)continue;let d=Math.min(...p.filter(z=>z.i!==q.i).map(z=>Math.hypot(z.xy[0]-q.xy[0],z.xy[1]-q.xy[1])));const radius=Math.min(14*u,Math.max(7*u,d*.42));cs[0].setAttribute('r',radius);const last=cs[cs.length-1],r=(q.i===selectedCity?5.5:q.i===f?.city?4.7:CITIES[q.i][1]===3?4.1:3.4)*u;last.setAttribute('r',r);last.setAttribute('stroke-width',1.1*u);if(cs.length>2){cs[1].setAttribute('r',r+3*u);cs[1].setAttribute('stroke-width',1.2*u);if(q.i===selectedCity)cs[1].setAttribute('stroke','#ffda87')}if(q.i!==selectedCity&&q.i!==f?.city)q.g.querySelector('image')?.remove()}
 const ordered=p.sort((a,b)=>((b.i===selectedCity?100:b.i===f?.city?90:adj.includes(b.i)?60:0)+CITIES[b.i][1])-((a.i===selectedCity?100:a.i===f?.city?90:adj.includes(a.i)?60:0)+CITIES[a.i][1]));
@@ -74,6 +74,7 @@ const prevAtlas=drawAtlas;drawAtlas=function(){if(mobile.matches&&state&&!home09
 const prevRender=render;render=function(){prevRender();if(home09||battle||section8!=='map')closeFull();else enhance()};
 const prevStart=startNew09;startNew09=function(){const wasHome=home09;prevStart();if(wasHome&&!home09&&!battle&&mobile.matches)localView()};$('reset').onclick=startNew09;
 const prevRestore=restore09;restore09=function(d){prevRestore(d);if(mobile.matches&&!battle)localView()};
+const prevRemote=applyRemote08;applyRemote08=function(row){prevRemote(row);if(mobile.matches&&!home09&&!battle)localView()};const prevHome=returnHome09;returnHome09=async function(){closeFull();return prevHome()};$('newGame8').onclick=returnHome09;
 const prevSection=sectionSwitch8;sectionSwitch8=function(...args){if(args[0]!=='map')closeFull();prevSection(...args)};
 mobile.addEventListener('change',()=>{details.open=!mobile.matches;extras.open=!mobile.matches;closeFull();if(mobile.matches&&!home09&&!battle&&section8==='map')localView();else if(state&&!home09&&!battle)drawAtlas()});
 let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(mobile.matches&&!home09&&!battle&&section8==='map')drawAtlas()},100)});
