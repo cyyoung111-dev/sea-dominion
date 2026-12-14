@@ -19,7 +19,7 @@ body:not(.home09) header .muted{font-size:10px!important}
 #nav8 #endTurn{grid-column:auto!important;min-width:0!important}
 #toast8{bottom:calc(76px + env(safe-area-inset-bottom))!important}
 body.battle-mode8 #sd10Support{display:none}
-#battleView.sd10-engage #aimGuide8{margin:0!important}
+#battleView.sd10-engage #aimGuide8{margin:0!important;box-sizing:border-box;max-width:100vw}
 body:has(#battleView.sd10-engage:not(.hidden)) #toast8{bottom:120px!important}
 .sd10-only{display:block}
 #sd10Support{margin:6px 0;border:1px solid var(--line);border-radius:7px;padding:5px 8px}
@@ -38,7 +38,12 @@ body:has(#battleView.sd10-engage:not(.hidden)) #toast8{bottom:120px!important}
 #adjacent8{max-height:130px;overflow:auto}
 #battleView{margin-top:5px!important;padding:7px!important}
 #battleView .battle-layout8{display:flex;flex-direction:column;gap:5px}
-#battleView .combat-console{order:0;padding:5px!important}
+#battleView .combat-console{order:0;padding:5px!important;min-width:0!important;width:100%;max-width:100%}
+#battleView .battle-layout8,#battleView #shipOrders,#battleView #weapons,#battleView .boards,#battleView .board{min-width:0!important;max-width:100%!important}
+#battleView .combat-console #shipOrders>.row:first-child{width:100%;min-width:0!important;max-width:100%!important}
+#battleView .combat-console #shipOrders [data-order]{min-width:0!important;white-space:normal}
+#battleView #weapons button{min-width:0!important;white-space:normal}
+#battleView .battle-right8{width:100%;max-width:100%}
 #battleView .battle-right8{order:1;min-width:0}
 #battleView .combat-console h3{font-size:13px!important}
 #battleView .combat-console #shipOrders>.row:first-child{display:flex!important;overflow-x:auto;flex-wrap:nowrap!important;gap:5px;padding-bottom:4px}
