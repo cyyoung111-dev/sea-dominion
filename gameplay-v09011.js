@@ -21,6 +21,10 @@ const css=document.createElement('style');css.textContent=`
 #sd11Turn button{font-size:12px!important;white-space:normal}
 #sd11BattleHint{font-size:11px;padding:3px}
 #sd10Brief .row button{min-width:0;padding:4px;white-space:normal}
+#battleView.sd11-done .battle-layout8,#battleView.sd11-done #battleControls01,#battleView.sd11-done>.battle-guide8{display:none!important}
+#battleView.sd11-done #battleLog{max-height:120px;overflow:auto}
+#battleView.sd11-done #result{position:relative;z-index:8;margin-top:8px}
+#battleView.sd11-done #returnMap{width:100%;min-height:48px}
 }
 `;document.head.append(css);
 // Country doctrine changes the AI's risk tolerance without reading hidden fleets.
@@ -67,7 +71,7 @@ $('sd11Advice').onclick=()=>{$('coachAction9').click();if(matchMedia('(max-width
 $('sd11Delegate').onclick=()=>{if(!state||battle)return;if(!confirm('도시 개발·수리·보급·인사·복구를 위임합니다. 함정 건조와 공격은 직접 결정합니다. 적용할까요?'))return;let p=prefs01();Object.assign(p,{development:true,repair:true,supply:true,personnel:true,build:false,tradeGuard11:true});eco06().auto=true;render();persist();toast8('안전 위임 적용')};
 const hint=document.createElement('div');hint.id='sd11BattleHint';$('sd10BattleDock').after(hint);
 function battleHint(){const b=battle;if(!b)return;hint.hidden=!!b.done||!!b.deploy01;const s=selectedShip(),k=SHIPS[s?.k]?.abbr;let msg=!available(mode)?'사용 가능한 함정 또는 무기로 변경하세요.':mode==='sonar'?'소나: 3×3 범위의 남은 함정 칸 수':mode==='heavy'?'중포격: 확인된 손상 칸에 집중':mode==='torpedo'?'어뢰: 세로 4칸 공격':mode==='air'?'항공: 3×3 광역 공격':mode==='salvo'?'연사: 가로 3칸 공격':'주포: 한 칸 공격 · 명중 주변을 탐색';hint.textContent=(k?k+' · ':'')+msg}
-const prevBattle=renderBattle;renderBattle=function(){prevBattle();battleHint();if(battle?.done&&battle.salvage11)$('resultText').textContent+=' · 군수 부품 +'+battle.salvage11};
+const prevBattle=renderBattle;renderBattle=function(){prevBattle();battleHint();$('battleView').classList.toggle('sd11-done',!!battle?.done);if(battle?.done&&battle.salvage11)$('resultText').textContent+=' · 군수 부품 +'+battle.salvage11};
 const prevRender=render;render=function(){prevRender();if(!state||battle||home09)return;let f=state.fleets.filter(g=>g.used!==state.turn&&shipsIn(g).length).length;$('sd11TurnText').textContent='행동 가능 '+f+'함대 · 예상 세입 '+income()+'금 · 유지비 '+upkeep02()+'금 · 전쟁 피로 '+wear()+'/100 · 국가 성향 '+(doctrineNames[doctrine[state.side]]||'수상함대');};
 const oldEco=drawEco06;drawEco06=function(){oldEco();if(ecoTab06!=='trade')return;const panel=$('ecoPane06'),label=document.createElement('label');label.id='sd11TradeGuard';label.innerHTML='<input type="checkbox"> 비축 보호 · 수입 목표 100, 수출 최소 40, 예산 하한 유지';const c=label.querySelector('input');c.checked=!!prefs01().tradeGuard11;c.onchange=()=>{prefs01().tradeGuard11=c.checked;persist()};panel.prepend(label)};
 })();
