@@ -16,6 +16,11 @@ body:not(.home09) header .muted{font-size:10px!important}
 #nav8>button,#nav8>details>summary{min-height:44px!important;padding:4px 2px!important;font-size:11px!important;white-space:normal!important;text-align:center}
 #nav8 .more08[open]>.more-list08{position:absolute!important;bottom:calc(100% + 5px);top:auto;left:auto;right:0;min-width:185px;max-height:55vh;overflow:auto}
 #nav8 .more08{position:relative}
+#nav8 #endTurn{grid-column:auto!important;min-width:0!important}
+#toast8{bottom:calc(76px + env(safe-area-inset-bottom))!important}
+body.battle-mode8 #sd10Support{display:none}
+#battleView.sd10-engage #aimGuide8{margin:0!important}
+body:has(#battleView.sd10-engage:not(.hidden)) #toast8{bottom:120px!important}
 .sd10-only{display:block}
 #sd10Support{margin:6px 0;border:1px solid var(--line);border-radius:7px;padding:5px 8px}
 #sd10Support>summary,#sd10Overview>summary,#sd10MapTools>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;color:var(--gold);font-weight:650}
@@ -67,7 +72,7 @@ const cmd=document.createElement('div');cmd.id='sd10Command';cmd.className='sd10
 document.querySelector('.atlas-frame').after(cmd);
 $('sd10Fleet').onchange=e=>{$('fleetSelect8').value=e.target.value;$('fleetSelect8').dispatchEvent(new Event('change'))};
 $('sd10Dest').onchange=e=>{if(e.target.value!=='')choosePort(+e.target.value,true)};
-$('sd10Next').onclick=()=>$('nextFleet04')?.click();$('sd10HomePort').onclick=()=>$('homeFleet04')?.click();$('sd10Recon').onclick=()=>$('directRecon04')?.click();$('sd10Launch').onclick=()=>$('launch').click();
+$('sd10Next').onclick=()=>{$('nextFleet04')?.click();$('regionalMap').click()};$('sd10HomePort').onclick=()=>{$('homeFleet04')?.click();$('regionalMap').click()};$('sd10Recon').onclick=()=>$('directRecon04')?.click();$('sd10Launch').onclick=()=>$('launch').click();
 $('sd10Detail').onclick=()=>{if(!$('cityDetail').classList.contains('expanded02'))$('detail02').click();$('detail02').scrollIntoView({block:'start',behavior:'auto'})};
 function mapRefresh(){if(!state||battle||home09||!$('fleetSelect8'))return;const f=active(),i=selectedCity;
 $('sd10Fleet').innerHTML=$('fleetSelect8').innerHTML;$('sd10Fleet').value=$('fleetSelect8').value;$('sd10Fleet').disabled=$('fleetSelect8').disabled;
@@ -75,7 +80,7 @@ const dest=$('sd10Dest');dest.replaceChildren(new Option('작전 가능 항구 �
 $('sd10Target').textContent=name(i)+' · '+(SIDES[state.cities[i].owner]||'미확보');$('sd10Status').textContent=$('missionStatus8').textContent;
 $('sd10Launch').textContent=$('launch').textContent;$('sd10Launch').disabled=$('launch').disabled||!!launchError(i);$('sd10Recon').disabled=!$('directRecon04')||$('directRecon04').disabled;$('sd10HomePort').disabled=!f;$('sd10Next').disabled=!state.fleets.some(g=>g.used!==state.turn&&shipsIn(g).length)}
 const prevRender=render;render=function(){prevRender();mapRefresh()};
-const prevBattle=renderBattle;renderBattle=function(){prevBattle();const b=battle;if(!b)return;$('battleView').classList.toggle('sd10-engage',!b.done&&!b.deploy01);let old=$('sd10NextShip');if(old)old.remove();if(!b.done&&!b.deploy01){const btn=document.createElement('button');btn.id='sd10NextShip';btn.className='sd10-only';btn.textContent='다음 공격 가능 함정';const ready=b.own.ships.filter(s=>total(s.hp)>0&&(s.ammo>0||(s.special>0&&SHIPS[s.k].weapon!=='supply')));btn.disabled=!ready.length;btn.onclick=()=>{const next=ready[(ready.findIndex(s=>s.id===b.selected)+1)%ready.length];$('shipOrders').querySelector('[data-order="'+next.id+'"]')?.click()};$('shipOrders').before(btn)}};
+const prevBattle=renderBattle;renderBattle=function(){prevBattle();const b=battle;if(!b)return;$('battleView').classList.toggle('sd10-engage',!b.done&&!b.deploy01);let old=$('sd10NextShip');if(old)old.remove();if(!b.done&&!b.deploy01){const btn=document.createElement('button');btn.id='sd10NextShip';btn.className='sd10-only';btn.textContent='다음 공격 가능 함정';const ready=b.own.ships.filter(s=>total(s.hp)>0&&(s.ammo>0||(s.special>0&&SHIPS[s.k].weapon!=='supply'&&!(b.weather04==='폭풍'&&SHIPS[s.k].weapon==='air'))));btn.disabled=!ready.length;btn.onclick=()=>{const next=ready[(ready.findIndex(s=>s.id===b.selected)+1)%ready.length];$('shipOrders').querySelector('[data-order="'+next.id+'"]')?.click()};$('shipOrders').before(btn)}};
 mq.addEventListener('change',()=>{for(const d of [support,tools,overview])if(d)d.open=!mq.matches;mapRefresh()});
 mapRefresh();
 })();
