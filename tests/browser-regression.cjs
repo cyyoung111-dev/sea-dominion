@@ -23,16 +23,19 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       const p=await ctx.newPage();p.setDefaultTimeout(12000);p.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('PAGE ERROR',e.stack||e.message)});
       p.on('dialog',d=>d.accept());
       await p.goto(url);await p.locator('#homeNew09').click();
+      await p.locator('#sd16Mode').selectOption('alliance');
       await p.locator('#goal').selectOption('coalition');
       await p.locator('#reset').click();
       await p.locator('#sd23Guide').waitFor({state:'visible'});
+      assert.ok(await p.locator('#sd26Diplomacy').isVisible());
+      assert.ok(await p.evaluate(()=>window.sd26PixelArt&&window.sd26Ship(Object.values(SHIPS)[0]).includes('crispEdges')));
       console.log('Profile '+width+'x'+height+' campaign started');
       const initial=await p.evaluate(()=>{
         const d=menuLocal09().d;validate02(d);
         return {turn:state.turn,release:d.release,goal:state.goal,active:state.active,share:state.alliance18?.share};
       });
       assert.equal(initial.turn,1);assert.equal(initial.goal,'coalition');
-      assert.ok(Number(initial.release)>=0.9025);assert.ok(Number.isFinite(initial.share));
+      assert.ok(Number(initial.release)>=0.9026);assert.ok(Number.isFinite(initial.share));
       if(await p.locator('#sd23Next').isEnabled()){
         await p.locator('#sd23Next').click();
         assert.equal(await p.evaluate(()=>launchError(selectedCity)),'');

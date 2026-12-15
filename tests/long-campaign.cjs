@@ -26,7 +26,7 @@ const server = http.createServer((req,res)=>{
    await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
    await ctx.addInitScript(()=>{let seed=2409024;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}});
    const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.stack||e.message);console.error(e.stack||e.message)});p.on('dialog',d=>d.accept());
-   await p.goto(url);await p.locator('#homeNew09').click();await p.locator('#startSide').selectOption(side);await p.locator('#goal').selectOption('world');
+   await p.goto(url);await p.locator('#homeNew09').click();await p.locator('#startSide').selectOption(side);await p.locator('#sd16Mode').selectOption('alliance');await p.locator('#goal').selectOption('world');
    await p.evaluate(()=>{$('size9').value='world';applyPreset9()});
    await p.locator('#reset').click();
    const initial=await p.evaluate(()=>({side:state.side,ports:portCount9(),nations:(state.activeNations9||nations).length,turn:state.turn}));
