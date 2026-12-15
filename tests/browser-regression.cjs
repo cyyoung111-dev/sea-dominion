@@ -109,6 +109,28 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         const ship=p.locator('[data-sd60-ship]:enabled').first();if(await ship.count()){const id=Number(await ship.getAttribute('data-sd60-ship'));await ship.click();assert.equal(await p.evaluate(()=>battle.selected),id)}
         await p.locator('#sd60BattleReport summary').click();
         console.log('BATTLE_LEDGER_PASS',width,height);
+        assert.ok(await p.locator('#sd66Support summary').isVisible());
+        if(width===390){
+          // Isolated fixture for the second support command; use a living own ship and a non-destroyed damaged compartment.
+          const fixture=await p.evaluate(()=>{const ship=battle.own.ships.find(s=>total(s.hp)>0&&SHIPS[s.k].armor+(s.upgrade||0)>=2);if(!ship)return null;
+            const max=SHIPS[ship.k].armor+(ship.upgrade||0),part=ship.hp.findIndex(h=>h>0);const saved={hp:ship.hp[part],ap:battle.ap,stock:state.stock,mode,round:battle.round};ship.hp[part]=max-1;battle.ap=Math.max(3,battle.ap);state.stock=Math.max(6,state.stock);renderBattle();return {id:ship.id,part,max,saved,ap:battle.ap,stock:state.stock,round:battle.round}});
+          if(fixture){
+            await p.locator('#sd66Support summary').click();await p.locator('#sd66Target').selectOption(fixture.id+':'+fixture.part);await p.locator('[data-sd66="repair"]').click();
+            const actual=await p.evaluate(({id,part})=>({hp:battle.own.ships.find(s=>s.id===id).hp[part],ap:battle.ap,stock:state.stock,record:battle.support66,rejected:sd66Support.apply('scan')}),fixture);
+            assert.deepEqual(actual,{hp:fixture.max,ap:fixture.ap-2,stock:fixture.stock-6,record:{kind:'repair',round:fixture.round,stock:6,ship:fixture.id,part:fixture.part},rejected:false});
+            await p.evaluate(()=>validate02(menuLocal09().d));await p.reload();await p.locator('#homeContinue09').click();assert.deepEqual(await p.evaluate(()=>battle.support66),actual.record);assert.equal(await p.evaluate(()=>sd66Support.plan('repair').ok),false);
+            await p.evaluate(({id,part,saved})=>{battle.own.ships.find(s=>s.id===id).hp[part]=saved.hp;battle.ap=saved.ap;state.stock=saved.stock;mode=saved.mode;delete battle.support66;render();persist()},fixture);
+            console.log('BATTLE_SUPPORT_REPAIR_AND_RELOAD_PASS');
+          }else console.log('BATTLE_SUPPORT_REPAIR_FIXTURE_UNAVAILABLE');
+        }
+        if(width===1280){
+          const check=await p.evaluate(()=>{const before=JSON.stringify({state,battle}),plan=sd66Support.plan('scan'),repair=sd66Support.plan('repair');return {beforeSame:before===JSON.stringify({state,battle}),plan,repairable:repair.candidates.length,stock:state.stock,ap:battle.ap,sonar:battle.sonar,round:battle.round}});assert.ok(check.beforeSame&&check.plan.ok&&check.ap>=2);
+          await p.locator('#sd66Support summary').click();await p.locator('[data-sd66="scan"]').click();
+          const used=await p.evaluate(()=>({stock:state.stock,ap:battle.ap,sonar:battle.sonar,record:battle.support66,rejected:sd66Support.apply('scan')}));assert.deepEqual(used,{stock:check.stock-4,ap:check.ap-1,sonar:check.sonar+1,record:{kind:'scan',round:check.round,stock:4},rejected:false});
+          await p.evaluate(()=>validate02(menuLocal09().d));await p.reload();await p.locator('#homeContinue09').click();assert.deepEqual(await p.evaluate(()=>battle.support66),used.record);assert.equal(await p.evaluate(()=>sd66Support.plan('scan').ok),false);
+          console.log('BATTLE_SUPPORT_ONCE_AND_RELOAD_PASS');
+        }
+
 
         if(mobile){
           // Public recommendation and single-order path; no hidden enemy coordinates supplied.
@@ -135,6 +157,15 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         assert.equal(await p.evaluate(()=>battle.round),after.round);assert.equal(await p.evaluate(()=>battle.posture35.kind),posture);
         await p.evaluate(()=>validate02(menuLocal09().d));
         await p.screenshot({path:path.join(shotDir,'battle-'+width+'x'+height+'.png')});console.log('Fleet order and battle reload passed',width,height);
+        if(width===1280){
+          // Isolated test concludes the existing battle with the ordinary game result handler.
+          const before=await p.evaluate(()=>{const ids=battle.own.ships.map(s=>s.id);if(!battle.done)finish(false,true);const r=sd66Support.outcome();return {ids,report:r,actual:state.ships.filter(s=>ids.includes(s.id)).length,unchangedGold:state.gold}});
+          assert.equal(before.report.total,before.ids.length);assert.equal(before.report.survivors,before.actual);assert.equal(before.report.survivors+before.report.lost,before.report.total);assert.equal(await p.locator('[data-sd66-outcome]').count(),before.ids.length);
+          assert.ok(await p.locator('#sd66AfterAction').isVisible());await p.reload();await p.locator('#homeContinue09').click();assert.deepEqual(await p.evaluate(()=>sd66Support.outcome()),before.report);await p.evaluate(()=>validate02(menuLocal09().d));
+          const recovery=p.locator('#sd66Recovery');if(await recovery.isEnabled()){await recovery.click();assert.ok(await p.locator('#sd65Command summary').isVisible());assert.equal(await p.evaluate(()=>state.gold),before.unchangedGold);assert.equal(await p.evaluate(()=>!!battle),false)}
+          console.log('BATTLE_AFTER_ACTION_RECONCILE_PASS');
+        }
+
       }
       assert.deepEqual(errors,[]);
       console.log(JSON.stringify({width,height,initial,battle:!!target,errors:errors.length}));
