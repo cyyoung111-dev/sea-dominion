@@ -1,0 +1,52 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const server = http.createServer((req,res)=>{
+  const file = path.resolve(root, '.' + new URL(req.url,'http://localhost').pathname.replace(/\/$/,'/index.html'));
+  if(!file.startsWith(root + path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404).end();return}
+  res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8');
+  fs.createReadStream(file).pipe(res);
+});
+
+
+// Scripted decision-oriented play, not human enjoyment measurement. Never inspect hidden enemy ship locations.
+(async()=>{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const url='http://127.0.0.1:'+server.address().port+'/';const browser=await chromium.launch({headless:true});let allBattles=0,allOrders=0;
+ try{for(const side of ['us','jp','pl']){
+ const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
+ await ctx.addInitScript(()=>{let seed=2909029;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}});
+ const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.stack||e.message);console.error(e.stack||e.message)});p.on('dialog',d=>d.accept());await p.goto(url);await p.locator('#homeNew09').click();await p.locator('#startSide').selectOption(side);await p.locator('#sd16Mode').selectOption('historic');await p.locator('#startYear').selectOption('1943');await p.locator('#goal').selectOption('world');await p.evaluate(()=>{$('size9').value='world';applyPreset9()});await p.locator('#reset').click();
+ const start=await p.evaluate(()=>({gold:state.gold,ports:ownCount(),ships:state.ships.filter(s=>SHIPS[s.k].side===state.side).length}));const trace=[];let battles=0,orders=0,lastRetreat=-1;
+ async function fight(){if(!await p.evaluate(()=>!!battle))return null;battles++;const start=await p.evaluate(()=>({target:battle.target,kind:battle.kind}));if(await p.evaluate(()=>!!battle.deploy01))await p.locator('#deployDone01').click();let steps=0,reason='';
+ while(await p.evaluate(()=>battle&&!battle.done)){
+  const condition=await p.evaluate(()=>({ratio:hp(battle.own)/Math.max(1,battle.own.max),round:battle.round,ammo:battle.own.ships.some(s=>total(s.hp)>0&&(s.ammo>0||s.special>0))||battle.sonar>0}));
+  if(steps>=24||condition.ratio<.35||!condition.ammo){reason='conserve fleet';await p.evaluate(()=>finish(false,true));break}
+  const before=await p.evaluate(()=>[battle.round,battle.ap,battle.sonar,battle.logs[0]].join('|'));await p.locator('#sd25Order').click();orders++;steps++;
+  const after=await p.evaluate(()=>battle.done?'done':[battle.round,battle.ap,battle.sonar,battle.logs[0]].join('|'));if(before===after){reason='no legal recommended order';await p.evaluate(()=>finish(false,true));break}
+ }
+ const result=await p.evaluate(()=>({win:battle.win,round:battle.round}));if(!result.win)lastRetreat=start.target;await p.locator('#returnMap').click();return {...start,...result,steps,reason};
+ }
+ for(let n=0;n<10;n++){
+  if(await p.evaluate(()=>ended()))break;
+  const turn=await p.evaluate(()=>state.turn);const item={turn,actions:[],battles:[]};
+  const manage=await p.evaluate(()=>{
+   const out=[],home=ownedPorts06(state.side).find(i=>i===HOMES[state.side])??ownedPorts06(state.side)[0];if(home===undefined)return out;
+   if(state.cities[home].governor==null&&assign01('governor',home)){out.push('governor');render();persist()}
+   for(const f of state.fleets)if(f.commander==null&&assign01('commander',f.id)){out.push('commander');render();persist();break}
+   const damaged=state.ships.find(s=>SHIPS[s.k].side===state.side&&total(s.hp)<shipMax(s)&&mine(state.fleets.find(f=>f.id===s.fleet)?.city??s.city)&&state.gold-repairCost(s)>=70);
+   if(damaged){const gold=state.gold;repairShip(damaged.id);if(state.gold<gold)out.push('repair')}
+   const c=state.cities[home];if(state.gold>140&&c.developed!==state.turn&&c.commerce<5){const old=c.commerce;develop(home,'commerce');if(c.commerce>old)out.push('commerce')}
+   return out;
+  });item.actions.push(...manage);
+  const candidate=await p.evaluate(last=>{const old=state.active,out=[];try{for(const f of state.fleets){if(f.used===state.turn||!shipsIn(f).length)continue;state.active=f.id;for(const i of neighbors(f.city)){if(launchError(i)||friendly(i)||i===last||state.gold-cost(i)<35)continue;out.push({fleet:f.id,port:i,score:(state.cities[i].owner==='neutral'?4:0)+CITIES[i][1]})}}}finally{state.active=old}return out.sort((a,b)=>b.score-a.score)[0]||null},lastRetreat);
+  if(candidate){await p.evaluate(({fleet,port})=>{state.active=fleet;choosePort(port,true)},candidate);await p.locator('#sd10Launch').click();item.actions.push('attack');const result=await fight();if(result)item.battles.push(result)}
+  if(!await p.evaluate(()=>ended())){await p.evaluate(()=>endTurn());const result=await fight();if(result)item.battles.push(result);await p.evaluate(()=>validate02(menuLocal09().d));const report=await p.evaluate(()=>({turn:state.turn,monthly:state.monthly29}));assert.ok(report.turn>turn||await p.evaluate(()=>ended()));if(report.turn>turn){assert.equal(report.monthly.to,report.turn);assert.equal(report.monthly.from,turn)}}
+  item.end=await p.evaluate(()=>({turn:state.turn,gold:state.gold,ports:ownCount(),ships:state.ships.filter(s=>SHIPS[s.k].side===state.side).length}));trace.push(item);
+ }
+ assert.deepEqual(errors,[]);allBattles+=battles;allOrders+=orders;console.log(JSON.stringify({side,start,trace,battles,orders,errors:errors.length}));await ctx.close();
+ }assert.ok(allBattles>0&&allOrders>0,'no actual combat played');console.log('ACTIVE_PLAY_TOTAL '+JSON.stringify({allBattles,allOrders}));
+ }finally{await browser.close();server.close()}
+})().catch(e=>{console.error(e);server.close();process.exitCode=1});
