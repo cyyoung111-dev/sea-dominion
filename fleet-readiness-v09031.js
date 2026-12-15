@@ -20,6 +20,8 @@ function act(kind,id){const f=state.fleets.find(x=>x.id===id),p=plan(f);if(!p)re
  if(kind==='build'&&p.buildKey){build(p.buildKey,f.city);return true}
  return false;
 }
+window.sd65Readiness=plan;
+window.sd65ReadinessAction=act;
 // Fleet composition planner: use the existing fictional game range rule and existing paid commands.
 const baseRange={DD:2800,CL:3800,CA:4500,BB:5200,CV:5500,SS:4800,AO:7000};
 const individual=(s,extra=0)=>(baseRange[SHIPS[s.k].abbr]||3500)+(crew07(s).refit+extra)*500;
