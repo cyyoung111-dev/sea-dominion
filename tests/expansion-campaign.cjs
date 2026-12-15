@@ -6,7 +6,11 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+new 
 try{
  for(const side of ['tr','es','pt','ar','za','dk','cl','us']){
   const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.stack||e.message));p.on('dialog',d=>d.accept());await p.goto(url);await p.locator('#homeNew09').click();await p.locator('#startSide').selectOption(side);await p.locator('#sd16Mode').selectOption('historic');await p.locator('#historyMode').selectOption('guided');await p.locator('#startYear').selectOption('1943');await p.locator('#goal').selectOption('national');await p.evaluate(()=>{$('size9').value='small';applyPreset9()});
-  const expected=await p.evaluate(()=>sd92Regional.participants($('startSide').value,4));await p.locator('#reset').click();
+  const expected=await p.evaluate(()=>sd92Regional.participants($('startSide').value,4));
+  const map=await p.evaluate(()=>{const marks=[...document.querySelectorAll('#sd91Brief [data-sd91-port]')],rings=[...document.querySelectorAll('#sd91Brief [data-sd91-anchor]')];return {marks:marks.length,dim:marks.some(m=>m.dataset.sd91Participant==='false'),rings:rings.length,valid:rings.every(r=>sd92Regional.anchorIds($('startSide').value).includes(+r.dataset.sd91Anchor))}});
+  assert.equal(map.marks,187);assert.equal(map.dim,true);assert.ok(map.rings>0);assert.equal(map.valid,true);
+  await p.locator('#sd92Regional').uncheck();assert.equal(await p.locator('#sd91Brief [data-sd91-anchor]').count(),0);await p.locator('#sd92Regional').check();
+  await p.locator('#reset').click();
   const s=await p.evaluate(()=>{const d=validate02(menuLocal09().d);return {n:nations.length,p:CITIES.length,people:PEOPLE.length,ships:Object.keys(SHIPS).filter(k=>!SHIPS[k].foreign05&&!SHIPS[k].serial06).length,active:state.activeNations9,home:mine(HOMES[state.side]),fleet:state.fleets.some(f=>shipsIn(f).length>0),scope:!!state.national30?.scope92,valid:!!d,win:goalStatus().win}});
   assert.deepEqual(s,{n:27,p:187,people:391,ships:321,active:expected,home:true,fleet:true,scope:true,valid:true,win:false});await p.reload();assert.ok(await p.locator('#homeContinue09').isEnabled());await p.locator('#homeContinue09').click();assert.equal(await p.evaluate(()=>state.side),side);
   if(side==='us'){const test=await p.evaluate(()=>{const old=JSON.parse(localStorage.getItem(KEY02)),s=old.state,L=sd93Expansion.legacy;

@@ -16,7 +16,7 @@ function paint(){const side=$('startSide').value,p=profiles[side],on=enabled();$
  $('sd92RegionalCountries').textContent='참가 예정 국가: '+ks.map(label).join(' · ');
  $('sd92RegionalPorts').textContent='주요 작전 항구 후보: '+p[2].join(' · ')+' (참가 규모와 실제 통제권에 따라 선정)';
 }
-const up=updateSetup9;updateSetup9=function(...a){const r=up(...a);paint();return r};
+const up=updateSetup9;updateSetup9=function(...a){const r=up(...a);paint();window.sd91Scenario?.paint();return r};
 $('sd92Regional').onchange=()=>updateSetup9();
 for(const id of ['startSide','goal','size9','sd16Mode','historyMode','startYear','nationCount9','portCount9','nationSelectMode01'])$(id).addEventListener('change',()=>updateSetup9());
 function goalScope(g){
