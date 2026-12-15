@@ -47,6 +47,12 @@ const server = http.createServer((req,res)=>{
     await p.locator('[data-eco-tab="trade"]').click();const offer=p.locator('[data-sd34-trade]').first();if(await offer.count()&&await offer.isEnabled()){await offer.click();item.actions.push('economy:trade')}
     await p.evaluate(()=>sectionSwitch8('map'));
   }
+  if(extended&&['pl','se'].includes(side)&&n%4===0&&!await p.evaluate(()=>ended())){
+   await p.evaluate(()=>sectionSwitch8('people'));
+   const train=p.locator('[data-sd32-train]:enabled').first();if(await train.count()){await train.click();item.actions.push('academy')}
+   const pro=p.locator('[data-sd32-promote]:enabled').first();if(await pro.count()){await pro.click();item.actions.push('promotion')}
+   await p.evaluate(()=>sectionSwitch8('map'));
+  }
   // Explicit player choices: service a selected fleet through the same visible command panel.
   const fleetIds=await p.evaluate(()=>state.fleets.map(f=>f.id));
   for(const id of fleetIds){
@@ -58,15 +64,17 @@ const server = http.createServer((req,res)=>{
   }
   await p.evaluate(()=>sectionSwitch8('map'));
   const candidate=await p.evaluate(last=>{const old=state.active,out=[];try{for(const f of state.fleets){if(f.used===state.turn||!shipsIn(f).length)continue;state.active=f.id;for(const i of neighbors(f.city)){if(launchError(i)||friendly(i)||i===last||state.gold-cost(i)<35)continue;out.push({fleet:f.id,port:i,score:(state.cities[i].owner==='neutral'?4:0)+CITIES[i][1]})}}}finally{state.active=old}return out.sort((a,b)=>b.score-a.score)[0]||null},lastRetreat);
-  if(candidate&&(!extended||!['pl','se'].includes(side))){await p.evaluate(({fleet,port})=>{state.active=fleet;choosePort(port,true)},candidate);await p.locator('#sd10Launch').click();item.actions.push('attack');const result=await fight();if(result)item.battles.push(result)}
-  if(!candidate&&extended&&!await p.evaluate(()=>ended())){
+  const recovery=extended&&side==='pl'?await p.evaluate(()=>sd37Options().find(x=>x.kind==='recover')):null;
+  if(recovery){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},recovery);await p.locator('#sd10Launch').click();item.actions.push('recover');const result=await fight();if(result)item.battles.push(result)}
+  else if(candidate&&(!extended||!['pl','se'].includes(side))){await p.evaluate(({fleet,port})=>{state.active=fleet;choosePort(port,true)},candidate);await p.locator('#sd10Launch').click();item.actions.push('attack');const result=await fight();if(result)item.battles.push(result)}
+  if(!recovery&&(!candidate||['pl','se'].includes(side))&&extended&&!await p.evaluate(()=>ended())){
    const move=await p.evaluate(()=>sd37Options().find(x=>x.kind==='defend'||x.kind==='supply'));
    if(move){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},move);await p.locator('#sd10Launch').click();item.actions.push(move.kind)}
   }
   if(!await p.evaluate(()=>ended())){await p.evaluate(()=>endTurn());const result=await fight();if(result)item.battles.push(result);await p.evaluate(()=>validate02(menuLocal09().d));const report=await p.evaluate(()=>({turn:state.turn,monthly:state.monthly29}));assert.ok(report.turn>turn||await p.evaluate(()=>ended()));if(report.turn>turn){assert.equal(report.monthly.to,report.turn);assert.equal(report.monthly.from,turn)}}
   item.end=await p.evaluate(()=>({turn:state.turn,gold:state.gold,ports:ownCount(),ships:state.ships.filter(s=>SHIPS[s.k].side===state.side).length}));trace.push(item);if(extended&&[30,60,120].includes(n+1))console.log('ACTIVE_CHECKPOINT '+JSON.stringify({side,limit:n+1,...item.end,battles,orders,idle:trace.filter(x=>!x.actions.length&&!x.battles.length).length}));
  }
- assert.deepEqual(errors,[]);allBattles+=battles;allOrders+=orders;console.log(JSON.stringify({side,start,trace,battles,orders,errors:errors.length}));await ctx.close();
+ const outcome=await p.evaluate(()=>({ended:ended(),win:goalStatus().win,conditions:goalStatus().conditions||[],home:mine(HOMES[state.side])}));console.log('ACTIVE_OUTCOME '+JSON.stringify({side,outcome}));assert.deepEqual(errors,[]);allBattles+=battles;allOrders+=orders;console.log(JSON.stringify({side,start,trace,battles,orders,errors:errors.length}));await ctx.close();
  }if(!extended)assert.ok(allBattles>0&&allOrders>0,'no actual combat played');console.log('ACTIVE_PLAY_TOTAL '+JSON.stringify({allBattles,allOrders}));
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});
