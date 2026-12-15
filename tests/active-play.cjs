@@ -15,11 +15,14 @@ const server = http.createServer((req,res)=>{
 // Scripted decision-oriented play, not human enjoyment measurement. Never inspect hidden enemy ship locations.
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const url='http://127.0.0.1:'+server.address().port+'/';const browser=await chromium.launch({headless:true});let allBattles=0,allOrders=0;const extended=process.env.EXTENDED==='1',limit=extended?120:10,difficulty=process.env.DIFFICULTY||'normal',seed=Number(process.env.PLAY_SEED||2909029);assert.ok(Number.isInteger(seed)&&seed>=0&&seed<=4294967295);console.log('ACTIVE_SEED '+seed);
- try{for(const side of (extended?(process.env.NATION==='all'?['us','jp','pl','se']:[process.env.NATION||'pl']):['us','jp','pl'])){
+ const roster=['us','jp','uk','de','pl','se'],selection=process.env.NATION||'pl',sides=extended?(selection==='all'?roster:selection.split(',')):['us','jp','pl'];
+ assert.ok(sides.length>0&&new Set(sides).size===sides.length&&sides.every(k=>roster.includes(k)),'invalid nation selection');
+ console.log('ACTIVE_CAMPAIGNS '+JSON.stringify({sides,difficulty,seed,limit}));
+ try{for(const side of sides){
  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
  await ctx.addInitScript(initial=>{let seed=initial;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}},seed);
  const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.stack||e.message);console.error(e.stack||e.message)});p.on('dialog',d=>d.accept());await p.goto(url);await p.locator('#homeNew09').click();await p.locator('#startSide').selectOption(side);await p.locator('#sd16Mode').selectOption('historic');await p.locator('#startYear').selectOption('1943');await p.locator('#difficulty').selectOption(difficulty);await p.locator('#goal').selectOption(extended?'national':'world');await p.evaluate(()=>{$('size9').value='world';applyPreset9()});await p.locator('#reset').click();
- assert.equal(await p.evaluate(()=>state.difficulty),difficulty);const start=await p.evaluate(()=>({gold:state.gold,ports:ownCount(),ships:state.ships.filter(s=>SHIPS[s.k].side===state.side).length}));const trace=[];let battles=0,orders=0,lastRetreat=-1;
+ assert.equal(await p.evaluate(()=>state.difficulty),difficulty);assert.equal(await p.evaluate(()=>state.side),side);const start=await p.evaluate(()=>({gold:state.gold,ports:ownCount(),ships:state.ships.filter(s=>SHIPS[s.k].side===state.side).length}));const trace=[];let battles=0,orders=0,lastRetreat=-1;
  async function fight(){if(!await p.evaluate(()=>!!battle))return null;battles++;const start=await p.evaluate(()=>({target:battle.target,kind:battle.kind}));if(await p.evaluate(()=>!!battle.deploy01))await p.locator('#deployDone01').click();let steps=0,reason='';
  while(await p.evaluate(()=>battle&&!battle.done)){
   const condition=await p.evaluate(()=>({ratio:hp(battle.own)/Math.max(1,battle.own.max),round:battle.round,ammo:battle.own.ships.some(s=>total(s.hp)>0&&(s.ammo>0||s.special>0))||battle.sonar>0}));

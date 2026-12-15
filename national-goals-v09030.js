@@ -92,6 +92,7 @@ function displayRow(x){
  const el=document.createElement('div');el.className='sd50Row';el.dataset.ok=String(x.ok);el.setAttribute('role','listitem');
  const label=document.createElement('b');label.textContent=x.label;const target=document.createElement('span');target.className='sd50Target';target.textContent=binary?(x.label==='비교전 상태'?'비교전 유지':'자국 보유'):money(x.target)+(units?' '+units:'')+' 이상';
  const now=document.createElement('small');now.textContent='현재 '+(binary?(x.ok?'충족':'미충족'):money(x.value)+(units?' '+units:''))+' · '+(x.ok?'충족':'미충족');
+ if(x.label==='보유 자금'&&window.sd54Units){target.textContent=sd54Units.shortGold(x.target)+' 이상';now.textContent='현재 '+sd54Units.shortGold(x.value)+' · '+(x.ok?'충족':'미충족')+' · 기준 '+money(x.target)+'금';}
  el.append(label,target,now);return el;
 }
 function paintBrief(){
