@@ -48,7 +48,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         const peers=await p.evaluate(()=> (state.activeNations9||nations).filter(k=>k!==state.side&&relation(state.side,k)==='war'&&count03(k)>0));
         assert.ok(peers.length>=2);
         await p.locator('#sd28TargetA').selectOption(peers[0]);await p.locator('#sd28TargetB').selectOption(peers[1]);
-        const oldGold=await p.evaluate(()=>state.gold);assert.ok(oldGold>=180,'insufficient test scenario gold');await p.evaluate(()=>{window.sd28TestRandom=Math.random;Math.random=()=>0});
+        const oldGold=await p.evaluate(()=>{state.gold=Math.max(state.gold,prefs01().reserve+180);drawIntel03();return state.gold});assert.ok(oldGold>=180,'insufficient test scenario gold');const odds=await p.evaluate(([a,b])=>{const plan=sd59IntelPlan('split',a,b),gold=state.gold;try{state.gold=Math.max(0,prefs01().reserve+79);return {plan,blocked:sd59IntelPlan('split',a,b).reason,expert:sd59IntelChance(35,45,'expert'),normal:sd59IntelChance(35,45,'normal')}}finally{state.gold=gold}},peers.slice(0,2));assert.ok(odds.plan.ok);assert.equal(odds.blocked,'예비 자금 부족');assert.ok(odds.expert<odds.normal);assert.ok((await p.locator('[data-sd28-action="split"] small').innerText()).includes('성공 '+odds.plan.chance+'%'));await p.evaluate(()=>{window.sd28TestRandom=Math.random;Math.random=()=>0});
         await p.locator('[data-sd28-action="split"]').click();
         assert.equal(await p.evaluate(([a,b])=>relation(a,b),peers.slice(0,2)),'peace');
         assert.ok(await p.locator('[data-sd28-action="conflict"]').isEnabled(),'conflict must be available after successful split');await p.locator('[data-sd28-action="conflict"]').click();
@@ -94,6 +94,13 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         const opening=await p.evaluate(()=>({kind:battle.posture35.kind,ap:battle.ap,sonar:battle.sonar}));
         assert.deepEqual(opening,{kind:posture,ap:Math.max(1,base.ap+(posture==='scan'?-1:posture==='rush'?1:0)),sonar:base.sonar+(posture==='scan'?2:posture==='rush'?-2:0)});
         console.log('Deployment complete',width,height);
+        assert.ok(await p.locator('#sd60BattleReport summary').isVisible());await p.locator('#sd60BattleReport summary').click();
+        const ledger=await p.evaluate(()=>{const a=battle.own.ships.map(s=>({hp:total(s.hp),max:shipMax(s),ammo:s.ammo||0,special:s.special||0})),r=sd60FleetStatus(a);return {alive:r.alive,readiness:r.readiness,count:a.length,selected:battle.selected}});
+        assert.equal(await p.locator('[data-sd60-ship]').count(),ledger.count);assert.ok((await p.locator('#sd60BattleReport summary').innerText()).includes('내구 '+ledger.readiness+'%'));
+        const ship=p.locator('[data-sd60-ship]:enabled').first();if(await ship.count()){const id=Number(await ship.getAttribute('data-sd60-ship'));await ship.click();assert.equal(await p.evaluate(()=>battle.selected),id)}
+        await p.locator('#sd60BattleReport summary').click();
+        console.log('BATTLE_LEDGER_PASS',width,height);
+
         if(mobile){
           // Public recommendation and single-order path; no hidden enemy coordinates supplied.
           await p.evaluate(()=>{mode='sonar';renderBattle()});
@@ -167,7 +174,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     const cp=await coupCtx.newPage(),coupErrors=[];cp.on('pageerror',e=>coupErrors.push(e.message));cp.on('dialog',d=>d.accept());await cp.goto(url);await cp.locator('#homeNew09').click();await cp.locator('#sd16Mode').selectOption('alliance');await cp.locator('#reset').click();
     await cp.locator('#intelNav03').click();const peers=await cp.evaluate(()=> (state.activeNations9||nations).filter(k=>k!==state.side&&relation(state.side,k)==='war'&&count03(k)>0));assert.ok(peers.length>=2);
     await cp.locator('#sd28TargetA').selectOption(peers[0]);await cp.locator('#sd28TargetB').selectOption(peers[1]);await cp.screenshot({path:path.join(shotDir,'intelligence-390x844.png'),fullPage:true});
-    const baseline=await cp.evaluate(k=>{const i=ownedPorts06(k)[0];return {i,r:production06(i),gold:state.gold,turn:state.turn}},peers[0]);
+    const baseline=await cp.evaluate(k=>{state.gold=Math.max(state.gold,prefs01().reserve+200);drawIntel03();const i=ownedPorts06(k)[0];return {i,r:production06(i),gold:state.gold,turn:state.turn}},peers[0]);
     await cp.evaluate(()=>{window.sd28TestRandom=Math.random;Math.random=()=>0});await cp.locator('[data-sd28-action="cabinet"]').click();
     const changed=await cp.evaluate(({i,k})=>({r:production06(i),gold:state.gold,until:state.cabinet28[k],slots:slots03()}),{i:baseline.i,k:peers[0]});
     assert.equal(changed.gold,baseline.gold-120);assert.equal(changed.until,baseline.turn+4);assert.equal(changed.slots,1);for(const k of Object.keys(baseline.r))assert.equal(changed.r[k],Math.floor(baseline.r[k]*.8));

@@ -59,7 +59,7 @@ const civilKinds={
 };
 function civilPlan(i,k){
  const q=civilKinds[k];if(!q||!state||battle||ended()||!portOn9(i)||!mine(i))return null;
- const d=eco06(),x=d.cities[i],c=state.cities[i],bonus=c.governor==null?0:Math.max(0,Math.min(3,Math.floor((PEOPLE[c.governor]?.politics||0)/25)));
+ const d=eco06(),x=d.cities[i],c=state.cities[i],bonus=c.governor==null?0:Math.max(0,Math.min(3,Math.floor((window.sd58Staff?.effective(c.governor,'politics')??PEOPLE[c.governor]?.politics??0)/25)));
  const morale=Math.min(100,x.morale+(q.morale?q.morale+bonus:0)),order=Math.min(100,x.order+(q.order?q.order+bonus:0));
  const reason=x.work===state.turn?'이번 턴 시설·민생 명령 완료':state.gold-q.gold<reserve()?'예비 자금 부족':d.res.food<q.food||d.res.parts<q.parts?'물자 부족':morale===x.morale&&order===x.order?'현재 민심·치안 충분':'';
  return {i,k,...q,morale,order,fromMorale:x.morale,fromOrder:x.order,ok:!reason,reason,shortfall:!!state.national30?.gold&&state.gold-q.gold<state.national30.gold}
@@ -73,7 +73,7 @@ function civilApply(i,k){
 window.sd53CivilApply=civilApply;
 function civilView(i){
  const b=box('민생·행정 투자');b.id='sd53Civil';
- const note=document.createElement('p');note.className='muted';note.textContent='민심·치안 회복은 생산과 세입 기반을 지킵니다. 총독 정치력 보너스 적용 · 시설 복구·방어 강화와 같은 항구 작업 한도 공유 · 명령은 선택한 항구에만 적용';b.append(note);
+ const note=document.createElement('p');note.className='muted';note.textContent='민심·치안 회복은 생산과 세입 기반을 지킵니다. 총독 실효 정치력 보너스 적용 · 시설 복구·방어 강화와 같은 항구 작업 한도 공유 · 명령은 선택한 항구에만 적용';b.append(note);
  const grid=document.createElement('div');grid.className='sd34Grid';
  for(const k of Object.keys(civilKinds)){const p=civilPlan(i,k);if(!p)continue;const btn=document.createElement('button');btn.type='button';btn.dataset.sd53=k;btn.disabled=!p.ok;
  const title=document.createElement('b');title.textContent=p.label;
