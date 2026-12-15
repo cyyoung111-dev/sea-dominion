@@ -6,6 +6,10 @@ on:
     branches: [main]
 permissions:
   contents: read
+# Only superseded PR runs are canceled. Preserve main verification.
+concurrency:
+  group: sea-dominion-regression-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   browser:
     runs-on: ubuntu-24.04
