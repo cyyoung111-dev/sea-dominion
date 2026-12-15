@@ -49,6 +49,29 @@ function paint(){
   const [id,j]=targetKey.split(':').map(Number),q=k==='repair'&&targetKey?plan(k,id,j):plan(k);const button=document.createElement('button');button.type='button';button.dataset.sd66=k;button.disabled=!q.ok;button.textContent=q.label+' · '+q.ap+' AP / 군수 '+q.stock+'점'+(q.reason?' · '+q.reason:'');button.onclick=()=>{if(confirm(button.textContent+' · 지원 명령 사용?'))apply(k,q.target?.id,q.target?.j)};box.append(button)
  }
 }
-const rb=renderBattle;renderBattle=function(){rb();paint()};
+// Reconcile the completed battle with the actual surviving ships in the campaign.
+function reconcile(rows){
+ const lost=rows.filter(x=>!x.present),survivors=rows.filter(x=>x.present);
+ return {total:rows.length,lost:lost.length,survivors:survivors.length,damaged:survivors.filter(x=>x.hp<x.max).length,hp:survivors.reduce((n,x)=>n+x.hp,0),max:survivors.reduce((n,x)=>n+x.max,0),repair:survivors.reduce((n,x)=>n+x.repair,0),localRepair:survivors.filter(x=>x.local).reduce((n,x)=>n+x.repair,0)}
+}
+function outcome(){
+ const b=battle;if(!b?.done)return null;
+ const rows=b.own.ships.map(s=>{
+  const live=state.ships.find(x=>x.id===s.id&&SHIPS[x.k]?.side===state.side),f=live&&state.fleets.find(f=>f.id===live.fleet),i=live&&(f?.city??live.city);
+  return {id:s.id,label:SHIPS[s.k].name,present:!!live,hp:live?total(live.hp):0,max:shipMax(live||s),repair:live?repairCost(live):0,local:!!live&&mine(i),city:live?i:null,fleet:f?.id??null}
+ });
+ const summary=reconcile(rows),f=state.fleets.find(f=>f.id===b.fleetId)||state.fleets.find(f=>rows.some(x=>x.present&&x.fleet===f.id))||state.fleets[0];
+ return {rows,...summary,target:b.target,owner:state.cities[b.target].owner,win:b.win,retreat:b.retreat,round:b.round,fleet:f?.id??null,reserve:Math.max(0,prefs01().reserve),stock:state.stock,repairBudget:Math.max(0,state.gold-Math.max(0,prefs01().reserve))}
+}
+window.sd66Support.reconcile=reconcile;window.sd66Support.outcome=outcome;
+function resultView(){
+ const host=$('result');host.querySelector('#sd66AfterAction')?.remove();const o=outcome();if(!o)return;
+ const section=document.createElement('section');section.id='sd66AfterAction';section.className='sd34Box';const h=document.createElement('h3');h.textContent='해전 결과 · 전력 재편';section.append(h);
+ const p=document.createElement('p');p.id='sd66ResultSummary';p.textContent=name(o.target)+' · 현재 '+SIDES[o.owner]+' · '+o.round+'라운드 · 참가 '+o.total+'척 / 잔존 '+o.survivors+'척 / 손실 '+o.lost+'척 · 손상 '+o.damaged+'척';section.append(p);
+ const cost=document.createElement('p');cost.textContent='전체 잔존함 수리 예상 '+money(o.repair)+'금 · 자국 항구에서 수리 가능 '+money(o.localRepair)+'금 · 예비자금 제외 '+money(o.repairBudget)+'금 · 군수 '+money(o.stock)+'점';section.append(cost);
+ const ledger=document.createElement('details'),summary=document.createElement('summary');summary.textContent='참가 함정별 결과';ledger.append(summary);for(const x of o.rows){const line=document.createElement('p');line.dataset.sd66Outcome=x.id;line.textContent=x.label+' · '+(x.present?'내구 '+x.hp+'/'+x.max+' · '+name(x.city)+(x.repair?' · 수리 '+x.repair+'금':' · 수리 불필요'):'캠페인 전력에서 손실');ledger.append(line)}section.append(ledger);
+ const go=document.createElement('button');go.type='button';go.id='sd66Recovery';go.textContent='해군 통합 관리에서 재편·정비';go.disabled=o.fleet===null||ended();go.onclick=()=>{if(!battle?.done)return;$('returnMap').click();if(battle||ended())return;if(state.fleets.some(f=>f.id===o.fleet))state.active=o.fleet;sectionSwitch8('fleet')};section.append(go);$('returnMap').before(section)
+}
+const rb=renderBattle;renderBattle=function(){rb();paint();resultView()};
 const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9056'};updateHome09();
 })();
