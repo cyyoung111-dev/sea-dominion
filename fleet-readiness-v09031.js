@@ -26,16 +26,46 @@ window.sd65ReadinessAction=act;
 const baseRange={DD:2800,CL:3800,CA:4500,BB:5200,CV:5500,SS:4800,AO:7000};
 const individual=(s,extra=0)=>(baseRange[SHIPS[s.k].abbr]||3500)+(crew07(s).refit+extra)*500;
 function rangeOf(ships,refits=[]){if(!ships.length)return 0;return Math.min(...ships.map(s=>individual(s,refits.includes(s.id)?1:0)))+(ships.some(s=>SHIPS[s.k].abbr==='AO')?2200:0)}
+function refitProjection(rows,distances){
+ if(!rows.length||rows.some(s=>!Number.isFinite(s.base)||!Number.isInteger(s.refit)||s.refit<0||s.refit>2))return null;
+ const support=rows.some(s=>s.support)?2200:0,range=Math.min(...rows.map(s=>s.base+500*s.refit))+support;
+ const ceiling=Math.min(...rows.map(s=>s.base+1000))+support;
+ const future=distances.filter(d=>Number.isFinite(d)&&d>range&&d<=ceiling);
+ if(!future.length)return null;
+ const low=range-support,ids=rows.filter(s=>s.base+s.refit*500===low&&s.refit<2).map(s=>s.id);
+ if(!ids.length)return null;
+ const after=Math.min(...rows.map(s=>s.base+500*(s.refit+(ids.includes(s.id)?1:0))))+support;
+ return after>range?{ids,range,after,ceiling,future}:null
+}
+window.sd78RefitProjection=refitProjection;
+function rangeBlocked(f){
+ if(!state||battle||ended()||!f||!shipsIn(f).length||!mine(f.city)||f.used===state.turn)return [];
+ const old=state.active;try{state.active=f.id;return neighbors(f.city).filter(i=>portOn9(i)&&launchError(i).includes('항속거리 부족'))}finally{state.active=old}
+}
+function researchNeed(f){
+ const blocked=rangeBlocked(f);if(!blocked.length||state.tech.includes('engine')||state.cities[f.city].industry<3||eco06().cities[f.city].damage>=40)return null;
+ const ss=shipsIn(f),rows=ss.map(s=>({id:s.id,base:baseRange[SHIPS[s.k].abbr]||3500,refit:crew07(s).refit,support:SHIPS[s.k].abbr==='AO'}));
+ const destinations=blocked.filter(i=>friendly(i)||ss.length<=SIZES[CITIES[i][1]].cap),p=refitProjection(rows,destinations.map(i=>distance07(f.city,i)));
+ if(!p)return null;return {...p,ports:destinations.filter(i=>p.future.includes(distance07(f.city,i)))}
+}
+window.sd78RangeNeed=researchNeed;
 function rangePlans(f){
  if(!state||battle||ended()||!f||!shipsIn(f).length||!mine(f.city)||f.used===state.turn)return [];
  const ss=shipsIn(f),range=range07(f),reserve=Math.max(0,prefs01().reserve),out=[];
- const old=state.active;let blocked;try{state.active=f.id;blocked=neighbors(f.city).filter(i=>portOn9(i)&&launchError(i).includes('항속거리 부족'))}finally{state.active=old}
+ const blocked=rangeBlocked(f);
  if(!blocked.length)return [];
  const add=(kind,ids,ships,refits=[])=>{const after=rangeOf(ships,refits),ports=blocked.filter(i=>distance07(f.city,i)<=after&& (friendly(i)||ships.length<=SIZES[CITIES[i][1]].cap));if(after>range&&ports.length)out.push({kind,ids,range,after,ports,cost:kind==='refit'?45*ids.length:0,parts:kind==='refit'?8*ids.length:0})};
  if(ss.length<7)for(const s of cityShips(f.city).filter(s=>SHIPS[s.k].side===state.side&&SHIPS[s.k].abbr==='AO'&&total(s.hp)>0))add('join',[s.id],[...ss,s]);
  if(ss.length>1){const weak=ss.filter(s=>individual(s)===Math.min(...ss.map(x=>individual(x))));const remain=ss.filter(s=>!weak.includes(s));if(remain.length&&remain.some(s=>SHIPS[s.k].abbr!=='AO'))add('detach',weak.map(s=>s.id),remain)}
  const lowest=Math.min(...ss.map(s=>individual(s))),refits=ss.filter(s=>individual(s)===lowest);
- if(state.tech.includes('engine')&&state.cities[f.city].industry>=3&&eco06().cities[f.city].damage<40&&refits.every(s=>crew07(s).refit<2&&crew07(s).trained!==state.turn)&&state.gold-reserve>=45*refits.length&&eco06().res.parts>=8*refits.length)add('refit',refits.map(s=>s.id),ss,refits.map(s=>s.id));
+ if(state.tech.includes('engine')&&state.cities[f.city].industry>=3&&eco06().cities[f.city].damage<40&&refits.every(s=>crew07(s).refit<2&&crew07(s).trained!==state.turn)&&state.gold-reserve>=45*refits.length&&eco06().res.parts>=8*refits.length){
+  const ids=refits.map(s=>s.id);add('refit',ids,ss,ids);
+  if(!out.some(x=>x.kind==='refit')){
+   const rows=ss.map(s=>({id:s.id,base:baseRange[SHIPS[s.k].abbr]||3500,refit:crew07(s).refit,support:SHIPS[s.k].abbr==='AO'}));
+   const eligible=blocked.filter(i=>friendly(i)||ss.length<=SIZES[CITIES[i][1]].cap),p=refitProjection(rows,eligible.map(i=>distance07(f.city,i)));
+   if(p&&p.ids.join(',')===ids.join(','))out.push({kind:'refit',ids,range,after:p.after,ports:[],futurePorts:eligible.filter(i=>p.future.includes(distance07(f.city,i))),ceiling:p.ceiling,cost:45*ids.length,parts:8*ids.length});
+  }
+ }
  return out.sort((a,b)=>b.ports.length-a.ports.length||a.cost-b.cost||a.ids.length-b.ids.length||a.kind.localeCompare(b.kind))
 }
 window.sd51RangePlans=rangePlans;
@@ -52,7 +82,8 @@ function paintRange(box,f){
  const weak=ss.filter(s=>individual(s)===Math.min(...ss.map(individualSafe)));function individualSafe(s){return individual(s)}
  const note=document.createElement('p');note.className='muted';note.textContent='제한 함정: '+weak.map(s=>SHIPS[s.k].name).join(', ')+' · 최단 항속 함정과 보급함 편성에 따라 달라집니다.';host.append(note);
  for(const o of rangePlans(f)){const b=document.createElement('button');b.type='button';b.dataset.sd51=o.kind;b.style.cssText='width:100%;min-height:44px;text-align:left;white-space:normal;margin:3px 0';
- const action={join:'보급함 편성',detach:'단거리 함정 예비 전력 전환',refit:'제한 함정 항속 개량'}[o.kind];b.textContent=action+' · '+money(o.after)+' 해리 · '+o.ports.map(name).join(', ')+(o.cost?' · '+o.cost+'금 / 부품 '+o.parts:'');b.onclick=()=>{if(confirm(b.textContent+' · 실행하시겠습니까?'))applyRange(f,o.kind,o.ids)};host.append(b)}
+ const action={join:'보급함 편성',detach:'단거리 함정 예비 전력 전환',refit:'제한 함정 항속 개량'}[o.kind];b.textContent=action+' · '+money(o.after)+' 해리 · '+(o.ports.length?o.ports.map(name).join(', '):'추가 개량 필요 · 최종 '+money(o.ceiling)+' 해리 · '+o.futurePorts.map(name).join(', '))+(o.cost?' · '+o.cost+'금 / 부품 '+o.parts:'');b.onclick=()=>{if(confirm(b.textContent+' · 실행하시겠습니까?'))applyRange(f,o.kind,o.ids)};host.append(b)}
+ const need=researchNeed(f);if(need){const b=document.createElement('button');b.type='button';b.id='sd78Engine';b.textContent='기관 개량 연구 검토 · 추가 개량 가능 항구 '+need.ports.map(name).join(', ');b.onclick=()=>sectionSwitch8('tech');host.append(b)}
  box.append(host)
 }
 const css=document.createElement('style');css.textContent=`
