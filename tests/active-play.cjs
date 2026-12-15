@@ -14,10 +14,10 @@ const server = http.createServer((req,res)=>{
 
 // Scripted decision-oriented play, not human enjoyment measurement. Never inspect hidden enemy ship locations.
 (async()=>{
- await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const url='http://127.0.0.1:'+server.address().port+'/';const browser=await chromium.launch({headless:true});let allBattles=0,allOrders=0;const extended=process.env.EXTENDED==='1',limit=extended?120:10,difficulty=process.env.DIFFICULTY||'normal';
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const url='http://127.0.0.1:'+server.address().port+'/';const browser=await chromium.launch({headless:true});let allBattles=0,allOrders=0;const extended=process.env.EXTENDED==='1',limit=extended?120:10,difficulty=process.env.DIFFICULTY||'normal',seed=Number(process.env.PLAY_SEED||2909029);assert.ok(Number.isInteger(seed)&&seed>=0&&seed<=4294967295);console.log('ACTIVE_SEED '+seed);
  try{for(const side of (extended?(process.env.NATION==='all'?['us','jp','pl','se']:[process.env.NATION||'pl']):['us','jp','pl'])){
  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
- await ctx.addInitScript(()=>{let seed=2909029;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}});
+ await ctx.addInitScript(initial=>{let seed=initial;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}},seed);
  const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.stack||e.message);console.error(e.stack||e.message)});p.on('dialog',d=>d.accept());await p.goto(url);await p.locator('#homeNew09').click();await p.locator('#startSide').selectOption(side);await p.locator('#sd16Mode').selectOption('historic');await p.locator('#startYear').selectOption('1943');await p.locator('#difficulty').selectOption(difficulty);await p.locator('#goal').selectOption(extended?'national':'world');await p.evaluate(()=>{$('size9').value='world';applyPreset9()});await p.locator('#reset').click();
  assert.equal(await p.evaluate(()=>state.difficulty),difficulty);const start=await p.evaluate(()=>({gold:state.gold,ports:ownCount(),ships:state.ships.filter(s=>SHIPS[s.k].side===state.side).length}));const trace=[];let battles=0,orders=0,lastRetreat=-1;
  async function fight(){if(!await p.evaluate(()=>!!battle))return null;battles++;const start=await p.evaluate(()=>({target:battle.target,kind:battle.kind}));if(await p.evaluate(()=>!!battle.deploy01))await p.locator('#deployDone01').click();let steps=0,reason='';
@@ -68,18 +68,27 @@ const server = http.createServer((req,res)=>{
     const rebuild=p.locator('[data-sd43-build]').first();if(await rebuild.count()&&await rebuild.isEnabled()){await rebuild.click();item.actions.push('rebuild:serial');break}
    }
   }
+  if(extended&&await p.evaluate(()=>state.national30?.kind==='major')){
+   for(const id of fleetIds){
+    await p.evaluate(id=>{state.active=id;sectionSwitch8('fleet')},id);
+    const plan=await p.evaluate(()=>sd51RangePlans(active()).find(x=>x.kind==='join'||x.kind==='refit'));
+    if(plan){const button=p.locator('[data-sd51="'+plan.kind+'"]').first();assert.ok(await button.isVisible());await button.click();assert.ok(await p.evaluate(expected=>range07(active())>=expected,plan.after));item.actions.push('readiness:range:'+plan.kind)}
+   }
+  }
   await p.evaluate(()=>sectionSwitch8('map'));
   const candidate=await p.evaluate(last=>{const old=state.active,out=[];try{for(const f of state.fleets){if(f.used===state.turn||!shipsIn(f).length)continue;state.active=f.id;for(const i of neighbors(f.city)){if(launchError(i)||friendly(i)||i===last||state.gold-cost(i)<35)continue;out.push({fleet:f.id,port:i,score:(state.cities[i].owner==='neutral'?4:0)+CITIES[i][1]})}}}finally{state.active=old}return out.sort((a,b)=>b.score-a.score)[0]||null},lastRetreat);
   const regroup=extended?await p.evaluate(()=>{if(state.national30?.kind!=='major')return null;for(const f of state.fleets){if(shipsIn(f).length>=3||state.queue.some(q=>q.city===f.city)||state.ships.some(s=>s.fleet==null&&s.city===f.city&&SHIPS[s.k].side===state.side&&total(s.hp)>0))continue;const o=sd46Rendezvous(f).find(x=>x.spare>0);if(o)return o}return null}):null;
   const recovery=extended?await p.evaluate(()=>sd44HomeOptions().find(x=>x.kind==='recover')):null;
   const homeMove=extended&&!recovery?await p.evaluate(()=>sd44HomeOptions().find(x=>x.kind!=='recover')):null;
   const bridge=extended&&!recovery&&!homeMove?await p.evaluate(last=>sd46Choices().find(x=>!x.cautious&&(friendly(x.i)||x.i!==last)),lastRetreat):null;
+  const staging=extended&&!regroup&&!recovery&&!homeMove&&!bridge&&!candidate?await p.evaluate(last=>sd52FrontierPlans(last)[0]||null,lastRetreat):null;
   if(regroup){await p.evaluate(({fleet,first})=>{state.active=fleet;choosePort(first,true)},regroup);await p.locator('#sd10Launch').click();item.actions.push('rebuild:rendezvous')}
   else if(recovery){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},recovery);await p.locator('#sd10Launch').click();item.actions.push('recover');const result=await fight();if(result)item.battles.push(result)}
   else if(homeMove){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},homeMove);await p.locator('#sd10Launch').click();item.actions.push('recover:approach')}
   else if(bridge){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},bridge);await p.locator('#sd10Launch').click();item.actions.push('recover:route');const result=await fight();if(result)item.battles.push(result)}
   else if(candidate&&(!extended||!['pl','se'].includes(side))){await p.evaluate(({fleet,port})=>{state.active=fleet;choosePort(port,true)},candidate);await p.locator('#sd10Launch').click();item.actions.push('attack');const result=await fight();if(result)item.battles.push(result)}
-  if(!regroup&&!recovery&&!homeMove&&!bridge&&(!candidate||['pl','se'].includes(side))&&extended&&!await p.evaluate(()=>ended())){
+  else if(staging){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},staging);await p.locator('#sd10Launch').click();item.actions.push('frontier:staging')}
+  if(!regroup&&!recovery&&!homeMove&&!bridge&&!staging&&(!candidate||['pl','se'].includes(side))&&extended&&!await p.evaluate(()=>ended())){
    const move=await p.evaluate(()=>{const a=sd37Options();return a.find(x=>x.kind==='defend'||x.kind==='supply')||(!mine(HOMES[state.side])?a.filter(x=>x.kind==='move'&&distance07(x.i,HOMES[state.side])<distance07(state.fleets.find(f=>f.id===x.fleet).city,HOMES[state.side])).sort((x,y)=>distance07(x.i,HOMES[state.side])-distance07(y.i,HOMES[state.side]))[0]:null)});
    if(move){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},move);await p.locator('#sd10Launch').click();item.actions.push(move.kind)}
   }

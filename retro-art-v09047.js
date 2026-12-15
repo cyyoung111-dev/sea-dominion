@@ -90,5 +90,5 @@ function harbor(i){
 window.sd47Harbor=harbor;
 const oldPort=portArt8;portArt8=i=>window.sd26PixelArt?'<div class="port-art8 sd28Port sd47Port">'+harbor(i)+'</div>':oldPort(i);
 const css=document.createElement('style');css.textContent='body.sd26-retro .sd47Port .sd47Harbor{width:100%;max-height:126px;image-rendering:pixelated}body.sd26-retro .sd47Portrait{image-rendering:pixelated;max-height:112px;width:100%;height:auto}body.sd26-retro .sd47Ship{image-rendering:pixelated;max-height:74px}body.sd26-retro .person-card .monogram:has(.sd47Portrait){width:76px;height:89px;flex:none}body.sd26-retro .person-card .monogram .sd47Portrait{display:block;width:100%;height:100%}@media(max-width:760px){body.sd26-retro .person-card .monogram:has(.sd47Portrait){width:62px;height:73px}}';document.head.append(css);
-const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9047'};updateHome09();
+const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9048'};updateHome09();
 })();
