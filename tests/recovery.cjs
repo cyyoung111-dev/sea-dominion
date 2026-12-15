@@ -1,0 +1,20 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const server = http.createServer((req,res)=>{
+  const file = path.resolve(root, '.' + new URL(req.url,'http://localhost').pathname.replace(/\/$/,'/index.html'));
+  if(!file.startsWith(root + path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404).end();return}
+  res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8');
+  fs.createReadStream(file).pipe(res);
+});
+
+
+
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';const browser=await chromium.launch({headless:true});
+try{const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.stack||e.message));p.on('dialog',d=>d.accept());await p.goto(url);await p.locator('#homeNew09').click();await p.locator('#startSide').selectOption('pl');await p.locator('#goal').selectOption('national');await p.evaluate(()=>{$('size9').value='world';applyPreset9()});await p.locator('#reset').click();
+const before=await p.evaluate(()=>{const home=HOMES[state.side],i=ownedPorts06(state.side).find(i=>i!==home),f=active();if(i===undefined||!f||!shipsIn(f).length)throw Error('fixture missing');state.cities[home].owner='de';f.city=i;state.cities[i].port=Math.max(2,state.cities[i].port);eco06().cities[i].damage=0;f.supply=0;shipsIn(f).forEach(s=>s.ammo=0);render();persist();return {gold:state.gold,stock:state.stock,id:f.id,linked:connectedSupply(i)}});
+assert.equal(before.linked,false);assert.ok(await p.locator('#sd38Recovery').isVisible());assert.ok((await p.locator('#sd38Title').innerText()).includes('본토 회복'));await p.evaluate(()=>sectionSwitch8('fleet'));const supply=p.locator('[data-sd31="supply"]');assert.ok(await supply.isEnabled());await supply.click();assert.deepEqual(await p.evaluate(()=>({gold:state.gold,stock:state.stock,supply:active().supply,ammo:shipsIn(active()).every(s=>s.ammo===ammoMax(s))})),{gold:before.gold-20,stock:before.stock-12,supply:3,ammo:true});assert.ok(await supply.isDisabled());await p.evaluate(()=>validate02(menuLocal09().d));assert.deepEqual(errors,[]);console.log('RECOVERY_LOCAL_SUPPLY_PASS');await ctx.close();
+}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
