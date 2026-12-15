@@ -66,13 +66,13 @@ const draw=drawAtlas;drawAtlas=function(...args){
  if(geo){for(const land of geo.querySelectorAll('path[fill="#40544e"]')){land.setAttribute('fill','#777961');land.setAttribute('stroke','#b3af8d')}for(const line of geo.querySelectorAll('path[stroke="#c8d5c3"]'))line.setAttribute('stroke-opacity','.17')}
  return result
 };
-const view=$('battleView'),layout=view.querySelector('.battle-layout8'),jump=document.createElement('button');jump.id='sd75BattleJump';jump.type='button';jump.textContent='전술 해역 바로 보기 ↓';jump.onclick=()=>view.querySelector('.boards').scrollIntoView({block:'start',behavior:'auto'});view.querySelector('.battle-guide8').before(jump);
+const view=$('battleView'),layout=view.querySelector('.battle-layout8'),jump=document.createElement('button');jump.id='sd75BattleJump';jump.type='button';jump.textContent='전술 해역 바로 보기 ↓';jump.onclick=()=>view.querySelector('.boards')?.scrollIntoView({block:'start',behavior:'auto'});(view.querySelector('.battle-guide8')||layout||view.firstElementChild)?.before(jump);
 let adjusted=false;
 function battleLayout(){
  if(!battle||!window.sd26PixelArt)return;
  if(!adjusted){
   // Preserve controls and IDs; place optional reports after the playable tactical area.
-  const details=['battleControls01','sd60BattleReport','sd66Support'];for(const id of details){const el=$(id);if(el&&el.parentNode===view)layout.after(el)}
+  const details=['battleControls01','sd60BattleReport','sd66Support'];for(const id of details){const el=$(id);if(el&&layout&&el.parentNode===view)layout.after(el)}
   adjusted=true
  }
  jump.hidden=!!battle.done;
