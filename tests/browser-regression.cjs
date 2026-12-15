@@ -99,7 +99,10 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         const posture=width===390?'scan':width===1280?'rush':'balanced';
         const base=await p.evaluate(()=>({ap:apMax(),sonar:battle.sonar}));
         await p.locator('[data-sd35="'+posture+'"]').click();
-        await p.locator('#deployDone01').click();
+        const mission=width===390?'preserve':width===1280?'endurance':'standard';
+        await p.locator('[data-sd66="'+mission+'"]').click();
+        assert.equal(await p.evaluate(()=>battle.mission66.kind),mission);
+        await p.locator('#deployDone01').click();assert.equal(await p.locator('[data-sd66]').count(),0);
         const opening=await p.evaluate(()=>({kind:battle.posture35.kind,ap:battle.ap,sonar:battle.sonar}));
         assert.deepEqual(opening,{kind:posture,ap:Math.max(1,base.ap+(posture==='scan'?-1:posture==='rush'?1:0)),sonar:base.sonar+(posture==='scan'?2:posture==='rush'?-2:0)});
         console.log('Deployment complete',width,height);
@@ -132,9 +135,15 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         assert.ok(after.ap<before.ap||after.round>before.round||after.sonar<before.sonar||after.ammo<before.ammo||after.done,'fleet order did not execute');
         await p.evaluate(()=>{if(battle.terrain16?.some(i=>canTarget8(i)))throw Error('terrain target accepted');validate02(menuLocal09().d)});
         await p.reload();await p.locator('#homeContinue09').click();
-        assert.equal(await p.evaluate(()=>battle.round),after.round);assert.equal(await p.evaluate(()=>battle.posture35.kind),posture);
+        assert.equal(await p.evaluate(()=>battle.round),after.round);assert.equal(await p.evaluate(()=>battle.posture35.kind),posture);assert.equal(await p.evaluate(()=>battle.mission66.kind),mission);
         await p.evaluate(()=>validate02(menuLocal09().d));
         await p.screenshot({path:path.join(shotDir,'battle-'+width+'x'+height+'.png')});console.log('Fleet order and battle reload passed',width,height);
+        // Isolated result-settlement boundary checks after the actual playable orders and save reload.
+        if((width===390||width===1280)&&!await p.evaluate(()=>battle.done)){
+          const settled=await p.evaluate(win=>{const b=battle,q=b.mission66;const current={alive:b.own.ships.filter(s=>total(s.hp)>0).length,hp:hp(b.own),ammo:b.own.ships.filter(s=>total(s.hp)>0).reduce((n,s)=>n+(s.ammo||0),0)};const expected=sd66BattleAssessment(q.kind,q.initial,current,win);const crews=b.own.ships.filter(s=>total(s.hp)>0).map(s=>({id:s.id,xp:crew07(s).xp}));if(win)for(const s of b.enemy.ships)s.hp.fill(0);finish(win,!win);const first=JSON.stringify(b.mission66.result),actual=crews.map(c=>({id:c.id,xp:ops07().crew[c.id].xp,expected:Math.min(100,c.xp+8+expected.bonus)}));finish(win,!win);return {expected,result:b.mission66.result,actual,once:first===JSON.stringify(b.mission66.result)}},width===1280);
+          assert.deepEqual(settled.result,settled.expected);assert.ok(settled.once&&settled.actual.every(x=>x.xp===x.expected));assert.ok(await p.locator('#sd66Result').isVisible());await p.evaluate(()=>validate02(menuLocal09().d));console.log('BATTLE_ASSESSMENT_PASS',width,height);
+        }
+
       }
       assert.deepEqual(errors,[]);
       console.log(JSON.stringify({width,height,initial,battle:!!target,errors:errors.length}));
