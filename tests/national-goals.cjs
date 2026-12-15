@@ -1,0 +1,37 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const server = http.createServer((req,res)=>{
+  const file = path.resolve(root, '.' + new URL(req.url,'http://localhost').pathname.replace(/\/$/,'/index.html'));
+  if(!file.startsWith(root + path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404).end();return}
+  res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8');
+  fs.createReadStream(file).pipe(res);
+});
+
+
+(async()=>{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const url='http://127.0.0.1:'+server.address().port+'/';const browser=await chromium.launch({headless:true});
+ try{
+ const page=await browser.newPage();await page.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());await page.goto(url);const ks=await page.evaluate(()=>nations.slice());await page.close();
+ for(const side of ks){const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
+ const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.stack||e.message));p.on('dialog',d=>d.accept());await p.goto(url);await p.locator('#homeNew09').click();await p.locator('#startSide').selectOption(side);await p.locator('#goal').selectOption('national');await p.locator('#sd16Mode').selectOption('historic');
+ assert.ok((await p.locator('#sd30Preview').innerText()).includes('턴'));
+ await p.evaluate(()=>{$('size9').value='world';applyPreset9()});await p.locator('#reset').click();
+ const g=await p.evaluate(()=>{validate02(menuLocal09().d);return {side:state.side,goal:state.national30,status:goalStatus(),ports:portCount9()}});
+ assert.equal(g.ports,154);assert.equal(g.side,side);assert.ok(g.goal.title);assert.equal(g.status.win,false);assert.ok(g.status.conditions.every(x=>Number.isFinite(x.value)&&Number.isFinite(x.target)&&x.target>0));assert.ok(await p.locator('#sd30Goals').isVisible());
+ await p.reload();await p.locator('#homeContinue09').click();assert.deepEqual(await p.evaluate(()=>state.national30),g.goal);
+ // Isolated boundary test, not actual campaign progression. Never writes a real user save.
+ const check=await p.evaluate(()=>{const g=state.national30;state.turn=g.turns+1;state.gold=Math.max(state.gold,g.gold);state.cities[g.home].commerce=Math.max(state.cities[g.home].commerce,g.commerce);
+ for(let i=0;i<CITIES.length;i++)if(portOn9(i))state.cities[i].owner=state.side;
+ if(g.neutral)for(const k of nations)if(k!==state.side)state.diplomacy[pair(state.side,k)]='peace';
+ const win=goalStatus().win;state.turn=g.turns;const early=goalStatus().win;state.turn=g.turns+1;state.cities[g.home].owner='neutral';const lost=goalStatus().win;return {win,early,lost}});
+ assert.deepEqual(check,{win:true,early:false,lost:false});assert.deepEqual(errors,[]);console.log(JSON.stringify({side,goal:g.goal,conditions:g.status.conditions,boundary:check}));await ctx.close();
+ }
+ // All nations still have the world conquest option. Check minimum map and neutral alternate scenario.
+ for(const side of ['us','pl','se']){const ctx=await browser.newContext();await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());const p=await ctx.newPage();p.on('dialog',d=>d.accept());await p.goto(url);await p.locator('#homeNew09').click();await p.locator('#startSide').selectOption(side);await p.locator('#sd16Mode').selectOption('alliance');await p.locator('#goal').selectOption('national');await p.evaluate(()=>{$('nationCount9').value=2;$('portCount9').value=2;updateSetup9()});await p.locator('#reset').click();assert.ok(await p.evaluate(()=>state.national30.own<=portCount9()&&!goalStatus().win&&(!state.national30.neutral)));await p.evaluate(()=>validate02(menuLocal09().d));await p.reload();await p.locator('#homeNew09').click();await p.locator('#goal').selectOption('world');await p.locator('#reset').click();assert.ok(await p.evaluate(()=>state.goal==='world'&&!state.national30&&!goalStatus().win));await ctx.close();}
+ console.log('NATIONAL_GOALS_20_PASS');
+ }finally{await browser.close();server.close()}
+})().catch(e=>{console.error(e);server.close();process.exitCode=1});
