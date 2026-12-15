@@ -22,7 +22,7 @@ const server = http.createServer((req,res)=>{
  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
  await ctx.addInitScript(initial=>{let seed=initial;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}},seed);
  const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.stack||e.message);console.error(e.stack||e.message)});p.on('dialog',d=>d.accept());await p.goto(url);await p.locator('#homeNew09').click();await p.locator('#startSide').selectOption(side);await p.locator('#sd16Mode').selectOption('historic');await p.locator('#startYear').selectOption('1943');await p.locator('#difficulty').selectOption(difficulty);await p.locator('#goal').selectOption(extended?'national':'world');await p.evaluate(()=>{$('size9').value='world';applyPreset9()});await p.locator('#reset').click();
- assert.equal(await p.evaluate(()=>state.difficulty),difficulty);assert.equal(await p.evaluate(()=>state.side),side);const start=await p.evaluate(()=>({gold:state.gold,ports:ownCount(),ships:state.ships.filter(s=>SHIPS[s.k].side===state.side).length}));const defensive=extended?await p.evaluate(()=>['small','neutral'].includes(state.national30?.kind)):side==='pl';const trace=[];let battles=0,orders=0,lastRetreat=-1;
+ assert.equal(await p.evaluate(()=>state.difficulty),difficulty);assert.equal(await p.evaluate(()=>state.side),side);const start=await p.evaluate(()=>({gold:state.gold,ports:ownCount(),ships:state.ships.filter(s=>SHIPS[s.k].side===state.side).length}));const defensive=extended?await p.evaluate(()=>['small','neutral'].includes(state.national30?.kind)):side==='pl';const expansion=extended&&!defensive;const trace=[];let battles=0,orders=0,lastRetreat=-1;
  async function fight(){if(!await p.evaluate(()=>!!battle))return null;battles++;const start=await p.evaluate(()=>({target:battle.target,kind:battle.kind}));if(await p.evaluate(()=>!!battle.deploy01))await p.locator('#deployDone01').click();let steps=0,reason='';
  while(await p.evaluate(()=>battle&&!battle.done)){
   const condition=await p.evaluate(()=>({ratio:hp(battle.own)/Math.max(1,battle.own.max),round:battle.round,ammo:battle.own.ships.some(s=>total(s.hp)>0&&(s.ammo>0||s.special>0))||battle.sonar>0}));
@@ -88,22 +88,24 @@ const server = http.createServer((req,res)=>{
     if(await button.count()&&await button.isEnabled()&&!(extended&&key==='build'&&await p.evaluate(()=>state.national30?.gold&&mine(HOMES[state.side])&&state.gold<state.national30.gold+100))){await button.click();item.actions.push('readiness:'+key)}
    }
   }
-  if(extended&&await p.evaluate(()=>state.national30?.kind==='major'&&state.fleets.some(f=>shipsIn(f).length<3)&&state.gold>=Math.max(250,prefs01().reserve+150))){
+  if(expansion&&await p.evaluate(()=>state.fleets.some(f=>shipsIn(f).length<3)&&state.gold>=Math.max(250,prefs01().reserve+150))){
    for(const id of fleetIds){
     await p.evaluate(id=>{state.active=id;sectionSwitch8('fleet')},id);
     const rebuild=p.locator('[data-sd43-build]').first();if(await rebuild.count()&&await rebuild.isEnabled()){await rebuild.click();item.actions.push('rebuild:serial');break}
    }
   }
-  if(extended&&await p.evaluate(()=>state.national30?.kind==='major')){
+  if(expansion){
+   const needsEngine=await p.evaluate(()=>state.fleets.some(f=>sd78RangeNeed(f))&&sd71Doctrine.plan('engine')?.ok&&state.gold>=Math.max(250,prefs01().reserve+150));
+   if(needsEngine){await p.evaluate(()=>sectionSwitch8('tech'));await p.locator('[data-tech="engine"]').click();item.actions.push('research:engine-for-range')}
    for(const id of fleetIds){
     await p.evaluate(id=>{state.active=id;sectionSwitch8('fleet')},id);
-    const plan=await p.evaluate(()=>sd51RangePlans(active()).find(x=>x.kind==='join'||x.kind==='refit'));
+    const plan=await p.evaluate(()=>(()=>{const f=active(),plans=sd51RangePlans(f);return plans.find(x=>x.kind==='join'&&x.ports.some(i=>!friendly(i)))||plans.find(x=>x.kind==='refit'&&x.ports.some(i=>!friendly(i)))||plans.find(x=>x.kind==='detach'&&x.ports.some(i=>!friendly(i))&&shipsIn(f).filter(s=>!x.ids.includes(s.id)&&SHIPS[s.k].abbr!=='AO').length>=2)||plans.find(x=>x.kind==='join'||x.kind==='refit')||plans.find(x=>x.kind==='detach'&&x.ports.some(friendly))})());
     if(plan){const button=p.locator('[data-sd51="'+plan.kind+'"]').first();assert.ok(await button.isVisible());await button.click();assert.ok(await p.evaluate(expected=>range07(active())>=expected,plan.after));item.actions.push('readiness:range:'+plan.kind)}
    }
   }
   await p.evaluate(()=>sectionSwitch8('map'));
   const candidate=await p.evaluate(last=>{const old=state.active,out=[];try{for(const f of state.fleets){if(f.used===state.turn||!shipsIn(f).length)continue;state.active=f.id;for(const i of neighbors(f.city)){if(launchError(i)||friendly(i)||i===last||state.gold-cost(i)<35)continue;out.push({fleet:f.id,port:i,score:(state.cities[i].owner==='neutral'?4:0)+CITIES[i][1]})}}}finally{state.active=old}return out.sort((a,b)=>b.score-a.score)[0]||null},lastRetreat);
-  const regroup=extended?await p.evaluate(()=>{if(state.national30?.kind!=='major')return null;for(const f of state.fleets){if(shipsIn(f).length>=3||state.queue.some(q=>q.city===f.city)||state.ships.some(s=>s.fleet==null&&s.city===f.city&&SHIPS[s.k].side===state.side&&total(s.hp)>0))continue;const o=sd46Rendezvous(f).find(x=>x.spare>0);if(o)return o}return null}):null;
+  const regroup=extended?await p.evaluate(()=>{if(!['major','regional'].includes(state.national30?.kind))return null;for(const f of state.fleets){if(shipsIn(f).length>=3||state.queue.some(q=>q.city===f.city)||state.ships.some(s=>s.fleet==null&&s.city===f.city&&SHIPS[s.k].side===state.side&&total(s.hp)>0))continue;const o=sd46Rendezvous(f).find(x=>x.spare>0);if(o)return o}return null}):null;
   const recovery=extended?await p.evaluate(()=>sd44HomeOptions().find(x=>x.kind==='recover')):null;
   const homeMove=extended&&!recovery?await p.evaluate(()=>sd44HomeOptions().find(x=>x.kind!=='recover')):null;
   const bridge=extended&&!recovery&&!homeMove?await p.evaluate(last=>sd46Choices().find(x=>!x.cautious&&(friendly(x.i)||x.i!==last)),lastRetreat):null;
