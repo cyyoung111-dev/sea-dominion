@@ -111,4 +111,63 @@ const depth=await p.evaluate(()=>{
  }finally{state=JSON.parse(raw);sectionSwitch8('map');render();persist()}
 });
 assert.deepEqual(depth,{civicOK:true,careerOK:true,offerOK:true});console.log('CAMPAIGN_DEPTH_PASS');
+// Independent AI agreements settle real in-game balances without diplomatic or territorial credit.
+const independentAccess=await p.evaluate(()=>{
+ const raw=JSON.stringify(state);try{
+  const [buyer,host,enemy]=['jp','uk','de'],key=pair(buyer,host);
+  if(![buyer,host,enemy].every(nationOn9))throw Error('AI access nations inactive');
+  const edge=CITIES.map((_,i)=>i).filter(portOn9).flatMap(i=>{
+   const adj=neighbors(i,buyer).filter(portOn9);
+   return adj.filter(h=>adj.some(t=>t!==h&&!neighbors(h,host).includes(t))).map(h=>[i,h,adj.find(t=>t!==h&&!neighbors(h,host).includes(t))])
+  }).at(0);
+  if(!edge)throw Error('AI access requires a port corridor');
+  const [i,h,t]=edge;
+  for(const k of nations){if(k!==buyer)state.diplomacy[pair(buyer,k)]='peace';if(k!==host)state.diplomacy[pair(host,k)]='peace'}
+  state.cities[i].owner=buyer;state.cities[h].owner=host;state.cities[t].owner=enemy;
+  state.diplomacy[pair(buyer,enemy)]='war';state.affinity27??={};
+  for(const nation of nations)if(nation!==buyer)state.affinity27[pair(buyer,nation)]=-50;
+  state.affinity27[key]=-20;
+  const d=eco06();d.cities[h].order=90;d.cities[h].damage=0;d.cities[i].damage=0;
+  delete ops07().aiPortAccess96;
+  // Give the test the actual unit shape; do not change production ship or victory rules.
+  const sk=Object.keys(SHIPS).find(k=>SHIPS[k].side===buyer&&SHIPS[k].armor>=2&&SHIPS[k].len>=2);
+  const ship=newShip(sk,{city:i});ship.hp[0]--;ship.hp[1]--;
+  const playerCash=state.gold,initialOwners=state.cities.map(c=>c.owner).join();
+  state.aiTreasury[buyer]=230;state.aiTreasury[host]=80;
+  const badAffinity=sdPortAccess.aiTick(buyer,[i])===false;
+  state.affinity27[key]=30;state.aiTreasury[buyer]=sd40CashReserve(buyer)+51;
+  const minimumReserve=sdPortAccess.aiTick(buyer,[i])===false;
+  state.aiTreasury[buyer]=230;state.aiTreasury[host]=449;
+  const cappedHost=sdPortAccess.aiTick(buyer,[i])===false;
+  state.aiTreasury[host]=80;
+  const affordable=sdPortAccess.aiPlan(buyer,[i]),beforeHp=total(affordable.ship.hp);
+  const signed=sdPortAccess.aiTick(buyer,[i]),a=ops07().aiPortAccess96[buyer];
+  const balanced=state.aiTreasury[buyer]===178&&state.aiTreasury[host]===132&&state.gold===playerCash&&
+    total(affordable.ship.hp)===beforeHp+1&&relation(buyer,host)==='peace'&&state.cities.map(c=>c.owner).join()===initialOwners;
+  const duplicate=sdPortAccess.aiTick(buyer,[i])===false;
+  const goodSave=sdPortAccess.validAiLedger(JSON.parse(JSON.stringify(state)));
+  const tampered=JSON.parse(JSON.stringify(state));tampered.ops07.aiPortAccess96[buyer].until=state.turn+7;
+  const corrupt=sdPortAccess.validAiLedger(tampered)===false;
+  state.turn++;ship.hp[0]--;const serviced=sdPortAccess.aiResupply()===1&&state.aiTreasury[buyer]===166&&state.aiTreasury[host]===144;
+  state.turn++;state.diplomacy[key]='war';const deniedWar=sdPortAccess.aiTick(buyer,[i])===false&&state.aiTreasury[buyer]===166;
+  state.diplomacy[key]='peace';state.cities[h].owner=enemy;const deniedCapture=sdPortAccess.aiTick(buyer,[i])===false&&state.aiTreasury[buyer]===166;
+  const expires=a.until-state.turn===4;
+  state.cities[h].owner=host;state.turn=a.until;
+  const expiredNoAutoRenew=sdPortAccess.aiResupply()===0&&state.aiTreasury[buyer]===166;
+  // Trigger normal capture damage and prove the AI can settle useful support without a wounded ship.
+  delete ops07().aiPortAccess96;state.aiTreasury[buyer]=230;state.aiTreasury[host]=80;
+  state.cities[i].owner=enemy;Object.assign(d.cities[i],{damage:0,fort:0,order:85,morale:80});capture(i,buyer);
+  for(const q of cityShips(i))if(SHIPS[q.k].side===buyer)q.hp.fill(SHIPS[q.k].armor+(q.upgrade||0));
+  const x=d.cities[i],captureDamage=x.damage===22;x.work=state.turn;
+  const noDoubleDockWork=sdPortAccess.aiTick(buyer,[i])===false&&state.aiTreasury[buyer]===230;
+  delete x.work;
+  const dockPlan=sdPortAccess.aiPlan(buyer,[i]);
+  const dockRepair=dockPlan?.kind==='dock'&&sdPortAccess.aiTick(buyer,[i])&&x.damage===16&&x.work===state.turn&&
+    state.aiTreasury[buyer]===178&&state.aiTreasury[host]===132&&state.cities[i].owner===buyer&&state.gold===playerCash;
+  state.turn++;
+  const noMinorRepair=sdPortAccess.aiResupply()===0&&x.damage===16&&state.aiTreasury[buyer]===178;
+  return {badAffinity,minimumReserve,cappedHost,signed,balanced,duplicate,goodSave,corrupt,serviced,deniedWar,deniedCapture,expires,expiredNoAutoRenew,captureDamage,noDoubleDockWork,dockRepair,noMinorRepair}
+ }finally{state=JSON.parse(raw);render();persist()}
+});
+assert.ok(Object.values(independentAccess).every(Boolean),JSON.stringify(independentAccess));console.log('AI_PORT_ACCESS_SETTLEMENT_PASS '+JSON.stringify(independentAccess));
 assert.deepEqual(errors,[]);console.log('AI_STRATEGY_PASS '+JSON.stringify(report));await ctx.close()}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});

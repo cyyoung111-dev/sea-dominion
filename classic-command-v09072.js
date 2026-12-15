@@ -76,7 +76,21 @@ const choices=$('sd37Choices'),quick=document.createElement('div');quick.id='sd8
 const status=document.createElement('div');status.id='sd81Selected';
 status.innerHTML='<div class="sd81Selection"><b id="sd81Target">작전 대상 선택</b><small id="sd81Reason" role="status" aria-live="polite"></small></div><button type="button" id="sd81Locate">지도 확인</button><button type="button" id="sd81Execute" class="primary" disabled>이동 / 공격</button>';
 choices.after(status,quick);
-const hint=document.createElement('small');hint.id='sd81ScrollHint';hint.textContent='작전 후보를 좌우로 밀어 확인할 수 있습니다.';choices.before(hint);
+const hint=document.createElement('small');hint.id='sd81ScrollHint';hint.textContent='작전 후보는 좌우로 밀거나 방향키로 탐색합니다.';choices.before(hint);
+choices.setAttribute('role','group');
+choices.setAttribute('aria-label','참모회의 작전 후보');
+choices.setAttribute('aria-describedby',hint.id);
+$('sd81Locate').setAttribute('aria-controls','atlas');
+choices.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+ if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+ const items=[...choices.querySelectorAll('button[data-sd37]:enabled')],i=items.indexOf(e.target);
+ if(i<0)return;
+ const j=e.key==='Home'?0:e.key==='End'?items.length-1:
+  Math.max(0,Math.min(items.length-1,i+(e.key==='ArrowRight'?1:-1)));
+ e.preventDefault();items[j].focus({preventScroll:true});
+ items[j].scrollIntoView({block:'nearest',inline:'nearest'});
+});
 const empty=document.createElement('p');empty.id='sd81NoCandidates';empty.textContent='현재 실행 가능한 추천 작전이 없습니다. 함대 준비 또는 외교 상태를 확인하세요.';choices.after(empty);
 $('sd81Execute').onclick=()=>{
  if(!state||home09||building9||battle||section8!=='map'||ended())return;
@@ -271,14 +285,17 @@ body.sd26-retro #home09 .home-tile09.primary{background:#865f3c!important}
 #sd81Shortcuts button{min-height:44px!important;padding:4px 5px!important;line-height:1.25;text-align:left;min-width:0}
 #sd81Shortcuts button b{display:block;font-size:12px}
 #sd81Shortcuts button small{display:block;font-size:11px;color:inherit;opacity:.9}
-#sd81ScrollHint{display:none;color:var(--muted)}
+#sd81ScrollHint{color:var(--muted);font-size:11px;margin:3px 0}
+#sd37Council :is(button,summary):focus-visible,.atlas-port:focus-visible,#battleView button.cell:focus-visible{outline:2px solid #fff1b5;outline-offset:2px}
+#sd37Choices button[data-sd37]:focus-visible{outline-offset:-3px}
+.atlas-port:focus-visible{outline:none}.atlas-port:focus-visible .sd80PortSprite{filter:drop-shadow(0 0 3px #fff1b5)}
 #sd81NoCandidates{font-size:12px;margin:5px 0}
 #sd81Selected[hidden],#sd81Shortcuts[hidden],#sd81ScrollHint[hidden],#sd81NoCandidates[hidden]{display:none!important}
 .atlas-frame{scroll-margin-top:90px}
 @media(max-width:999px){
  #sd37Choices{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(145px,46%);overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x proximity;padding:2px 2px 5px;scrollbar-width:thin}
  #sd81ScrollHint{display:block;font-size:10px;margin:2px 0}
- #sd81Shortcuts button{min-height:44px!important;text-align:center}
+ #sd81Shortcuts button{text-align:center}
  #sd81Shortcuts button small{display:none}
  #sd81Selected button{min-width:0;padding:5px!important}
  #sd81CouncilHeader h3{font-size:14px!important}
