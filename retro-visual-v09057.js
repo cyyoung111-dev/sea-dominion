@@ -64,7 +64,7 @@ function title(){return wrap('title',384,176,'sd28Scene sd67Title','해양패권
  for(let k=0;k<70;k++){const x=(k*31)%384,y=153+(k*17)%22;fill(g,k%4?'#365e70':'#7c9a9b',x,y,4+k%12,1)}
  fill(g,'#b69d72',0,0,384,1);fill(g,'#745c47',0,175,384,1)
  })}
-function ship(q){const t=q.abbr||'DD';return wrap('ship:'+t,192,64,'ship-art sd26Ship sd47Ship sd67Ship',t+' · 창작 도트 함정 삽화',g=>{sea(g,192,64,35,hash(t),false);vessel(g,t,10,44,174,hash(t+'art'))})}
+function ship(q){const t=q.abbr||'DD';return wrap('ship:'+t,192,64,'ship-art sd26Ship sd47Ship sd67Ship',t+' · 창작 도트 함정 삽화',g=>{sea(g,192,64,35,hash(t),false);vessel(g,t,22,46,148,hash(t+'art'))})}
 window.sd26Ship=ship;
 const oldShip=shipArt;shipArt=t=>window.sd26PixelArt?ship({abbr:t}):oldShip(t);
 const brand=document.querySelector('.home-brand09');if(brand){const old=brand.querySelector('.sd28Scene');if(old)old.outerHTML=title();else brand.insertAdjacentHTML('beforeend',title())}
