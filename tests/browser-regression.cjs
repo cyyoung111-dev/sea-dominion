@@ -152,11 +152,17 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         });
         assert.ok(engraving.all&&engraving.count===7&&engraving.same&&engraving.terrain&&engraving.terrainCount>0&&engraving.hidden===0&&engraving.ownShips>0,'tactical artwork / fog / terrain regression '+JSON.stringify(engraving));
         console.log('TACTICAL_ENGRAVINGS_FOG_PASS',width,height);
+        // Selected ship information must not be hidden with optional commands.
+        const commandPlacement=await p.evaluate(()=>{const el=$('sd90CombatStatus');return {insideOptional:!!el.closest('#sd10BattleMore'),hiddenAncestor:!!el.closest('details:not([open])'),connected:el.isConnected}});
+        assert.deepEqual(commandPlacement,{insideOptional:false,hiddenAncestor:false,connected:true});
         assert.ok(await p.locator('#sd90CombatStatus').isVisible(),'friendly status must be visible');
+        if(mobile){const fold=p.locator('#sd10BattleMore');if(await fold.count()){await fold.evaluate(e=>{e.open=false});assert.ok(await p.locator('#sd90CombatStatus').isVisible(),'selected ship stays visible while commands are collapsed')}}
+
         assert.equal(await p.locator('#sd90CombatStatus .sd90Pips .ready').count(),await p.evaluate(()=>battle.ap));
         assert.equal(await p.locator('#sd90Legend .sd90Mark').count(),6);
         const beforeBrief=await p.evaluate(()=>JSON.stringify(battle));await p.evaluate(()=>sd90Tactical.paint());assert.equal(await p.evaluate(()=>JSON.stringify(battle)),beforeBrief);
         assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'tactical command overflow');
+        await p.locator('#sd90CombatStatus').scrollIntoViewIfNeeded();await p.screenshot({path:path.join(shotDir,'tactical-status-'+width+'x'+height+'.png')});
 
         assert.ok(await p.locator('#sd60BattleReport summary').isVisible());await p.locator('#sd60BattleReport summary').click();
         const ledger=await p.evaluate(()=>{const a=battle.own.ships.map(s=>({hp:total(s.hp),max:shipMax(s),ammo:s.ammo||0,special:s.special||0})),r=sd60FleetStatus(a);return {alive:r.alive,readiness:r.readiness,count:a.length,selected:battle.selected}});
