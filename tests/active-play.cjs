@@ -15,14 +15,14 @@ const server = http.createServer((req,res)=>{
 // Scripted decision-oriented play, not human enjoyment measurement. Never inspect hidden enemy ship locations.
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const url='http://127.0.0.1:'+server.address().port+'/';const browser=await chromium.launch({headless:true});let allBattles=0,allOrders=0;const extended=process.env.EXTENDED==='1',limit=extended?120:10,difficulty=process.env.DIFFICULTY||'normal',seed=Number(process.env.PLAY_SEED||2909029);assert.ok(Number.isInteger(seed)&&seed>=0&&seed<=4294967295);console.log('ACTIVE_SEED '+seed);
- const roster=['us','jp','uk','de','pl','se'],selection=process.env.NATION||'pl',sides=extended?(selection==='all'?roster:selection.split(',')):['us','jp','pl'];
+ const roster=["us","jp","uk","de","it","fr","su","nl","au","ca","cn","br","pl","no","gr","nz","fi","ro","th","se"],selection=process.env.NATION||'pl',sides=extended?(selection==='all'?roster:selection.split(',')):['us','jp','pl'];
  assert.ok(sides.length>0&&new Set(sides).size===sides.length&&sides.every(k=>roster.includes(k)),'invalid nation selection');
  console.log('ACTIVE_CAMPAIGNS '+JSON.stringify({sides,difficulty,seed,limit}));
  try{for(const side of sides){
  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
  await ctx.addInitScript(initial=>{let seed=initial;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}},seed);
  const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.stack||e.message);console.error(e.stack||e.message)});p.on('dialog',d=>d.accept());await p.goto(url);await p.locator('#homeNew09').click();await p.locator('#startSide').selectOption(side);await p.locator('#sd16Mode').selectOption('historic');await p.locator('#startYear').selectOption('1943');await p.locator('#difficulty').selectOption(difficulty);await p.locator('#goal').selectOption(extended?'national':'world');await p.evaluate(()=>{$('size9').value='world';applyPreset9()});await p.locator('#reset').click();
- assert.equal(await p.evaluate(()=>state.difficulty),difficulty);assert.equal(await p.evaluate(()=>state.side),side);const start=await p.evaluate(()=>({gold:state.gold,ports:ownCount(),ships:state.ships.filter(s=>SHIPS[s.k].side===state.side).length}));const trace=[];let battles=0,orders=0,lastRetreat=-1;
+ assert.equal(await p.evaluate(()=>state.difficulty),difficulty);assert.equal(await p.evaluate(()=>state.side),side);const start=await p.evaluate(()=>({gold:state.gold,ports:ownCount(),ships:state.ships.filter(s=>SHIPS[s.k].side===state.side).length}));const defensive=await p.evaluate(()=>['small','neutral'].includes(state.national30?.kind));const trace=[];let battles=0,orders=0,lastRetreat=-1;
  async function fight(){if(!await p.evaluate(()=>!!battle))return null;battles++;const start=await p.evaluate(()=>({target:battle.target,kind:battle.kind}));if(await p.evaluate(()=>!!battle.deploy01))await p.locator('#deployDone01').click();let steps=0,reason='';
  while(await p.evaluate(()=>battle&&!battle.done)){
   const condition=await p.evaluate(()=>({ratio:hp(battle.own)/Math.max(1,battle.own.max),round:battle.round,ammo:battle.own.ships.some(s=>total(s.hp)>0&&(s.ammo>0||s.special>0))||battle.sonar>0}));
@@ -44,7 +44,21 @@ const server = http.createServer((req,res)=>{
    const c=state.cities[home];if(state.gold>140&&c.developed!==state.turn&&c.commerce<5){const old=c.commerce;develop(home,'commerce');if(c.commerce>old)out.push('commerce')}
    return out;
   });item.actions.push(...manage);
-  if((side==='pl'||side==='se')&&n%3===0){
+  if(extended&&n%6===0){
+   // Use existing decisions conservatively; no hidden foreign strength or treasury reads.
+   await p.evaluate(()=>sectionSwitch8('map'));
+   const civic=p.locator('#sd73CivicAccept');if(await civic.count()&&await civic.isVisible()&&await civic.isEnabled()&&await p.evaluate(()=>{const q=sd73Depth.civicPlan();return q?.ok&&state.gold-q.gold>=Math.max(prefs01().reserve,state.national30?.gold||0)+upkeep02()+80})){await civic.click();item.actions.push('civic:investment')}
+   await p.evaluate(()=>sectionSwitch8('dip'));
+   const offer=p.locator('#sd73OfferAccept');if(await offer.count()&&await offer.isVisible()&&await offer.isEnabled()){await offer.click();item.actions.push('diplomacy:offer')}
+   await p.evaluate(()=>sectionSwitch8('tech'));
+   const choice=p.locator('[data-sd71-focus]:enabled').first();if(await choice.count()){const d=p.locator('#sd71Research');if(!await d.evaluate(e=>e.open))await d.locator('summary').click();await choice.click();item.actions.push('research:focus')}
+   if(await p.evaluate(()=>{const f=sd71Doctrine.profile(state.researchFocus71);return !!f&&!state.research&&f.tech.some(k=>{const q=sd71Doctrine.plan(k);return q?.ok&&state.gold-q.price>=Math.max(prefs01().reserve,state.national30?.gold||0)+upkeep02()+100})})){
+    const k=await p.evaluate(()=>sd71Doctrine.profile(state.researchFocus71).tech.find(k=>{const q=sd71Doctrine.plan(k);return q?.ok&&state.gold-q.price>=Math.max(prefs01().reserve,state.national30?.gold||0)+upkeep02()+100}));
+    await p.locator('[data-tech="'+k+'"]').click();item.actions.push('research:'+k)
+   }
+   await p.evaluate(()=>sectionSwitch8('map'));
+  }
+  if(defensive&&n%3===0){
     await p.evaluate(()=>openEco06());await p.locator('[data-eco-tab="cities"]').click();
     if(extended&&await p.evaluate(()=>{const a=sd61Program();return a&&a.count<a.target})){
       for(const track of ['civil','trade','defense','development']){
@@ -59,7 +73,7 @@ const server = http.createServer((req,res)=>{
     await p.locator('[data-eco-tab="trade"]').click();const saving=extended&&await p.evaluate(()=>!!state.national30?.gold&&state.gold<state.national30.gold&&mine(HOMES[state.side]));if(saving){const ids=await p.evaluate(()=>eco06().routes.filter(r=>r.dir==='buy'&&!r.paused39&&eco06().res[r.r]>=40).map(r=>r.id));for(const id of ids){await p.locator('[data-sd39-route="'+id+'"]').click();item.actions.push('budget:pause-import')}const exportOffer=p.locator('[data-sd34-trade][data-direction="sell"]:enabled').first();if(await exportOffer.count()){await exportOffer.click();item.actions.push('budget:export-surplus')}await p.locator('[data-eco-tab="cities"]').click();const tax=await p.evaluate(()=>eco06().tax),safe=await p.evaluate(()=>ownedPorts06(state.side).every(i=>eco06().cities[i].morale>=70));if(safe&&tax!=='high'){await p.locator('#tax06').selectOption('high');item.actions.push('budget:high-tax')}else if(!safe&&tax!=='normal'){await p.locator('#tax06').selectOption('normal');item.actions.push('budget:normal-tax')}if(await p.evaluate(()=>eco06().policy!=='trade')){await p.locator('#policy06').selectOption('trade');item.actions.push('budget:trade-policy')}}else{const offer=p.locator('[data-sd34-trade]').first();if(await offer.count()&&await offer.isEnabled()){await offer.click();item.actions.push('economy:trade')}}
     await p.evaluate(()=>sectionSwitch8('map'));
   }
-  if(extended&&['pl','se'].includes(side)&&n%4===0&&!await p.evaluate(()=>ended())&&await p.evaluate(()=>!state.national30?.gold||state.gold>=state.national30.gold+60)){
+  if(extended&&defensive&&n%4===0&&!await p.evaluate(()=>ended())&&await p.evaluate(()=>!state.national30?.gold||state.gold>=state.national30.gold+60)){
    await p.evaluate(()=>sectionSwitch8('people'));
    const train=p.locator('[data-sd32-train]:enabled').first();if(await train.count()){await train.click();item.actions.push('academy')}
    const pro=p.locator('[data-sd32-promote]:enabled').first();if(await pro.count()){await pro.click();item.actions.push('promotion')}
@@ -98,16 +112,16 @@ const server = http.createServer((req,res)=>{
   else if(recovery){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},recovery);await p.locator('#sd10Launch').click();item.actions.push('recover');const result=await fight();if(result)item.battles.push(result)}
   else if(homeMove){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},homeMove);await p.locator('#sd10Launch').click();item.actions.push('recover:approach')}
   else if(bridge){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},bridge);await p.locator('#sd10Launch').click();item.actions.push('recover:route');const result=await fight();if(result)item.battles.push(result)}
-  else if(candidate&&(!extended||!['pl','se'].includes(side))){await p.evaluate(({fleet,port})=>{state.active=fleet;choosePort(port,true)},candidate);await p.locator('#sd10Launch').click();item.actions.push('attack');const result=await fight();if(result)item.battles.push(result)}
+  else if(candidate&&(!extended||!defensive)){await p.evaluate(({fleet,port})=>{state.active=fleet;choosePort(port,true)},candidate);await p.locator('#sd10Launch').click();item.actions.push('attack');const result=await fight();if(result)item.battles.push(result)}
   else if(staging){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},staging);await p.locator('#sd10Launch').click();item.actions.push('frontier:staging')}
-  if(!regroup&&!recovery&&!homeMove&&!bridge&&!staging&&(!candidate||['pl','se'].includes(side))&&extended&&!await p.evaluate(()=>ended())){
+  if(!regroup&&!recovery&&!homeMove&&!bridge&&!staging&&(!candidate||defensive)&&extended&&!await p.evaluate(()=>ended())){
    const move=await p.evaluate(()=>{const a=sd37Options();return a.find(x=>x.kind==='defend'||x.kind==='supply')||(!mine(HOMES[state.side])?a.filter(x=>x.kind==='move'&&distance07(x.i,HOMES[state.side])<distance07(state.fleets.find(f=>f.id===x.fleet).city,HOMES[state.side])).sort((x,y)=>distance07(x.i,HOMES[state.side])-distance07(y.i,HOMES[state.side]))[0]:null)});
    if(move){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},move);await p.locator('#sd10Launch').click();item.actions.push(move.kind)}
   }
   if(!await p.evaluate(()=>ended())){await p.evaluate(()=>endTurn());const result=await fight();if(result)item.battles.push(result);await p.evaluate(()=>validate02(menuLocal09().d));const report=await p.evaluate(()=>({turn:state.turn,monthly:state.monthly29}));assert.ok(report.turn>turn||await p.evaluate(()=>ended()));if(report.turn>turn){assert.equal(report.monthly.to,report.turn);assert.equal(report.monthly.from,turn)}}
   item.end=await p.evaluate(()=>({turn:state.turn,gold:state.gold,ports:ownCount(),ships:state.ships.filter(s=>SHIPS[s.k].side===state.side).length}));trace.push(item);if(extended&&[30,60,120].includes(n+1))console.log('ACTIVE_CHECKPOINT '+JSON.stringify({side,limit:n+1,...item.end,battles,orders,idle:trace.filter(x=>!x.actions.length&&!x.battles.length).length}));
  }
- const outcome=await p.evaluate(()=>({ended:ended(),win:goalStatus().win,conditions:goalStatus().conditions||[],home:mine(HOMES[state.side]),fleetShips:state.fleets.reduce((n,f)=>n+shipsIn(f).length,0),queued:state.queue.length,blockers:ended()?[]:sd44Blocked().map(x=>({fleet:x.fleet,reason:x.reason,count:x.ports.length})),recoveryChoices:sd46Choices().length}));console.log('ACTIVE_OUTCOME '+JSON.stringify({side,difficulty,outcome,summary:{turns:trace.length,ports:trace.at(-1)?.end.ports??start.ports,ships:trace.at(-1)?.end.ships??start.ships,gold:trace.at(-1)?.end.gold??start.gold,battles,orders,idle:trace.filter(x=>!x.actions.length&&!x.battles.length).length}}));assert.deepEqual(errors,[]);allBattles+=battles;allOrders+=orders;console.log(JSON.stringify({side,difficulty,start,trace,battles,orders,errors:errors.length}));await ctx.close();
+ const outcome=await p.evaluate(()=>({ended:ended(),win:goalStatus().win,conditions:goalStatus().conditions||[],home:mine(HOMES[state.side]),fleetShips:state.fleets.reduce((n,f)=>n+shipsIn(f).length,0),queued:state.queue.length,blockers:ended()?[]:sd44Blocked().map(x=>({fleet:x.fleet,reason:x.reason,count:x.ports.length})),recoveryChoices:sd46Choices().length}));console.log('ACTIVE_OUTCOME '+JSON.stringify({side,difficulty,outcome,summary:{turns:trace.length,ports:trace.at(-1)?.end.ports??start.ports,ships:trace.at(-1)?.end.ships??start.ships,gold:trace.at(-1)?.end.gold??start.gold,battles,orders,idle:trace.filter(x=>!x.actions.length&&!x.battles.length).length}}));assert.deepEqual(errors,[]);if(extended){assert.ok(trace.length===limit||outcome.ended,'campaign stopped without an ending');assert.ok(trace.every(t=>Number.isFinite(t.end.gold)&&t.end.gold>=0&&t.end.ports>=0&&t.end.ships>=0),'invalid campaign metrics');}allBattles+=battles;allOrders+=orders;console.log(JSON.stringify({side,difficulty,start,trace,battles,orders,errors:errors.length}));await ctx.close();
  }if(!extended)assert.ok(allBattles>0&&allOrders>0,'no actual combat played');console.log('ACTIVE_PLAY_TOTAL '+JSON.stringify({allBattles,allOrders}));
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});
