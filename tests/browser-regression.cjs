@@ -197,7 +197,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     await p.screenshot({path:path.join(shotDir,'retro-portraits-v09047.png')});
     await p.evaluate(()=>sectionSwitch8('map'));
     const portArt=await p.evaluate(()=>{const ids=CITIES.map((_,i)=>i).filter(portOn9),sample=[...new Map(ids.map(i=>[theaterOf(i),i])).values()];return sample.map(i=>sd47Harbor(i))});
-    assert.ok(portArt.length>=2);assert.ok(portArt.every(s=>s.includes('viewBox="0 0 320 104"')&&!/\b(NaN|undefined|Infinity)\b/.test(s)));assert.equal(new Set(portArt.map(s=>s.slice(s.indexOf('>')+1))).size,portArt.length);
+    assert.ok(portArt.length>=2);assert.ok(portArt.every(s=>s.includes('viewBox="0 0 320 104"')&&!/\b(NaN|undefined|Infinity)\b/.test(s)));assert.equal(new Set(portArt.map(s=>s.slice(s.indexOf('>')+1))).size,portArt.length);assert.ok(portArt.every(s=>s.includes('data:image/png;base64,')&&s.includes('sd74Harbor')));assert.ok(await p.evaluate(()=>sd74Visual.cacheSize()<=48));
     await p.evaluate(()=>choosePort(selectedCity,true));assert.ok(await p.locator('.sd47Harbor').count()>0);
     await p.screenshot({path:path.join(shotDir,'retro-harbor-v09047.png')});
     await p.evaluate(()=>sectionSwitch8('people'));
