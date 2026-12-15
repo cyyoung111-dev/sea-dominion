@@ -124,20 +124,20 @@ if(map){
  mapWrap.before(controls);
  const help=el('p','sd98MapHint','선택국 주변을 확대하여 표시합니다. 세계 전체 또는 확대·축소를 선택할 수 있습니다.');controls.after(help);
  const svgNS='http://www.w3.org/2000/svg';const labelLayer=document.createElementNS(svgNS,'g');labelLayer.id='sd98MapLabels';labelLayer.setAttribute('pointer-events','none');map.append(labelLayer);
- let factor=1,customCenter=null,drag=null;
+ let factor=1,customCenter=null;
  const base=()=>{if(view==='world')return [0,4,360,166];const i=HOMES[side.value],q=GEO[i];if(!q||!q.every(Number.isFinite))return [0,4,360,166];const width=86,height=67;return [Math.max(0,Math.min(360-width,q[0]+180-width/2)),Math.max(0,Math.min(180-height,90-q[1]-height/2)),width,height]};
  const bounds=()=>{const [x,y,w,h]=base(),ww=Math.min(360,w*factor),hh=Math.min(180,h*factor),center=customCenter||[x+w/2,y+h/2];return [Math.max(0,Math.min(360-ww,center[0]-ww/2)),Math.max(0,Math.min(180-hh,center[1]-hh/2)),ww,hh]};
  function mapPaint(){
   const [x,y,w,h]=bounds();map.setAttribute('viewBox',[x,y,w,h].join(' '));
   regional.setAttribute('aria-pressed',String(view==='regional'));world.setAttribute('aria-pressed',String(view==='world'));zoomIn.disabled=factor<=.45;zoomOut.disabled=factor>=2;
   // Marker size tracks the viewport rather than geographical units.
-  const unit=w/360;
-  for(const m of map.querySelectorAll('[data-sd91-port]')){const own=m.dataset.relation==='own';m.setAttribute('r',String((own?2.45:1.55)*unit));m.setAttribute('stroke-width',String((own?.55:.3)*unit));if(own)m.setAttribute('stroke','#fff1bb')}
-  for(const ring of map.querySelectorAll('[data-sd91-anchor]')){ring.setAttribute('r',String(3.15*unit));ring.setAttribute('stroke-width',String(.65*unit))}
+  const box=map.getBoundingClientRect(),unit=Math.max(w/Math.max(260,box.width||320),h/Math.max(220,box.height||260));
+  for(const m of map.querySelectorAll('[data-sd91-port]')){const own=m.dataset.relation==='own';m.setAttribute('r',String((own?4.1:view==='world'?1.9:2.8)*unit));m.setAttribute('stroke-width',String((own ? .8 : .45)*unit));if(own)m.setAttribute('stroke','#fff1bb')}
+  for(const ring of map.querySelectorAll('[data-sd91-anchor]')){ring.setAttribute('r',String(5.1*unit));ring.setAttribute('stroke-width',String(.65*unit))}
   labelLayer.replaceChildren();
   if(view==='regional'||factor<1){
    const home=HOMES[side.value],candidates=[home,...(window.sd92Regional?.anchorIds(side.value)||[])].filter(Number.isInteger),used=[];
-   for(const i of [...new Set(candidates)]){const m=map.querySelector('[data-sd91-port="'+i+'"]');if(!m)continue;const a=+m.getAttribute('cx'),b=+m.getAttribute('cy');if(a<x+2*unit||a>x+w-10*unit||b<y+5*unit||b>y+h-2*unit||used.some(([u,v])=>Math.abs(u-a)<24*unit&&Math.abs(v-b)<6*unit))continue;used.push([a,b]);const t=document.createElementNS(svgNS,'text');t.setAttribute('x',a+3*unit);t.setAttribute('y',b-2*unit);t.setAttribute('font-size',String(9*unit));t.setAttribute('fill','#fff1ce');t.setAttribute('stroke','#142d3a');t.setAttribute('stroke-width',String(1.9*unit));t.setAttribute('paint-order','stroke');t.textContent=CITIES[i][0];labelLayer.append(t)}
+   for(const i of [...new Set(candidates)]){const m=map.querySelector('[data-sd91-port="'+i+'"]');if(!m)continue;const a=+m.getAttribute('cx'),b=+m.getAttribute('cy');if(a<x+2*unit||a>x+w-10*unit||b<y+5*unit||b>y+h-2*unit||used.some(([u,v])=>Math.abs(u-a)<48*unit&&Math.abs(v-b)<13*unit))continue;used.push([a,b]);const t=document.createElementNS(svgNS,'text');t.setAttribute('x',a+5*unit);t.setAttribute('y',b-4*unit);t.setAttribute('font-size',String(12*unit));t.setAttribute('fill','#fff1ce');t.setAttribute('stroke','#142d3a');t.setAttribute('stroke-width',String(2.2*unit));t.setAttribute('paint-order','stroke');t.textContent=CITIES[i][0];labelLayer.append(t)}
   }
  }
  const resetView=v=>{view=v;factor=1;customCenter=null;mapPaint()};
@@ -149,6 +149,7 @@ if(map){
  const scenario=window.sd91Scenario,oldPaint=scenario.paint;scenario.paint=function(...args){const result=oldPaint(...args);mapPaint();return result};
  // Existing scenario change listeners captured the original paint; repaint after them.
  for(const id of ['startYear','startSide','historyMode','sd16Mode','nationCount9','goal','size9'])$(id)?.addEventListener('change',mapPaint);
+ if(typeof ResizeObserver==='function')new ResizeObserver(()=>mapPaint()).observe(map);
  window.sd98Map={paint:mapPaint,reset:()=>resetView('regional'),bounds};
 }
 function sync(follow=true){
