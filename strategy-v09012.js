@@ -1,18 +1,11 @@
-/* v0.9012: strategic depth and independent practical campaign. */
+/* v0.9012: strategic depth and fleet management. */
 (()=>{
 const css=document.createElement('style');css.textContent=`
 #sd12Fleet,#sd12Policy{padding:8px;background:#102b39;border:1px solid #486575;border-radius:7px;margin:6px 0;font-size:12px}
 #sd12Fleet .row{gap:5px}#sd12Fleet button{min-height:42px}#sd12Fleet select{flex:1;min-width:0}
-#sd12Academy{width:min(490px,calc(100vw - 16px));max-height:92dvh}
-#sd12TrainingGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;max-width:300px;margin:8px auto}
-#sd12TrainingGrid button{aspect-ratio:1;min-height:0;padding:0;font-size:14px!important}
-#sd12TrainingGrid button.hit{background:#8f4c49}#sd12TrainingGrid button.miss{background:#304451}
-#sd12TrainingGrid button.scan{background:#486d75}
-#sd12TrainingActions{display:flex;flex-wrap:wrap;gap:5px}#sd12TrainingActions button{flex:1 1 42%;min-height:44px}
-#sd12TrainingStatus{padding:7px;background:#173546;border-radius:5px}
 #sd12Role{font-size:11px;color:#c9dfdf;padding:3px}
 #sd12PinchNote{font-size:11px;color:var(--muted)}
-@media(max-width:760px){#sd12Fleet .row>*{min-height:44px}#sd12Academy{padding:10px!important}#sd12Academy h2{font-size:17px!important}#sd12TrainingGrid{max-width:270px}#sd12TrainingActions button{font-size:13px!important}#atlas{touch-action:none}}
+@media(max-width:760px){#sd12Fleet .row>*{min-height:44px}#atlas{touch-action:none}}
 `;document.head.append(css);
 // Symmetric arcade combat interactions. No hidden-target information is shown.
 window.sd12Damage=(f,i,w,base)=>{const cell=f.cells[i],s=cell&&f.ships[cell[0]],kind=s&&SHIPS[s.k].abbr;if(!kind)return base;return base+(w==='torpedo'&&['BB','CV','CA'].includes(kind)?1:0)+(w==='air'&&['AO','CV'].includes(kind)?1:0)};
@@ -46,15 +39,5 @@ atlas.addEventListener('touchstart',e=>{if(e.touches.length===2){const [a,b]=e.t
 atlas.addEventListener('touchmove',e=>{if(!pinch||e.touches.length!==2)return;const [a,b]=e.touches,d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(d<8)return;drag=null;e.preventDefault();const [x,y,w,h]=pinch.view,nw=Math.max(5,Math.min(360,w*pinch.dist/d)),ratio=nw/w;atlasView=[x+(w-nw)/2,y+(h-h*ratio)/2,nw,h*ratio];queueAtlas02()},{passive:false});
 for(const type of ['touchend','touchcancel'])atlas.addEventListener(type,()=>{if(pinch){pinch=null;drag=null;skipClick=true;setTimeout(()=>skipClick=false,150)}});
 const note=document.createElement('small');note.id='sd12PinchNote';note.textContent='터치: 항구 선택 · 드래그 이동 · 두 손가락 확대/축소';document.querySelector('.atlas-frame').after(note);
-// Fully isolated short training campaign with actual decisions and practice grid.
-const dialog=document.createElement('dialog');dialog.id='sd12Academy';dialog.className='setup8';dialog.innerHTML='<h2>초보자 작전 실습</h2><p class="muted">가상 훈련 캠페인 · 실제 게임 및 클라우드 저장과 분리</p><div id="sd12TrainingStatus"></div><h3 id="sd12TrainingTitle"></h3><p id="sd12TrainingHint"></p><div id="sd12TrainingGrid" hidden></div><div id="sd12TrainingActions"></div><div class="row"><button id="sd12Restart">처음부터</button><button id="sd12Close">나가기</button></div>';document.querySelector('main').append(dialog);
-let tr;
-function training(){tr={step:0,gold:100,industry:1,ships:1,turn:1,ap:3,hp:3,mode:'sonar',scan:new Map(),shots:new Set(),enemy:new Set([8,9,15]),ports:1};drawTraining()}
-function drawTraining(){let p=tr,a=$('sd12TrainingActions'),g=$('sd12TrainingGrid');a.replaceChildren();g.replaceChildren();g.hidden=p.step!==4;g.style.display=p.step===4?'grid':'none';$('sd12TrainingStatus').textContent='자금 '+p.gold+' · 공업 '+p.industry+'/2 · 함정 '+p.ships+' · 항구 '+p.ports+' · 턴 '+p.turn;$('sd12TrainingTitle').textContent=['1. 항구 개발','2. 함정 편성','3. 적 항구 정찰','4. 출정','5. 해전','6. 첫 영토 확보'][p.step];$('sd12TrainingHint').textContent=['공업을 개발하여 조선 기반을 확보하세요.','예비 구축함을 함대에 배속하세요.','적 함정 수는 정찰 전에는 미확인입니다.','정찰 결과: 적 함정 1척, 3구획. 출정하세요.','소나로 3×3 해역을 탐지하고 주포로 3구획을 격침하세요. AP '+p.ap+'/3 · 적 내구 '+p.hp+'/3','승리했습니다. 적 항구를 확보했습니다. 실제 캠페인에서는 전투 후 보급과 방어를 확인하세요.'][p.step];let btn=(t,fn)=>{let x=document.createElement('button');x.textContent=t;x.onclick=fn;a.append(x)};
-if(p.step<4){let costs=[20,0,12,10];btn(['공업 개발 20금','예비 구축함 배속','정찰 12금','출정 10금'][p.step],()=>{p.gold-=costs[p.step];if(p.step===0)p.industry++;if(p.step===1)p.ships++;p.step++;drawTraining()})}
-else if(p.step===4){btn('소나'+(p.mode==='sonar'?' ✓':''),()=>{p.mode='sonar';drawTraining()});btn('주포'+(p.mode==='shell'?' ✓':''),()=>{p.mode='shell';drawTraining()});btn('다음 전투 턴',()=>{p.turn++;p.ap=3;drawTraining()});for(let i=0;i<36;i++){let x=document.createElement('button');let hit=p.shots.has(i)&&p.enemy.has(i);x.textContent=p.shots.has(i)?hit?'■':'×':p.scan.has(i)?p.scan.get(i):'?';x.className=p.shots.has(i)?hit?'hit':'miss':p.scan.has(i)?'scan':'';x.disabled=!p.ap||(p.mode==='sonar'?p.scan.has(i):p.shots.has(i));x.setAttribute('aria-label',coord(6,i)+' '+x.textContent);x.onclick=()=>{p.ap--;if(p.mode==='sonar'){p.scan.set(i,[...p.enemy].filter(j=>!p.shots.has(j)&&Math.abs(j%6-i%6)<=1&&Math.abs(Math.floor(j/6)-Math.floor(i/6))<=1).length)}else{p.shots.add(i);if(p.enemy.has(i))p.hp--}if(!p.hp){p.step=5;p.ports=2;p.gold+=30}drawTraining()};g.append(x)}}else btn('훈련 완료',()=>dialog.close())}
-function openTraining(){training();dialog.showModal()}
-$('sd12Restart').onclick=training;$('sd12Close').onclick=()=>dialog.close();
-const start=document.createElement('button');start.id='sd12Training';start.textContent='초보자 실습 캠페인';start.className='home-tile09';start.onclick=openTraining;$('homeTutorial09').after(start);
-const inGame=document.createElement('button');inGame.textContent='실습 캠페인';inGame.onclick=openTraining;$('sd11Learn').after(inGame);
+// Instruction and isolated exercises are maintained exclusively by the naval academy.
 })();

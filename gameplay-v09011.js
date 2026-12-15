@@ -55,16 +55,26 @@ const chapters=[
 ['보급과 방어','전쟁은 항구와 보급망을 유지해야 지속됩니다.','map',['보급 주의 함대 수와 연결 상태 확인','보급 가능한 주둔항에서 수리·보급 또는 위임','무방비 인접 항구에는 방어 함대 배치'],'장거리 항해 후에는 정비가 필요할 수 있습니다.'],
 ['도시와 조선소','항구마다 개발 한계와 산업 특성이 다릅니다.','yard',['아군 항구 관리에서 인구·상업·공업·군항 상한 확인','총독 임명 및 개발·복구','조선소에서 기술·시설·자원·기간을 확인해 함정 생산'],'전초기지는 대형 조선소로 무한 발전할 수 없습니다.'],
 ['교역과 연구','자원 재고를 확인하고 부족한 품목을 수입합니다.','map',['국가·교역 메뉴 → 교역·호송','교역국·항구·품목·수량 선택 후 계약 체결','비축 보호를 켜면 기존 계약의 수량을 자금과 재고 기준으로 제한'],'외국 함정은 설계 확보 및 연구를 거쳐 생산하며 교역 손실은 기상과 호위에 영향을 받습니다.'],
-['턴 운영과 클라우드','반복 관리 대신 작전 계획과 국가 정책에 집중하세요.','map',['지도 체크리스트에서 보급·위협·예약 확인','안전 위임을 설정하고 필요한 함대만 직접 운용','턴 종료 → 결과 확인 → 클라우드 저장 상태 확인'],'같은 계정으로 클라우드 이어하기를 사용하고 동기화가 완료된 후 다른 기기로 전환하세요.']
+['턴 운영과 클라우드','반복 관리 대신 작전 계획과 국가 정책에 집중하세요.','map',['지도 체크리스트에서 보급·위협·예약 확인','안전 위임을 설정하고 필요한 함대만 직접 운용','턴 종료 → 결과 확인 → 클라우드 저장 상태 확인'],'같은 계정으로 클라우드 이어하기를 사용하고 동기화가 완료된 후 다른 기기로 전환하세요.'],
+["국가별 목표와 엔딩","승리 조건은 시작할 때 확정됩니다. 국가별 목표와 세계 제패는 별개입니다.","map",["새 게임에서 국가별 목표·세계 제패·해상권·생존·동맹 승리 중 선택","시작 직후 승리 조건 화면의 정확한 수치 확인","국가별 목표에서는 본토·항구·해역·재정 등 해당 조건을 동시에 충족"],"소국·중립국은 국가 발전 과제도 확인하세요. 기존 캠페인 목표는 업데이트로 변경되지 않습니다."],
+["재정과 국가 정책","세금과 군 유지비, 교역, 건설 비용을 함께 고려하는 게임 경제입니다.","eco",["월간 보고에서 자금 변동과 유지비 확인","경제 탭에서 세율과 산업·교역·치안 정책 비교","예비 자금을 남겨 수리와 필수 보급 여력을 확보"],"표시되는 대규모 화폐·물자 단위는 게임 내 계산 점수를 환산한 가상 단위입니다."],
+["민생과 국가 발전","항구 개발뿐 아니라 민심·치안·시설 피해도 내정 성과에 영향을 줍니다.","eco",["도시·내정에서 항구 선택 후 민생 지원·행정 정비·민간 재건 확인","소국·중립국은 국가 발전 계획의 5개 과제 중 필요한 수를 달성","중장기 발전 사업에서 유통센터·식량 저장시설·부품 공방의 비용과 기간 비교"],"전국 동시 건설은 1건, 최대 4건입니다. 피해·치안 조건 및 예비 자금에 따라 사업이 제한됩니다."],
+["자원 수급과 호송","자원마다 국내 생산·소비·계약량이 다릅니다.","eco",["자원 수급 분석에서 부족량과 잉여량 확인","추천 교역 계약과 수입·수출 방향, 예상 비용 비교","계약 일시정지·재개 및 비축 보호 설정 확인"],"교역은 자동 정산되며 실제 인도량은 손실·거래 상대의 재고와 자금에 따라 달라질 수 있습니다."],
+["인사와 사관 육성","장교는 보직, 경험, 계급, 충성도에 따라 게임 내 효과가 달라집니다.","people",["인사 본부에서 능력과 특기, 공석별 추천 인재 비교","총독·함대 사령관·부관·정보 담당을 임명","참모과정과 승진 조건, 포상 비용 확인"],"실효 정치력과 정보력은 내정·정보국에 반영됩니다. 통솔 실효값은 인사 참고용이며 기존 전투 규칙을 유지합니다."],
+["외교와 동맹","동맹 관계는 항구 이용·교역·승리 조건에 영향을 줍니다.","dip",["외교 화면에서 관계·우호도·동맹 상황 확인","명령에 표시되는 비용·함대 철수·동맹 항구 변화를 비교","친선 사절과 교역 협정을 활용"],"역사 모드에서는 진영 변경이 제한될 수 있습니다. 대체역사의 외교 명령은 가상 게임 규칙입니다."],
+["정보국 심화","정보국은 제한된 게임 명령 횟수와 예산을 사용합니다.","intel",["정보 담당관의 실효 정보력과 정찰 보고 유효기간 확인","가상 정보 작전의 표시 확률·비용·실행 제한 비교","작전 결과를 정보 기록에서 확인"],"역사 모드에서 가상 진영 변경은 제한됩니다. 실패해도 게임 비용이 소모됩니다."],
+["전장 지형과 함대 현황","격자 크기와 장애물, 방어 토큰은 해전의 가상 규칙입니다.","map",["배치 화면에서 전투 방침과 지형 표시 확인","전투 현황에서 내구도·탄약·남은 행동력 확인","함정별 역할과 명령 가능 여부를 확인"],"섬·암초는 이동·공격 제한 칸이며 기뢰는 추상적인 방어 토큰입니다."],
+["함대 재편과 항속거리","함대 이동 제한은 편성·정비·보급 등 여러 게임 조건에 의해 결정됩니다.","fleet",["함대 준비 화면의 보급·수리·편성 상태 확인","항속거리 개선 추천과 비용 확인","함대 재건과 예비함 배속, 합류 가능 항구 비교"],"추천은 자동 공격이 아닙니다. 실제 이동 가능 여부는 출정 조건에서 확인하세요."],
+["난이도와 국가별 전략","AI는 난이도와 국가별 성향에 따라 게임 내 판단이 달라집니다.","map",["초급·중급·상급·전문가 난이도의 차이 확인","강대국·지역강국·소국·중립국의 시작 전력과 목표 비교","월간 보고에서 영토·외교·자원 변화를 확인"],"모든 국가가 세계 제패 목표를 선택할 수 있습니다. 국가별 목표는 국가의 규모와 출발 조건에 맞춰 달라집니다."]
 ];
 lessons9.splice(0,lessons9.length,...chapters.map((c,i)=>[(i+1)+'. '+c[0],c[1],c[2]]));
-const index=document.createElement('select');index.id='sd11AcademyIndex';index.setAttribute('aria-label','튜토리얼 과정');chapters.forEach((c,i)=>index.add(new Option((i+1)+'. '+c[0],String(i))));$('lessonTitle9').before(index);
-const steps=document.createElement('div');steps.id='sd11LessonSteps';$('lessonText9').after(steps);
-const drawBase=drawLesson9;drawLesson9=function(){drawBase();const c=chapters[lesson9];index.value=String(lesson9);steps.replaceChildren();const ol=document.createElement('ol');for(const step of c[3]){const li=document.createElement('li');li.textContent=step;ol.append(li)}const p=document.createElement('p');p.textContent=c[4];steps.append(ol,p);if(c[2]==='practice')$('lessonNext9').textContent=practice9.hp===0?'다음 →':'실습 건너뛰기 →'};
+const index=document.createElement('select');index.id='sd11AcademyIndex';index.setAttribute('aria-label','튜토리얼 과정');const groups=[['기초·캠페인',[0,1,2,3,12,21]],['군사·해전',[5,6,7,8,19,20]],['국가 운영·경제',[9,10,13,14,15]],['인물·외교·정보',[4,16,17,18]],['저장·턴 운영',[11]]];for(const [label,ids] of groups){const group=document.createElement('optgroup');group.label=label;for(const i of ids)group.append(new Option((i+1)+'. '+chapters[i][0],String(i)));index.append(group)}$('lessonTitle9').before(index);
+const academy=$('tutorial9');academy.setAttribute('aria-label','해군사관학교');const overview=document.createElement('p');overview.id='sd63AcademyIntro';overview.className='muted';overview.textContent='전체 '+chapters.length+'개 과정 · 원하는 과정을 선택하거나 순서대로 학습하세요. 독립 해전 실습은 실제 캠페인·클라우드 저장을 변경하지 않습니다.';index.before(overview);index.style.cssText='width:100%;min-height:44px';const steps=document.createElement('div');steps.id='sd11LessonSteps';$('lessonText9').after(steps);
+const drawBase=drawLesson9;drawLesson9=function(){drawBase();const c=chapters[lesson9];index.value=String(lesson9);steps.replaceChildren();const ol=document.createElement('ol');for(const step of c[3]){const li=document.createElement('li');li.textContent=step;ol.append(li)}const p=document.createElement('p');p.textContent=c[4];steps.append(ol,p);$('lessonGo9').classList.add('hidden');if(c[2]==='practice')$('lessonNext9').textContent=practice9.hp===0?'다음 →':'실습 건너뛰기 →'};
 index.onchange=()=>{lesson9=Number(index.value);drawLesson9()};
 const drawPracticeBase=drawPractice9;drawPractice9=function(){drawPracticeBase();if(chapters[lesson9]?.[2]==='practice')$('lessonNext9').textContent=practice9.hp===0?'다음 →':'실습 건너뛰기 →'};
 // Single command checklist; no extra mandatory clicks.
-const turn=document.createElement('div');turn.id='sd11Turn';turn.innerHTML='<strong>턴 운영 체크</strong><div id="sd11TurnText"></div><div class="row"><button id="sd11Advice">추천 작전</button><button id="sd11Delegate">안전 위임</button><button id="sd11Learn">튜토리얼</button></div>';
+const turn=document.createElement('div');turn.id='sd11Turn';turn.innerHTML='<strong>턴 운영 체크</strong><div id="sd11TurnText"></div><div class="row"><button id="sd11Advice">추천 작전</button><button id="sd11Delegate">안전 위임</button><button id="sd11Learn">해군사관학교</button></div>';
 $('sd10Brief').after(turn);
 $('sd11Learn').onclick=openTutorial9;
 $('sd11Advice').onclick=()=>{$('coachAction9').click();if(matchMedia('(max-width:760px)').matches&&section8==='map'&&!battle)$('sd10Command').scrollIntoView({block:'nearest'})};
