@@ -42,15 +42,15 @@ function choices(){
 window.sd46Choices=choices;
 function rendezvous(f){
  if(!state||battle||ended()||!f)return [];
- const a=shipsIn(f),cap=Math.min(4,SIZES[CITIES[f.city][1]].cap);
- if(a.length>=cap||!a.length)return [];
+ const a=shipsIn(f);
+ if(a.length>=4||!a.length)return [];
  const spareAt=i=>state.ships.filter(s=>s.fleet==null&&s.city===i&&SHIPS[s.k]?.side===state.side&&total(s.hp)>0).length;
  const nodes=CITIES.map((_,i)=>i).filter(i=>portOn9(i)&&friendly(i));
  if(!nodes.includes(f.city))return [];
  const range=range07(f),weight=(i,j)=>distance07(i,j)<=range?1:Infinity;
  const legal=sd37Options().filter(o=>o.fleet===f.id&&friendly(o.i)),out=[];
  for(const i of ownedPorts06(state.side)){
-  if(i===f.city)continue;
+  if(i===f.city||a.length>=Math.min(4,SIZES[CITIES[i][1]].cap))continue;
   const spare=spareAt(i),queued=state.queue.filter(q=>q.city===i).length;
   if(!spare&&!queued)continue;
   const {dist,next}=paths(nodes,i,j=>neighbors(j),weight);
