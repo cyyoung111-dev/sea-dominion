@@ -31,3 +31,17 @@ Adds eight records (24 records total; 17 existing game ports and 7 reference-onl
 - madras: https://www.chennaiport.gov.in/profile-history
 - cochin: https://cochinport.gov.in/historytimeline/ZW4~ZIp34I8-
 - vizag: https://teluguhistory.org/en/places/visakhapatnam/
+
+## Selective strategic geography expansion
+
+Adds eight references only (32 total), chosen for distinct historical role: Jinhae naval base, Busan port, Takao in colonial Taiwan, Rangoon and Port Blair (control changes in 1942), Trincomalee (Eastern Fleet), Suez and Panama canal zones. Suez is Egyptian territory with British defense obligations, not a UK colony. The Panama entry refers to the then US-administered canal zone, not the entire country. Korean and Taiwanese references describe colonial control, not legitimate sovereignty. Reference-only locations do not change operational ports or enable new combat, movement or trade. Defer other candidate ports unless needed for campaign balance.
+
+- jinhae: https://archive.much.go.kr/data/01/folderView.do?jobdirSeq=1013
+- busan: https://www.busan.go.kr/historyoccu
+- takao: https://www.govinfo.gov/content/pkg/GOVPUB-N27-931f8e10a666c59829c4d0bad0d8db8c/html/GOVPUB-N27-931f8e10a666c59829c4d0bad0d8db8c.htm
+- rangoon: https://www.nam.ac.uk/explore/battle-imphal
+- trinco: https://ccf.gov.lk/heritage-sites/trincomalee-fort/
+- andaman: https://southandaman.nic.in/history/
+- suez: https://www.nam.ac.uk/explore/struggle-north-africa-1940-43
+- sueztreaty: https://doi.org/10.1017/S0020743800027616
+- panama: https://history.state.gov/milestones/1899-1913/panama-canal
