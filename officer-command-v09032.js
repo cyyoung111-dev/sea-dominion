@@ -35,5 +35,5 @@ function enhance(){
 const person=renderPersonnel;renderPersonnel=function(){person();enhance()};
 const hq=renderHQ;renderHQ=function(){hq();enhance()};
 const ss=sectionSwitch8;sectionSwitch8=function(...a){const result=ss(...a);enhance();return result};
-const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9032'};updateHome09();
+const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9033'};updateHome09();
 })();
