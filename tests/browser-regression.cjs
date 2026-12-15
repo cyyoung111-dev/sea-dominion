@@ -38,7 +38,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         return {turn:state.turn,release:d.release,goal:state.goal,active:state.active,share:state.alliance18?.share};
       });
       assert.equal(initial.turn,1);assert.equal(initial.goal,'coalition');
-      assert.ok(Number(initial.release)>=0.9031);assert.ok(Number.isFinite(initial.share));
+      assert.ok(Number(initial.release)>=0.9032);assert.ok(Number.isFinite(initial.share));
       if(await p.locator('#sd23Next').isEnabled()){
         await p.locator('#sd23Next').click();
         assert.equal(await p.evaluate(()=>launchError(selectedCity)),'');
@@ -129,6 +129,12 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     assert.ok(await p.evaluate(k=>[...$('atlas').querySelectorAll('[data-port] title')].some(e=>e.textContent.includes(short03(k)+' 기준')),other));
     await p.evaluate(()=>sectionSwitch8('people'));
     assert.ok(await p.locator('.sd26Portrait').count()>0);
+    assert.ok(await p.locator('#sd32Personnel').isVisible());
+    const training= p.locator('[data-sd32-train]:enabled').first();
+    assert.ok(await training.count()>0);const trainee=Number(await training.getAttribute('data-sd32-train'));const gold=await p.evaluate(()=>state.gold);
+    await training.click();assert.deepEqual(await p.evaluate(()=>({j:ops07().academy.j,ready:ops07().academy.ready,gold:state.gold})),{j:trainee,ready:3,gold:gold-30});
+    assert.equal(await p.locator('[data-sd32-train]:enabled').count(),0);await p.evaluate(()=>validate02(menuLocal09().d));
+
     await p.evaluate(()=>sectionSwitch8('map'));
     await p.locator('#sd26DipGo').click();assert.equal(await p.evaluate(()=>section8),'dip');
     const peer=await p.evaluate(()=> (state.activeNations9||nations).find(k=>k!==state.side&&relation(state.side,k)!=='war'&&ownedPorts06(k).length));
