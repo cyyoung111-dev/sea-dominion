@@ -80,5 +80,5 @@ function brief(){
 }
 const ren=render;render=function(){ren();brief()};
 const ss=sectionSwitch8;sectionSwitch8=function(...a){const r=ss(...a);brief();return r};
-const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9052'};updateHome09();
+const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9053'};updateHome09();
 })();

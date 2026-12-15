@@ -23,7 +23,16 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
       const p=await ctx.newPage();p.setDefaultTimeout(12000);p.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('PAGE ERROR',e.stack||e.message)});
       p.on('dialog',d=>d.accept());
-      await p.goto(url);await p.locator('#homeNew09').click();
+      await p.goto(url);
+      assert.equal(await p.locator('#sd12Training,#sd12Academy').count(),0);assert.equal(await p.getByText('초보자 실습 캠페인',{exact:true}).count(),0);
+      const snapshot=await p.evaluate(()=>({state:JSON.stringify(state),save:JSON.stringify(menuLocal09()?.d??null)}));
+      await p.locator('#homeTutorial09').click();assert.ok(await p.locator('#tutorial9').isVisible());assert.ok((await p.locator('#sd63AcademyIntro').innerText()).includes('22개'));
+      assert.equal(await p.locator('#sd11AcademyIndex optgroup').count(),5);assert.equal(await p.locator('#sd11AcademyIndex option').count(),22);
+      for(let i=0;i<22;i++){await p.locator('#sd11AcademyIndex').selectOption(String(i));assert.ok((await p.locator('#lessonTitle9').innerText()).startsWith((i+1)+'. '));assert.equal(await p.locator('#sd11LessonSteps li').count(),3);assert.equal(await p.locator('#practice9').isVisible(),i===6);assert.ok(!await p.locator('#lessonGo9').isVisible())}
+      await p.locator('#sd11AcademyIndex').selectOption('6');await p.locator('#practiceModes9 [data-mode9="sonar"]').click();await p.locator('#practiceGrid9 button').nth(8).click();await p.locator('#practiceModes9 [data-mode9="shell"]').click();await p.locator('#practiceGrid9 button').nth(8).click();await p.locator('#practiceGrid9 button').nth(9).click();await p.locator('#practicePass9').click();await p.locator('#practiceGrid9 button').nth(15).click();assert.ok((await p.locator('#practiceStatus9').innerText()).includes('훈련 승리'));
+      await p.screenshot({path:path.join(shotDir,'academy-'+width+'x'+height+'.png')});
+      await p.locator('#lessonSkip9').click();assert.deepEqual(await p.evaluate(()=>({state:JSON.stringify(state),save:JSON.stringify(menuLocal09()?.d??null)})),snapshot);assert.ok(await p.locator('#homeNew09').isVisible());console.log('NAVAL_ACADEMY_22_PASS',width,height);
+      await p.locator('#homeNew09').click();
       await p.locator('#sd16Mode').selectOption('alliance');
       await p.locator('#goal').selectOption('coalition');
       await p.locator('#reset').click();
@@ -37,7 +46,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         const d=menuLocal09().d;validate02(d);
         return {turn:state.turn,release:d.release,goal:state.goal,active:state.active,share:state.alliance18?.share};
       });
-      assert.equal(initial.turn,1);assert.equal(initial.goal,'coalition');
+      assert.equal(initial.turn,1);assert.equal(initial.goal,'coalition');if(width===390){await p.evaluate(()=>returnHome09());const saved=await p.evaluate(()=>JSON.stringify(menuLocal09().d));await p.locator('#homeTutorial09').click();await p.locator('#sd11AcademyIndex').selectOption('14');await p.locator('#lessonSkip9').click();assert.equal(await p.evaluate(()=>JSON.stringify(menuLocal09().d)),saved);await p.locator('#homeContinue09').click();assert.equal(await p.evaluate(()=>state.turn),1);assert.equal(await p.evaluate(()=>state.goal),'coalition');await p.locator('#sd37Council').waitFor({state:'visible'});if(!await p.locator('#sd42More').evaluate(e=>e.open))await p.locator('#sd42More > summary').click();console.log('ACADEMY_EXISTING_SAVE_PASS')}
       assert.ok(Number(initial.release)>=0.9042);assert.ok(Number.isFinite(initial.share));
       if(await p.locator('#sd23Next').isEnabled()){
         await p.locator('#sd23Next').click();
