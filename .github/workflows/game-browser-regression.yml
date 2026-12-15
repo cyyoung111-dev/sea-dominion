@@ -83,7 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nation: [us, pl, se]
+        nation: [us, jp, pl, se]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
