@@ -103,6 +103,14 @@ jobs:
         env:
           EXTENDED: '1'
           NATION: ${{ matrix.nation }}
+      - name: Preserve country outcomes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: country-normal-${{ matrix.nation }}
+          path: test-results/active-*.json
+          if-no-files-found: warn
+          retention-days: 14
   recovery:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -156,6 +164,14 @@ jobs:
           EXTENDED: '1'
           NATION: ${{ matrix.group }}
           DIFFICULTY: ${{ matrix.difficulty }}
+      - name: Preserve country outcomes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: country-${{ matrix.difficulty }}-${{ matrix.group }}
+          path: test-results/active-*.json
+          if-no-files-found: warn
+          retention-days: 14
   active-alternate-seed:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -189,3 +205,19 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node tests/fleet-rebuild.cjs
       - run: node tests/fleet-range.cjs
+  country-coverage:
+    needs: [active-long, active-difficulty]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: country-*
+          path: country-results
+          merge-multiple: true
+      - run: node tests/country-coverage.cjs country-results
