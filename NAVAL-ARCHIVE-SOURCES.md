@@ -26,3 +26,16 @@ External historical photographs, not local image files. Source pages matched to 
 | frRichelieu | [French battleship Richelieu underway in the Atlantic Ocean on 26 August 1943 (80-G-78789).jpg](https://commons.wikimedia.org/wiki/File:French_battleship_Richelieu_underway_in_the_Atlantic_Ocean_on_26_August_1943_(80-G-78789).jpg) | U.S. Navy / NARA NAID 175540048 | PD-USGov-Military-Navy |
 
 All non-photo ships receive class-based original identification illustrations, not exact scale reconstructions. Foreign and serial designs have no inherited archival photo.
+
+
+## Additional nations: archive image links
+
+| Ship key | Commons source | Credit | Source rights label |
+|---|---|---|---|
+| suKirov | [Kirov1940-1941.jpg](https://commons.wikimedia.org/wiki/File:Kirov1940-1941.jpg) | Unknown author / Russian and Soviet Navy photo archive, 1940–1941 | PD-Russia; PD-1996 |
+| nlDe Ruyter | [Hr. Ms. De Ruyter (1936).jpg](https://commons.wikimedia.org/wiki/File:Hr._Ms._De_Ruyter_(1936).jpg) | Royal Netherlands Navy / Koninklijke Marine | Free use with source attribution |
+| auSydney | [HMAS Sydney (AWM 301473).jpg](https://commons.wikimedia.org/wiki/File:HMAS_Sydney_(AWM_301473).jpg) | Australian War Memorial 301473, 1940 | PD-Australia (source country) |
+| plPiorun | [ORP Piorun2.jpg](https://commons.wikimedia.org/wiki/File:ORP_Piorun2.jpg) | Polish government-in-exile Ministry of Information War Photo Service, 1941 | PD-Polish; PD-1996 |
+| nzAchilles | [HMS Achilles (70).jpg](https://commons.wikimedia.org/wiki/File:HMS_Achilles_(70).jpg) | Royal Navy official photographer / IWM HU 205, 1939 | PD-UKGov |
+
+The Dutch source requires visible attribution, now provided in both archive views. The Australian source marks the image public domain in Australia; worldwide rights are not independently established. Images remain external links; no source bytes copied. No historical photo is assigned to a different vessel or derived design. Actual remote image loading remains to be tested.
