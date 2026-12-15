@@ -122,7 +122,18 @@ if(map){
  const regional=el('button','sd98LocalMap','선택국 주변'),world=el('button','sd98WorldMap','세계 전체'),zoomIn=el('button','sd98MapIn','＋ 확대'),zoomOut=el('button','sd98MapOut','− 축소');
  for(const b of [regional,world,zoomIn,zoomOut]){b.type='button';controls.append(b)}
  mapWrap.before(controls);
- const help=el('p','sd98MapHint','선택국 주변을 확대하여 표시합니다. 세계 전체 또는 확대·축소를 선택할 수 있습니다.');controls.after(help);
+ const help=el('p','sd98MapHint','선택국 주변을 확대합니다. 지도에서 역사 항구를 누르면 아래 기록을 확인할 수 있습니다.');controls.after(help);
+ const historyPort=brief.querySelector('select[aria-label="시나리오 역사 항구"]');
+ const seaRect=map.querySelector('rect'),coast=map.querySelector('path');
+ const mapDefs=svgEl('defs'),seaTone=svgEl('linearGradient',{id:'sd98PreviewOcean',x1:0,y1:0,x2:0,y2:1});
+ seaTone.append(svgEl('stop',{offset:'0%','stop-color':'#386576'}),svgEl('stop',{offset:'100%','stop-color':'#142f46'}));mapDefs.append(seaTone);map.prepend(mapDefs);
+ seaRect?.setAttribute('fill','url(#sd98PreviewOcean)');
+ let reliefReady=false;
+ const installRelief=()=>{if(reliefReady||!coast||!window.sd80Art?.terrainTexture)return;const pattern=svgEl('pattern',{id:'sd98PreviewRelief',width:360,height:180,patternUnits:'userSpaceOnUse'});pattern.append(svgEl('image',{href:sd80Art.terrainTexture(),width:360,height:180}));mapDefs.append(pattern);coast.setAttribute('fill','url(#sd98PreviewRelief)');reliefReady=true};
+ // Inspect a recorded historical port by tapping the nearest visible dot.
+ // This only changes the preview selection, never the campaign/save.
+ map.addEventListener('click',e=>{if(!historyPort)return;const ctm=map.getScreenCTM();if(!ctm)return;const allowed=new Set([...historyPort.options].map(o=>o.value));let best=null,distance=14;for(const dot of map.querySelectorAll('[data-sd91-port]')){const id=dot.dataset.sd91Port;if(!allowed.has(id)||+dot.getAttribute('opacity')<.5)continue;const pt=map.createSVGPoint();pt.x=+dot.getAttribute('cx');pt.y=+dot.getAttribute('cy');const q=pt.matrixTransform(ctm),d=Math.hypot(e.clientX-q.x,e.clientY-q.y);if(d<distance){best=id;distance=d}}if(best!==null){historyPort.value=best;historyPort.dispatchEvent(new Event('change',{bubbles:true}))}});
+ historyPort?.addEventListener('change',()=>mapPaint());
  const svgNS='http://www.w3.org/2000/svg';const labelLayer=document.createElementNS(svgNS,'g');labelLayer.id='sd98MapLabels';labelLayer.setAttribute('pointer-events','none');map.append(labelLayer);
  let factor=1,customCenter=null;
  const base=()=>{if(view==='world')return [0,4,360,166];const i=HOMES[side.value],q=GEO[i];if(!q||!q.every(Number.isFinite))return [0,4,360,166];const width=86,height=67;return [Math.max(0,Math.min(360-width,q[0]+180-width/2)),Math.max(0,Math.min(180-height,90-q[1]-height/2)),width,height]};
@@ -131,8 +142,8 @@ if(map){
   const [x,y,w,h]=bounds();map.setAttribute('viewBox',[x,y,w,h].join(' '));
   regional.setAttribute('aria-pressed',String(view==='regional'));world.setAttribute('aria-pressed',String(view==='world'));zoomIn.disabled=factor<=.45;zoomOut.disabled=factor>=2;
   // Marker size tracks the viewport rather than geographical units.
-  const box=map.getBoundingClientRect(),unit=Math.max(w/Math.max(260,box.width||320),h/Math.max(220,box.height||260));
-  for(const m of map.querySelectorAll('[data-sd91-port]')){const own=m.dataset.relation==='own';m.setAttribute('r',String((own?4.1:view==='world'?1.9:2.8)*unit));m.setAttribute('stroke-width',String((own ? .8 : .45)*unit));if(own)m.setAttribute('stroke','#fff1bb')}
+  const box=map.getBoundingClientRect(),unit=Math.max(w/Math.max(260,box.width||320),h/Math.max(220,box.height||260));if(box.width>0&&box.height>0)installRelief();coast?.setAttribute('stroke-width',String(unit*.7));
+  for(const m of map.querySelectorAll('[data-sd91-port]')){const own=m.dataset.relation==='own',chosen=m.dataset.sd91Port===historyPort?.value;m.setAttribute('r',String((chosen?5.3:own?4.1:view==='world'?1.9:2.8)*unit));m.setAttribute('stroke-width',String((chosen?1.3:own ? .8 : .45)*unit));m.setAttribute('stroke',chosen?'#fff4cc':own?'#fff1bb':'#142d3a')}
   for(const ring of map.querySelectorAll('[data-sd91-anchor]')){ring.setAttribute('r',String(5.1*unit));ring.setAttribute('stroke-width',String(.65*unit))}
   labelLayer.replaceChildren();
   if(view==='regional'||factor<1){
