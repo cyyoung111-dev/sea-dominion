@@ -25,7 +25,7 @@ function texture(g,w,h,r,count=500,alpha=.12){
 function portrait(p){
  const key=p.en||p.name,seed=hash(key),r=rand(seed),u=palette(p.side),wide=61+(seed%11-5),eye=66+((seed>>>4)%7-3),nose=82+((seed>>>8)%6-2),jaw=111+((seed>>>13)%8-4),gray=seed%3===0,glasses=seed%7===0,moustache=seed%6===0;
  const skin=p.side==='jp'?['#67463c','#ae8060','#d3a77d','#f1d0a5']:['#684741','#b17f68','#d7ad8d','#f4d7b2'];
- return art('portrait:'+key,144,172,'sd26Portrait portrait8 sd47Portrait sd79Portrait',p.name+' · 창작 인물 삽화 (실제 사진 아님)',g=>{
+ return art('portrait:'+p.side+':'+key,144,172,'sd26Portrait portrait8 sd47Portrait sd79Portrait',p.name+' · 창작 인물 삽화 (실제 사진 아님)',g=>{
  rect(g,radial(g,46,41,165,[[0,'#a6a99c'],[.48,'#536c70'],[1,'#142b39']]),0,0,144,172);
  for(let y=8;y<172;y+=3)line(g,'#53666b38',0,y,144,y);texture(g,144,172,r,1500,.12);
  // Tailored uniform, shaded neck, faceted lapels and restrained insignia.
@@ -116,7 +116,7 @@ function hull(g,type,x,y,w,seed){
  for(let i=0;i<50;i++)R(i%5?'#769b9e':'#d2d8be',7+r()*186,18+r()*6,2+r()*8,1);
  g.restore()
 }
-function ship(q){const t=q.abbr||'DD';return art('ship:'+t,320,116,'ship-art sd26Ship sd47Ship sd67Ship sd79Ship',t+' · 창작 함종 삽화',g=>{sea(g,320,116,57,hash(t));hull(g,t,22,85,276,hash(t+'deck'));})}
+function ship(q){const t=q.abbr||'DD';return art('ship:'+t,320,116,'ship-art sd26Ship sd47Ship sd67Ship sd79Ship',t+' · 창작 함종 삽화',g=>{sea(g,320,116,57,hash(t));hull(g,t,45,87,230,hash(t+'deck'));})}
 function title(){return art('title',640,300,'sd28Scene sd67Title sd79Title','해양패권 · 대양 함대 창작 일러스트',g=>{
  sea(g,640,300,147,82027,true);
  ellipse(g,'#efd7ac',492,120,29,29);ellipse(g,'#f1dfb9',492,119,22,22);
