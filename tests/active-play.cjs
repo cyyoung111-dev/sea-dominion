@@ -81,12 +81,14 @@ const server = http.createServer((req,res)=>{
   const recovery=extended?await p.evaluate(()=>sd44HomeOptions().find(x=>x.kind==='recover')):null;
   const homeMove=extended&&!recovery?await p.evaluate(()=>sd44HomeOptions().find(x=>x.kind!=='recover')):null;
   const bridge=extended&&!recovery&&!homeMove?await p.evaluate(last=>sd46Choices().find(x=>!x.cautious&&(friendly(x.i)||x.i!==last)),lastRetreat):null;
+  const staging=extended&&!regroup&&!recovery&&!homeMove&&!bridge&&!candidate?await p.evaluate(last=>sd52FrontierPlans(last)[0]||null,lastRetreat):null;
   if(regroup){await p.evaluate(({fleet,first})=>{state.active=fleet;choosePort(first,true)},regroup);await p.locator('#sd10Launch').click();item.actions.push('rebuild:rendezvous')}
   else if(recovery){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},recovery);await p.locator('#sd10Launch').click();item.actions.push('recover');const result=await fight();if(result)item.battles.push(result)}
   else if(homeMove){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},homeMove);await p.locator('#sd10Launch').click();item.actions.push('recover:approach')}
   else if(bridge){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},bridge);await p.locator('#sd10Launch').click();item.actions.push('recover:route');const result=await fight();if(result)item.battles.push(result)}
   else if(candidate&&(!extended||!['pl','se'].includes(side))){await p.evaluate(({fleet,port})=>{state.active=fleet;choosePort(port,true)},candidate);await p.locator('#sd10Launch').click();item.actions.push('attack');const result=await fight();if(result)item.battles.push(result)}
-  if(!regroup&&!recovery&&!homeMove&&!bridge&&(!candidate||['pl','se'].includes(side))&&extended&&!await p.evaluate(()=>ended())){
+  else if(staging){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},staging);await p.locator('#sd10Launch').click();item.actions.push('frontier:staging')}
+  if(!regroup&&!recovery&&!homeMove&&!bridge&&!staging&&(!candidate||['pl','se'].includes(side))&&extended&&!await p.evaluate(()=>ended())){
    const move=await p.evaluate(()=>{const a=sd37Options();return a.find(x=>x.kind==='defend'||x.kind==='supply')||(!mine(HOMES[state.side])?a.filter(x=>x.kind==='move'&&distance07(x.i,HOMES[state.side])<distance07(state.fleets.find(f=>f.id===x.fleet).city,HOMES[state.side])).sort((x,y)=>distance07(x.i,HOMES[state.side])-distance07(y.i,HOMES[state.side]))[0]:null)});
    if(move){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},move);await p.locator('#sd10Launch').click();item.actions.push(move.kind)}
   }
