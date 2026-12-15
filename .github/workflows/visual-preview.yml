@@ -1,0 +1,35 @@
+name: Visual preview
+on:
+  pull_request:
+    branches: [release-polish-v09064]
+    paths:
+      - visual-overhaul-v09070.js
+      - index.html
+      - tests/browser-regression.cjs
+      - .github/workflows/visual-preview.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: visual-preview-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/browser-regression.cjs
+      - name: Upload visual preview
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-preview-v09070
+          path: test-screenshots/
+          if-no-files-found: warn
+          retention-days: 14
