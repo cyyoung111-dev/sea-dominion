@@ -50,3 +50,25 @@ Images are linked remotely, not downloaded. Photo failures show a labelled text 
 ## Reuse policy
 
 Museum/archive collection membership alone is not permission. Accept CC0, documented public domain, or explicit commercial reuse with applicable attribution and share-alike conditions; hold unclear or non-commercial-only images. Visible credit is now included for naval portraits as well as source links. Preserve source-specific author and license; no claim of worldwide legal clearance. Existing image identities and rights still require periodic source-specific verification.
+
+
+## 2026-12-15 additional reviewed portraits
+
+14 additional archival records (6 naval commanders and 8 historical leadership figures). Original Commons pages supply identity and reuse status. Unknown dates are not represented as exact wartime dates. The Mackenzie King scan uses CC BY-SA 3.0 NL with visible author/collection attribution and license link; do not assume global PD. No image bytes copied; external load remains unverified.
+
+| Name / exact key | File source | Credit | Rights |
+|---|---|---|---|
+| John S. McCain Sr. | [RAdm John S McCain, Sr, by Steichen.jpg](https://commons.wikimedia.org/wiki/File:RAdm_John_S_McCain%2C_Sr%2C_by_Steichen.jpg) | Edward Steichen / U.S. Navy / NARA, 1943 | PD-USGov-Military-Navy |
+| Richmond Kelly Turner | [Richmond K. Turner.jpg](https://commons.wikimedia.org/wiki/File:Richmond_K._Turner.jpg) | U.S. Navy / NHHC 80-G-309643, March 1945; photographer unknown | PD-USGov-Military-Navy |
+| Richard O’Kane | [Richard Dick O'Kane.jpg](https://commons.wikimedia.org/wiki/File:Richard_Dick_O'Kane.jpg) | U.S. Navy, photographer unknown, 7 February 1943 | PD-USGov-Military-Navy |
+| Nobutake Kondō | [Kondō Nobutake.JPG](https://commons.wikimedia.org/wiki/File:Kond%C5%8D_Nobutake.JPG) | Japanese Navy Ministry, November 1940 | PD-Japan-oldphoto |
+| Mineichi Koga | [Koga Mineichi.jpg](https://commons.wikimedia.org/wiki/File:Koga_Mineichi.jpg) | U.S. Navy archive as credited by Commons, 1943; photographer unspecified | PD-Japan-oldphoto |
+| Jesse Oldendorf | [Jesse Oldendorf.jpg](https://commons.wikimedia.org/wiki/File:Jesse_Oldendorf.jpg) | U.S. Navy official portrait; date unspecified | PD-USGov-Military-Navy |
+| 네빌 체임벌린 | [Neville Chamberlain during the Second World War in France O2170.jpg](https://commons.wikimedia.org/wiki/File:Neville_Chamberlain_during_the_Second_World_War_in_France_O2170.jpg) | Lt G. Keating / War Office / IWM O2170, 15 Dec 1939 | PD-UKGov; PD-scan |
+| 클레먼트 애틀리 | [Clement Attlee Potsdam 1945.jpg](https://commons.wikimedia.org/wiki/File:Clement_Attlee_Potsdam_1945.jpg) | U.S. Army Signal Corps / NARA NAID 198848, 1 Aug 1945; cropped | PD-USGov-Military-Army |
+| 윌리엄 라이언 매켄지 킹 | [William Lyon Mackenzie King 1942.jpg](https://commons.wikimedia.org/wiki/File:William_Lyon_Mackenzie_King_1942.jpg) | Yousuf Karsh / Fotocollectie Anefo, Nationaal Archief, 1942; original photograph PD Canada/PD-1996, scan CC BY-SA | [CC BY-SA 3.0 NL](https://creativecommons.org/licenses/by-sa/3.0/nl/) |
+| 호콘 7세 | [Haakon VII FSA.jpg](https://commons.wikimedia.org/wiki/File:Haakon_VII_FSA.jpg) | U.S. FSA/OWI archive as credited by Commons, 1942 | PD-USGov-FSA-OWI; PD-Norway |
+| 존 커틴 | [JohnCurtin.jpg](https://commons.wikimedia.org/wiki/File:JohnCurtin.jpg) | Australian Parliamentary Education Office, 1941–1945 | PD-Australia-CC |
+| 조지 C. 마셜 | [General George C. Marshall, LOC portrait.jpg](https://commons.wikimedia.org/wiki/File:General_George_C._Marshall%2C_LOC_portrait.jpg) | Library of Congress, 1944; photographer unknown | PD-US-not renewed |
+| 헨리 아널드 | [Henry H. Arnold.jpg](https://commons.wikimedia.org/wiki/File:Henry_H._Arnold.jpg) | U.S. Air Force; date and photographer unspecified | PD-USGov-Military-Air Force |
+| 코델 헐 | [Cordell Hull cph.3a36596.jpg](https://commons.wikimedia.org/wiki/File:Cordell_Hull_cph.3a36596.jpg) | Harris & Ewing / Library of Congress cph.3a36596, 1936 | Public domain; LOC no known restrictions |
