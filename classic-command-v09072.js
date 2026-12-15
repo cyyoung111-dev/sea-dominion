@@ -51,7 +51,7 @@ drawAtlas=function(...args){
  pattern.append(svg('image',{href:terrainTexture(),width:360,height:180,'image-rendering':'pixelated'}));defs.append(pattern);
  const sea=defs.querySelector('#seaShade');if(sea){const stops=sea.querySelectorAll('stop');stops[0]?.setAttribute('stop-color','#426e83');stops[1]?.setAttribute('stop-color','#244f69')}
  // Original map geometry, routes, labels and interaction remain intact.
- for(const land of a.querySelectorAll('path[fill="url(#sd79Land)"],path[fill="#777961"],path[fill="#40544e"]')){
+ for(const land of a.querySelectorAll('path[data-atlas-land]')){
   land.setAttribute('fill','url(#sd80Relief)');land.setAttribute('stroke','#b8b793');land.setAttribute('stroke-width',.28*u)
  }
  for(const g of a.querySelectorAll('.atlas-port[data-port]')){
