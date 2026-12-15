@@ -25,7 +25,7 @@ const historyCheckbox=$('historyRef02');
 if(historyCheckbox?.parentElement)for(const n of historyCheckbox.parentElement.childNodes)if(n.nodeType===3)n.textContent=' 역사 항구 참고 ('+portByIndex.size+'곳)';
 const previousAtlas=drawAtlas;
 drawAtlas=function(...args){const result=previousAtlas(...args);if(state&&historyCheckbox?.checked)$('atlasCount').textContent='역사 항구 참고 · '+portByIndex.size+'곳 자료 (시작연도 1월)';return result};
-let mapRegion='world';
+let mapRegion='world',portListOpen=false;
 function renderPortMap(year,side){
  const wrap=document.createElement('section');wrap.id='sdHistoricalPortMap';
  const title=document.createElement('h4');title.textContent='세계 역사 항구도 · '+year+'년 1월';wrap.append(title);
@@ -50,7 +50,7 @@ function renderPortMap(year,side){
  const name=document.createElement('strong');name.textContent=row[0]+' · '+SIDES[owner].replace(' 해군','');name.style.color=color;
  const note=document.createElement('p');note.textContent=row[2];
  const a=document.createElement('a');a.textContent='출처';a.href=portSources[row[3][0]];a.target='_blank';a.rel='noopener noreferrer';item.append(name,note,a);list.append(item);
- }wrap.append(list);select.onchange=()=>{mapRegion=select.value;wrap.replaceWith(renderPortMap(year,side));$('sdHistoricalRegion').focus()};return wrap;
+ }const listDetails=document.createElement('details');listDetails.open=portListOpen;const listSummary=document.createElement('summary');listSummary.textContent='항구별 역사 자료 ('+list.childElementCount+'곳)';listDetails.append(listSummary,list);listDetails.addEventListener('toggle',()=>{portListOpen=listDetails.open});wrap.append(listDetails);select.onchange=()=>{mapRegion=select.value;wrap.replaceWith(renderPortMap(year,side));$('sdHistoricalRegion').focus()};return wrap;
 }
 
 const box=document.createElement('details');box.id='sdHistoricalBriefing';box.open=true;
