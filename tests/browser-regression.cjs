@@ -135,6 +135,11 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     assert.ok(await p.evaluate(k=>[...$('atlas').querySelectorAll('[data-port] title')].some(e=>e.textContent.includes(short03(k)+' 기준')),other));
     await p.evaluate(()=>sectionSwitch8('people'));
     assert.ok(await p.locator('.sd26Portrait').count()>0);
+    assert.ok(await p.locator('.sd47Portrait').count()>0);
+    assert.ok(await p.locator('.sd47Portrait').evaluateAll(nodes=>nodes.every(n=>n.getAttribute('viewBox')==='0 0 96 112')));
+    const art=await p.evaluate(()=>{const a=PEOPLE.filter(x=>x.side==='us'||x.side==='jp').map(x=>sd26Portrait(x));return {distinct:new Set(a.map(s=>s.slice(s.indexOf('>')+1))).size,ships:['BB','CV','SS','DD','AO'].map(abbr=>sd26Ship({abbr})).map(s=>s.slice(s.indexOf('>')+1))}});
+    assert.ok(art.distinct>=10);assert.equal(new Set(art.ships).size,5);
+    await p.screenshot({path:path.join(shotDir,'retro-portraits-v09047.png')});
     assert.ok(await p.locator('#sd32Personnel').isVisible());
     const training= p.locator('[data-sd32-train]:enabled').first();
     assert.ok(await training.count()>0);const trainee=Number(await training.getAttribute('data-sd32-train'));const gold=await p.evaluate(()=>state.gold);
