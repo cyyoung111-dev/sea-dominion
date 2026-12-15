@@ -286,6 +286,24 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     await narrow.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
     const np=await narrow.newPage(),narrowErrors=[];np.on('pageerror',e=>narrowErrors.push(e.message));
     await np.goto(url);await np.locator('#homeNew09').tap();
+    const initialCampaignChoice=await np.evaluate(()=>({side:$('startSide').value,year:$('startYear').value,save:JSON.stringify(state),sectors:sd98Campaign.sectors()}));
+    assert.deepEqual(initialCampaignChoice.sectors.flatMap(s=>s.keys).sort(),await np.evaluate(()=>[...nations].sort()),'all countries reachable in exactly one sector');
+    assert.ok(await np.evaluate(()=>!!($('sd98YearStage').compareDocumentPosition($('countryGrid8'))&Node.DOCUMENT_POSITION_FOLLOWING)&&!!($('sd30Preview').compareDocumentPosition($('sd91Brief'))&Node.DOCUMENT_POSITION_FOLLOWING)),'year precedes nations, goal precedes map');
+    await np.locator('#sd98Years [data-year="1939"]').tap();assert.equal(await np.locator('#startYear').inputValue(),'1939');
+    await np.locator('#sd98Sectors [data-sector="asia"]').tap();
+    assert.deepEqual(await np.locator('#countryGrid8 button:visible').evaluateAll(bs=>bs.map(b=>b.dataset.country8).sort()),['cn','jp','th']);
+    await np.locator('#countryGrid8 [data-country8="jp"]').tap();assert.equal(await np.locator('#startSide').inputValue(),'jp');
+    const regionalBounds=await np.evaluate(()=>sd98Map.bounds());assert.ok(regionalBounds[2]<180);
+    await np.locator('#sd98WorldMap').tap();assert.equal(await np.evaluate(()=>sd98Map.bounds()[2]),360);
+    await np.locator('#sd98LocalMap').tap();await np.locator('#sd98MapIn').tap();assert.ok(await np.evaluate(()=>sd98Map.bounds()[2])<regionalBounds[2]);
+    await np.locator('#sd98LocalMap').tap();
+    const previewMap=np.locator('#sd91Brief .sd91Map svg');await previewMap.scrollIntoViewIfNeeded();const mapBox=await previewMap.boundingBox();assert.ok(mapBox&&mapBox.width>=240&&mapBox.height>=200,'mobile campaign map size');
+    assert.ok(await np.locator('#sd30Preview').isVisible()&&await np.locator('#sd91Brief .sd91Totals').isVisible());
+    await np.locator('#sd91Brief .sd91Map').screenshot({path:path.join(shotDir,'campaign-regional-map-320x640.png')});
+    await np.locator('#startSide').selectOption(initialCampaignChoice.side);await np.locator('#startYear').selectOption(initialCampaignChoice.year);
+    assert.equal(await np.evaluate(()=>JSON.stringify(state)),initialCampaignChoice.save,'preview selections must not modify active campaign');
+    console.log('CAMPAIGN_SECTOR_MAP_PASS',mapBox.width,mapBox.height);
+
     await np.locator('#sd16Mode').selectOption('alliance');await np.locator('#goal').selectOption('coalition');await np.locator('#reset').tap();
     const recommendation=np.locator('#sd37Choices [data-sd37="move"]').first();
     const destination=Number(await recommendation.getAttribute('data-sd37-port'));
