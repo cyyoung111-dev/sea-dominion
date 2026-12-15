@@ -11,16 +11,16 @@ const server = http.createServer((req,res)=>{
   fs.createReadStream(file).pipe(res);
 });
 
-// Four shards, each running five nations. Deterministic passive-player stress test.
+// Six shards, up to five nations each. Deterministic passive-player stress test.
 // A real campaign can legitimately end before a checkpoint; log the outcome rather than force continuation.
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const url='http://127.0.0.1:'+server.address().port+'/';
  const browser=await chromium.launch({headless:true});
- const shard=Number(process.env.SHARD||0);assert.ok(Number.isInteger(shard)&&shard>=0&&shard<4);
+ const shard=Number(process.env.SHARD||0);assert.ok(Number.isInteger(shard)&&shard>=0&&shard<6);
  try{
   const listing=await browser.newPage();await listing.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());await listing.goto(url);
-  const countries=await listing.evaluate(()=>nations.slice());await listing.close();assert.equal(countries.length,20);
+  const countries=await listing.evaluate(()=>nations.slice());await listing.close();assert.equal(countries.length,27);
   for(const side of countries.slice(shard*5,shard*5+5)){
    const ctx=await browser.newContext({viewport:{width:1280,height:800}});
    await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
@@ -30,7 +30,7 @@ const server = http.createServer((req,res)=>{
    await p.evaluate(()=>{$('size9').value='world';applyPreset9()});
    await p.locator('#reset').click();
    const initial=await p.evaluate(()=>({side:state.side,ports:portCount9(),nations:(state.activeNations9||nations).length,turn:state.turn}));
-   assert.deepEqual(initial,{side,ports:154,nations:20,turn:1});
+   assert.deepEqual(initial,{side,ports:187,nations:27,turn:1});
    const reports=[];
    for(const limit of [30,60,120]){
     const result=await p.evaluate(limit=>{

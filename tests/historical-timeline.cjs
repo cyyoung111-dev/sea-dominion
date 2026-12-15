@@ -22,7 +22,7 @@ const snap=await p.evaluate(()=>{const own=(n,y)=>sd91Scenario.verified(CITIES.f
 assert.deepEqual(snap,{wake41:'us',wake44:'jp',saipan44:'jp',kwaj44:'jp',manila41:'us',manila43:'jp',tripoli43:'it',tripoli44:'uk',count:15});
 assert.ok(await p.locator('#sd91Brief svg').isVisible());
 const regional=await p.evaluate(()=>{const r=sd92Regional;return {count:Object.keys(r.profiles).length,jp:r.participants('jp',4),br:r.participants('br',4),se:r.participants('se',4),all:nations.every(k=>r.anchorIds(k).length===r.profiles[k][2].length&&r.participants(k,4).length===4&&r.participants(k,4)[0]===k&&new Set(r.participants(k,4)).size===4)}});
-assert.deepEqual(regional,{count:20,jp:['jp','us','cn','uk'],br:['br','de','us','uk'],se:['se','de','fi','no'],all:true});
+assert.deepEqual(regional,{count:27,jp:['jp','us','cn','uk'],br:['br','de','us','uk'],se:['se','de','fi','no'],all:true});
 await p.locator('#goal').selectOption('national');assert.ok(await p.locator('#sd92Regional').isChecked());
 assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
 await p.locator('#startYear').selectOption('1941');await p.locator('#historyMode').selectOption('guided');await p.locator('#goal').selectOption('national');await p.locator('#reset').click();

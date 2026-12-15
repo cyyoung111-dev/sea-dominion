@@ -199,7 +199,7 @@ function mount(){
  panel.append(el('p','sd84Intro','국가 대표 및 주요 육군·공군·외교 인물. 역사 기록 열람 전용으로 함대 영입·보직·능력치에 영향을 주지 않습니다.'));
  const top=current(state.side,d);if(top)panel.append(card(top,d,true));
  const filters=el('div','sd84Filters'),country=el('select'),category=el('select'),search=el('input');
- country.setAttribute('aria-label','지도부 국가');country.add(new Option('자국 지도부','own'));country.add(new Option('20개국 전체','all'));for(const k of Object.keys(LEAD04))country.add(new Option(SIDES[k]||k,k));country.value=scope;
+ country.setAttribute('aria-label','지도부 국가');country.add(new Option('자국 지도부','own'));country.add(new Option(nations.length+'개국 전체','all'));for(const k of Object.keys(LEAD04))country.add(new Option(SIDES[k]||k,k));country.value=scope;
  category.setAttribute('aria-label','지도부 인물 분류');for(const [k,v] of [['all','모든 인물'],['leader','국가 대표'],['politics','정치·외교'],['army','육군'],['air','공군']])category.add(new Option(v,k));category.value=kind;
  search.type='search';search.placeholder='지도부 이름 검색';search.setAttribute('aria-label','지도부 이름 검색');search.value=query;
  const count=el('small','sd84Count'),grid=el('div','sd84Grid');grid.id='sd84Grid';

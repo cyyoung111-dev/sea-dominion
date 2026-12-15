@@ -52,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -164,13 +164,14 @@ jobs:
             probe
           fi
       - run: node tests/historical-timeline.cjs
+      - run: node tests/expansion-campaign.cjs
   active-long:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        nation: [us, jp, uk, de, it, fr, su, nl, au, ca, cn, br, pl, no, gr, nz, fi, ro, th, se]
+        nation: [us, jp, uk, de, it, fr, su, nl, au, ca, cn, br, pl, no, gr, nz, fi, ro, th, se, tr, es, pt, ar, za, dk, cl]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -290,7 +291,7 @@ jobs:
       fail-fast: false
       matrix:
         difficulty: [easy, hard, expert]
-        group: ['us,jp', 'uk,de', 'it,fr', 'su,nl', 'au,ca', 'cn,br', 'pl,no', 'gr,nz', 'fi,ro', 'th,se']
+        group: ['us,jp', 'uk,de', 'it,fr', 'su,nl', 'au,ca', 'cn,br', 'pl,no', 'gr,nz', 'fi,ro', 'th,se', 'tr,es', 'pt,ar', 'za,dk', 'cl']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

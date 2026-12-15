@@ -62,6 +62,7 @@ function paint(){
  const matrix=sd33Matrix(y*100+1),rel=k=>k===side?'own':k==='neutral'?'neutral':matrix[pair(side,k)]||'peace';
  title.textContent=y+'년 1월 · '+sc[0];intro.textContent=sc[1];
  modeNote.textContent=historicalMode()?'역사 모드: 검증 항구의 초기 통제권과 역사 외교를 적용합니다. 나머지 항구는 게임상 추정 배치이며 국가별 플레이 가능성을 보존합니다.':'역사 정세 참고 지도입니다. 균형 경쟁·동맹 경쟁·자유 대체역사의 실제 시작 배치는 달라집니다.';
+ const extra=typeof EXPANSION93!=='undefined'?EXPANSION93[side]:null;if(extra?.caveat)modeNote.textContent+=' '+extra.caveat;
  for(let i=0;i<marks.length;i++){const m=marks[i];if(!m)continue;const k=verified(i,y)||baseOwner(i,y),r=rel(k);m.setAttribute('fill',colors[r]||colors.neutral);m.setAttribute('opacity',byPort.has(i)?'1':'.52');m.setAttribute('stroke-width',String(i)===selected?'.75':'.25');m.setAttribute('stroke',String(i)===selected?'#fff4cc':'#142d3a');m.querySelector('title').textContent=CITIES[i][0]+' · '+label(k)+(byPort.has(i)?' · 역사 확인':' · 게임 기본 배치');m.setAttribute('data-owner',k);m.setAttribute('data-relation',r)}
  const n=Object.fromEntries(['own','ally','war','peace'].map(k=>[k,nations.filter(x=>rel(x)===k)]));
  const own=raw.filter(r=>r[1][years.indexOf(y)]===side).length;

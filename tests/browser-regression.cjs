@@ -263,7 +263,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     assert.ok(await p.evaluate(k=>[...$('atlas').querySelectorAll('[data-port] title')].some(e=>e.textContent.includes(short03(k)+' 기준')),other));
     await p.evaluate(()=>sectionSwitch8('people'));
     assert.ok(await p.locator('.sd26Portrait').count()>0);
-    assert.deepEqual(await p.evaluate(()=>({leaders:sd84Leadership.count,extras:sd84Leadership.extraCount,photos:sd84Leadership.photoCount,hitler:sd84Leadership.current('de',194301)?.name,successor:sd84Leadership.current('de',194505)?.name,save:state.personData.length===PEOPLE.length})),{leaders:39,extras:15,photos:21,hitler:'아돌프 히틀러',successor:'카를 되니츠',save:true});
+    assert.deepEqual(await p.evaluate(()=>({leaders:sd84Leadership.count,extras:sd84Leadership.extraCount,photos:sd84Leadership.photoCount,hitler:sd84Leadership.current('de',194301)?.name,successor:sd84Leadership.current('de',194505)?.name,save:state.personData.length===PEOPLE.length})),{leaders:51,extras:15,photos:21,hitler:'아돌프 히틀러',successor:'카를 되니츠',save:true});
     assert.ok(await p.locator('#sd84Leadership').isVisible());
     await p.locator('#sd84Leadership select').first().selectOption('de');
     await p.locator('#sd84Leadership input').fill('히틀러');
@@ -288,7 +288,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     await p.evaluate(()=>sectionSwitch8('map'));
     assert.deepEqual(await p.evaluate(()=>({ships:sd85Archive.ships().length,ports:sd85Archive.ports().length,valid:sd85Archive.ships().every(v=>!!SHIPS[v.key]),ff:sd82Art.tactical('FF')!==sd82Art.tactical('DD')&&sd26Ship({abbr:'FF'})!==sd26Ship({abbr:'DD'})})),{ships:46,ports:1,valid:true,ff:true});
     const allArt=await p.evaluate(()=>{const all=sd87Fleet.rows().filter(x=>!x.derived),a=all.map(x=>sd82Art.ship(x.q));return {total:all.length,distinct:new Set(a).size,all:a.every(x=>x.includes('sd87NamedShip')&&x.includes('data:image/svg+xml,')&&!/\\b(NaN|undefined|Infinity)\\b/.test(x)),cache:sd82Art.cacheSize(),countries:new Set(all.filter(x=>x.q.side!=='neutral').map(x=>x.q.side)).size}});
-    assert.ok(allArt.total>=279&&allArt.distinct===allArt.total&&allArt.all&&allArt.cache<=90&&allArt.countries===20,'full named vessel artwork coverage');
+    assert.ok(allArt.total>=321&&allArt.distinct===allArt.total&&allArt.all&&allArt.cache<=90&&allArt.countries===27,'full named vessel artwork coverage');
     await p.evaluate(()=>sectionSwitch8('yard'));
     assert.ok(await p.locator('#yardView .sd87Directory').count());
     await p.locator('#yardView .sd87Directory summary').click();

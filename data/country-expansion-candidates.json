@@ -1,11 +1,12 @@
 {
-  "status": "candidate_data_not_registered",
+  "status": "registered_candidate_not_deployed",
   "schema": 1,
   "notes": [
     "Geographic coordinates approximate port locations, not territorial boundaries.",
     "Naval types are game abstractions. Service-year, lost ship, historical occupation and leadership date checks must be completed before registration.",
     "Reuse existing port indices for Lisbon and Cape Town. Preserve all existing port/person indices and migrate old saves explicitly.",
-    "New country profiles, diplomacy, economy, flag art, game-wide count limits, historical timelines and 27×4 coverage require integrated validation."
+    "New country profiles, diplomacy, economy, flag art, game-wide count limits, historical timelines and 27×4 coverage require integrated validation.",
+    "Integrated registration code exists; historical service dates and seven-country live browser and all-country results are not yet verified."
   ],
   "countries": {
     "tr": {
