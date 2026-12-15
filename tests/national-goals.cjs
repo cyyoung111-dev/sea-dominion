@@ -26,7 +26,7 @@ const server = http.createServer((req,res)=>{
  const g=await p.evaluate(()=>{validate02(menuLocal09().d);return {side:state.side,goal:state.national30,status:goalStatus(),ports:portCount9()}});
  assert.equal(g.ports,154);assert.equal(g.side,side);assert.ok(g.goal.title);assert.equal(g.status.win,false);assert.ok(g.status.conditions.every(x=>Number.isFinite(x.value)&&Number.isFinite(x.target)&&x.target>0));assert.ok(await p.locator('#sd30Goals').isVisible());
  assert.ok(await p.locator('#sd50Body').isVisible(),'new campaign briefing must be visible without expanding statistics');assert.ok(await p.locator('#sd50Brief').evaluate(e=>!e.closest('details')),'briefing must not be inside collapsible statistics');assert.equal(await p.locator('#sd50Title').innerText(),g.goal.title);
- if(['us','jp','pl','se'].includes(side)){const dir=path.join(root,'test-screenshots');fs.mkdirSync(dir,{recursive:true});await p.locator('#sd50Brief').screenshot({path:path.join(dir,'campaign-goals-'+side+'.png')})}
+ if(['us','jp','uk','de','pl','se'].includes(side)){const dir=path.join(root,'test-screenshots');fs.mkdirSync(dir,{recursive:true});await p.locator('#sd50Brief').screenshot({path:path.join(dir,'campaign-goals-'+side+'.png')})}
  assert.deepEqual(await p.evaluate(()=>sd50Briefing().rows),g.status.conditions);
  assert.equal(await p.locator('#sd50Rows .sd50Row').count(),g.status.conditions.length);
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'briefing horizontal overflow');

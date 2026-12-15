@@ -91,7 +91,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nation: [us, jp, pl, se]
+        nation: [us, jp, uk, de, pl, se]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -143,6 +143,7 @@ jobs:
       fail-fast: false
       matrix:
         difficulty: [easy, hard, expert]
+        group: ['us,jp', 'uk,de', 'pl,se']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -153,7 +154,7 @@ jobs:
       - run: node tests/active-play.cjs
         env:
           EXTENDED: '1'
-          NATION: 'all'
+          NATION: ${{ matrix.group }}
           DIFFICULTY: ${{ matrix.difficulty }}
   active-alternate-seed:
     runs-on: ubuntu-24.04
@@ -161,7 +162,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nation: [us, jp]
+        nation: [us, jp, uk, de]
         difficulty: [normal, hard]
     steps:
       - uses: actions/checkout@v4
