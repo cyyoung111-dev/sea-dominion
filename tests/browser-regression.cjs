@@ -42,6 +42,20 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         await p.locator('#sd23Next').click();
         assert.equal(await p.evaluate(()=>launchError(selectedCity)),'');
       }
+      if(width===1280){
+        await p.locator('#intelNav03').click();
+        const peers=await p.evaluate(()=> (state.activeNations9||nations).filter(k=>k!==state.side&&relation(state.side,k)==='war'&&count03(k)>0));
+        assert.ok(peers.length>=2);
+        await p.locator('#sd28TargetA').selectOption(peers[0]);await p.locator('#sd28TargetB').selectOption(peers[1]);
+        const oldGold=await p.evaluate(()=>state.gold);await p.evaluate(()=>{window.sd28TestRandom=Math.random;Math.random=()=>0});
+        await p.locator('[data-sd28-action="split"]').click();
+        assert.equal(await p.evaluate(([a,b])=>relation(a,b),peers.slice(0,2)),'peace');
+        await p.locator('[data-sd28-action="conflict"]').click();
+        assert.equal(await p.evaluate(([a,b])=>relation(a,b),peers.slice(0,2)),'war');
+        assert.equal(await p.evaluate(()=>state.gold),oldGold-180);assert.equal(await p.evaluate(()=>slots03()),0);
+        await p.evaluate(()=>{Math.random=window.sd28TestRandom;delete window.sd28TestRandom;validate02(menuLocal09().d)});
+        await p.locator('#mapTab8').click();
+      }
       await p.locator('#sd23Manage').click();
       assert.equal(await p.evaluate(()=>section8),'fleet');
       await p.evaluate(()=>sectionSwitch8('map'));
@@ -117,6 +131,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     assert.equal(after.score,before.score+8);assert.equal(after.gold,before.gold-20);assert.equal(after.rel,before.rel);assert.ok(await p.locator('[data-affinity-nation="'+peer+'"] button').isDisabled());
     for(const [id,nav] of [['eco06','navEco06'],['intelDialog03','intelNav03'],['design05','navDesign05'],['ops07','navOps07']]){await p.evaluate(nav=>$(nav).click(),nav);assert.ok(await p.locator('#sd27Workspace #'+id+'[open]').isVisible());assert.equal(await p.locator('dialog:modal').count(),0);assert.ok(await p.locator('#nav8 .sd28Icon').count()>=9);}
     await p.evaluate(()=>sectionSwitch8('map'));assert.ok(await p.locator('#sd27Workspace').isHidden());
+    await p.locator('#intelNav03').click();assert.equal(await p.locator('[data-sd28-action]:enabled').count(),0);
     await p.evaluate(()=>validate02(menuLocal09().d));assert.deepEqual(errors,[]);console.log('Historical default, pixel portraits and diplomatic atlas verified');await ctx.close();
   } finally {await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});
