@@ -15,3 +15,14 @@ External historical photographs, not local image files. Source pages matched to 
 | ukBelfast | [HMS Belfast during the Second World War A25665.jpg](https://commons.wikimedia.org/wiki/File:HMS_Belfast_during_the_Second_World_War_A25665.jpg) | Royal Navy official photographer / IWM A25665 | PD-UKGov |
 | deBismarck | [German Battleship Bismarck in the Grimstadfjord.jpg](https://commons.wikimedia.org/wiki/File:German_Battleship_Bismarck_in_the_Grimstadfjord.jpg) | UK Government reconnaissance photograph, 1941 | Public domain |
 | 진주만 | [Pearl Harbor aerial view c1940.jpg](https://commons.wikimedia.org/wiki/File:Pearl_Harbor_aerial_view_c1940.jpg) | U.S. Navy, circa 1940 | PD-USGov-Military-Navy |
+
+
+## Additional source-checked exact-vessel links
+
+| jpMusashi | [Musashi battleship in 1942.jpg](https://commons.wikimedia.org/wiki/File:Musashi_battleship_in_1942.jpg) | Unknown photographer, August 1942 / WW2DB | PD-Japan-oldphoto; PD-1996 |
+| jpShōkaku | [Japanese aircraft carrier shokaku 1941.jpg](https://commons.wikimedia.org/wiki/File:Japanese_aircraft_carrier_shokaku_1941.jpg) | Yamato Museum collection, 23 Aug 1941 | PD-Japan-oldphoto; PD-1996 |
+| ukWarspite | [HMS Warspite, Indian Ocean 1942.jpg](https://commons.wikimedia.org/wiki/File:HMS_Warspite%2C_Indian_Ocean_1942.jpg) | D. C. Oulds, Royal Navy / IWM A 11787 | PD-UKGov |
+| itVittorio Veneto | [VittorioVeneto.jpg](https://commons.wikimedia.org/wiki/File:VittorioVeneto.jpg) | Regia Marina, 11 Sep 1943 | PD-Italy; PD-1996 |
+| frRichelieu | [French battleship Richelieu underway in the Atlantic Ocean on 26 August 1943 (80-G-78789).jpg](https://commons.wikimedia.org/wiki/File:French_battleship_Richelieu_underway_in_the_Atlantic_Ocean_on_26_August_1943_(80-G-78789).jpg) | U.S. Navy / NARA NAID 175540048 | PD-USGov-Military-Navy |
+
+All non-photo ships receive class-based original identification illustrations, not exact scale reconstructions. Foreign and serial designs have no inherited archival photo.

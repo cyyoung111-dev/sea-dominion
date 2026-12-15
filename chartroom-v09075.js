@@ -38,9 +38,14 @@ function vessel(t,x,y,s){
  return '<g transform="translate('+x+' '+y+') scale('+s+')"><path d="M8 70Q125 61 279 70L260 76H28Z" fill="#142b38" opacity=".5"/><path d="'+p.body+'" fill="url(#hull)" stroke="#152f3d" stroke-width="1.2"/><path d="'+p.deck+'" fill="'+(palette[t]||palette.DD)+'" stroke="#415a60" stroke-width="1"/><path d="M25 61L49 65 254 60" stroke="#a98562" stroke-width="1.5" fill="none"/><path d="M40 53H254" stroke="#c5d0c2" stroke-width=".6" opacity=".55"/>'+p.details+'<path d="M10 68Q28 72 52 68M35 74Q67 77 100 71M228 69Q263 72 286 61" fill="none" stroke="#c8d5c8" opacity=".7" stroke-width="1.3"/></g>';
 }
 const memo=new Map(),cached=(k,fn)=>{if(memo.has(k))return memo.get(k);const s=fn();if(memo.size>=90)memo.delete(memo.keys().next().value);memo.set(k,s);return s};
+const navyTones={us:'#aab8ba',jp:'#b4aa95',uk:'#a4b7ae',de:'#a0a9ae',it:'#b6b1a2',fr:'#a9b8c1',su:'#a4b19f',nl:'#a4aeb6',au:'#aab7af',ca:'#a4b8b6',pl:'#b3b9ad',no:'#a4b0b3',gr:'#b8b5a4',nz:'#a7b6ad',cn:'#b7aa91',fi:'#a0b1a6',ro:'#b5b1a0',br:'#b4bba9',th:'#b8ac92',se:'#a4b1ba',neutral:'#a6aaa4'};
 function ship(q){
- const t=types.includes(q.abbr)?q.abbr:'DD';
- return cached('s:'+t,()=>wrap(320,116,'ship-art sd26Ship sd47Ship sd67Ship sd79Ship sd82Ship',t+' · 해군 함정 창작 삽화',defs+sea(320,116,55)+vessel(t,11,22,1.04)+'<path d="M0 1H320M0 115H320" stroke="#c2a77c"/>'));
+ const t=types.includes(q.abbr)?q.abbr:'DD',named=typeof q.name==='string'&&q.name.length>0;
+ if(!named)return cached('s:'+t,()=>wrap(320,116,'ship-art sd26Ship sd47Ship sd67Ship sd79Ship sd82Ship',t+' · 해군 함정 창작 삽화',defs+sea(320,116,55)+vessel(t,11,22,1.04)+'<path d="M0 1H320M0 115H320" stroke="#c2a77c"/>'));
+ const key=[q.side,q.name,t,q.len,q.kind].join('|'),seed=[...key].reduce((a,c)=>(Math.imul(a,31)+c.codePointAt(0))>>>0,2166136261);
+ const tone=navyTones[q.side]||navyTones.neutral,scale=.91+Math.min(5,Math.max(2,Number(q.len)||2))*.022,x=160-145*scale,y=15+(seed%3);
+ const bg=defs.replace('#80959a',tone).replace('#7b9698',['#7b9698','#839b9a','#939d95','#82919b'][seed%4]);
+ return cached('named:'+key,()=>wrap(320,116,'ship-art sd26Ship sd47Ship sd67Ship sd79Ship sd82Ship sd87NamedShip',q.name+' · '+(q.kind||t)+' 창작 식별 삽화 (실제 함형 아님)',bg+sea(320,116,48+seed%7)+vessel(t,x,y,scale)+'<path d="M0 97H320V116H0Z" fill="#172e3d"/><path d="M0 97H320" stroke="#bca779"/><text x="8" y="109" font-family="sans-serif" font-size="9" fill="#e8d8af">'+esc(q.name.length>38?q.name.slice(0,35)+'…':q.name)+'</text><text x="312" y="109" text-anchor="end" font-family="sans-serif" font-size="9" fill="#d3dbd0">'+esc((q.side||'').toUpperCase()+' / '+t)+'</text>'));
 }
 function title(){
  return cached('title',()=>wrap(640,300,'sd28Scene sd67Title sd79Title sd82Title','해양패권 · 대양의 함대, 창작 표지',defs+sea(640,300,149)+
@@ -163,7 +168,7 @@ const home=updateHome09;updateHome09=function(){home();const e=document.querySel
    Never attach a photograph to an unidentified enemy or another ship. */
 (()=>{
 const make=([key,file,credit,license])=>({key,file,credit,license,source:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(file.replaceAll(' ','_')),image:'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(file.replaceAll(' ','_'))+'?width=480'});
-const catalog=new Map([["usEnterprise","USS Enterprise, 1944.jpg","U.S. Navy, 1944","PD-USGov-Military-Navy"],["usIowa","USS Iowa (BB-61) at a Pacific anchorage c1944.jpg","U.S. Navy, 1944","PD-USGov-Military-Navy"],["usFletcher","USS Fletcher (DD-445) off New York, 1942.jpg","U.S. Navy, 1942","PD-USGov-Military-Navy"],["usIndianapolis","USS Indianapolis (CA-35) off San Francisco on 1 May 1944 (NH 83607).jpg","U.S. Navy / NHHC NH 83607","PD-USGov-Military-Navy"],["usCleveland","USS Cleveland (CL-55) at anchor on 28 March 1944 (NH 98058).jpg","U.S. Navy / NHHC NH 98058","PD-USGov-Military-Navy"],["usCimarron","USS Cimarron (AO-22) off the Norfolk Naval Shipyard on 6 February 1942 (19-N-30121).jpg","U.S. Navy / NARA 19-N-30121","PD-USGov-Military-Navy"],["usGato","19-N-49790 - The Gato (SS-212).jpg","U.S. Navy / NARA 19-N-49790","PD-USGov-Military-Navy"],["jpYamato","Yamato battleship.jpg","Historical photograph, 30 Oct 1941; Warship profile 30","PD-Japan-oldphoto"],["ukBelfast","HMS Belfast during the Second World War A25665.jpg","Royal Navy official photographer / IWM A25665","PD-UKGov"],["deBismarck","German Battleship Bismarck in the Grimstadfjord.jpg","UK Government reconnaissance photograph, 1941","Public domain"]].map(make).map(x=>[x.key,x]));
+const catalog=new Map([["jpMusashi","Musashi battleship in 1942.jpg","Unknown photographer, August 1942 / WW2DB","PD-Japan-oldphoto; PD-1996"],["jpShōkaku","Japanese aircraft carrier shokaku 1941.jpg","Yamato Museum collection, 23 Aug 1941","PD-Japan-oldphoto; PD-1996"],["ukWarspite","HMS Warspite, Indian Ocean 1942.jpg","D. C. Oulds, Royal Navy / IWM A 11787","PD-UKGov"],["itVittorio Veneto","VittorioVeneto.jpg","Regia Marina, 11 Sep 1943","PD-Italy; PD-1996"],["frRichelieu","French battleship Richelieu underway in the Atlantic Ocean on 26 August 1943 (80-G-78789).jpg","U.S. Navy / NARA NAID 175540048","PD-USGov-Military-Navy"],["usEnterprise","USS Enterprise, 1944.jpg","U.S. Navy, 1944","PD-USGov-Military-Navy"],["usIowa","USS Iowa (BB-61) at a Pacific anchorage c1944.jpg","U.S. Navy, 1944","PD-USGov-Military-Navy"],["usFletcher","USS Fletcher (DD-445) off New York, 1942.jpg","U.S. Navy, 1942","PD-USGov-Military-Navy"],["usIndianapolis","USS Indianapolis (CA-35) off San Francisco on 1 May 1944 (NH 83607).jpg","U.S. Navy / NHHC NH 83607","PD-USGov-Military-Navy"],["usCleveland","USS Cleveland (CL-55) at anchor on 28 March 1944 (NH 98058).jpg","U.S. Navy / NHHC NH 98058","PD-USGov-Military-Navy"],["usCimarron","USS Cimarron (AO-22) off the Norfolk Naval Shipyard on 6 February 1942 (19-N-30121).jpg","U.S. Navy / NARA 19-N-30121","PD-USGov-Military-Navy"],["usGato","19-N-49790 - The Gato (SS-212).jpg","U.S. Navy / NARA 19-N-49790","PD-USGov-Military-Navy"],["jpYamato","Yamato battleship.jpg","Historical photograph, 30 Oct 1941; Warship profile 30","PD-Japan-oldphoto"],["ukBelfast","HMS Belfast during the Second World War A25665.jpg","Royal Navy official photographer / IWM A25665","PD-UKGov"],["deBismarck","German Battleship Bismarck in the Grimstadfjord.jpg","UK Government reconnaissance photograph, 1941","Public domain"]].map(make).map(x=>[x.key,x]));
 const ports=new Map([["진주만","Pearl Harbor aerial view c1940.jpg","U.S. Navy, circa 1940","PD-USGov-Military-Navy"]].map(make).map(x=>[x.key,x]));
 let show=true;try{show=localStorage.getItem('sd85.navalPhotos')!=='off'}catch{}
 function figure(v,caption){
@@ -278,4 +283,64 @@ body:not(.sd26-retro) .sd86Banner,body:not(.sd26-retro) #sd86AtlasLegend{display
 @media(max-width:620px){.sd86Banner{grid-template-columns:minmax(0,1fr) minmax(104px,42%)}.sd86BannerLabel{padding:4px 6px}.sd86BannerLabel strong{font-size:13px}.sd86BannerLabel small{font-size:10px}.sd86PortBrief{grid-template-columns:1fr}.sd86Levels{grid-template-columns:repeat(3,minmax(0,1fr))}#sd86DipSummary>div{padding:4px}#sd86DipSummary small{font-size:10px}#sd86DipSummary b{font-size:13px}}
 `;document.head.append(css);
 window.sd86Headquarters={scene,paint};
+})();
+
+
+/* Full fleet reference gallery: every base hull and dynamically registered
+   design is supported, with bounded visible items and honest photo fallback. */
+(()=>{
+const kinds={BB:'전함',CV:'항공모함',CA:'중순양함',CL:'경순양함',DD:'구축함',SS:'잠수함',AO:'보급함',FF:'호위함'};
+const previous=shipProfile8;
+shipProfile8=function(q){return q&&window.sd26PixelArt&&!battle?sd82Art.ship(q):previous(q)};
+const rows=()=>Object.entries(SHIPS).map(([key,q])=>({key,q,photo:sd85Archive.ships().find(v=>v.key===key)||null,derived:!!(q.foreign05||q.serial06)}));
+const stateByHost={};
+function make(tag,cls,value){const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=value;return e}
+function card(item){
+ const {key,q,photo,derived}=item,c=make('article','sd87Card');c.dataset.sd87Ship=key;
+ const media=make('div','sd87Media');media.innerHTML=sd82Art.ship(q);
+ if(photo&&sd85Archive.enabled()&&!derived){const im=make('img','sd87Photo');im.alt=q.name+' 기록 사진';im.loading='lazy';im.decoding='async';im.referrerPolicy='no-referrer';im.onload=()=>{media.dataset.ready='yes';label.textContent='실제 기록 사진'};im.onerror=()=>{im.remove();delete media.dataset.ready};media.append(im);im.src=photo.image}
+ const label=make('small','sd87Label',derived?'게임 내 개량·증산형 창작 삽화':'함종 기반 창작 삽화');
+ const info=make('div','sd87Info');info.append(make('strong','',q.name),make('small','',(SIDES[q.side]||q.side)+' · '+(q.kind||kinds[q.abbr]||q.abbr)),label);
+ if(photo&&!derived){const link=make('a','','기록 사진 출처');link.href=photo.source;link.target='_blank';link.rel='noopener noreferrer';link.title=photo.credit+' · '+photo.license;info.append(link)}
+ c.append(media,info);return c
+}
+function mount(){
+ if(!state||home09||building9||battle||!window.sd26PixelArt||!['fleet','yard','design'].includes(section8))return;
+ const id=section8==='design'?'design05body':section8==='yard'?'yardView':'fleetView',host=$(id);if(!host)return;
+ const all=rows(),key=[state.side,all.length,sd85Archive.enabled()].join(':');
+ let box=host.querySelector(':scope > .sd87Directory');if(box?.dataset.key===key)return;box?.remove();
+ const pref=stateByHost[id]??={open:false,side:'own',kind:'all',search:'',page:0};
+ box=make('details','sd87Directory');box.dataset.key=key;box.open=pref.open;
+ const summary=make('summary','','전체 함정 도감 · '+all.length+'종');box.append(summary);
+ const count=make('p','sd87Count'),bar=make('div','sd87Filters'),grid=make('div','sd87Grid'),pager=make('div','sd87Pager');
+ const nation=make('select'),type=make('select'),query=make('input');
+ nation.setAttribute('aria-label','함정 도감 국가');nation.add(new Option('자국','own'));nation.add(new Option('전체 국가','all'));
+ for(const k of [...new Set(all.map(x=>x.q.side))])nation.add(new Option(SIDES[k]||k,k));nation.value=pref.side;
+ type.setAttribute('aria-label','함정 도감 함종');type.add(new Option('전체 함종','all'));for(const [k,n] of Object.entries(kinds))type.add(new Option(n,k));type.value=pref.kind;
+ query.type='search';query.placeholder='함정 이름 검색';query.setAttribute('aria-label','함정 도감 검색');query.value=pref.search;
+ const prev=make('button','','이전'),next=make('button','','다음'),position=make('small');prev.type=next.type='button';
+ const paint=()=>{const side=pref.side==='own'?state.side:pref.side,q=pref.search.toLowerCase().trim(),list=all.filter(x=>(side==='all'||side===x.q.side)&&(pref.kind==='all'||pref.kind===x.q.abbr)&&(!q||(x.q.name+' '+x.key).toLowerCase().includes(q)));
+ const pages=Math.max(1,Math.ceil(list.length/18));pref.page=Math.min(Math.max(0,pref.page),pages-1);
+ count.textContent='전체 '+all.length+'종 · 검색 '+list.length+'종 · 기록 사진 연결 '+list.filter(x=>x.photo&&!x.derived).length+'종 (로드 여부 별도)';
+ grid.replaceChildren(...list.slice(pref.page*18,pref.page*18+18).map(card));if(!list.length)grid.append(make('p','','일치하는 함정 없음'));
+ prev.disabled=pref.page===0;next.disabled=pref.page>=pages-1;position.textContent=(pref.page+1)+' / '+pages;
+ };
+ const reset=()=>{pref.page=0;paint()};nation.onchange=()=>{pref.side=nation.value;reset()};type.onchange=()=>{pref.kind=type.value;reset()};query.oninput=()=>{pref.search=query.value;reset()};prev.onclick=()=>{pref.page--;paint()};next.onclick=()=>{pref.page++;paint()};
+ box.ontoggle=()=>{pref.open=box.open;if(box.open&&!grid.children.length)paint()};
+ bar.append(nation,type,query);pager.append(prev,position,next);
+ box.append(make('p','sd87Note','모든 국가의 공개 함정 명부입니다. 실제 적 함대 편성이나 배치 위치는 표시하지 않습니다. 기록 사진 미확보 함정은 정확한 실측 도면이 아닌 함종 기반 창작 삽화를 사용합니다.'),bar,count,grid,pager);host.prepend(box);
+ if(box.open)paint();
+}
+const h=renderHQ;renderHQ=function(...a){const r=h(...a);mount();return r};
+const s=sectionSwitch8;sectionSwitch8=function(...a){const r=s(...a);mount();return r};
+const d=drawDesign05;drawDesign05=function(...a){const r=d(...a);mount();return r};
+const apply=applySection8;applySection8=function(...a){const r=apply(...a);mount();return r};
+const st=document.createElement('style');st.id='sd87FleetStyle';st.textContent=`
+.sd87Directory{border:1px solid #aa9875;background:#213b49;padding:7px;margin:5px 0 10px;min-width:0;color:#f0e5ca}.sd87Directory summary{min-height:44px;display:flex;align-items:center;font-weight:800;color:#f1d59d;cursor:pointer}.sd87Directory summary::before{content:'▸';margin-right:6px}.sd87Directory[open] summary::before{content:'▾'}
+.sd87Note,.sd87Count{font-size:11px;line-height:1.45;color:#d4dbd0;margin:4px 0}.sd87Filters{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:4px;margin:5px 0}.sd87Filters>*{min-width:0;width:100%;min-height:44px}
+.sd87Grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:5px}.sd87Card{min-width:0;border:1px solid #8a927d;background:#243e4a;padding:5px}.sd87Media{position:relative;aspect-ratio:320/116;background:#1a3443;overflow:hidden}.sd87Media .sd87NamedShip{width:100%;height:100%;max-height:none;display:block}.sd87Photo{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#142a36;visibility:hidden}.sd87Media[data-ready=yes] .sd87Photo{visibility:visible}
+.sd87Info{display:grid;gap:2px;padding:3px;color:#eee5cd;overflow-wrap:anywhere}.sd87Info strong{font-size:13px;color:#f2d9a6}.sd87Info small,.sd87Info a{font-size:10px;color:#d5dccc}.sd87Info a{text-decoration:underline;color:#e6ca94}.sd87Pager{display:flex;align-items:center;justify-content:space-between;margin-top:5px}.sd87Pager button{min-height:44px;min-width:62px}
+@media(max-width:620px){.sd87Filters{grid-template-columns:1fr 1fr}.sd87Filters input{grid-column:1/-1}.sd87Grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sd87Info strong{font-size:12px}}
+`;document.head.append(st);
+window.sd87Fleet={rows,mount};
 })();
