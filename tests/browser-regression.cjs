@@ -142,7 +142,13 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       assert.ok(target,'expected legal battle in default campaign');
       if(target){
         await p.evaluate(({fleet,port})=>{state.active=fleet;choosePort(port,true)},target);
-        await p.locator(mobile?'#sd10Launch':'#launch').click();
+        const attackButton=p.locator(mobile?'#sd10Launch':'#launch');
+        if(width===891){
+          const layout=await p.evaluate(()=>({land:document.body.classList.contains('sd17-land'),mobile:document.body.classList.contains('sd17-mobile'),width:innerWidth,height:innerHeight,section:section8,ancestors:(()=>{const out=[];for(let e=$('sd10Launch');e;e=e.parentElement){const c=getComputedStyle(e);out.push({id:e.id,display:c.display,visibility:c.visibility,rect:[e.clientWidth,e.clientHeight]})}return out})()}));
+          assert.ok(await attackButton.isVisible(),'landscape attack control unavailable: '+JSON.stringify(layout));
+          assert.ok(layout.land&&layout.mobile,'landscape compact mode not active: '+JSON.stringify(layout));
+        }
+        await attackButton.click();
         console.log('Attack launched',width,height);
         assert.ok(await p.locator('#sd35Posture').isVisible());
         const posture=width===390?'scan':width===1280?'rush':'balanced';

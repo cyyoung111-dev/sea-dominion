@@ -69,3 +69,7 @@ CI screenshot review found missing Korean glyphs, rather than a confirmed produc
 ## Canal naval movement
 
 The existing Alexandria–Aden and New York–San Diego graph links are classified as Suez and Panama crossings, with approximate game route distances 1,650 and 4,500 nautical miles respectively. Other graph links are not classified by broad endpoint region. Closed passage removes only the direct link for the acting nation; actual movement uses existing action, fuel, range, fatigue and cooldown rules. AI uses its own relations rather than the player's; the player's embargo does not apply to AI. No new save fields or port IDs. Regression covers denied movement without state change, friendly movement, actual fuel deduction, AI-specific access and distance symmetry. Full browser CI not yet run for this candidate.
+
+## Landscape command visibility regression
+
+Run 49575903725 browser job confirms Korean glyph rendering at 320, 390, 412 and 891 widths, but the 891x411 landscape attack button is not visible after reload. Compact layout previously required pointer:coarse; short landscape viewport now independently activates compact layout even on hybrid input, with explicit map-only fallback visibility and class reconciliation on render. The actual attack click remains in the test, with layout diagnostics. Root cause is a hypothesis until the new browser run succeeds. No gameplay/save changes in this fix.

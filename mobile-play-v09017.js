@@ -1,6 +1,6 @@
 /* v0.9017: touch playability, compact commands, optional larger grid. */
 (()=>{
-const portrait=matchMedia('(max-width:760px)'),land=matchMedia('(max-width:1000px) and (max-height:500px) and (orientation:landscape) and (pointer:coarse)'),mobile=()=>portrait.matches||land.matches;
+const portrait=matchMedia('(max-width:760px)'),land=matchMedia('(max-width:1000px) and (max-height:500px) and (orientation:landscape)'),mobile=()=>portrait.matches||land.matches;
 const css=document.createElement('style');css.textContent=`
 #sd17FleetFold{display:contents}#sd17FleetFold>summary,#sd17GridTools{display:none}
 .sd17GridScroll{min-width:0}
@@ -69,6 +69,12 @@ body.sd17-land #mapWork8 #sd14Full{display:none!important}
 body.sd17-land #mapWork8 .atlas-frame{grid-column:1;grid-row:3;height:clamp(150px,43dvh,220px)!important;min-height:0!important}
 body.sd17-land #mapWork8 #sd10Command{display:block!important;grid-column:2;grid-row:1/4;align-self:start;min-width:0}
 body.sd17-land #mapWork8 #sd10Command .row{flex-wrap:wrap}
+/* A short landscape viewport needs the compact command even if the browser
+   reports a fine pointer (hybrid input or mobile emulation). */
+@media (max-width:1000px) and (max-height:500px) and (orientation:landscape){
+ body:not(.home09) #mapWork8:not(.hidden) .atlas-panel>#sd10Command{display:block!important;visibility:visible;grid-column:2;grid-row:1/4;min-width:0}
+ body:not(.home09) #mapWork8:not(.hidden) #sd10Launch{display:inline-flex!important;align-items:center;justify-content:center;min-height:44px;visibility:visible}
+}
 body.sd17-land #mapWork8 #sd10Command select{width:100%}
 body.sd17-land #mapWork8 #sd10MapTools,body.sd17-land #mapWork8 #sd10Overview{display:block!important}
 body.sd17-land #mapWork8 #sd10MapTools>summary,body.sd17-land #mapWork8 #sd10Overview>summary{display:block!important}
@@ -120,7 +126,7 @@ function refresh(){if(state&&!home09&&!battle&&section8==='map'){const f=active(
 $('sd17Zoom').onclick=()=>{zoom=!zoom;refresh()};$('sd17Target').onclick=()=>{if(!battle||battle.done||battle.deploy01||$('battleView').classList.contains('own-focus02'))return;const i=Number($('sd17Row').value.slice(1))*battle.n+Number($('sd17Col').value.slice(1)),cell=$('enemyGrid').querySelectorAll('button.cell')[i];if(cell&&!cell.disabled){cell.click();if(zoom){const wrap=cell.closest('.sd17GridScroll'),r=cell.getBoundingClientRect(),w=wrap.getBoundingClientRect();if(r.left<w.left||r.right>w.right)wrap.scrollLeft+=r.left-w.left-(wrap.clientWidth-r.width)/2;if(r.top<w.top||r.bottom>w.bottom)wrap.scrollTop+=r.top-w.top-(wrap.clientHeight-r.height)/2}}else toast8('선택할 수 없는 구획입니다')};
 $('enemyGrid').addEventListener('click',e=>{if(!battle)return;const cell=e.target.closest('button.cell');if(!cell)return;const i=[...$('enemyGrid').querySelectorAll('button.cell')].indexOf(cell);if(i>=0){$('sd17Col').value='c'+i%battle.n;$('sd17Row').value='r'+Math.floor(i/battle.n)}},true);
 fold.addEventListener('toggle',()=>{if(mobile())sizeMap()});$('sd10Dest').addEventListener('change',()=>{if(mobile()){fold.open=false;sizeMap()}});
-const priorRender=render;render=function(){priorRender();refresh()};const priorBattle=renderBattle;renderBattle=function(){const pos=grids.map(({wrap})=>[wrap.scrollLeft,wrap.scrollTop]);priorBattle();refresh();grids.forEach(({wrap},i)=>{wrap.scrollLeft=pos[i][0];wrap.scrollTop=pos[i][1]})};
+const priorRender=render;render=function(){if(document.body.classList.contains('sd17-land')!==land.matches||document.body.classList.contains('sd17-mobile')!==mobile())layout();priorRender();refresh()};const priorBattle=renderBattle;renderBattle=function(){const pos=grids.map(({wrap})=>[wrap.scrollLeft,wrap.scrollTop]);priorBattle();refresh();grids.forEach(({wrap},i)=>{wrap.scrollLeft=pos[i][0];wrap.scrollTop=pos[i][1]})};
 portrait.addEventListener('change',layout);land.addEventListener('change',layout);window.addEventListener('resize',()=>{if(mobile())refresh()});layout();
 const priorHome=updateHome09;updateHome09=function(){priorHome();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9017'};updateHome09();
 })();
