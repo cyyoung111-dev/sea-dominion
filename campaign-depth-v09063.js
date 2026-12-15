@@ -36,7 +36,7 @@ function resolveCivic(accept){
  const r=state.civic73;
  if(accept){const d=eco06(),x=d.cities[p.i],c=state.cities[p.i];state.gold-=p.gold;d.res[p.resource]-=p.qty;
   if(p.kind==='repair')x.damage=Math.max(0,x.damage-20);
-  if(p.kind==='relief'){x.morale=Math.min(100,x.morale+12);x.order=Math.min(100,x.order+6)}
+  if(p.kind==='relief'){x.morale=Math.min(100,x.morale+12);x.order=Math.min(100,x.order+6);window.sd61RecordCivil?.(p.i)}
   if(p.kind==='commerce'){c.commerce++;c.developed=state.turn}
   x.work=state.turn;r.status='accepted';
  }else r.status='declined';
