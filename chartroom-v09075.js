@@ -1,0 +1,133 @@
+/* Sea Dominion v0.9075 — original chart-room illustration and visual assets.
+   Artwork authored for this game; stylized, not historical photographs.
+   This module is presentation-only: no changes to campaign, combat or save rules. */
+(()=>{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+const types=['BB','CV','CA','CL','DD','SS','AO'];
+const palette={BB:'#c6a977',CV:'#8faaa5',CA:'#b0b5ab',CL:'#a9bac0',DD:'#c6c1a8',SS:'#778b8c',AO:'#b19c80'};
+const role=t=>/유전|석유/.test(t)?'oil':/조선|공업/.test(t)?'yard':/무역|상업/.test(t)?'trade':/군항|거점/.test(t)?'base':'outpost';
+const names={base:'군항',yard:'조선소',trade:'무역항',oil:'유전항',outpost:'전초기지'};
+const enabled=()=>!!window.sd26PixelArt&&document.body.classList.contains('sd26-retro');
+const wrap=(w,h,classes,label,body)=>{
+ const raw='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'"><title>'+esc(label)+'</title>'+body+'</svg>';
+ return '<svg class="'+classes+'" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+esc(label)+'"><image href="data:image/svg+xml,'+encodeURIComponent(raw)+'" width="'+w+'" height="'+h+'"/></svg>';
+};
+const defs='<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#192f40"/><stop offset=".58" stop-color="#7b9698"/><stop offset="1" stop-color="#ead4a2"/></linearGradient><linearGradient id="water" x2="0" y2="1"><stop stop-color="#577b88"/><stop offset=".35" stop-color="#315966"/><stop offset="1" stop-color="#142e41"/></linearGradient><linearGradient id="steel" x2="0" y2="1"><stop stop-color="#d2d6c8"/><stop offset=".46" stop-color="#9aa9a4"/><stop offset="1" stop-color="#455d66"/></linearGradient><linearGradient id="hull" x2="0" y2="1"><stop stop-color="#80959a"/><stop offset=".5" stop-color="#405a67"/><stop offset="1" stop-color="#152c3c"/></linearGradient><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M-2 8L8 -2M6 10L10 6" stroke="#b9c8bb" stroke-width=".6" opacity=".24"/></pattern><radialGradient id="sun"><stop stop-color="#fff4c9"/><stop offset="1" stop-color="#d5ad73"/></radialGradient></defs>';
+function waves(w,h,y){
+ const bands=['#c1d3c5','#779e9f','#a8bdaf','#557f88','#d2d2b7'];
+ let out='';
+ for(let i=0;i<36;i++){const yy=y+7+(i%9)*(h-y-8)/9,x=(i*83+17)%w,len=12+(i*13)%65;
+ out+='<path d="M'+x+' '+yy+'q'+(len*.45)+' -3 '+len+' 0" fill="none" stroke="'+bands[i%bands.length]+'" stroke-width="'+(i%5===0?1.6:.7)+'" opacity="'+(i%3===0?.62:.28)+'"/>'}
+ return out;
+}
+function sea(w,h,y){
+ return '<rect width="'+w+'" height="'+h+'" fill="url(#sky)"/><path d="M0 '+(y-10)+'Q'+w*.18+' '+(y-27)+' '+w*.36+' '+(y-8)+'T'+w*.72+' '+(y-15)+'T'+w+' '+(y-12)+'V'+y+'H0Z" fill="#aeb5a1" opacity=".48"/><rect y="'+y+'" width="'+w+'" height="'+(h-y)+'" fill="url(#water)"/><path d="M0 '+y+'H'+w+'" stroke="#e3d8af" opacity=".65"/>'+waves(w,h,y);
+}
+const profiles={
+ BB:{deck:'M16 48L43 38H230L274 48L249 57H40Z',body:'M12 48L37 39 235 39 281 46 267 64 41 70 20 63Z',details:'<path d="M82 38V27h28V18h37v-8h19v28M113 17h39M121 10h20M123 10V-5M144 10V0M120 2h28" fill="url(#steel)" stroke="#203b48" stroke-width="1.2"/><path d="M170 38V17h17l5 21M194 38V22h13l4 16" fill="url(#steel)" stroke="#233b47"/><path d="M170 17h17M194 22h13" stroke="#1c303d" stroke-width="3"/><path d="M31 38h28l5-8H43l-7 8M61 36h25l5-10H71l-10 10M217 38h27l-7-10h-20Z" fill="#98aba8" stroke="#263d46"/><path d="M42 29L15 23M46 33L17 27M70 26L43 20M75 28L48 22M238 29L264 24M239 33L266 28" stroke="#bdc9bd" stroke-width="2.5"/><path d="M123 -4L185 17 230 37M123 -4L60 37" stroke="#bac3b4" fill="none" stroke-width=".7"/>'},
+ CV:{deck:'M8 34L36 28H248L281 39 264 48H21Z',body:'M12 46L30 35H252L281 43 259 65 38 70 16 61Z',details:'<path d="M10 34L32 25H247L280 36 260 43H20Z" fill="#aeb7a3" stroke="#223e49"/><path d="M22 34L40 29H243L263 36 250 39H32Z" fill="#536f70"/><path d="M41 34H250" stroke="#e6d9a9" stroke-width="1.5" stroke-dasharray="10 6"/><path d="M185 26V13h22V6h13v20M206 6V-8m-10 6h19" fill="url(#steel)" stroke="#243f49"/><path d="M225 26V10h13v16" fill="#7b9294" stroke="#253e48"/><g fill="#d2d4bc" stroke="#2e4751" stroke-width=".8"><path d="M54 29l9-7 3 7 10 3-10 1-3 4-3-5-10 1Z"/><path d="M91 29l9-7 3 7 10 3-10 1-3 4-3-5-10 1Z"/><path d="M128 29l9-7 3 7 10 3-10 1-3 4-3-5-10 1Z"/></g>'},
+ CA:{deck:'M27 48L55 38H225L267 47 247 57H49Z',body:'M22 48L54 40H227L275 46 254 63 47 67 26 61Z',details:'<path d="M92 39V27h29V19h28v20M119 20V7m-12 3h24M159 39V20h12v19M185 39V24h11v15" fill="url(#steel)" stroke="#263e49"/><path d="M159 20h12m14 4h11" stroke="#233d49" stroke-width="3"/><path d="M51 38l9-10h20l8 10m132 0l-9-11h-20l-7 11" fill="#9caaa1" stroke="#294752"/><path d="M64 29l-28-6m31 9-29-6m174 3 29-6m-29 9 29-6" stroke="#c5cec3" stroke-width="2"/><path d="M120 7L65 35M120 7L211 35" stroke="#b6c2b6" stroke-width=".65" fill="none"/>'},
+ CL:{deck:'M30 48L53 42H222L259 48 242 57H51Z',body:'M28 48L51 42H226L266 48 245 62 51 67 33 60Z',details:'<path d="M100 41V30h25V21h26v20M124 21V8m-9 4h20M163 41V23h12v18M184 41V27h10v14" fill="url(#steel)" stroke="#29424c"/><path d="M163 23h12m9 4h10" stroke="#243d49" stroke-width="2.5"/><path d="M61 41l5-8h17l5 8m123 0-5-8h-17l-5 8" fill="#b5beb0" stroke="#324b53"/><path d="M71 33l-23-5m151 6 25-6M126 8L193 40" stroke="#d1d2bf" stroke-width="1.5"/>'},
+ DD:{deck:'M43 49L66 44H219L254 49 236 57H61Z',body:'M38 49L64 43H224L262 48 239 61 61 65 44 60Z',details:'<path d="M96 43V32h24V22h18v21M120 22V9m-9 5h18M151 43V24h10l3 19M179 43V29h9l4 14" fill="url(#steel)" stroke="#29424c"/><path d="M151 24h10m18 5h9" stroke="#223a43" stroke-width="2.4"/><path d="M66 42l6-7h17l3 7m126 0-5-7h-17l-4 7" fill="#a8b7ac" stroke="#2b4851"/><path d="M78 35l-20-6m146 7 23-5M120 9L188 42" stroke="#c9d1be" stroke-width="1.4"/><path d="M167 38l13-4m-10 8 13-4" stroke="#425d65" stroke-width="3"/>'},
+ SS:{deck:'M25 49Q48 37 110 37H211Q253 39 266 50L232 58H54Z',body:'M22 49Q45 39 100 39H224Q252 41 271 51 249 65 180 65H80Q37 64 22 49Z',details:'<path d="M123 39V25Q135 18 153 23L163 38Z" fill="#96aaa3" stroke="#263e48"/><path d="M139 24V8h9v5m2 10V16h11" fill="none" stroke="#d0d5bf" stroke-width="2"/><path d="M53 44H112M167 44H227" stroke="#c3cbb9" stroke-width="1"/><path d="M169 38V33h9l17-5" stroke="#7f9695" fill="none" stroke-width="2"/>'},
+ AO:{deck:'M19 46L39 37H243L277 47 255 57H43Z',body:'M17 46L39 37H244L283 46 265 65 40 71 24 63Z',details:'<path d="M191 37V23h23V15h20v22M218 15V4m-10 3h20M240 37V18h12v19" fill="url(#steel)" stroke="#2b4651"/><path d="M240 18h12" stroke="#253e49" stroke-width="3"/><path d="M49 37V25h32v12m11 0V25h32v12m11 0V25h32v12" fill="#a59e87" stroke="#425b60"/><path d="M62 26V9m-12 4h25M115 26V8m-12 4h25M156 26V11m-11 3h23M62 9L115 8 156 11" fill="none" stroke="#c5ccb9" stroke-width="1.2"/><path d="M49 25h32m11 0h32m11 0h32" stroke="#d3c7a1"/>'}
+};
+function vessel(t,x,y,s){
+ const p=profiles[t]||profiles.DD;
+ return '<g transform="translate('+x+' '+y+') scale('+s+')"><path d="M8 70Q125 61 279 70L260 76H28Z" fill="#142b38" opacity=".5"/><path d="'+p.body+'" fill="url(#hull)" stroke="#152f3d" stroke-width="1.2"/><path d="'+p.deck+'" fill="'+(palette[t]||palette.DD)+'" stroke="#415a60" stroke-width="1"/><path d="M25 61L49 65 254 60" stroke="#a98562" stroke-width="1.5" fill="none"/><path d="M40 53H254" stroke="#c5d0c2" stroke-width=".6" opacity=".55"/>'+p.details+'<path d="M10 68Q28 72 52 68M35 74Q67 77 100 71M228 69Q263 72 286 61" fill="none" stroke="#c8d5c8" opacity=".7" stroke-width="1.3"/></g>';
+}
+const memo=new Map(),cached=(k,fn)=>{if(memo.has(k))return memo.get(k);const s=fn();if(memo.size>=90)memo.delete(memo.keys().next().value);memo.set(k,s);return s};
+function ship(q){
+ const t=types.includes(q.abbr)?q.abbr:'DD';
+ return cached('s:'+t,()=>wrap(320,116,'ship-art sd26Ship sd47Ship sd67Ship sd79Ship sd82Ship',t+' · 해군 함정 창작 삽화',defs+sea(320,116,55)+vessel(t,11,22,1.04)+'<path d="M0 1H320M0 115H320" stroke="#c2a77c"/>'));
+}
+function title(){
+ return cached('title',()=>wrap(640,300,'sd28Scene sd67Title sd79Title sd82Title','해양패권 · 대양의 함대, 창작 표지',defs+sea(640,300,149)+
+ '<circle cx="492" cy="88" r="38" fill="url(#sun)" opacity=".93"/><path d="M0 88Q60 58 132 83T269 72L340 95Q228 76 165 98T0 101Z" fill="#d5c9a7" opacity=".3"/><path d="M331 112Q407 88 461 109T640 100V116Q550 120 481 119T331 112Z" fill="#f0dcb4" opacity=".38"/><path d="M470 150L507 150 537 283H448Z" fill="#edcd92" opacity=".10"/>'+
+ vessel('CV',-12,119,.77)+vessel('CA',435,123,.70)+vessel('BB',72,128,1.85)+
+ '<path d="M0 253Q160 235 311 269T640 255V300H0Z" fill="#152f43" opacity=".7"/><path d="M0 270Q150 246 306 278T640 270M0 287Q146 271 286 293T640 279" fill="none" stroke="#92b3b2" stroke-width="2" opacity=".6"/><path d="M0 0H640V300H0Z M7 7H633V293H7Z" fill="#b39b71" fill-rule="evenodd" opacity=".85"/><path d="M14 14H626V286H14Z" fill="none" stroke="#e5d1a1" stroke-width=".7"/>'));
+}
+function harbor(i){
+ const c=CITIES[i],k=role(c[3]),region=theaterOf(i);
+ return cached('p:'+i,()=>{let structures='';
+ const roof=region===2?'#9e6b53':'#51636a';
+ function building(x,w,h){return '<path d="M'+x+' '+(104-h)+'h'+w+'v'+h+'h-'+w+'Z" fill="#b1b5a1" stroke="#4f6667"/><path d="M'+(x-4)+' '+(104-h)+'l'+(w/2+4)+' -9 '+(w/2+4)+' 9Z" fill="'+roof+'"/><path d="M'+(x+6)+' '+(110-h)+'v'+Math.max(3,h-13)+'m9 -'+Math.max(3,h-13)+'v'+Math.max(3,h-13)+'" stroke="#425b62" stroke-width="3"/>'}
+ const crane=x=>'<path d="M'+x+' 112V43h48l-34 25M'+(x+48)+' 43v43m-6 0h12M'+(x-9)+' 112h18" fill="none" stroke="#d2bb83" stroke-width="2.5"/><path d="M'+x+' 47l12 14-12 11 12 13-12 12" fill="none" stroke="#82928a" stroke-width="1.2"/>';
+ for(let x=12,n=0;x<246;x+=32,n++)structures+=building(x,26,16+((i+n*7)%22));
+ if(k==='oil')for(const x of [286,353,418])structures+='<ellipse cx="'+x+'" cy="70" rx="25" ry="8" fill="#c9cbbb" stroke="#516a6e"/><path d="M'+(x-25)+' 70v35q25 13 50 0V70" fill="#929f97" stroke="#516a6e"/><ellipse cx="'+x+'" cy="70" rx="25" ry="8" fill="#c3cab8"/><path d="M'+(x-14)+' 78v29" stroke="#d6d3b7"/>';
+ else if(k==='yard')structures+=crane(258)+crane(337)+crane(414)+'<path d="M266 108l28-18h100l36 18Z" fill="#344c58" stroke="#d8c49a"/><path d="M279 106h136" stroke="#c1c5b1" stroke-width="5"/>';
+ else if(k==='trade'){structures+=crane(258)+crane(405);for(let n=0;n<9;n++)structures+='<rect x="'+(270+n*20)+'" y="'+(106-n%3*8)+'" width="18" height="9" fill="'+['#9e795c','#9fa9a0','#c0ae83'][n%3]+'" stroke="#405a5b"/>'}
+ else if(k==='base')structures+=building(275,58,37)+building(356,41,30)+'<path d="M440 111V39m0 0 22 6-22 9" stroke="#e4d4a8" fill="#ad8556" stroke-width="2"/><path d="M280 111h161" stroke="#d1c39a" stroke-width="4"/>';
+ else structures+=building(300,42,24)+'<path d="M414 112V48h13v64m-17-64h21l-10-11Z" fill="#d1c8a8" stroke="#52686a" stroke-width="2"/>';
+ return wrap(480,180,'sd28Scene sd47Harbor sd74Harbor sd79Harbor sd82Harbor',c[0]+' · '+names[k]+' 창작 삽화',defs+sea(480,180,92)+'<path d="M0 91L46 62 82 74 134 45 190 70 233 58 290 80 348 62 404 71 480 54V112H0Z" fill="#647b7a"/><path d="M0 91L80 83 170 88 249 79 310 91 480 86V124H0Z" fill="#777e6b"/><path d="M0 105H480V124H0Z" fill="#a2a08a" stroke="#dfcda2"/>'+structures+vessel('DD',1,104,.63)+vessel(k==='oil'?'AO':k==='yard'?'CA':'CL',223,113,.83)+'<path d="M0 1H480M0 179H480" stroke="#c2ad83"/>')});
+}
+// Engraved chart symbols. Existing hit targets remain unchanged.
+const glyphs={
+ base:'<path d="M0-6v12M-6 1v2Q-6 7 0 7t6-4V1M-4-2h8" stroke="currentColor" fill="none" stroke-width="1.8"/><circle cy="-7" r="1.7" fill="none" stroke="currentColor" stroke-width="1.3"/>',
+ yard:'<path d="M-6 6V-6H6L0-2m6-4v9m-2 0h4M-9 6H9M-6-4l4 4-4 4" stroke="currentColor" fill="none" stroke-width="1.6"/>',
+ trade:'<path d="M-8 5V-2L-3-6 2-2v7M2 5v-3l4-4 4 4v3M-9 6H10M-5 0h4m-4 3h4" stroke="currentColor" fill="none" stroke-width="1.6"/>',
+ oil:'<path d="M-6 7L0-8 6 7M-4 2h8M-2-3h4M-6 7H6M0-8V7" stroke="currentColor" fill="none" stroke-width="1.5"/>',
+ outpost:'<path d="M-6 7V-3L0-7 6-3V7M-8 7H8M-2 7V2h4v5" stroke="currentColor" fill="none" stroke-width="1.6"/>'
+};
+const tact={
+ BB:'<path d="M-17 0L-12-7 11-7 18 0 11 7H-12Z"/><path d="M-9-4H9V4H-9Z" fill="#7c9292"/><g fill="#d2c6a1" stroke="#314a54"><circle cx="-10" r="3.8"/><circle cx="-3" r="3.5"/><circle cx="9" r="4"/><path d="M-11-2h-8m8 4h-8m28-4h8m-8 4h8" fill="none" stroke="#d4d7c6" stroke-width="1.5"/></g>',
+ CV:'<path d="M-18-6H12L18 0 12 6H-18Z"/><path d="M-15 0H13" stroke="#e5d4a2" stroke-width="1.5" stroke-dasharray="4 2"/><rect x="4" y="-6" width="8" height="3" fill="#d1d2b9" stroke="#374e54"/><path d="M-8-3V3m-3-3h6M1-3V3m-3-3h6" stroke="#cbd4c5"/>',
+ CA:'<path d="M-17 0L-11-6H12L18 0 12 6H-11Z"/><rect x="-5" y="-3" width="10" height="6" fill="#738a8f"/><circle cx="-10" r="3" fill="#c9c3a5"/><circle cx="10" r="3" fill="#c9c3a5"/><path d="M-10 0h-9m29 0h9" stroke="#cbd2c4" stroke-width="1.7"/>',
+ CL:'<path d="M-17 0L-12-4.5H12L18 0 12 4.5H-12Z"/><rect x="-5" y="-2.7" width="10" height="5.4" fill="#718991"/><path d="M-13-2h6v4h-6m20-4h6v4h-6" fill="#b5bda9"/><path d="M-12 0h-6m30 0h6" stroke="#d1d5c3" stroke-width="1.4"/>',
+ DD:'<path d="M-16 0L-11-3.5H11L17 0 11 3.5H-11Z"/><path d="M-4-2.4H3V2.4H-4Z" fill="#d0d0b7"/><path d="M-10 0h-6m26 0h6M6-2v4" stroke="#d6d8c2" stroke-width="1.3"/>',
+ SS:'<path d="M-17 0Q-12-4 0-4T17 0Q11 4 0 4T-17 0Z"/><rect x="-3" y="-2.2" width="7" height="4.4" rx="1" fill="#b1c0b7"/><path d="M1-2v-3" stroke="#d7d8c2" stroke-width="1.2"/>',
+ AO:'<path d="M-17 0L-13-6H12L18 0 12 6H-13Z"/><rect x="-12" y="-4" width="6" height="8" fill="#a38f74"/><rect x="-4" y="-4" width="6" height="8" fill="#a38f74"/><rect x="5" y="-4" width="6" height="8" fill="#b9bcaa"/>'
+};
+function tactical(t){const key=types.includes(t)?t:'DD';return '<g fill="'+palette[key]+'" stroke="#152e3e" stroke-width=".8">'+tact[key]+'</g>'}
+const chart=()=>{const a=$('atlas'),defs=a?.querySelector('defs');if(!a||!defs||!enabled()||!state||home09||battle||building9||section8!=='map')return;
+ const [x,y,w,h]=atlasView,box=a.getBoundingClientRect(),scale=Math.min(box.width/w,box.height/h)||1,u=1/Math.max(.001,scale);
+ const grad=defs.querySelector('#seaShade');if(grad){const stops=grad.querySelectorAll('stop');stops[0]?.setAttribute('stop-color','#315d71');stops[1]?.setAttribute('stop-color','#163b51')}
+ // Reuse the accurate coastline paths rather than synthesizing geographic terrain.
+ const pat=svgEl('pattern',{id:'sd82ChartLand',width:5,height:5,patternUnits:'userSpaceOnUse'});
+ pat.append(svgEl('rect',{width:5,height:5,fill:'#b1ad91'}),svgEl('path',{d:'M0 1H5M0 4H5',stroke:'#817f66','stroke-width':.12,opacity:.32}),svgEl('path',{d:'M1 0V5M4 0V5',stroke:'#ded0ab','stroke-width':.10,opacity:.23}));defs.append(pat);
+ for(const land of a.querySelectorAll('path[fill="url(#sd80Relief)"]')){land.setAttribute('fill','url(#sd82ChartLand)');land.setAttribute('stroke','#7c8779');land.setAttribute('stroke-width',Math.max(.07,u*.55))}
+ const ports=[...a.querySelectorAll('.atlas-port[data-port]')].map(g=>({g,i:+g.dataset.port}));const selected=targetStatus8().i;
+ for(const q of ports){
+  const {g,i}=q,old=g.querySelector('.sd80PortSprite');if(!old||!CITIES[i])continue;
+  const [pxx,pyy]=px(i),color=relationColor(i),kind=role(CITIES[i][3]),near=ports.reduce((n,p)=>{if(p===q)return n;const [xx,yy]=px(p.i);return Math.min(n,Math.hypot(pxx-xx,pyy-yy)*scale)},Infinity);
+  const detail=(i===selected||near>=25&&w<=150),size=detail?Math.min(12,Math.max(8,near/2.4)):Math.min(5.8,Math.max(2.4,near*.28));
+  old.replaceChildren();old.setAttribute('transform','translate('+pxx+' '+pyy+') scale('+(size*u/10)+')');old.setAttribute('data-sd82-role',kind);old.setAttribute('pointer-events','none');
+  if(detail){const shape=svgEl('g',{color:'#f5e7c7'});shape.innerHTML='<rect x="-9.7" y="-9.7" width="19.4" height="19.4" rx="2" fill="#213d4a" stroke="'+color+'" stroke-width="2.1"/>'+glyphs[kind];old.append(shape)}
+  else old.append(svgEl('path',{d:'M0-9 9 0 0 9 -9 0Z',fill:color,stroke:'#173344','stroke-width':1.8}));
+  for(const t of g.querySelectorAll('text')){t.setAttribute('fill','#fff2d3');t.setAttribute('stroke','#203a47');t.setAttribute('paint-order','stroke');t.setAttribute('stroke-width',u*1.55)}
+ }
+};
+const previous=drawAtlas;drawAtlas=function(...a){const result=previous(...a);chart();return result};
+const grid=drawGrid;drawGrid=function(f,id,enemy){const result=grid(f,id,enemy);if(!enabled()||enemy)return result;for(const cell of $(id).querySelectorAll('.cell.ship')){
+ const icon=cell.querySelector('.sd80TacticalSprite'),t=cell.dataset.sd80Class;if(!icon||!types.includes(t))continue;
+ icon.setAttribute('viewBox','-20 -9 40 18');icon.setAttribute('data-sd82-hull',t);icon.innerHTML=tactical(t);
+ }return result};
+window.sd26Ship=ship;window.sd47Harbor=harbor;window.sd67Art={...window.sd67Art,title,ship};
+if(window.sd74Visual)window.sd74Visual.harbor=harbor;
+const oldShip=shipArt;shipArt=t=>window.sd26PixelArt?ship({abbr:t}):oldShip(t);
+const oldPort=portArt8;portArt8=i=>window.sd26PixelArt?'<div class="port-art8 sd28Port sd47Port">'+harbor(i)+'</div>':oldPort(i);
+const hero=document.querySelector('.home-brand09 .sd67Title');if(hero)hero.outerHTML=title();
+const css=document.createElement('style');css.id='sd82ChartRoom';css.textContent=
+'body.sd26-retro{--bg:#152a37;--panel:#263e4a;--line:#9f9477;--gold:#f2d7a2;--muted:#d4dcd6;background:radial-gradient(ellipse at top,#354b55,#152a37 70%)}'+
+'body.sd26-retro .panel,body.sd26-retro .card{border:1px solid #998c70;box-shadow:inset 0 1px #c6b78e40;background:linear-gradient(145deg,#314a54,#223945 75%)}'+
+'body.sd26-retro .atlas-panel,body.sd26-retro .port-panel8{border:1px solid #b5a17c;background:#243d4b;padding:7px!important}'+
+'body.sd26-retro .atlas-frame{border:1px solid #c9b68b;background:#23475b;box-shadow:0 0 0 3px #122c3b,inset 0 0 12px #0d2333}'+
+'body.sd26-retro #sd37Council{background:linear-gradient(110deg,#344b55,#223b48);border:1px solid #bda77e!important;box-shadow:inset 0 1px #cfbf9350}'+
+'body.sd26-retro #sd81CouncilHeader{border-bottom:1px solid #b3a17a65;padding:2px 0 5px}'+
+'body.sd26-retro #sd37Choices button[data-sd37]{background:#213f50;border-color:#758e89;box-shadow:none;border-radius:3px}'+
+'body.sd26-retro #sd37Choices button[data-sd37][aria-pressed="true"]{background:#705537!important;outline-color:#e7ca8c}'+
+'body.sd26-retro #sd81Selected{background:#172f3f;border-color:#a59171}'+
+'body.sd26-retro #sd81Execute:not(:disabled){background:#b69357;color:#172c38;border-color:#f4dca5;font-weight:800}'+
+'body.sd26-retro #sd81Shortcuts button{background:#304953;border-color:#778983;box-shadow:none}'+
+'body.sd26-retro .sd82Title,body.sd26-retro .sd82Ship,body.sd26-retro .sd82Harbor{image-rendering:auto}'+
+'body.sd26-retro #battleView .grid .cell.ship{background:linear-gradient(145deg,#456b77,#233f51);border:1px solid #9aa996}'+
+'body.sd26-retro #battleView .sd80TacticalSprite[data-sd82-hull]{width:98%;height:52%}'+
+'body.sd26-retro #battleView .grid .cell.hit{background:radial-gradient(circle at center,#d19b6b,#7c4435 65%,#512f36)}'+
+'body.sd26-retro #home09 .home-brand09{border:1px solid #c6ac78;box-shadow:0 0 0 3px #1b303e}'+
+'body.sd26-retro #home09 .home-tile09{border:1px solid #a79978;background:#29454d!important;box-shadow:inset 0 1px #9bafa34a}'+
+'body.sd26-retro #home09 .home-tile09.primary{background:#876a40!important}'+
+'@media(max-width:999px){body.sd26-retro #sd37Note{font-size:11px!important}body.sd26-retro #sd37Choices button[data-sd37]{min-height:52px!important}body.sd26-retro #sd81Selected{padding:5px!important}}';
+document.head.append(css);
+window.sd82Art={title,ship,harbor,role,tactical,cacheSize:()=>memo.size,limit:90};
+const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9075 · 해도판'};updateHome09();
+})();
