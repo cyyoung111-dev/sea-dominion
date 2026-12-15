@@ -48,4 +48,60 @@ await p.reload();await p.locator('#homeContinue09').click();assert.deepEqual(awa
 assert.equal(await p.locator('#sd69Chronicle').isVisible(),true);await p.locator('#sd69Chronicle summary').click();assert.equal(await p.locator('#sd69Detail tbody tr').count(),9);assert.equal(await p.locator('#sd69Month option').count(),1);
 assert.ok(await p.evaluate(()=>{const {appendRecord,validHistory,delta}=sd69Chronicle;const sample=state.chronicle69[0];let h=[];for(let t=2;t<=17;t++)h=appendRecord(h,{...sample,turn:t});return h.length===12&&h[0].turn===6&&validHistory(h,17)&&appendRecord(h,{...sample,turn:17}).length===12&&appendRecord(h,{...sample,turn:19}).length===1&&delta([], 'gold')===null}));
 console.log('CAMPAIGN_CHRONICLE_PASS');
+
+// Personnel council: actual UI swap, no duplicate assignment, unchanged cash and save reload.
+const personnel=await p.evaluate(()=>{sectionSwitch8('people');const slots=sd70Personnel.roster(),candidates=slots.filter(s=>!s.locked&&s.j!=null&&allowedPerson(s.j));const a=candidates[0],b=candidates.find(s=>s.j!==a?.j);if(!a||!b)throw Error('two assigned officers required');const before=JSON.stringify(state),plan=sd70Personnel.plan(a.j,b.key);return {a,b,plan,pure:before===JSON.stringify(state),gold:state.gold}});
+assert.ok(personnel.pure&&personnel.plan.ok&&personnel.plan.kind==='swap');
+const council=p.locator('#sd70Council');if(!await council.evaluate(e=>e.open))await council.locator('summary').click();
+await council.locator('#sd70Role').selectOption(personnel.b.key);await council.locator('#sd70Officer').selectOption(String(personnel.a.j));await council.locator('#sd70Apply').click();
+const assigned=await p.evaluate(({a,b,plan})=>{const slots=sd70Personnel.roster();return {a:slots.find(s=>s.key===a.key).j,b:slots.find(s=>s.key===b.key).j,count:slots.filter(s=>s.j===a.j||s.j===b.j).length,gold:state.gold,stale:sd70Personnel.apply(plan)}},personnel);
+assert.deepEqual(assigned,{a:personnel.b.j,b:personnel.a.j,count:2,gold:personnel.gold,stale:false});
+await p.reload();await p.locator('#homeContinue09').click();assert.equal(await p.evaluate(k=>sd70Personnel.roster().find(s=>s.key===k).j,personnel.b.key),personnel.a.j);
+console.log('PERSONNEL_COUNCIL_PASS');
+
+// National research choice: real button, cost and reserve checks, persistent selection.
+const focus=await p.evaluate(()=>{sectionSwitch8('tech');state.gold=Math.max(state.gold,500+prefs01().reserve);render();const k=sd71Doctrine.choices(state.side).find(k=>sd71Doctrine.profile(k).tech.some(t=>!state.tech.includes(t)));const tech=sd71Doctrine.profile(k).tech.find(t=>!state.tech.includes(t));return {k,tech,gold:state.gold,base:TECH[tech][1],turn:state.turn}});
+const research=p.locator('#sd71Research');if(!await research.evaluate(e=>e.open))await research.locator('summary').click();await research.locator('[data-sd71-focus="'+focus.k+'"]').click();
+const quote=await p.evaluate(({k,tech})=>({p:sd71Doctrine.plan(tech),chosen:state.researchFocus71,again:sd71Doctrine.choose(sd71Doctrine.choices(state.side).find(x=>x!==k))}),focus);
+assert.equal(quote.chosen,focus.k);assert.equal(quote.again,false);assert.equal(quote.p.price,Math.ceil(focus.base*.8));assert.ok(quote.p.ok);
+await p.locator('[data-tech="'+focus.tech+'"]').click();assert.deepEqual(await p.evaluate(()=>({gold:state.gold,research:state.research})),{gold:focus.gold-quote.p.price,research:{k:focus.tech,ready:focus.turn+2}});
+assert.ok(await p.evaluate(()=>{const d=JSON.parse(JSON.stringify(menuLocal09().d));d.state.researchFocus71='invalid';try{validate02(d);return false}catch(e){return String(e).includes('국가 연구 특화')}}));
+await p.reload();await p.locator('#homeContinue09').click();assert.equal(await p.evaluate(()=>state.researchFocus71),focus.k);assert.equal(await p.evaluate(()=>state.research.k),focus.tech);
+console.log('NATIONAL_RESEARCH_FOCUS_PASS');
+
+// AI budget: controlled in-game fixture; restore after verifying actual investment and cash.
+const aiGrowth=await p.evaluate(()=>{
+ const prior=JSON.stringify(state);try{
+  state.turn=6;const k=(state.activeNations9||nations).find(k=>k!==state.side&&ownedPorts06(k).some(i=>profiles05[i].cap.commerce>=2));
+  if(!k)throw Error('AI investment fixture missing');const i=ownedPorts06(k).find(i=>profiles05[i].cap.commerce>=2);
+  for(const other of nations)if(other!==k){state.diplomacy[pair(k,other)]='peace';delete state.truce[pair(k,other)]}
+  for(const j of ownedPorts06(k)){const c=state.cities[j];c.developed=state.turn}
+  const c=state.cities[i],x=eco06().cities[i];c.commerce=1;c.industry=profiles05[i].cap.industry;c.developed=0;x.order=80;x.damage=0;
+  state.aiTreasury[k]=500;delete ops07().aiGrowth72;const gold=state.gold,before=state.aiTreasury[k],p=sd72AIEconomy.plan(k);
+  if(!p)throw Error('no valid AI growth');const result=sd72AIEconomy.invest(k);
+  return {k,p,result,after:state.aiTreasury[k],before,value:state.cities[p.i][p.kind],again:sd72AIEconomy.invest(k),playerUnchanged:state.gold===gold,reserveBlocked:!sd72AIEconomy.canSpend(k,5,sd40CashReserve(k)+4)}
+ }finally{state=JSON.parse(prior);render();persist()}
+});
+assert.ok(aiGrowth.result&&aiGrowth.playerUnchanged&&aiGrowth.reserveBlocked);assert.equal(aiGrowth.again,false);assert.equal(aiGrowth.after,aiGrowth.before-aiGrowth.p.cost);assert.equal(aiGrowth.value,aiGrowth.p.value+1);console.log('AI_ECONOMY_PASS');
+
+// Integrated late-campaign decisions, officer development and reciprocal diplomacy.
+const depth=await p.evaluate(()=>{
+ const raw=JSON.stringify(state);try{
+  sectionSwitch8('map');state.turn=12;state.gold=1000+prefs01().reserve;
+  const i=ownedPorts06(state.side)[0],d=eco06(),x=d.cities[i];for(const n of ownedPorts06(state.side)){d.cities[n].work=state.turn;state.cities[n].developed=state.turn}
+  x.damage=40;x.work=0;state.cities[i].developed=0;d.res.parts=100;
+  delete state.civic73;const generated=sd73Depth.civicReview(),cp=sd73Depth.civicPlan(),cash=state.gold,stock=d.res.parts,damage=x.damage;
+  const applied=sd73Depth.resolveCivic(true),civicOK=generated&&applied&&cp.kind==='repair'&&state.gold===cash-cp.gold&&d.res.parts===stock-cp.qty&&x.damage===damage-20&&!sd73Depth.resolveCivic(true);
+  const j=state.people.find(j=>allowedPerson(j)&&PEOPLE[j].side===state.side);state.personData[j].xp=160;state.personData[j].loyalty=70;delete state.career73;ops07().officerStats[j]={wins:2,losses:0};
+  const prior=sd58Staff.effective(j,'politics'),funds=state.gold,trained=sd73Depth.careerApply(j,'politics'),delta=sd58Staff.effective(j,'politics')-prior;
+  const awarded=sd73Depth.careerApply(j,'award'),careerOK=trained&&delta===Math.min(4,100-prior)&&awarded&&state.gold===funds-55&&state.personData[j].xp===180&&state.personData[j].loyalty===78&&!sd73Depth.careerApply(j,'award')&&!sd73Depth.careerApply(j,'intel');
+  const k=(state.activeNations9||nations).find(k=>k!==state.side&&ownedPorts06(k).length);
+  for(const a of nations.filter(a=>a!==state.side)){state.diplomacy[pair(a,state.side)]='peace';delete state.truce[pair(a,state.side)]}
+  ops07().embargo=nations.filter(a=>a!==state.side&&a!==k);ops07().treaties=ops07().treaties.filter(t=>t.k!==k);state.affinity27??={};state.affinity27[pair(k,state.side)]=30;state.aiTreasury[k]=500;delete state.offer73;
+  const offered=sd73Depth.offerReview(),op=sd73Depth.offerPlan(),g=state.gold,foreign=state.aiTreasury[k],accepted=sd73Depth.resolveOffer(true);
+  const offerOK=offered&&accepted&&op.kind==='trade'&&op.k===k&&state.gold===g+20&&state.aiTreasury[k]===foreign-20&&ops07().treaties.some(t=>t.k===k)&&!sd73Depth.resolveOffer(true);
+  return {civicOK,careerOK,offerOK}
+ }finally{state=JSON.parse(raw);sectionSwitch8('map');render();persist()}
+});
+assert.deepEqual(depth,{civicOK:true,careerOK:true,offerOK:true});console.log('CAMPAIGN_DEPTH_PASS');
 assert.deepEqual(errors,[]);console.log('AI_STRATEGY_PASS '+JSON.stringify(report));await ctx.close()}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
