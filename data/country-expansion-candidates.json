@@ -6,7 +6,8 @@
     "Naval types are game abstractions. Service-year, lost ship, historical occupation and leadership date checks must be completed before registration.",
     "Reuse existing port indices for Lisbon and Cape Town. Preserve all existing port/person indices and migrate old saves explicitly.",
     "New country profiles, diplomacy, economy, flag art, game-wide count limits, historical timelines and 27×4 coverage require integrated validation.",
-    "Integrated registration code exists; historical service dates and seven-country live browser and all-country results are not yet verified."
+    "Integrated registration code exists; historical service dates and seven-country live browser and all-country results are not yet verified.",
+    "24 expansion vessel year records reviewed for Turkey, Portugal, Argentina and Chile. Upper boundary excludes first year after loss/withdrawal/striking where supported, 9999 is unknown. Year-level abstraction retained except La Argentina January 1939 initial roster. For Denmark and South Africa, occupation and pre-formation eligibility need a distinct playable reserve/exile design before filtering every ship out; do not claim exact historical order of battle."
   ],
   "countries": {
     "tr": {
@@ -87,6 +88,32 @@
         "https://naval-encyclopedia.com/ww2/turkish-navy.php?amp=1",
         "https://www.academia.edu/49046666/II_D%C3%BCnya_Sava%C5%9F%C4%B1_S%C3%BCrecinde_T%C3%BCrk_Donanmas%C4%B1ndaki_Geli%C5%9Fmeler",
         "https://1997-2001.state.gov/regions/eur/rpt_9806_ng_turkey.pdf"
+      ],
+      "serviceYears": {
+        "Yavuz": [
+          1931,
+          9999
+        ],
+        "Kocatepe": [
+          1931,
+          9999
+        ],
+        "Adatepe": [
+          1931,
+          9999
+        ],
+        "Tınaztepe": [
+          1932,
+          9999
+        ],
+        "Zafer": [
+          1932,
+          9999
+        ]
+      },
+      "serviceSources": [
+        "https://ataturkansiklopedisi.gov.tr/detay/638/Deniz-Kuvvetleri-Komutanl%C4%B1%C4%9F%C4%B1-%281923-1938%29",
+        "https://www.academia.edu/11343462/ABD_T%C3%9CRK%C4%B0YE_ASKER%C4%B0_ATA%C5%9EES%C4%B0_ALBAY_ELL%C4%B0OT_UN_RAPORLARI_I%C5%9EI%C4%9EINDA_CUMHUR%C4%B0YET_DONANMASININ_%C4%B0TALYA_DAN_ALDI%C4%9EI_HARP_GEM%C4%B0LER%C4%B0_THE_BATTLESHIPS_PURCHASED_FROM_ITALY_BY_THE_TURKISH_NAVY-IN_THE_LIGHT_OF_THE_REPORTS_OF_AMERICAN_MILITARY_ATTACH%C3%89_CAPTAIN_ELLIOT_"
       ]
     },
     "es": {
@@ -265,6 +292,44 @@
         "https://www.defesa.gov.pt/pt/defesa/organizacao/comissoes/cphm/rphm/edicoes/ano3/n42023/6AS/",
         "https://www.presidencia.pt/presidente-da-republica/a-presidencia/antigos-presidentes/americo-tomas/",
         "https://www.cambridge.org/core/books/abs/european-neutrals-and-nonbelligerents-during-the-second-world-war/portuguese-neutrality-in-the-second-world-war/4AE30C67D647442EFB4C568328149B53"
+      ],
+      "serviceYears": {
+        "Vouga": [
+          1933,
+          1968
+        ],
+        "Lima": [
+          1933,
+          1966
+        ],
+        "Dão": [
+          1935,
+          1961
+        ],
+        "Tejo": [
+          1935,
+          1966
+        ],
+        "Douro": [
+          1936,
+          1960
+        ],
+        "Delfim": [
+          1935,
+          1951
+        ],
+        "Espadarte": [
+          1935,
+          1951
+        ],
+        "Golfinho": [
+          1935,
+          1951
+        ]
+      },
+      "serviceSources": [
+        "https://www.navypedia.org/ships/portugal/pr_dd_douro.htm",
+        "https://www.navypedia.org/ships/portugal/pr_ss_delfim_2.htm"
       ]
     },
     "ar": {
@@ -346,7 +411,39 @@
         "https://www.seaforces.org/marint/Argentine-Navy/ships.htm",
         "https://www.navypedia.org/ships/argentina/arg_dd_buenos_aires.htm",
         "https://www.argentina.gob.ar/armada/almirante-segundo-storni"
-      ]
+      ],
+      "serviceYears": {
+        "Almirante Brown": [
+          1931,
+          1962
+        ],
+        "Veinticinco de Mayo": [
+          1931,
+          1961
+        ],
+        "La Argentina": [
+          1939,
+          1971
+        ],
+        "Buenos Aires": [
+          1938,
+          1972
+        ],
+        "Entre Ríos": [
+          1938,
+          1974
+        ]
+      },
+      "serviceSources": [
+        "https://www.navypedia.org/ships/argentina/arg_cr_25_de_mayo.htm",
+        "https://navypedia.org/ships/argentina/arg_cr_la_argentina.htm",
+        "https://www.navypedia.org/ships/argentina/arg_dd_buenos_aires.htm"
+      ],
+      "januaryStartExclusions": {
+        "La Argentina": [
+          1939
+        ]
+      }
     },
     "za": {
       "name": "남아프리카 연방",
@@ -595,6 +692,37 @@
         "https://naval-encyclopedia.com/ww2/chilean-navy.php?amp=1",
         "https://worldnavalships.com/chilean_navy.htm",
         "https://www.armada.cl/tradicion-e-historia/archivos-historicos/los-comandantes-en-jefe-de-la-armada-de-chile"
+      ],
+      "serviceYears": {
+        "Almirante Latorre": [
+          1920,
+          9999
+        ],
+        "Serrano": [
+          1928,
+          1963
+        ],
+        "Orella": [
+          1928,
+          1963
+        ],
+        "Riquelme": [
+          1929,
+          1963
+        ],
+        "Hyatt": [
+          1929,
+          1963
+        ],
+        "Aldea": [
+          1929,
+          9999
+        ]
+      },
+      "serviceSources": [
+        "https://navypedia.org/ships/uk/brit_bb1_canada.htm",
+        "https://arhisar.infodi.cl/items/show/9751",
+        "https://www.navypedia.org/ships/chile/chi_dd_serrano.htm"
       ]
     }
   }
