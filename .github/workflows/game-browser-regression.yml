@@ -20,7 +20,22 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - name: Install and verify Chromium runtime
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install chromium; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 5))
+          done
+          probe() {
+            node -e 'const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch({headless:true}); try {const p=await b.newPage(); await p.goto("about:blank");} finally {await b.close();}})().catch(e=>{console.error(e);process.exit(1)});'
+          }
+          if ! probe; then
+            echo "Chromium launch requires additional system dependencies."
+            npx playwright install-deps chromium
+            probe
+          fi
       - name: Play isolated campaigns
         run: node tests/browser-regression.cjs
       - name: Upload isolated visual regression screenshots
@@ -44,7 +59,22 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - name: Install and verify Chromium runtime
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install chromium; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 5))
+          done
+          probe() {
+            node -e 'const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch({headless:true}); try {const p=await b.newPage(); await p.goto("about:blank");} finally {await b.close();}})().catch(e=>{console.error(e);process.exit(1)});'
+          }
+          if ! probe; then
+            echo "Chromium launch requires additional system dependencies."
+            npx playwright install-deps chromium
+            probe
+          fi
       - run: node tests/long-campaign.cjs
         env:
           SHARD: ${{ matrix.shard }}
@@ -57,7 +87,22 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - name: Install and verify Chromium runtime
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install chromium; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 5))
+          done
+          probe() {
+            node -e 'const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch({headless:true}); try {const p=await b.newPage(); await p.goto("about:blank");} finally {await b.close();}})().catch(e=>{console.error(e);process.exit(1)});'
+          }
+          if ! probe; then
+            echo "Chromium launch requires additional system dependencies."
+            npx playwright install-deps chromium
+            probe
+          fi
       - run: node tests/active-play.cjs
   national-goals:
     runs-on: ubuntu-24.04
@@ -68,7 +113,22 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - name: Install and verify Chromium runtime
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install chromium; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 5))
+          done
+          probe() {
+            node -e 'const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch({headless:true}); try {const p=await b.newPage(); await p.goto("about:blank");} finally {await b.close();}})().catch(e=>{console.error(e);process.exit(1)});'
+          }
+          if ! probe; then
+            echo "Chromium launch requires additional system dependencies."
+            npx playwright install-deps chromium
+            probe
+          fi
       - run: node tests/national-goals.cjs
       - name: Upload campaign briefing screenshots
         if: always()
@@ -87,7 +147,22 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - name: Install and verify Chromium runtime
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install chromium; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 5))
+          done
+          probe() {
+            node -e 'const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch({headless:true}); try {const p=await b.newPage(); await p.goto("about:blank");} finally {await b.close();}})().catch(e=>{console.error(e);process.exit(1)});'
+          }
+          if ! probe; then
+            echo "Chromium launch requires additional system dependencies."
+            npx playwright install-deps chromium
+            probe
+          fi
       - run: node tests/historical-timeline.cjs
   active-long:
     runs-on: ubuntu-24.04
@@ -102,7 +177,22 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - name: Install and verify Chromium runtime
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install chromium; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 5))
+          done
+          probe() {
+            node -e 'const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch({headless:true}); try {const p=await b.newPage(); await p.goto("about:blank");} finally {await b.close();}})().catch(e=>{console.error(e);process.exit(1)});'
+          }
+          if ! probe; then
+            echo "Chromium launch requires additional system dependencies."
+            npx playwright install-deps chromium
+            probe
+          fi
       - run: node tests/active-play.cjs
         env:
           EXTENDED: '1'
@@ -124,7 +214,22 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - name: Install and verify Chromium runtime
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install chromium; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 5))
+          done
+          probe() {
+            node -e 'const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch({headless:true}); try {const p=await b.newPage(); await p.goto("about:blank");} finally {await b.close();}})().catch(e=>{console.error(e);process.exit(1)});'
+          }
+          if ! probe; then
+            echo "Chromium launch requires additional system dependencies."
+            npx playwright install-deps chromium
+            probe
+          fi
       - run: node tests/recovery.cjs
   budget:
     runs-on: ubuntu-24.04
@@ -135,7 +240,22 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - name: Install and verify Chromium runtime
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install chromium; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 5))
+          done
+          probe() {
+            node -e 'const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch({headless:true}); try {const p=await b.newPage(); await p.goto("about:blank");} finally {await b.close();}})().catch(e=>{console.error(e);process.exit(1)});'
+          }
+          if ! probe; then
+            echo "Chromium launch requires additional system dependencies."
+            npx playwright install-deps chromium
+            probe
+          fi
       - run: node tests/budget.cjs
   ai-strategy:
     runs-on: ubuntu-24.04
@@ -146,7 +266,22 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - name: Install and verify Chromium runtime
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install chromium; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 5))
+          done
+          probe() {
+            node -e 'const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch({headless:true}); try {const p=await b.newPage(); await p.goto("about:blank");} finally {await b.close();}})().catch(e=>{console.error(e);process.exit(1)});'
+          }
+          if ! probe; then
+            echo "Chromium launch requires additional system dependencies."
+            npx playwright install-deps chromium
+            probe
+          fi
       - run: node tests/ai-strategy.cjs
   active-difficulty:
     runs-on: ubuntu-24.04
@@ -162,7 +297,22 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - name: Install and verify Chromium runtime
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install chromium; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 5))
+          done
+          probe() {
+            node -e 'const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch({headless:true}); try {const p=await b.newPage(); await p.goto("about:blank");} finally {await b.close();}})().catch(e=>{console.error(e);process.exit(1)});'
+          }
+          if ! probe; then
+            echo "Chromium launch requires additional system dependencies."
+            npx playwright install-deps chromium
+            probe
+          fi
       - run: node tests/active-play.cjs
         env:
           EXTENDED: '1'
@@ -190,7 +340,22 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - name: Install and verify Chromium runtime
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install chromium; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 5))
+          done
+          probe() {
+            node -e 'const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch({headless:true}); try {const p=await b.newPage(); await p.goto("about:blank");} finally {await b.close();}})().catch(e=>{console.error(e);process.exit(1)});'
+          }
+          if ! probe; then
+            echo "Chromium launch requires additional system dependencies."
+            npx playwright install-deps chromium
+            probe
+          fi
       - run: node tests/active-play.cjs
         env:
           EXTENDED: '1'
@@ -206,7 +371,22 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - name: Install and verify Chromium runtime
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install chromium; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 5))
+          done
+          probe() {
+            node -e 'const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch({headless:true}); try {const p=await b.newPage(); await p.goto("about:blank");} finally {await b.close();}})().catch(e=>{console.error(e);process.exit(1)});'
+          }
+          if ! probe; then
+            echo "Chromium launch requires additional system dependencies."
+            npx playwright install-deps chromium
+            probe
+          fi
       - run: node tests/fleet-rebuild.cjs
       - run: node tests/fleet-range.cjs
   country-coverage:
