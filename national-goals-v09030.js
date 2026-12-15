@@ -14,7 +14,7 @@ function makeGoal(){
  const homeCity=state.cities[home],neutral=kind==='neutral'&&!state.alliance18&&(state.activeNations9||nations).every(k=>k===state.side||relation(state.side,k)!=='war');
  const own=small?Math.max(1,Math.ceil(initial*(kind==='neutral'?1:.75))):initial+Math.min(available,growth,Math.max(1,Math.floor(ports.length*.16)));
  const regionTarget=small?0:Math.min(regional.length,Math.max(Math.ceil(regional.length*(kind==='major'?.65:.50)),initialFriendly+Math.min(1,regional.length-initialFriendly)));
- return {kind,title,region,home,own,regionTarget,turns:small?span:Math.max(4,Math.floor(span/2)),gold:small?state.gold+(kind==='neutral'?150:80):0,commerce:small?Math.min(5,homeCity.commerce+1):0,neutral};
+ return {kind,title,region,home,own,regionTarget,turns:small?span:Math.max(4,Math.floor(span/2)),gold:small?state.gold+(kind==='neutral'?150:80):0,commerce:small?Math.min(profiles05[home].cap.commerce,homeCity.commerce+1):0,neutral};
 }
 function evaluate(){
  const g=state.national30,ports=activePorts(),own=ports.filter(mine).length,regional=ports.filter(i=>theaterOf(i)===g.region&&friendly(i)).length,home=state.cities[g.home].owner===state.side,war=(state.activeNations9||nations).filter(k=>k!==state.side&&relation(state.side,k)==='war').length;

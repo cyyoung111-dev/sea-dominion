@@ -41,6 +41,12 @@ const server = http.createServer((req,res)=>{
    const c=state.cities[home];if(state.gold>140&&c.developed!==state.turn&&c.commerce<5){const old=c.commerce;develop(home,'commerce');if(c.commerce>old)out.push('commerce')}
    return out;
   });item.actions.push(...manage);
+  if(side==='pl'&&n%3===0){
+    await p.evaluate(()=>openEco06());await p.locator('[data-eco-tab="cities"]').click();
+    const b=p.locator('[data-sd34="commerce"]');if(await b.isEnabled()){await b.click();item.actions.push('economy:commerce')}
+    await p.locator('[data-eco-tab="trade"]').click();const offer=p.locator('[data-sd34-trade]').first();if(await offer.count()&&await offer.isEnabled()){await offer.click();item.actions.push('economy:trade')}
+    await p.evaluate(()=>sectionSwitch8('map'));
+  }
   // Explicit player choices: service a selected fleet through the same visible command panel.
   const fleetIds=await p.evaluate(()=>state.fleets.map(f=>f.id));
   for(const id of fleetIds){
