@@ -64,7 +64,20 @@ assert.deepEqual(guestTrial,{excluded:true,owner:true,evacuated:true,preserved:t
 const offerRules=await p.evaluate(()=>{const row={kind:'access',active:true,affordable:true,embargo:false,relation:'peace',affinity:25,priority:4,k:'uk',i:1};return {eligible:sd73Depth.offerPick([row])?.kind==='access',low:sd73Depth.offerPick([{...row,affinity:19}])===null,war:sd73Depth.offerPick([{...row,relation:'war'}])===null,tradeFirst:sd73Depth.offerPick([row,{...row,kind:'trade',treaty:false,affinity:10}])?.kind==='trade'}});
 assert.deepEqual(offerRules,{eligible:true,low:true,war:true,tradeFirst:true});console.log('AI_ACCESS_OFFER_RULES_PASS');
 const offerTrial=await p.evaluate(()=>{const saved={state:JSON.stringify(state),battle,mode,tab,selectedCity};try{
- state.turn=6;state.gold=1000;delete state.offer73;delete state.portAccess95;const f=active(),i=neighbors(f.city).find(i=>nations.includes(state.cities[i].owner)&&!mine(i)&&nationOn9(state.cities[i].owner));if(i===undefined)throw Error('AI access test requires a foreign neighbor');const k=state.cities[i].owner;
+ state.turn=6;state.gold=1000;delete state.offer73;delete state.portAccess95;const f=active(),side=state.side;
+ // Use a real open map edge, not the incidental location left by the earlier budget tests.
+ // Prefer a player harbor; if none is adjacent, stage a player harbor at the real origin only in this fixture.
+ for(const other of nations)if(other!==side&&nationOn9(other))state.diplomacy[pair(side,other)]='peace';
+ const ports=state.cities.map((_,j)=>j).filter(j=>portOn9(j)),origins=[...ports.filter(j=>mine(j)),...ports.filter(j=>!mine(j))];
+ let origin,i;
+ for(const j of origins){
+  const target=neighbors(j).find(n=>n!==j&&portOn9(n)&&nations.includes(state.cities[n].owner)&&!mine(n)&&nationOn9(state.cities[n].owner));
+  if(target!==undefined){origin=j;i=target;break}
+ }
+ if(i===undefined)throw Error('AI access fixture requires a real open route to a foreign port');
+ state.cities[origin].owner=side;f.city=origin;
+ if(!shipsIn(f).length||!mine(origin)||!neighbors(f.city).includes(i))throw Error('AI access fleet must occupy a player harbor next to the foreign port');
+ const k=state.cities[i].owner;
  state.affinity27??={};state.diplomacy[pair(state.side,k)]='peace';state.affinity27[pair(state.side,k)]=50;
  ops07().embargo=(state.activeNations9||nations).filter(a=>a!==state.side&&a!==k);ops07().treaties=ops07().treaties.filter(t=>t.k!==k);ops07().treaties.push({k,turn:state.turn});
  const x=eco06().cities[i];x.damage=0;x.order=85;state.offer73={turn:6,expires:9,k,kind:'access',i,status:'pending'};
