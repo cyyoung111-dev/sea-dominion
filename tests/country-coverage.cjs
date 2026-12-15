@@ -10,6 +10,7 @@ for(const file of fs.readdirSync(folder).filter(f=>/^active-.*\.json$/.test(f)))
 const lines=['# All-country active play coverage','','Automated scripted decisions, not a human enjoyment or universal winnability certification.','', '| Country | Easy | Normal | Hard | Expert |','|---|---|---|---|---|'];
 for(const k of countries){const cells=[];for(const d of levels){const r=rows.get(k+':'+d);if(!r){issues.push('missing '+k+':'+d);cells.push('MISSING');continue}const t=r.summary,e=t.end,status=r.outcome.win?'WIN':r.outcome.ended?'ENDED':'LIMIT';cells.push(status+' / '+t.turns+'T / '+e.ports+'P / '+e.ships+'S / '+t.battles+'B')}
  lines.push('| '+k+' | '+cells.join(' | ')+' |')}
-lines.push('', 'Coverage '+rows.size+'/80.', 'T=turns, P=ports, S=ships, B=battles. LIMIT means no ending within 120 turns, not a pass for balance.','',...issues.map(x=>'- '+x));
+const won=[...rows.values()].filter(r=>r.outcome.win).length,ended=[...rows.values()].filter(r=>r.outcome.ended&&!r.outcome.win).length,limit=[...rows.values()].filter(r=>!r.outcome.ended).length;
+lines.push('', 'Coverage '+rows.size+'/80. Wins '+won+'; defeats '+ended+'; unfinished '+limit+'.', 'T=turns, P=ports, S=ships, B=battles. LIMIT means no ending within 120 turns, not a pass for balance.','',...issues.map(x=>'- '+x));
 const report=lines.join('\n');console.log(report);if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,report+'\n');
 assert.deepEqual(issues,[]);assert.equal(rows.size,80);
