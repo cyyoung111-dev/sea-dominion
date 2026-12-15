@@ -42,7 +42,8 @@ function opportunities(){const d=eco06(),ports=ownedPorts06(state.side),offers=[
  for(const k of countries){const a=ports.includes(HOMES[state.side])?HOMES[state.side]:ports[0];if(a===undefined)continue;for(const b of ownedPorts06(k)){if(d.routes.some(x=>x.a===a&&x.b===b&&x.r===r&&x.dir===dir))continue;const st=routeStatus06({a,b,k,escort:null});if(!st.path)continue;const price=price06(r,k),delivery=qty-st.risk*Math.ceil(qty/2),score=dir==='buy'?delivery/(qty*price):delivery*price;
  const offer={a,b,k,r,dir,qty,price,risk:st.risk,score,delivery,priority:dir==='buy'?1000+Math.max(0,50-p.projected)*10+Math.max(0,-p.balance):p.sell*price};if(!best||offer.score>best.score)best=offer}}
  if(best)offers.push(best);
- }return offers.sort((a,b)=>b.priority-a.priority||b.score-a.score).slice(0,3)}
+ }const saving=!!state.national30?.gold&&state.gold<state.national30.gold;
+ return offers.sort((a,b)=>(saving?Number(b.dir==='sell')-Number(a.dir==='sell'):0)||b.priority-a.priority||b.score-a.score).slice(0,3)}
 function tradePlanView(){
  const box=document.createElement('details');box.id='sd55ResourcePlan';box.className='sd34Box';const h=document.createElement('summary');h.textContent='자원 수급 분석 · 생산·교역 의존도';box.append(h);
  const fmt=(r,n)=>window.sd54Units?sd54Units.amount(r,n):money(n)+'점';
@@ -67,7 +68,7 @@ function civilPlan(i,k){
 window.sd53CivilPlan=civilPlan;
 function civilApply(i,k){
  const p=civilPlan(i,k);if(!p?.ok)return false;
- const d=eco06(),x=d.cities[i];state.gold-=p.gold;d.res.food-=p.food;d.res.parts-=p.parts;x.morale=p.morale;x.order=p.order;x.work=state.turn;
+ const d=eco06(),x=d.cities[i];state.gold-=p.gold;d.res.food-=p.food;d.res.parts-=p.parts;x.morale=p.morale;x.order=p.order;x.work=state.turn;window.sd61RecordCivil?.(i);
  log(state.logs,name(i)+' · '+p.label+' · '+p.gold+'금');render();persist();drawEco06();return true
 }
 window.sd53CivilApply=civilApply;
@@ -85,16 +86,35 @@ const css=document.createElement('style');css.textContent=`
 .sd34Box{border:1px solid #657d79;background:#193441;padding:8px;margin:6px 0}.sd34Box h3{margin:0 0 5px;color:var(--gold)}.sd34Grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:5px;margin-top:6px}.sd34Grid button{text-align:left;min-height:46px;white-space:normal}.sd34Grid small{display:block;line-height:1.35}.sd34Box select{width:100%;min-width:0;max-width:100%}.sd34Forecast{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:4px}.sd34Forecast div{background:#274650;padding:5px;font-size:12px}.sd34Forecast b{display:block}.sd34Box .sd28Icon{width:25px;height:16px}.sd34Row{display:flex;gap:5px;flex-wrap:wrap}.sd34Row span{font-size:12px}.sd34Positive{color:#6bd4a5}.sd34Negative{color:#ff9188}
 `;document.head.append(css);
 function box(title){const el=document.createElement('section');el.className='sd34Box';const h=document.createElement('h3');h.textContent=title;el.append(h);return el}
+function developmentProgram(){
+ const g=state.national30,p=g?.program61,status=window.sd61Program?.();if(!p||!status)return null;
+ const b=box('국가 발전 계획 · '+status.count+'/'+status.target);b.id='sd61Program';
+ const note=document.createElement('p');note.className='muted';note.textContent='다섯 과제 중 '+status.target+'개 선택 달성. 기존 본토·재정·상업 목표도 충족해야 합니다. 같은 과제를 반복해도 중복 인정되지 않습니다.';b.append(note);
+ const missing=k=>!status.rows.find(x=>x.k===k)?.ok,ports=p.ports.filter(x=>mine(x.i)&&portOn9(x.i)),choices=[];
+ for(const x of ports)for(const k of ['commerce','industry','port','fort']){
+  const type=k==='fort'?'defense':'development';if(!missing(type))continue;
+  const q=project(x.i,k);if(q?.ok)choices.push({type,i:x.i,k,cost:q.cost,label:name(x.i)+' · '+({commerce:'상업 개발',industry:'공업 개발',port:'군항 개발',fort:'방어 강화'}[k]),run:()=>act(x.i,k)})
+ }
+ if(missing('civil'))for(const i of ownedPorts06(state.side))for(const k of Object.keys(civilKinds)){const q=civilPlan(i,k);if(q?.ok)choices.push({type:'civil',i,k,cost:q.gold,label:name(i)+' · '+q.label,run:()=>civilApply(i,k)})}
+ if(missing('trade')&&state.gold>=reserve()+20)for(const k of (state.activeNations9||nations)){if(k===state.side||!ownedPorts06(k).length||!['ally','peace','truce'].includes(relation(state.side,k))||ops07().embargo.includes(k)||ops07().treaties.some(x=>x.k===k))continue;choices.push({type:'trade',cost:20,label:short03(k)+' · 무역 협정',run:()=>{if(state.gold<reserve()+20||ended()||battle||!treaty07(k,'trade'))return false;render();persist();drawEco06();return true}})}
+ for(const row of status.rows){const line=document.createElement('div');line.dataset.sd61Track=row.k;line.style.cssText='padding:5px 0;border-top:1px solid var(--line)';const label=document.createElement('b');label.textContent=(row.ok?'완료 · ':'미완료 · ')+row.label;line.append(label);
+  const q=choices.filter(x=>x.type===row.k).sort((a,b)=>a.cost-b.cost||((a.i===g.home?0:1)-(b.i===g.home?0:1)))[0];
+  if(!row.ok&&!ended()&&q){const btn=document.createElement('button');btn.type='button';btn.dataset.sd61Action=row.k;btn.style.cssText='display:block;width:100%;min-height:44px;text-align:left;white-space:normal';btn.textContent=q.label+' · '+q.cost+'금';btn.onclick=()=>{if(confirm(btn.textContent+' 실행?'))q.run()};line.append(btn)}
+  else if(!row.ok&&!ended()&&row.k==='staff'){const btn=document.createElement('button');btn.type='button';btn.dataset.sd61Action='staff';btn.textContent='인사 본부에서 교육·승진';btn.onclick=()=>sectionSwitch8('people');line.append(btn)}
+  else if(!row.ok){const n=document.createElement('small');n.textContent=' · 현재 조건에 맞는 명령 없음';line.append(n)}
+  b.append(line)
+ }return b
+}
 function renderEconomy(){if(!state||building9||home09||battle)return;const pane=$('ecoPane06');if(!pane)return;const ports=ownedPorts06(state.side);if(!ports.length)return;
  if(lastState!==state){lastState=state;selected=HOMES[state.side]}
  if(!ports.includes(selected))selected=ports[0];
  if(ecoTab06==='cities'){
  const b=box('항구 내정 · 직접 명령');b.id='sd34City';const select=document.createElement('select');select.id='sd34Port';select.setAttribute('aria-label','관리 항구');for(const i of ports)select.add(new Option(name(i),i));select.value=String(selected);select.onchange=e=>{selected=+e.target.value;drawEco06()};b.append(select);
  const i=selected,x=eco06().cities[i],c=state.cities[i],s=document.createElement('p');s.textContent='민심 '+x.morale+' · 치안 '+x.order+' · 예상 항구 세입 '+baseYield05(i)+'금 · '+(c.governor==null?'총독 공석':PEOPLE[c.governor].name)+' · 최소 자금 '+reserve()+'금 보호';b.append(s);
- const grid=document.createElement('div');grid.className='sd34Grid';for(const [k,title,ic] of [['commerce','상업 개발','eco'],['industry','공업 개발','yard'],['port','군항 개발','fleet'],['repair','시설 복구','yard'],['fort','방어 강화','ops']]){const q=project(i,k);if(!q)continue;const btn=document.createElement('button');btn.type='button';btn.dataset.sd34=k;btn.disabled=!q.ok;btn.innerHTML=window.sd28Icon(ic)+'<b>'+title+'</b><small>'+q.cost+'금 · '+html8(q.desc)+'</small>';btn.onclick=()=>act(i,k);grid.append(btn)}b.append(grid);pane.prepend(b,civilView(i))
+ const grid=document.createElement('div');grid.className='sd34Grid';for(const [k,title,ic] of [['commerce','상업 개발','eco'],['industry','공업 개발','yard'],['port','군항 개발','fleet'],['repair','시설 복구','yard'],['fort','방어 강화','ops']]){const q=project(i,k);if(!q)continue;const btn=document.createElement('button');btn.type='button';btn.dataset.sd34=k;btn.disabled=!q.ok;btn.innerHTML=window.sd28Icon(ic)+'<b>'+title+'</b><small>'+q.cost+'금 · '+html8(q.desc)+'</small>';btn.onclick=()=>act(i,k);grid.append(btn)}b.append(grid);pane.prepend(b,civilView(i));const agenda=developmentProgram();if(agenda)pane.prepend(agenda)
  }else if(ecoTab06==='trade'){
  const b=box('교역 전망 · 내정 전략');b.id='sd34Trade';const net=forecast(),d=eco06(),tiles=document.createElement('div');tiles.className='sd34Forecast';for(const r of resources){const el=document.createElement('div');el.innerHTML='<small>'+RES06[r]+' '+d.res[r]+'</small><b class="'+(net[r]<0?'sd34Negative':'sd34Positive')+'">'+(net[r]>=0?'+':'')+net[r]+'</b>';tiles.append(el)}b.append(tiles);const note=document.createElement('p');note.className='muted';note.textContent='자체 생산·소비 추정 (교역·손실·상한 제외) · 최소 자금 '+reserve()+'금 · 추천 계약 체결 시 기존 비축 보호 적용';b.append(note);
- const grid=document.createElement('div');grid.className='sd34Grid';for(const o of opportunities()){const btn=document.createElement('button');btn.type='button';btn.dataset.sd34Trade=o.r;btn.innerHTML=window.sd28Icon('eco')+'<b>'+RES06[o.r]+' '+(o.dir==='buy'?'수입':'수출')+'</b><small>'+html8(short03(o.k))+' · '+o.qty+'/턴 · 기준 '+o.price+'금/개 · 손실 위험 '+Math.round(o.risk*100)+'%</small>';btn.onclick=()=>{if(confirm('추천 교역 계약을 체결합니까? 비축 보호가 적용됩니다.'))contract(o)};grid.append(btn)}if(!grid.children.length){const p=document.createElement('p');p.className='muted';p.textContent='현재 추천 조건에 맞는 신규 교역 없음 · 직접 계약은 아래에서 설정';grid.append(p)}b.append(grid);pane.prepend(b,tradePlanView())
+ const grid=document.createElement('div');grid.className='sd34Grid';for(const o of opportunities()){const btn=document.createElement('button');btn.type='button';btn.dataset.sd34Trade=o.r;btn.dataset.direction=o.dir;btn.innerHTML=window.sd28Icon('eco')+'<b>'+RES06[o.r]+' '+(o.dir==='buy'?'수입':'수출')+'</b><small>'+html8(short03(o.k))+' · '+o.qty+'/턴 · 기준 '+o.price+'금/개 · 손실 위험 '+Math.round(o.risk*100)+'%</small>';btn.onclick=()=>{if(confirm('추천 교역 계약을 체결합니까? 비축 보호가 적용됩니다.'))contract(o)};grid.append(btn)}if(!grid.children.length){const p=document.createElement('p');p.className='muted';p.textContent='현재 추천 조건에 맞는 신규 교역 없음 · 직접 계약은 아래에서 설정';grid.append(p)}b.append(grid);pane.prepend(b,tradePlanView())
  }}
 const draw=drawEco06;drawEco06=function(){draw();renderEconomy()};
 const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9034'};updateHome09();

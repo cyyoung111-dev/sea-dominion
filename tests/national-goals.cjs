@@ -34,10 +34,22 @@ const server = http.createServer((req,res)=>{
  await p.locator('#sd50Toggle').click();assert.ok(await p.locator('#sd50Body').isVisible());await p.locator('#sd50Toggle').click();
 
  await p.reload();await p.locator('#homeContinue09').click();assert.deepEqual(await p.evaluate(()=>state.national30),g.goal);assert.ok(await p.locator('#sd50Toggle').isVisible());await p.locator('#sd50Toggle').click();assert.deepEqual(await p.evaluate(()=>sd50Briefing().rows),g.status.conditions);await p.locator('#sd50Toggle').click();
+ if(['small','neutral'].includes(g.goal.kind)){
+  assert.ok(g.goal.program61);assert.equal(await p.evaluate(()=>sd61Program().count),0);assert.ok(g.status.conditions.some(x=>x.label==='국가 발전 과제'&&x.target===g.goal.program61.target));
+  await p.evaluate(()=>openEco06());await p.locator('[data-eco-tab="cities"]').click();assert.ok(await p.locator('#sd61Program').isVisible());assert.equal(await p.locator('[data-sd61-track]').count(),5);
+  if(['pl','se'].includes(side)){
+   const pre=await p.evaluate(()=>({gold:state.gold,count:sd61Program().count}));const action=p.locator('[data-sd61-action="civil"]');assert.ok(await action.isEnabled());const price=Number((await action.innerText()).match(/(\d+)금$/)[1]);await action.click();
+   const post=await p.evaluate(()=>({gold:state.gold,count:sd61Program().count,civil:state.national30.program61.civil.slice()}));assert.equal(post.gold,pre.gold-price);assert.equal(post.count,pre.count+1);assert.equal(post.civil.length,1);assert.equal(await p.locator('[data-sd61-action="civil"]').count(),0);
+   const trade=p.locator('[data-sd61-action="trade"]');if(await trade.count()){await trade.click();assert.equal(await p.evaluate(()=>sd61Program().count),post.count+1)}
+   await p.evaluate(()=>validate02(menuLocal09().d));const saved=await p.evaluate(()=>sd61Program());await p.reload();await p.locator('#homeContinue09').click();assert.deepEqual(await p.evaluate(()=>sd61Program()),saved);console.log('NATIONAL_DEVELOPMENT_ACTIONS_PASS '+side);
+  }
+  await p.evaluate(()=>sectionSwitch8('map'));
+ }else assert.equal(g.goal.program61,undefined);
  // Isolated boundary test, not actual campaign progression. Never writes a real user save.
  const check=await p.evaluate(()=>{const g=state.national30;state.turn=g.turns+1;state.gold=Math.max(state.gold,g.gold);state.cities[g.home].commerce=Math.max(state.cities[g.home].commerce,g.commerce);
  for(let i=0;i<CITIES.length;i++)if(portOn9(i))state.cities[i].owner=state.side;
  if(g.neutral)for(const k of nations)if(k!==state.side)state.diplomacy[pair(state.side,k)]='peace';
+ if(g.program61){g.program61.civil=[g.home];const j=state.people.find(j=>allowedPerson(j));if(j!==undefined)state.personData[j].rank=1;const b=g.program61.ports.find(x=>x.fort<Math.min(3,profiles05[x.i].cap.port-1));if(b)eco06().cities[b.i].fort=b.fort+1;}
  const win=goalStatus().win;state.turn=g.turns;const early=goalStatus().win;state.turn=g.turns+1;state.cities[g.home].owner='neutral';const lost=goalStatus().win;return {win,early,lost}});
  assert.deepEqual(check,{win:true,early:false,lost:false});
  if(['us','jp','pl','se'].includes(side)){
