@@ -11,7 +11,7 @@ const doctrines={
 const doctrine=k=>doctrines[k]||['균형형',3,2,1,20];
 window.sd49Doctrine=k=>{const [label,home,region,trade,reserve]=doctrine(k);return {label,home,region,trade,reserve}};
 function weights(k,level='normal'){
- const d=sd49Doctrine(k),scale={easy:.5,normal:1,hard:1.15,expert:1.3}[level]??1;
+ const d=window.sd49Doctrine(k),scale={easy:.5,normal:1,hard:1.15,expert:1.3}[level]??1;
  return {...d,home:d.home*scale,region:d.region*scale,trade:d.trade*scale};
 }
 window.sd49Weights=weights;
