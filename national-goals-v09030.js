@@ -8,13 +8,24 @@ const profiles={
  se:['neutral','스웨덴 무장 중립',4,0]};
 const className={major:'강대국형',regional:'지역강국형',small:'소국형',neutral:'중립국형'};
 const activePorts=()=>CITIES.map((_,i)=>i).filter(portOn9);
+// Calibrate fixed new-campaign targets to starting coalition strength, not a universal share.
+const goalLevels={easy:{growth:-2,regional:0,share:.60,small:4,neutral:8,commerce:1},normal:{growth:0,regional:2,share:.65,small:6,neutral:12,commerce:1},hard:{growth:1,regional:4,share:.70,small:8,neutral:16,commerce:2},expert:{growth:2,regional:6,share:.75,small:10,neutral:20,commerce:2}};
+function calibratedTargets({kind,growth,ports,initial,available,regional,initialFriendly,difficulty,gold,net,commerce,cap}){
+ const d=goalLevels[difficulty]||goalLevels.normal,small=kind==='small'||kind==='neutral',neutral=kind==='neutral';
+ const expansion=Math.min(available,Math.max(1,growth+d.growth),Math.max(1,Math.floor(ports*.16)));
+ const own=small?Math.max(1,Math.ceil(initial*(neutral?1:.75))):initial+expansion;
+ const desire=Math.max(Math.ceil(regional*(kind==='major'?d.share:d.share-.15)),initialFriendly+Math.min(1,regional-initialFriendly));
+ const regionTarget=small?0:Math.min(regional,desire,initialFriendly+Math.max(1,growth+d.regional));
+ const saving=small?Math.max(neutral?150:80,Math.ceil(Math.max(0,net)*(neutral?d.neutral:d.small))):0;
+ return {own,regionTarget,gold:small?gold+saving:0,commerce:small?Math.min(cap,commerce+d.commerce):0};
+}
+window.sd48Targets=calibratedTargets;
 function makeGoal(){
  const [kind,title,prefer,growth]=profiles[state.side],ports=activePorts(),initial=ports.filter(mine).length,home=HOMES[state.side],region=ports.some(i=>theaterOf(i)===prefer)?prefer:theaterOf(home),regional=ports.filter(i=>theaterOf(i)===region),initialFriendly=regional.filter(friendly).length,available=ports.filter(i=>!friendly(i)).length;
  const small=kind==='small'||kind==='neutral',span=ports.length<=24?12:ports.length<=70?18:24;
  const homeCity=state.cities[home],neutral=kind==='neutral'&&!state.alliance18&&(state.activeNations9||nations).every(k=>k===state.side||relation(state.side,k)!=='war');
- const own=small?Math.max(1,Math.ceil(initial*(kind==='neutral'?1:.75))):initial+Math.min(available,growth,Math.max(1,Math.floor(ports.length*.16)));
- const regionTarget=small?0:Math.min(regional.length,Math.max(Math.ceil(regional.length*(kind==='major'?.65:.50)),initialFriendly+Math.min(1,regional.length-initialFriendly)));
- return {kind,title,region,home,own,regionTarget,turns:small?span:Math.max(4,Math.floor(span/2)),gold:small?state.gold+(kind==='neutral'?150:80):0,commerce:small?Math.min(profiles05[home].cap.commerce,homeCity.commerce+1):0,neutral};
+ const t=calibratedTargets({kind,growth,ports:ports.length,initial,available,regional:regional.length,initialFriendly,difficulty:state.difficulty,gold:state.gold,net:small?income()-upkeep02():0,commerce:homeCity.commerce,cap:profiles05[home].cap.commerce});
+ return {kind,title,region,home,...t,turns:small?span:Math.max(4,Math.floor(span/2)),neutral};
 }
 function evaluate(){
  const g=state.national30,ports=activePorts(),own=ports.filter(mine).length,regional=ports.filter(i=>theaterOf(i)===g.region&&friendly(i)).length,home=state.cities[g.home].owner===state.side,war=(state.activeNations9||nations).filter(k=>k!==state.side&&relation(state.side,k)==='war').length;
@@ -34,7 +45,7 @@ const preview=document.createElement('div');preview.id='sd30Preview';$('goal').a
 function setup(){const p=profiles[$('startSide').value];if(!p)return;const k=$('goal').value,n=Number($('portCount9').value)||18,span=n<=24?12:n<=70?18:24;
  const descriptions={world:'참가한 모든 항구를 자국이 직접 지배하면 승리합니다. 동맹 보유 항구는 포함하지 않습니다.',coalition:'자국과 동맹의 해상권 목표 및 본토 유지',sea:'자국과 동맹의 해상권 55% 및 자국 항구 확장',survival:'24턴 생존 및 본토 유지'};
  preview.replaceChildren();const title=document.createElement('b');title.textContent=k==='national'?p[1]+' · '+className[p[0]]:$('goal').selectedOptions[0]?.textContent||'승리 목표';const note=document.createElement('small');note.textContent=k!=='national'?descriptions[k]||'':p[0]==='major'||p[0]==='regional'?'본토 유지 · 최소 '+Math.max(4,Math.floor(span/2))+'턴 · 자국 항구 확장 · '+REGIONS[p[2]]+' 중심 해상권':(p[0]==='neutral'?'중립 유지(비교전 시 시작) · ':'')+'본토 유지 · '+span+'턴 · 항구 보전 · 재정 및 상업 성장';preview.append(title,note);
- if(k==='national'){const n=document.createElement('small');n.textContent='정확한 목표 수치는 시작 연도·참가국·항구 규모·동맹 구성에 맞춰 캠페인 시작 때 확정됩니다.';preview.append(n)}
+ if(k==='national'){const n=document.createElement('small');n.textContent='정확한 목표 수치는 시작 연도·참가국·항구 규모·초기 동맹 전력·난이도·재정 여력에 맞춰 시작 때 확정됩니다. 기존 저장 목표는 유지됩니다.';preview.append(n)}
 }
 const oldSetup=updateSetup9;updateSetup9=function(){oldSetup();setup()};const oldPreview=setupPreview8;setupPreview8=function(){oldPreview();setup()};
 for(const id of ['goal','sd16Mode','startSide','size9','portCount9','nationCount9','startYear'])$(id).addEventListener('change',setup);
