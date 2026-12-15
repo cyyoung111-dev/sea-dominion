@@ -67,7 +67,7 @@ function harbor(i){
  else if(k==='trade'){structures+=crane(258)+crane(405);for(let n=0;n<9;n++)structures+='<rect x="'+(270+n*20)+'" y="'+(106-n%3*8)+'" width="18" height="9" fill="'+['#9e795c','#9fa9a0','#c0ae83'][n%3]+'" stroke="#405a5b"/>'}
  else if(k==='base')structures+=building(275,58,37)+building(356,41,30)+'<path d="M440 111V39m0 0 22 6-22 9" stroke="#e4d4a8" fill="#ad8556" stroke-width="2"/><path d="M280 111h161" stroke="#d1c39a" stroke-width="4"/>';
  else structures+=building(300,42,24)+'<path d="M414 112V48h13v64m-17-64h21l-10-11Z" fill="#d1c8a8" stroke="#52686a" stroke-width="2"/>';
- return wrap(480,180,'sd28Scene sd47Harbor sd74Harbor sd79Harbor sd82Harbor',c[0]+' · '+names[k]+' 창작 삽화',defs+sea(480,180,92)+coast+'<path d="M0 91L80 83 170 88 249 79 310 91 480 86V124H0Z" fill="#777e6b" opacity=".8"/><path d="M0 105H480V124H0Z" fill="#a2a08a" stroke="#dfcda2"/>'+structures+vessel('DD',1,104,.63)+vessel(k==='oil'?'AO':k==='yard'?'CA':'CL',223,113,.83)+'<path d="M0 1H480M0 179H480" stroke="#c2ad83"/>')});
+ return wrap(480,180,'sd28Scene sd47Harbor sd74Harbor sd79Harbor sd82Harbor sd77HarborPlate',c[0]+' · '+names[k]+' 창작 삽화',defs+sea(480,180,92)+coast+'<path d="M0 91L80 83 170 88 249 79 310 91 480 86V124H0Z" fill="#777e6b" opacity=".8"/><path d="M0 105H480V124H0Z" fill="#a2a08a" stroke="#dfcda2"/>'+structures+'<path d="M0 122H480V129H0Z" fill="#172b34" opacity=".45"/><path d="M8 119H472" stroke="#f0d5a2" stroke-width=".9" stroke-dasharray="9 4"/><path d="M18 124l-8 12m76-12-7 12m101-12-7 12m100-12-7 12m97-12-7 12m106-12-8 12" stroke="#192d39" stroke-width="3" opacity=".56"/>'+vessel('DD',1,104,.63)+vessel(k==='oil'?'AO':k==='yard'?'CA':'CL',223,113,.83)+'<path d="M0 1H480M0 179H480" stroke="#c2ad83"/><path d="M7 171q48-9 96-2m83 4q87-13 156-6m35 0q46-8 87 0" fill="none" stroke="#a8c2b5" opacity=".47"/>')});
 }
 // Engraved chart symbols. Existing hit targets remain unchanged.
 const glyphs={
@@ -90,10 +90,19 @@ const tact={
 function tactical(t){const key=types.includes(t)?t:'DD';return '<g fill="'+palette[key]+'" stroke="#152e3e" stroke-width=".8">'+tact[key]+'</g>'}
 const chart=()=>{const a=$('atlas'),defs=a?.querySelector('defs');if(!a||!defs||!enabled()||!state||home09||battle||building9||section8!=='map')return;
  const [x,y,w,h]=atlasView,box=a.getBoundingClientRect(),scale=Math.min(box.width/w,box.height/h)||1,u=1/Math.max(.001,scale);
- const grad=defs.querySelector('#seaShade');if(grad){const stops=grad.querySelectorAll('stop');stops[0]?.setAttribute('stop-color','#315d71');stops[1]?.setAttribute('stop-color','#163b51')}
- // Reuse the accurate coastline paths rather than synthesizing geographic terrain.
+ const grad=defs.querySelector('#seaShade');if(grad){const stops=grad.querySelectorAll('stop');stops[0]?.setAttribute('stop-color','#3d7181');stops[1]?.setAttribute('stop-color','#142d47')}
+ // Chart ink sits behind the geographic paths and never receives input.
+ const seaPlate=a.querySelector('rect[fill="url(#seaShade)"]');
+ if(seaPlate){
+  const tile=w>150?15:w>65?10:5;
+  const ink=svgEl('pattern',{id:'sd77ChartInk',width:tile,height:tile,patternUnits:'userSpaceOnUse',viewBox:'0 0 15 15'});
+  ink.append(svgEl('path',{d:'M1 4q2.7-1.7 5.4 0M8 11q2.7-1.7 5.4 0',fill:'none',stroke:'#b2d4cd','stroke-width':Math.min(.7,u*.37*15/tile),opacity:.23}));
+  defs.append(ink);
+  seaPlate.after(svgEl('rect',{x,y,width:w,height:h,fill:'url(#sd77ChartInk)','pointer-events':'none','aria-hidden':'true'}));
+ }
+ // Reuse the existing coastline paths rather than inventing geographical terrain.
  const pat=svgEl('pattern',{id:'sd82ChartLand',width:5,height:5,patternUnits:'userSpaceOnUse'});
- pat.append(svgEl('rect',{width:5,height:5,fill:'#b1ad91'}),svgEl('path',{d:'M0 1H5M0 4H5',stroke:'#817f66','stroke-width':.12,opacity:.32}),svgEl('path',{d:'M1 0V5M4 0V5',stroke:'#ded0ab','stroke-width':.10,opacity:.23}));defs.append(pat);
+ pat.append(svgEl('rect',{width:5,height:5,fill:'#c1b68e'}),svgEl('path',{d:'M-1 3L3-1M1 6L6 1M4 8L8 4',stroke:'#63785d','stroke-width':.19,opacity:.32}),svgEl('path',{d:'M1 0V5M4 0V5',stroke:'#f5dfac','stroke-width':.10,opacity:.18}));defs.append(pat);
  for(const land of a.querySelectorAll('path[fill="url(#sd80Relief)"]')){land.setAttribute('fill','url(#sd82ChartLand)');land.setAttribute('stroke','#7c8779');land.setAttribute('stroke-width',Math.max(.07,u*.55))}
  const ports=[...a.querySelectorAll('.atlas-port[data-port]')].map(g=>({g,i:+g.dataset.port}));const selected=targetStatus8().i;
  for(const q of ports){
@@ -135,7 +144,7 @@ const css=document.createElement('style');css.id='sd82ChartRoom';css.textContent
 'body.sd26-retro #home09 .home-brand09{border:1px solid #c6ac78;box-shadow:0 0 0 3px #1b303e}'+
 'body.sd26-retro #home09 .home-tile09{border:1px solid #a79978;background:#29454d!important;box-shadow:inset 0 1px #9bafa34a}'+
 'body.sd26-retro #home09 .home-tile09.primary{background:#876a40!important}'+
-'@media(max-width:999px){body.sd26-retro #sd37Note{font-size:11px!important}body.sd26-retro #sd37Choices button[data-sd37]{min-height:52px!important}body.sd26-retro #sd81Selected{padding:5px!important}}';
+'@media(max-width:999px){body.sd26-retro #sd37Choices button[data-sd37]{min-height:52px!important}}';
 document.head.append(css);
 // Tactical charts: original miniature engravings, driven only by existing public
 // DOM classes. Preserve textContent, hit targets, scan numbers and enemy fog.
@@ -179,7 +188,7 @@ function finalFriendlyArt(){
 }
 const finalBattle=renderBattle;renderBattle=function(...a){const r=finalBattle(...a);finalFriendlyArt();return r};
 window.sd82Art={title,ship,harbor,role,tactical,cacheSize:()=>memo.size,limit:90};
-const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9076 · 해도판'};updateHome09();
+const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v'+SD_RELEASE+' · 해도판'};updateHome09();
 })();
 /* Historical photos supplement artwork in friendly fleet/shipyard/port views.
    Never attach a photograph to an unidentified enemy or another ship. */
@@ -394,14 +403,22 @@ function remedy(reason){
 let lastFleetKey='';
 function fleetOverview(){
  if(section8!=='fleet'||!valid())return;const host=$('fleetView'),fleets=state.fleets;if(!host)return;
- const data=fleets.map(f=>({id:f.id,port:f.city,count:shipsIn(f).length,supply:f.supply??0,acted:f.used===state.turn,selected:f.id===state.active}));
+ const data=fleets.map(f=>{const ships=shipsIn(f);return {id:f.id,port:f.city,count:ships.length,hull:ships[0]&&SHIPS[ships[0].k]?.abbr,supply:f.supply??0,acted:f.used===state.turn,selected:f.id===state.active}});
  const key=JSON.stringify(data),old=host.querySelector(':scope > .sd89FleetOverview');if(old?.dataset.key===key)return;old?.remove();
  const box=text('section','sd89FleetOverview','');box.dataset.key=key;box.append(text('h3','','함대 현황 · 바로 선택'));
  const note=text('p','sd89FleetNote','함대 '+fleets.length+'개 · 미행동 '+idleFleets().length+'개 · 함정 및 보급 상태 확인');box.append(note);
  const grid=text('div','sd89FleetGrid','');
  for(const f of data){
   const card=text('button','sd89FleetCard','');card.type='button';card.dataset.sd89Fleet=f.id;card.setAttribute('aria-pressed',String(f.selected));
-  card.append(text('b','', '제'+f.id+'함대 · '+name(f.port)),text('small','',f.count+'척 · 보급 '+f.supply+'/3'),text('small','sd89FleetStatus',f.acted?'행동 완료':!f.count?'함정 없음':f.supply===0?'보급 없음 · 이동 조건 확인':'미행동'));
+  const plate=text('span','sd77FleetPlate','');plate.setAttribute('aria-hidden','true');
+  if(f.hull)plate.innerHTML='<svg viewBox="-20 -10 40 20" focusable="false">'+sd82Art.tactical(f.hull)+'</svg>';
+  else plate.textContent='—';
+  const heading=text('b','', '제'+f.id+'함대 · '+name(f.port));
+  const stores=text('small','sd77FleetStores',f.count+'척 · 보급 '+f.supply+'/3');
+  const pips=text('span','sd77FleetPips','');pips.setAttribute('aria-hidden','true');
+  for(let j=0;j<3;j++)pips.append(text('i',j<f.supply?'ready':'',''));
+  stores.append(pips);
+  card.append(plate,heading,stores,text('small','sd89FleetStatus',f.acted?'행동 완료':!f.count?'함정 없음':f.supply===0?'보급 없음 · 이동 조건 확인':'미행동'));
   card.onclick=()=>{if(!valid())return;const current=state.fleets.find(x=>x.id===f.id);if(!current)return;const select=$('fleetSelect8');if(!select||![...select.options].some(o=>o.value===String(f.id)))return;select.value=String(f.id);select.dispatchEvent(new Event('change',{bubbles:true}));if(section8==='fleet')fleetOverview()};
   grid.append(card);
  }
@@ -438,6 +455,11 @@ const style=document.createElement('style');style.id='sd89PlayerFlow';style.text
 .sd89FleetGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:5px}
 .sd89FleetCard{min-width:0;min-height:66px;display:grid;gap:2px;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:6px;background:#203947;border:1px solid #8c9b90;color:#e8e2d1}
 .sd89FleetCard[aria-pressed=true]{border:2px solid #e2c283;background:#65553d;color:#fff0cc}
+.sd77FleetPlate{display:grid;place-items:center;min-width:0;height:25px;background:linear-gradient(160deg,#1a3850,#315963);border-bottom:1px solid #adc0aa66;color:#ebd6a5}
+.sd77FleetPlate svg{display:block;width:min(100%,68px);height:23px}
+.sd77FleetPips{margin-inline-start:5px;display:inline-flex;gap:2px;vertical-align:middle}
+.sd77FleetPips i{width:6px;height:6px;border-radius:1px;background:#485b64;border:1px solid #9faf9a}
+.sd77FleetPips i.ready{background:#e3bd79;border-color:#ffdca0}
 .sd89FleetCard b{font-size:13px}.sd89FleetCard small{font-size:11px;color:inherit}.sd89FleetStatus{font-weight:600}
 @media(max-width:760px),(max-height:500px) and (orientation:landscape){.sd89Keyboard{display:none}#endTurn .sd89TurnIdle{font-size:9px}#nav8 #endTurn{gap:1px}#nav8 #endTurn .sd28Icon{height:12px}#sd89Resolve{font-size:11px}.sd89FleetGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.sd89FleetCard b{font-size:12px}}
 `;document.head.append(style);
@@ -465,19 +487,26 @@ function paint(){
  const s=selectedShip(),q=s&&SHIPS[s.k],health=s?total(s.hp):0,max=s?shipMax(s):0,cap=apMax();
  const key=[s?.id,q?.name,health,max,s?.ammo,s?.special,b.ap,cap].join('|');
  if(last!==key||!thumb.children.length){last=key;thumb.innerHTML=q?sd82Art.ship(q):'';heading.textContent=q?.name||'함정 선택 필요';hpLabel.textContent='내구 '+health+'/'+max;hpFill.style.width=(max?Math.min(100,100*health/max):0)+'%';ammo.textContent=s?'탄약 '+(s.ammo??0)+' · 특수 '+(s.special??0):'아군 함정을 선택하세요';apLabel.textContent='행동력 '+b.ap+'/'+cap;apPips.replaceChildren(...Array.from({length:Math.max(cap,b.ap,0)},(_,i)=>el('i',i<b.ap?'ready':'')))}
- const action=$('fire8'),w=WEAPONS[mode];if(w&&mode!=='supply'&&!action.disabled)action.textContent=(mode==='sonar'?'탐지':'공격')+' · '+w.ap+' AP';
+ const action=$('fire8'),w=WEAPONS[mode];
+ $('aimGuide8').classList.toggle('sd77AimReady',aim8!==null&&!action.disabled);if(w&&mode!=='supply'&&!action.disabled)action.textContent=(mode==='sonar'?'탐지':'공격')+' · '+w.ap+' AP';
  hint.textContent=mode==='supply'?'보급 대상은 함정 명령에서 선택':!available(mode)?'다른 무기 또는 함정을 선택하세요':aim8===null?'적 해역 선택 → 실행':'선택한 좌표에서 실행 버튼을 누르면 명령 수행';
  for(const e of $('shipOrders').querySelectorAll('[data-order]')){const z=b.own.ships.find(x=>x.id===+e.dataset.order);if(!z)continue;e.classList.toggle('sd90Damaged',total(z.hp)<shipMax(z));e.classList.toggle('sd90NoAmmo',!(z.ammo>0)&&!(z.special>0));}
 }
 const oldAim=drawAim8;drawAim8=function(...a){const r=oldAim(...a);paint();return r};
 const oldBattle=renderBattle;renderBattle=function(...a){const r=oldBattle(...a);paint();return r};
 const css=document.createElement('style');css.id='sd90TacticalUX';css.textContent=`
+#battleView .board{box-shadow:inset 0 0 0 1px #adc3b962,inset 0 5px #1b3b4c;background:linear-gradient(155deg,#476269,#294658 52%,#1e3a4b)}
+#battleView .board:has(#ownGrid){border-inline-start:3px solid #96bfa4}
+#battleView .board:has(#enemyGrid){border-inline-start:3px solid #ce8e70}
+#battleView .grid .cell:not(.coord,.ship,.terrain16,.hit,.sunk,.miss,.mine16,.scan){box-shadow:inset 0 1px #91b5b126,inset 1px 0 #a8c4bc26}
+#aimGuide8.sd77AimReady{border-inline-start:3px solid #ebcd8d;background:#334a4b}
 .sd90CombatStatus{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px;padding:6px;background:#223e4b;border:1px solid #b7a17a;margin:3px 0 6px;min-width:0}.sd90CombatStatus[hidden],.sd90AimHint[hidden],.sd90Legend[hidden]{display:none!important}
 body.sd17-mobile #battleView.sd10-engage .sd90CombatStatus{margin:3px 0;padding:4px;gap:5px}.sd90ShipBrief{display:flex;align-items:center;gap:5px;min-width:0}.sd90ShipArt{flex:0 0 88px;min-width:0}.sd90ShipArt svg{width:100%;height:auto;display:block}.sd90ShipInfo{min-width:0;display:grid;gap:2px;flex:1}.sd90ShipInfo b{font-size:12px;color:#f4d9a2;overflow-wrap:anywhere}.sd90ShipInfo small{font-size:11px;color:#e1dfcb}.sd90HpTrack{height:5px;background:#52636a;overflow:hidden}.sd90HpTrack i{display:block;background:#86b8a0;height:100%}.sd90AP{font-size:11px;text-align:right;color:#f0d29a}.sd90Pips{display:flex;gap:3px;justify-content:flex-end;margin-top:3px;flex-wrap:wrap;max-width:80px}.sd90Pips i{width:8px;height:8px;background:#53646c;border:1px solid #839690}.sd90Pips i.ready{background:#d6b578;border-color:#f2d9a0}
 .sd90AimHint{font-size:11px;color:#e1d5b6;grid-column:1/-1}.sd90Legend{display:flex;flex-wrap:wrap;gap:4px 9px;font-size:11px;color:#e2ddc8;margin:5px 0}.sd90Legend span{display:flex;align-items:center;gap:3px}.sd90Mark{font-style:normal;min-width:16px;text-align:center;border:1px solid #9aa697;background:#355665;color:#fff0c9}.sd90Mark.terrain16{background:#536b52}.sd90Mark.hit{background:#884f37}.sd90Mark.sunk{background:#4a4c53}.sd90Mark.scan{background:#396a5d}
 #battleView #shipOrders [data-order].sd90Damaged{border-bottom:3px solid #be8a5c}#battleView #shipOrders [data-order].sd90NoAmmo{opacity:.76}
-@media(max-width:760px){.sd90ShipArt{flex-basis:58px}.sd90CombatStatus{padding:4px}.sd90ShipInfo b{font-size:11px}.sd90AimHint{display:none}#battleView.sd10-engage #aimGuide8 #aimText8{font-size:12px;line-height:1.35}#battleView.sd10-engage #aimGuide8 #fire8{font-weight:800}}
-@media(max-height:500px) and (orientation:landscape){.sd90ShipArt{display:none}.sd90AimHint{display:none}.sd90CombatStatus{padding:3px;gap:4px}.sd90ShipInfo{grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px}.sd90ShipInfo b{grid-column:1/-1}.sd90ShipInfo small{font-size:10px}.sd90HpTrack{min-width:40px}.sd90ShipInfo small:last-child{grid-column:1/-1}}
+@media(max-width:760px),(max-height:500px) and (orientation:landscape){.sd90AimHint{display:none}}
+@media(max-width:760px){.sd90ShipArt{flex-basis:58px}.sd90CombatStatus{padding:4px}.sd90ShipInfo b{font-size:11px}#battleView.sd10-engage #aimGuide8 #aimText8{font-size:12px;line-height:1.35}#battleView.sd10-engage #aimGuide8 #fire8{font-weight:800}}
+@media(max-height:500px) and (orientation:landscape){.sd90ShipArt{display:none}.sd90CombatStatus{padding:3px;gap:4px}.sd90ShipInfo{grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px}.sd90ShipInfo b{grid-column:1/-1}.sd90ShipInfo small{font-size:10px}.sd90HpTrack{min-width:40px}.sd90ShipInfo small:last-child{grid-column:1/-1}}
 `;document.head.append(css);
 window.sd90Tactical={paint};paint();
 })();
