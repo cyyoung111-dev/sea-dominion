@@ -26,12 +26,16 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       await p.goto(url);
       // Verify actual Korean glyph rendering, not only DOM strings or font availability.
       if(process.platform==='linux'){
-        await p.evaluate(()=>{const e=document.createElement('div');e.id='sdKoreanGlyphProbe';e.textContent='해양패권한글검증';e.style.cssText='position:fixed;top:0;left:0;font:inherit;pointer-events:none';document.body.append(e)});
+        await p.evaluate(()=>{const e=document.createElement('div');e.id='sdKoreanGlyphProbe';e.textContent='해양패권한글검증';e.style.cssText='position:fixed;top:0;left:0;z-index:2147483647;display:block;visibility:visible;opacity:1;font:inherit;white-space:nowrap;pointer-events:none';document.body.append(e)});
         const cdp=await ctx.newCDPSession(p);
         try{
           await cdp.send('DOM.enable');await cdp.send('CSS.enable');
           const {root}=await cdp.send('DOM.getDocument');const {nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'#sdKoreanGlyphProbe'});
-          const {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId});
+          // Wait for a real painted glyph run; an empty CDP response before paint is not a missing font.
+          await p.evaluate(async()=>{await document.fonts.ready;const e=document.querySelector('#sdKoreanGlyphProbe');e.getBoundingClientRect();await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});
+          await p.locator('#sdKoreanGlyphProbe').screenshot({animations:'disabled'});
+          let {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId});
+          if(!fonts.length){await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));({fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId}))}
           assert.ok(fonts.some(f=>/Noto Sans CJK KR|Noto Sans KR|Nanum|Malgun|UnDotum|UnGothic/i.test(f.familyName)&&f.glyphCount===8),'Korean glyph fallback missing: '+JSON.stringify(fonts));
           console.log('KOREAN_GLYPH_RENDER_PASS',fonts.map(f=>f.familyName).join(','));
         }finally{await cdp.detach();await p.evaluate(()=>document.querySelector('#sdKoreanGlyphProbe')?.remove())}
