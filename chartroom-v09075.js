@@ -443,3 +443,40 @@ const style=document.createElement('style');style.id='sd89PlayerFlow';style.text
 `;document.head.append(style);
 window.sd89UX={idleFleets,remedy,paint};paint();
 })();
+
+
+/* Tactical command readability: show only friendly/public information.
+   Existing target selection, attack confirmation and AP accounting are authoritative. */
+(()=>{
+const el=(tag,cls,value)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(value!==undefined)x.textContent=value;return x};
+const status=el('section','sd90CombatStatus');status.id='sd90CombatStatus';status.hidden=true;
+const ship=el('div','sd90ShipBrief'),thumb=el('div','sd90ShipArt'),info=el('div','sd90ShipInfo'),heading=el('b',''),ammo=el('small',''),hpLabel=el('small',''),hpTrack=el('div','sd90HpTrack'),hpFill=el('i','');hpTrack.append(hpFill);info.append(heading,hpLabel,hpTrack,ammo);ship.append(thumb,info);
+const ap=el('div','sd90AP'),apLabel=el('strong',''),apPips=el('div','sd90Pips');ap.append(apLabel,apPips);
+status.append(ship,ap);$('shipOrders').before(status);
+const hint=el('small','sd90AimHint');hint.id='sd90AimHint';$('aimText8').after(hint);
+const marks=[['terrain16','섬·암초'],['mine16','아군 기뢰'],['hit','손상'],['sunk','격침'],['miss','빗나감'],['scan','탐지']];
+const legend=el('div','sd90Legend');legend.id='sd90Legend';legend.setAttribute('aria-label','전투 지도 기호');
+for(const [k,n] of marks){const item=el('span',''),symbol=el('i','sd90Mark '+k);symbol.setAttribute('aria-hidden','true');symbol.textContent={terrain16:'▧',mine16:'◈',hit:'!',sunk:'■',miss:'×',scan:'2'}[k];item.append(symbol,document.createTextNode(n));legend.append(item)}
+$('battleLog').before(legend);
+let last='';
+function paint(){
+ const b=battle,ok=!!b&&!b.done&&!b.deploy01;status.hidden=!ok;hint.hidden=!ok;legend.hidden=!b||!!b.done;if(!ok)return;
+ const s=selectedShip(),q=s&&SHIPS[s.k],health=s?total(s.hp):0,max=s?shipMax(s):0,cap=apMax();
+ const key=[s?.id,q?.name,health,max,s?.ammo,s?.special,b.ap,cap].join('|');
+ if(last!==key||!thumb.children.length){last=key;thumb.innerHTML=q?sd82Art.ship(q):'';heading.textContent=q?.name||'함정 선택 필요';hpLabel.textContent='내구 '+health+'/'+max;hpFill.style.width=(max?Math.min(100,100*health/max):0)+'%';ammo.textContent=s?'탄약 '+(s.ammo??0)+' · 특수 '+(s.special??0):'아군 함정을 선택하세요';apLabel.textContent='행동력 '+b.ap+'/'+cap;apPips.replaceChildren(...Array.from({length:Math.max(cap,b.ap,0)},(_,i)=>el('i',i<b.ap?'ready':'')))}
+ const action=$('fire8'),w=WEAPONS[mode];if(w&&mode!=='supply'&&!action.disabled)action.textContent=(mode==='sonar'?'탐지':'공격')+' · '+w.ap+' AP';
+ hint.textContent=mode==='supply'?'보급 대상은 함정 명령에서 선택':!available(mode)?'다른 무기 또는 함정을 선택하세요':aim8===null?'적 해역 선택 → 실행':'선택한 좌표에서 실행 버튼을 누르면 명령 수행';
+ for(const e of $('shipOrders').querySelectorAll('[data-order]')){const z=b.own.ships.find(x=>x.id===+e.dataset.order);if(!z)continue;e.classList.toggle('sd90Damaged',total(z.hp)<shipMax(z));e.classList.toggle('sd90NoAmmo',!(z.ammo>0)&&!(z.special>0));}
+}
+const oldAim=drawAim8;drawAim8=function(...a){const r=oldAim(...a);paint();return r};
+const oldBattle=renderBattle;renderBattle=function(...a){const r=oldBattle(...a);paint();return r};
+const css=document.createElement('style');css.id='sd90TacticalUX';css.textContent=`
+.sd90CombatStatus{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px;padding:6px;background:#223e4b;border:1px solid #b7a17a;margin:3px 0 6px;min-width:0}.sd90CombatStatus[hidden],.sd90AimHint[hidden],.sd90Legend[hidden]{display:none!important}
+.sd90ShipBrief{display:flex;align-items:center;gap:5px;min-width:0}.sd90ShipArt{flex:0 0 88px;min-width:0}.sd90ShipArt svg{width:100%;height:auto;display:block}.sd90ShipInfo{min-width:0;display:grid;gap:2px;flex:1}.sd90ShipInfo b{font-size:12px;color:#f4d9a2;overflow-wrap:anywhere}.sd90ShipInfo small{font-size:11px;color:#e1dfcb}.sd90HpTrack{height:5px;background:#52636a;overflow:hidden}.sd90HpTrack i{display:block;background:#86b8a0;height:100%}.sd90AP{font-size:11px;text-align:right;color:#f0d29a}.sd90Pips{display:flex;gap:3px;justify-content:flex-end;margin-top:3px;flex-wrap:wrap;max-width:80px}.sd90Pips i{width:8px;height:8px;background:#53646c;border:1px solid #839690}.sd90Pips i.ready{background:#d6b578;border-color:#f2d9a0}
+.sd90AimHint{font-size:11px;color:#e1d5b6;grid-column:1/-1}.sd90Legend{display:flex;flex-wrap:wrap;gap:4px 9px;font-size:11px;color:#e2ddc8;margin:5px 0}.sd90Legend span{display:flex;align-items:center;gap:3px}.sd90Mark{font-style:normal;min-width:16px;text-align:center;border:1px solid #9aa697;background:#355665;color:#fff0c9}.sd90Mark.terrain16{background:#536b52}.sd90Mark.hit{background:#884f37}.sd90Mark.sunk{background:#4a4c53}.sd90Mark.scan{background:#396a5d}
+#battleView #shipOrders [data-order].sd90Damaged{border-bottom:3px solid #be8a5c}#battleView #shipOrders [data-order].sd90NoAmmo{opacity:.76}
+@media(max-width:760px){.sd90ShipArt{flex-basis:64px}.sd90CombatStatus{padding:4px}.sd90ShipInfo b{font-size:11px}.sd90AimHint{display:none}#battleView.sd10-engage #aimGuide8 #aimText8{font-size:12px;line-height:1.35}#battleView.sd10-engage #aimGuide8 #fire8{font-weight:800}}
+@media(max-height:500px) and (orientation:landscape){.sd90ShipArt{display:none}.sd90AimHint{display:none}.sd90CombatStatus{padding:3px;gap:4px}.sd90ShipInfo small{font-size:10px}}
+`;document.head.append(css);
+window.sd90Tactical={paint};paint();
+})();
