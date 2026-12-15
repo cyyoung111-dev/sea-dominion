@@ -1,0 +1,81 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const server = http.createServer((req,res)=>{
+  const file = path.resolve(root, '.' + new URL(req.url,'http://localhost').pathname.replace(/\/$/,'/index.html'));
+  if(!file.startsWith(root + path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404).end();return}
+  res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8');
+  fs.createReadStream(file).pipe(res);
+});
+const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1280,800,false]];
+(async()=>{
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const url='http://127.0.0.1:'+server.address().port+'/';
+  const browser=await chromium.launch({headless:true});
+  try {
+    for(const [width,height,mobile] of profiles){
+      const ctx=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
+      const errors=[];
+      await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
+      const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
+      p.on('dialog',d=>d.accept());
+      await p.goto(url);await p.locator('#homeNew09').click();
+      await p.locator('#goal').selectOption('coalition');
+      await p.locator('#reset').click();
+      await p.locator('#sd23Guide').waitFor({state:'visible'});
+      const initial=await p.evaluate(()=>{
+        const d=menuLocal09().d;validate02(d);
+        return {turn:state.turn,release:d.release,goal:state.goal,active:state.active,share:state.alliance18?.share};
+      });
+      assert.equal(initial.turn,1);assert.equal(initial.goal,'coalition');
+      assert.ok(Number(initial.release)>=0.9023);assert.ok(Number.isFinite(initial.share));
+      if(await p.locator('#sd23Next').isEnabled()){
+        await p.locator('#sd23Next').click();
+        assert.equal(await p.evaluate(()=>launchError(selectedCity)),'');
+      }
+      await p.locator('#sd23Manage').click();
+      assert.equal(await p.evaluate(()=>section8),'fleet');
+      await p.evaluate(()=>sectionSwitch8('map'));
+      assert.equal(await p.locator('#sd23Guide').isVisible(),true);
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'map overflows viewport');
+      await p.reload();await p.locator('#homeContinue09').click();
+      assert.equal(await p.evaluate(()=>state.turn),1);
+      assert.equal(await p.evaluate(()=>state.goal),'coalition');
+      // Actual legal attack, if the generated small scenario has one. Never fabricate an enemy.
+      const target=await p.evaluate(()=>{
+        const old=state.active;
+        for(const f of state.fleets){
+          state.active=f.id;
+          for(const i of neighbors(f.city)){
+            if(!friendly(i)&&cityShips(i).length&&!launchError(i))return {fleet:f.id,port:i};
+          }
+        }
+        state.active=old;return null;
+      });
+      if(target){
+        await p.evaluate(({fleet,port})=>{state.active=fleet;choosePort(port,true)},target);
+        await p.locator('#launch').click();
+        await p.locator('#deployDone01').click();
+        if(mobile){
+          // Public recommendation and single-order path; no hidden enemy coordinates supplied.
+          await p.evaluate(()=>{mode='sonar';renderBattle()});
+          const direct=p.locator('#sd23Direct');
+          if(await direct.isVisible()&&await direct.isEnabled()){
+            const before=await p.evaluate(()=>({ap:battle.ap,sonar:battle.sonar,logs:battle.logs.length}));
+            await direct.click();
+            const after=await p.evaluate(()=>({ap:battle.ap,sonar:battle.sonar,logs:battle.logs.length}));
+            assert.ok(after.ap<before.ap||after.sonar<before.sonar||after.logs>before.logs,'recommendation did not execute');
+          }
+          assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'battle overflows viewport');
+        }
+        await p.evaluate(()=>validate02(menuLocal09().d));
+      }
+      assert.deepEqual(errors,[]);
+      console.log(JSON.stringify({width,height,initial,battle:!!target,errors:errors.length}));
+      await ctx.close();
+    }
+  } finally {await browser.close();server.close()}
+})().catch(e=>{console.error(e);server.close();process.exitCode=1});
