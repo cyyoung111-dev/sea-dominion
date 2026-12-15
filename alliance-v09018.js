@@ -7,6 +7,16 @@ $('sd16Balance').querySelector('small').textContent='기존 역사 시나리오�
 // Optimize the aggregate of the original scenario, without editing any national assets.
 function coalition(side,ks,weights,relationOf){
  const rest=ks.filter(k=>k!==side),len=rest.length,all=ks.reduce((v,k)=>v+weights[k],0);let best=null;
+ if(ks.length>20){
+  // Bounded subset-sum over aggregate integer strength. Keep one deterministic
+  // representative per reachable total; choose nearest strength then diplomacy.
+  const sums=new Map([[weights[side],[side]]]);
+  for(const k of rest){for(const [v,A] of [...sums]){const t=v+weights[k];if(!sums.has(t))sums.set(t,[...A,k])}}
+  for(const [a,A] of sums){if(A.length===ks.length)continue;const gap=Math.abs(all-2*a);if(best&&gap>best.gap)continue;const set=new Set(A),B=ks.filter(k=>!set.has(k));let cost=0;
+   for(let i=0;i<ks.length;i++)for(let j=i+1;j<ks.length;j++){const x=ks[i],y=ks[j],r=relationOf(x,y),same=set.has(x)===set.has(y);if(r==='ally'&&!same||r==='war'&&same)cost++}
+   if(!best||gap<best.gap||gap===best.gap&&cost<best.cost)best={A,B,gap,cost,a,all};
+  }return best
+ }
  for(let mask=0;mask<(1<<len)-1;mask++){
   let a=weights[side];for(let i=0;i<len;i++)if(mask&(1<<i))a+=weights[rest[i]];
   const gap=Math.abs(all-2*a);if(best&&gap>best.gap)continue;

@@ -24,7 +24,7 @@ const server = http.createServer((req,res)=>{
  assert.ok((await p.locator('#sd30Preview').innerText()).includes('턴'));
  await p.evaluate(()=>{$('size9').value='world';applyPreset9()});await p.locator('#reset').click();
  const g=await p.evaluate(()=>{validate02(menuLocal09().d);return {side:state.side,goal:state.national30,status:goalStatus(),ports:portCount9()}});
- assert.equal(g.ports,154);assert.equal(g.side,side);assert.ok(g.goal.title);assert.equal(g.status.win,false);assert.ok(g.status.conditions.every(x=>Number.isFinite(x.value)&&Number.isFinite(x.target)&&x.target>0));assert.ok(await p.locator('#sd30Goals').isVisible());
+ assert.equal(g.ports,200);assert.equal(g.side,side);assert.ok(g.goal.title);assert.equal(g.status.win,false);assert.ok(g.status.conditions.every(x=>Number.isFinite(x.value)&&Number.isFinite(x.target)&&x.target>0));assert.ok(await p.locator('#sd30Goals').isVisible());
  assert.ok(await p.locator('#sd50Body').isVisible(),'new campaign briefing must be visible without expanding statistics');assert.ok(await p.locator('#sd50Brief').evaluate(e=>!e.closest('details')),'briefing must not be inside collapsible statistics');assert.equal(await p.locator('#sd50Title').innerText(),g.goal.title);
  if(['us','jp','uk','de','pl','se'].includes(side)){const dir=path.join(root,'test-screenshots');fs.mkdirSync(dir,{recursive:true});await p.locator('#sd50Brief').screenshot({path:path.join(dir,'campaign-goals-'+side+'.png')})}
  assert.deepEqual(await p.evaluate(()=>sd50Briefing().rows),g.status.conditions);
@@ -70,6 +70,6 @@ assert.deepEqual(errors,[]);console.log(JSON.stringify({side,goal:g.goal,conditi
  const result=await p.evaluate(()=>{const b=sd50Briefing(),before=b.win===b.rows.every(x=>x.ok);for(let i=0;i<CITIES.length;i++)if(portOn9(i))state.cities[i].owner=state.side;state.turn=25;const after=sd50Briefing();return {mode:b.mode,before,after:after.win&&after.rows.every(x=>x.ok),targets:b.rows.map(x=>x.target)}});
  assert.equal(result.mode,mode);assert.ok(result.before&&result.after);assert.ok(result.targets.every(x=>Number.isFinite(x)&&x>0));await ctx.close();
  }
- console.log('NATIONAL_GOALS_20_PASS');
+ console.log('NATIONAL_GOALS_27_PASS');
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});

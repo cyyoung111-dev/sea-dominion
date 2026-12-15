@@ -6,6 +6,7 @@ const profiles={
  nl:['regional','동인도 교역권 수호',3,2],au:['regional','남태평양 방어선',0,2],ca:['regional','대서양 호송망 확보',1,2],cn:['regional','동아시아 연안 재건',0,2],br:['regional','남대서양 해상권 확보',1,2],
  pl:['small','폴란드 해군의 존속',4,0],no:['small','노르웨이 해상권 보전',1,0],gr:['small','그리스 연안 방어',2,0],nz:['small','뉴질랜드 해상 방위',0,0],fi:['small','핀란드 독립 수호',4,0],ro:['small','흑해 연안 방어',4,0],th:['small','태국 해군의 자립',3,0],
  se:['neutral','스웨덴 무장 중립',4,0]};
+Object.assign(profiles,{"tr":["neutral","해협 통제권·연안 항구 보전 및 비전쟁 외교",4,0],"es":["neutral","본토 연안 유지·중립 교역·해군 재건",2,0],"pt":["neutral","대서양 항로·기존 항구 유지 및 교역",1,0],"ar":["neutral","남대서양 해상 교통과 라플라타강 하구 방어",1,0],"za":["small","희망봉 항구 보전·연합 호송과 교역",1,0],"dk":["small","본토 해협·해군 존속, 점령 시 망명 또는 생존",4,0],"cl":["neutral","남태평양 연안 유지·마젤란 해협 및 교역",0,0]});
 const className={major:'강대국형',regional:'지역강국형',small:'소국형',neutral:'중립국형'};
 const activePorts=()=>CITIES.map((_,i)=>i).filter(portOn9);
 // Calibrate fixed new-campaign targets to starting coalition strength, not a universal share.
@@ -44,7 +45,7 @@ function makeGoal(){
  const small=kind==='small'||kind==='neutral',span=ports.length<=24?12:ports.length<=70?18:24;
  const homeCity=state.cities[home],neutral=kind==='neutral'&&!state.alliance18&&(state.activeNations9||nations).every(k=>k===state.side||relation(state.side,k)!=='war');
  const t=calibratedTargets({kind,growth,ports:ports.length,initial,available,regional:regional.length,initialFriendly,difficulty:state.difficulty,gold:state.gold,net:small?income()-upkeep02():0,commerce:homeCity.commerce,cap:profiles05[home].cap.commerce});
- return {kind,title,region,home,...t,turns:small?span:Math.max(4,Math.floor(span/2)),neutral,...(small?{program61:newProgram(ports)}:{})};
+ const goal={kind,title,region,home,...t,turns:small?span:Math.max(4,Math.floor(span/2)),neutral,...(small?{program61:newProgram(ports)}:{})};const scope=window.sd92Regional?.goalScope(goal);if(scope)goal.scope92=scope;return goal;
 }
 function evaluate(){
  const g=state.national30,ports=activePorts(),own=ports.filter(mine).length,regional=ports.filter(i=>theaterOf(i)===g.region&&friendly(i)).length,home=state.cities[g.home].owner===state.side,war=(state.activeNations9||nations).filter(k=>k!==state.side&&relation(state.side,k)==='war').length;
@@ -53,14 +54,14 @@ function evaluate(){
  if(g.gold)rows.push(['보유 자금',state.gold,g.gold]);
  if(g.commerce)rows.push(['본토 상업',state.cities[g.home].commerce,g.commerce]);
  if(g.neutral)rows.push(['비교전 상태',war===0?1:0,1]);
- const program=programStatus(g);if(program)rows.push(['국가 발전 과제',program.count,program.target]);
+ const program=programStatus(g);if(program)rows.push(['국가 발전 과제',program.count,program.target]);const scope=window.sd92Regional?.goalRow(g.scope92);if(scope)rows.push(scope);
  const conditions=rows.map(([label,value,target])=>({label,value,target,ok:value>=target}));
  const win=conditions.every(x=>x.ok);
  return {title:g.title,kind:g.kind,text:g.title+' · '+conditions.filter(x=>x.ok).length+'/'+conditions.length+' 조건',win,conditions};
 }
 window.sd30Goal=evaluate;
 const freshBase=fresh;fresh=function(...args){if($('goal').value!=='national')return freshBase(...args);const save=persist;persist=()=>true;try{freshBase(...args);state.national30=makeGoal()}finally{persist=save}render();persist()};
-const v=validate02;validate02=function(d){const x=v(d),s=x.state,g=s.national30;if(g!==undefined){const p=profiles[s.side],ports=s.activePorts9||CITIES.map((_,i)=>i),ints=['home','region','own','regionTarget','turns','gold','commerce'];if(s.goal!=='national'||!g||g.kind!==p[0]||g.title!==p[1]||ints.some(k=>!Number.isInteger(g[k])||g[k]<0)||g.home!==HOMES[s.side]||!ports.includes(g.home)||g.region>=REGIONS.length||g.own<1||g.own>ports.length||g.regionTarget>ports.filter(i=>theaterOf(i)===g.region).length||g.turns<1||g.turns>24||g.commerce>5||typeof g.neutral!=='boolean'||g.neutral&&g.kind!=='neutral')throw Error('국가별 목표 저장 오류');const a=g.program61;if(a!==undefined){const validPort=i=>Number.isInteger(i)&&ports.includes(i);if(!['small','neutral'].includes(g.kind)||!a||!Number.isInteger(a.target)||a.target<1||a.target>3||!Array.isArray(a.ports)||!a.ports.length||a.ports.length>ports.length||new Set(a.ports.map(p=>p.i)).size!==a.ports.length||a.ports.some(p=>!p||!validPort(p.i)||!['commerce','industry','port'].every(k=>Number.isInteger(p[k])&&p[k]>=1&&p[k]<=5)||!Number.isInteger(p.fort)||p.fort<0||p.fort>3)||!Array.isArray(a.civil)||new Set(a.civil).size!==a.civil.length||a.civil.some(i=>!validPort(i)))throw Error('국가 발전 과제 저장 오류')}}return x};
+const v=validate02;validate02=function(d){const x=v(d),s=x.state,g=s.national30;if(g!==undefined){const p=profiles[s.side],ports=s.activePorts9||CITIES.map((_,i)=>i),ints=['home','region','own','regionTarget','turns','gold','commerce'];if(s.goal!=='national'||!g||g.kind!==p[0]||g.title!==p[1]||ints.some(k=>!Number.isInteger(g[k])||g[k]<0)||g.home!==HOMES[s.side]||!ports.includes(g.home)||g.region>=REGIONS.length||g.own<1||g.own>ports.length||g.regionTarget>ports.filter(i=>theaterOf(i)===g.region).length||g.turns<1||g.turns>24||g.commerce>5||typeof g.neutral!=='boolean'||g.neutral&&g.kind!=='neutral')throw Error('국가별 목표 저장 오류');if(g.scope92!==undefined){if(!window.sd92Regional)throw Error('작전 해역 목표 모듈 누락');sd92Regional.validate(s,g.scope92)}const a=g.program61;if(a!==undefined){const validPort=i=>Number.isInteger(i)&&ports.includes(i);if(!['small','neutral'].includes(g.kind)||!a||!Number.isInteger(a.target)||a.target<1||a.target>3||!Array.isArray(a.ports)||!a.ports.length||a.ports.length>ports.length||new Set(a.ports.map(p=>p.i)).size!==a.ports.length||a.ports.some(p=>!p||!validPort(p.i)||!['commerce','industry','port'].every(k=>Number.isInteger(p[k])&&p[k]>=1&&p[k]<=5)||!Number.isInteger(p.fort)||p.fort<0||p.fort>3)||!Array.isArray(a.civil)||new Set(a.civil).size!==a.civil.length||a.civil.some(i=>!validPort(i)))throw Error('국가 발전 과제 저장 오류')}}return x};
 const preview=document.createElement('div');preview.id='sd30Preview';$('goal').after(preview);
 function setup(){const p=profiles[$('startSide').value];if(!p)return;const k=$('goal').value,n=Number($('portCount9').value)||18,span=n<=24?12:n<=70?18:24;
  const descriptions={world:'참가한 모든 항구를 자국이 직접 지배하면 승리합니다. 동맹 보유 항구는 포함하지 않습니다.',coalition:'자국과 동맹의 해상권 목표 및 본토 유지',sea:'자국과 동맹의 해상권 55% 및 자국 항구 확장',survival:'24턴 생존 및 본토 유지'};
