@@ -80,9 +80,11 @@ const hint=document.createElement('small');hint.id='sd81ScrollHint';hint.textCon
 const empty=document.createElement('p');empty.id='sd81NoCandidates';empty.textContent='현재 실행 가능한 추천 작전이 없습니다. 함대 준비 또는 외교 상태를 확인하세요.';choices.after(empty);
 $('sd81Execute').onclick=()=>{
  if(!state||home09||building9||battle||section8!=='map'||ended())return;
- const canonical=$('launch'),mobile=$('sd10Launch');
- if(!canonical||canonical.disabled||launchError(selectedCity)){syncCouncil();return}
- (mobile&&!mobile.disabled?mobile:canonical).click();
+ // Revalidate the actual current order, not an earlier render's disabled flag.
+ syncCouncil();
+ const canonical=$('launch');
+ if(!canonical||$('sd81Execute').disabled||launchError(selectedCity))return;
+ canonical.click();
 };
 $('sd81Locate').onclick=()=>{
  if(!state||home09||battle||section8!=='map')return;
@@ -95,16 +97,23 @@ function syncCouncil(){
  if(!ready)return;
  const f=active(),i=selectedCity,valid=Number.isInteger(i)&&!!CITIES[i]&&!!state.cities[i]&&portOn9(i),canonical=$('launch');
  const reason=!f?'작전 함대 선택 필요':!valid?'작전 항구 선택 필요':launchError(i)||'';
- const can=valid&&!!f&&!!canonical&&!canonical.disabled&&!reason;
+ const can=valid&&!!f&&!!canonical&&!reason;
+ // Both launch controls are projections of the same live legality rule.
+ // The map renderer can have evaluated its button before a later wrapper
+ // completed fleet/port selection; reconcile only in an active map view.
+ if(canonical)canonical.disabled=!can;
+ const mobile=$('sd10Launch');if(mobile)mobile.disabled=!can;
  const label=valid?'제'+(f?.id??'–')+'함대 · '+name(i):'작전 항구 선택 필요';
  const displayReason=reason||(can?'명령 가능 · 직접 실행':'현재 명령 불가');
  const key=[label,displayReason,can,canonical?.textContent].join('|');
- if(lastSelection!==key){lastSelection=key;$('sd81Target').textContent=label;$('sd81Reason').textContent=displayReason;$('sd81Execute').disabled=!can;$('sd81Execute').textContent=can?canonical.textContent:'이동 / 공격';$('sd81Locate').disabled=!valid}
+ if(lastSelection!==key){lastSelection=key;$('sd81Target').textContent=label;$('sd81Reason').textContent=displayReason;$('sd81Execute').textContent=can?canonical.textContent:'이동 / 공격'}
+ $('sd81Execute').disabled=!can;$('sd81Locate').disabled=!valid;
  const buttons=[...choices.querySelectorAll('[data-sd37]')];
  empty.hidden=buttons.length>0;
  for(const b of buttons)b.setAttribute('aria-pressed',String(+b.dataset.sd37Fleet===f?.id&&+b.dataset.sd37Port===i));
 }
 
+window.sd81SyncCouncil=syncCouncil;
 function command(){
  if(!enabled()||!state||home09||building9||battle||section8!=='map'){head.hidden=true;return}head.hidden=false;
  const f=active(),p=f?.commander!=null?PEOPLE[f.commander]:null,port=CITIES[selectedCity],owner=state.cities[selectedCity]?.owner;
