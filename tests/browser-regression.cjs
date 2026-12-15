@@ -32,7 +32,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         return {turn:state.turn,release:d.release,goal:state.goal,active:state.active,share:state.alliance18?.share};
       });
       assert.equal(initial.turn,1);assert.equal(initial.goal,'coalition');
-      assert.ok(Number(initial.release)>=0.9023);assert.ok(Number.isFinite(initial.share));
+      assert.ok(Number(initial.release)>=0.9025);assert.ok(Number.isFinite(initial.share));
       if(await p.locator('#sd23Next').isEnabled()){
         await p.locator('#sd23Next').click();
         assert.equal(await p.evaluate(()=>launchError(selectedCity)),'');
@@ -56,6 +56,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         }
         state.active=old;return null;
       });
+      assert.ok(target,'expected legal battle in default campaign');
       if(target){
         await p.evaluate(({fleet,port})=>{state.active=fleet;choosePort(port,true)},target);
         await p.locator(mobile?'#sd10Launch':'#launch').click();
@@ -66,6 +67,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
           // Public recommendation and single-order path; no hidden enemy coordinates supplied.
           await p.evaluate(()=>{mode='sonar';renderBattle()});
           const direct=p.locator('#sd23Direct');
+          assert.ok(await direct.isVisible()&&await direct.isEnabled(),'mobile recommendation unavailable');
           if(await direct.isVisible()&&await direct.isEnabled()){
             const before=await p.evaluate(()=>({ap:battle.ap,sonar:battle.sonar,logs:battle.logs.length}));
             console.log('Executing recommendation',width,height);
@@ -75,7 +77,17 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
           }
           assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'battle overflows viewport');
         }
+        const order=p.locator('#sd25Order');
+        assert.ok(await order.isVisible()&&await order.isEnabled(),'fleet recommendation unavailable');
+        const before=await p.evaluate(()=>({ap:battle.ap,round:battle.round,sonar:battle.sonar,logs:battle.logs.length,ammo:battle.own.ships.reduce((n,s)=>n+s.ammo+s.special,0)}));
+        await order.click();
+        const after=await p.evaluate(()=>({ap:battle.ap,round:battle.round,sonar:battle.sonar,logs:battle.logs.length,ammo:battle.own.ships.reduce((n,s)=>n+s.ammo+s.special,0),done:battle.done}));
+        assert.ok(after.ap<before.ap||after.round>before.round||after.sonar<before.sonar||after.ammo<before.ammo||after.done,'fleet order did not execute');
+        await p.evaluate(()=>{if(battle.terrain16?.some(i=>canTarget8(i)))throw Error('terrain target accepted');validate02(menuLocal09().d)});
+        await p.reload();await p.locator('#homeContinue09').click();
+        assert.equal(await p.evaluate(()=>battle.round),after.round);
         await p.evaluate(()=>validate02(menuLocal09().d));
+        console.log('Fleet order and battle reload passed',width,height);
       }
       assert.deepEqual(errors,[]);
       console.log(JSON.stringify({width,height,initial,battle:!!target,errors:errors.length}));
