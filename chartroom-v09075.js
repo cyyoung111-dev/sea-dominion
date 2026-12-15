@@ -3,8 +3,8 @@
    This module is presentation-only: no changes to campaign, combat or save rules. */
 (()=>{
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
-const types=['BB','CV','CA','CL','DD','SS','AO'];
-const palette={BB:'#c6a977',CV:'#8faaa5',CA:'#b0b5ab',CL:'#a9bac0',DD:'#c6c1a8',SS:'#778b8c',AO:'#b19c80'};
+const types=['BB','CV','CA','CL','DD','SS','AO','FF'];
+const palette={BB:'#c6a977',CV:'#8faaa5',CA:'#b0b5ab',CL:'#a9bac0',DD:'#c6c1a8',SS:'#778b8c',AO:'#b19c80',FF:'#a9b5a0'};
 const role=t=>/유전|석유/.test(t)?'oil':/조선|공업/.test(t)?'yard':/무역|상업/.test(t)?'trade':/군항|거점/.test(t)?'base':'outpost';
 const names={base:'군항',yard:'조선소',trade:'무역항',oil:'유전항',outpost:'전초기지'};
 const enabled=()=>!!window.sd26PixelArt&&document.body.classList.contains('sd26-retro');
@@ -24,6 +24,7 @@ function sea(w,h,y){
  return '<rect width="'+w+'" height="'+h+'" fill="url(#sky)"/><path d="M0 '+(y-10)+'Q'+w*.18+' '+(y-27)+' '+w*.36+' '+(y-8)+'T'+w*.72+' '+(y-15)+'T'+w+' '+(y-12)+'V'+y+'H0Z" fill="#aeb5a1" opacity=".48"/><rect y="'+y+'" width="'+w+'" height="'+(h-y)+'" fill="url(#water)"/><path d="M0 '+y+'H'+w+'" stroke="#e3d8af" opacity=".65"/>'+waves(w,h,y);
 }
 const profiles={
+ FF:{deck:'M55 48L82 40H210L248 49 225 57H72Z',body:'M51 48L81 40H216L253 48 229 65 78 69 57 61Z',details:'<path d="M108 40V24h32v16M120 24V6m-11 6h23M151 40V19h15l5 21" fill="url(#steel)" stroke="#29424c"/><path d="M151 19h15" stroke="#263b43" stroke-width="3"/><path d="M75 40l6-10h19l6 10M198 40v-8h15v8" fill="#a9b5a0" stroke="#324b53"/><path d="M85 30l-24-5M120 6L193 40" stroke="#d1d5c3" stroke-width="1.3"/>'},
  BB:{deck:'M16 48L43 38H230L274 48L249 57H40Z',body:'M12 48L37 39 235 39 281 46 267 64 41 70 20 63Z',details:'<path d="M82 38V27h28V18h37v-8h19v28M113 17h39M121 10h20M123 10V-5M144 10V0M120 2h28" fill="url(#steel)" stroke="#203b48" stroke-width="1.2"/><path d="M170 38V17h17l5 21M194 38V22h13l4 16" fill="url(#steel)" stroke="#233b47"/><path d="M170 17h17M194 22h13" stroke="#1c303d" stroke-width="3"/><path d="M31 38h28l5-8H43l-7 8M61 36h25l5-10H71l-10 10M217 38h27l-7-10h-20Z" fill="#98aba8" stroke="#263d46"/><path d="M42 29L15 23M46 33L17 27M70 26L43 20M75 28L48 22M238 29L264 24M239 33L266 28" stroke="#bdc9bd" stroke-width="2.5"/><path d="M123 -4L185 17 230 37M123 -4L60 37" stroke="#bac3b4" fill="none" stroke-width=".7"/>'},
  CV:{deck:'M8 34L36 28H248L281 39 264 48H21Z',body:'M12 46L30 35H252L281 43 259 65 38 70 16 61Z',details:'<path d="M10 34L32 25H247L280 36 260 43H20Z" fill="#aeb7a3" stroke="#223e49"/><path d="M22 34L40 29H243L263 36 250 39H32Z" fill="#536f70"/><path d="M41 34H250" stroke="#e6d9a9" stroke-width="1.5" stroke-dasharray="10 6"/><path d="M185 26V13h22V6h13v20M206 6V-8m-10 6h19" fill="url(#steel)" stroke="#243f49"/><path d="M225 26V10h13v16" fill="#7b9294" stroke="#253e48"/><g fill="#d2d4bc" stroke="#2e4751" stroke-width=".8"><path d="M54 29l9-7 3 7 10 3-10 1-3 4-3-5-10 1Z"/><path d="M91 29l9-7 3 7 10 3-10 1-3 4-3-5-10 1Z"/><path d="M128 29l9-7 3 7 10 3-10 1-3 4-3-5-10 1Z"/></g>'},
  CA:{deck:'M27 48L55 38H225L267 47 247 57H49Z',body:'M22 48L54 40H227L275 46 254 63 47 67 26 61Z',details:'<path d="M92 39V27h29V19h28v20M119 20V7m-12 3h24M159 39V20h12v19M185 39V24h11v15" fill="url(#steel)" stroke="#263e49"/><path d="M159 20h12m14 4h11" stroke="#233d49" stroke-width="3"/><path d="M51 38l9-10h20l8 10m132 0l-9-11h-20l-7 11" fill="#9caaa1" stroke="#294752"/><path d="M64 29l-28-6m31 9-29-6m174 3 29-6m-29 9 29-6" stroke="#c5cec3" stroke-width="2"/><path d="M120 7L65 35M120 7L211 35" stroke="#b6c2b6" stroke-width=".65" fill="none"/>'},
@@ -50,7 +51,9 @@ function title(){
 function harbor(i){
  const c=CITIES[i],k=role(c[3]),region=theaterOf(i);
  return cached('p:'+i,()=>{let structures='';
- const roof=region===2?'#9e6b53':'#51636a';
+ const climate=/웨이크|미드웨이|타라와|마킨|콰잘레인|사이판|팔라우|트루크/.test(c[0])?'atoll':/스캐퍼|베르겐|트론헤임|나르비크/.test(c[0])?'fjord':/아덴|알렉산드리아|트리폴리|타란토|몰타|지브롤터/.test(c[0])?'dry':'temperate';
+ const roof=climate==='dry'?'#ad8060':climate==='atoll'?'#827858':region===2?'#9e6b53':'#51636a';
+ const coast=climate==='atoll'?'<path d="M0 94Q58 79 112 91T245 91T480 92V112H0Z" fill="#b7b593"/><g stroke="#425f50" stroke-width="2" fill="#6a8966">'+[32,93,154,222].map((x,j)=>'<path d="M'+x+' 95q-4-16 3-30m0 0q-15-7-20 4m20-4q12-10 20 2m-20-2q-4-13 4-17" fill="none"/>').join('')+'</g>':climate==='fjord'?'<path d="M0 94L42 28 78 61 124 16 171 74 214 42 270 88 325 30 389 66 448 22 480 60V112H0Z" fill="#556e72"/><path d="M42 28L31 45l14-5 10 6M124 16l-16 23 18-7 15 10M325 30l-11 16 13-4 14 10M448 22l-14 19 16-4 13 10" fill="#c6c9bc"/>':climate==='dry'?'<path d="M0 91Q76 65 157 80T300 70T480 83V112H0Z" fill="#ac9672"/><path d="M0 91Q70 83 150 91T302 88T480 92" fill="none" stroke="#d7c6a3" stroke-width="2"/>':'<path d="M0 91L46 62 82 74 134 45 190 70 233 58 290 80 348 62 404 71 480 54V112H0Z" fill="#647b7a"/>';
  function building(x,w,h){return '<path d="M'+x+' '+(104-h)+'h'+w+'v'+h+'h-'+w+'Z" fill="#b1b5a1" stroke="#4f6667"/><path d="M'+(x-4)+' '+(104-h)+'l'+(w/2+4)+' -9 '+(w/2+4)+' 9Z" fill="'+roof+'"/><path d="M'+(x+6)+' '+(110-h)+'v'+Math.max(3,h-13)+'m9 -'+Math.max(3,h-13)+'v'+Math.max(3,h-13)+'" stroke="#425b62" stroke-width="3"/>'}
  const crane=x=>'<path d="M'+x+' 112V43h48l-34 25M'+(x+48)+' 43v43m-6 0h12M'+(x-9)+' 112h18" fill="none" stroke="#d2bb83" stroke-width="2.5"/><path d="M'+x+' 47l12 14-12 11 12 13-12 12" fill="none" stroke="#82928a" stroke-width="1.2"/>';
  for(let x=12,n=0;x<246;x+=32,n++)structures+=building(x,26,16+((i+n*7)%22));
@@ -59,7 +62,7 @@ function harbor(i){
  else if(k==='trade'){structures+=crane(258)+crane(405);for(let n=0;n<9;n++)structures+='<rect x="'+(270+n*20)+'" y="'+(106-n%3*8)+'" width="18" height="9" fill="'+['#9e795c','#9fa9a0','#c0ae83'][n%3]+'" stroke="#405a5b"/>'}
  else if(k==='base')structures+=building(275,58,37)+building(356,41,30)+'<path d="M440 111V39m0 0 22 6-22 9" stroke="#e4d4a8" fill="#ad8556" stroke-width="2"/><path d="M280 111h161" stroke="#d1c39a" stroke-width="4"/>';
  else structures+=building(300,42,24)+'<path d="M414 112V48h13v64m-17-64h21l-10-11Z" fill="#d1c8a8" stroke="#52686a" stroke-width="2"/>';
- return wrap(480,180,'sd28Scene sd47Harbor sd74Harbor sd79Harbor sd82Harbor',c[0]+' · '+names[k]+' 창작 삽화',defs+sea(480,180,92)+'<path d="M0 91L46 62 82 74 134 45 190 70 233 58 290 80 348 62 404 71 480 54V112H0Z" fill="#647b7a"/><path d="M0 91L80 83 170 88 249 79 310 91 480 86V124H0Z" fill="#777e6b"/><path d="M0 105H480V124H0Z" fill="#a2a08a" stroke="#dfcda2"/>'+structures+vessel('DD',1,104,.63)+vessel(k==='oil'?'AO':k==='yard'?'CA':'CL',223,113,.83)+'<path d="M0 1H480M0 179H480" stroke="#c2ad83"/>')});
+ return wrap(480,180,'sd28Scene sd47Harbor sd74Harbor sd79Harbor sd82Harbor',c[0]+' · '+names[k]+' 창작 삽화',defs+sea(480,180,92)+coast+'<path d="M0 91L80 83 170 88 249 79 310 91 480 86V124H0Z" fill="#777e6b" opacity=".8"/><path d="M0 105H480V124H0Z" fill="#a2a08a" stroke="#dfcda2"/>'+structures+vessel('DD',1,104,.63)+vessel(k==='oil'?'AO':k==='yard'?'CA':'CL',223,113,.83)+'<path d="M0 1H480M0 179H480" stroke="#c2ad83"/>')});
 }
 // Engraved chart symbols. Existing hit targets remain unchanged.
 const glyphs={
@@ -70,6 +73,7 @@ const glyphs={
  outpost:'<path d="M-6 7V-3L0-7 6-3V7M-8 7H8M-2 7V2h4v5" stroke="currentColor" fill="none" stroke-width="1.6"/>'
 };
 const tact={
+ FF:'<path d="M-14 0L-9-5H9L15 0 9 5H-9Z"/><rect x="-3" y="-3.2" width="7" height="6.4" fill="#a9b5a0"/><circle cx="-8" r="2.7" fill="#d1d0b7"/><path d="M-8 0h-7M7-3v6" stroke="#d6d8c2" stroke-width="1.4"/>',
  BB:'<path d="M-17 0L-12-7 11-7 18 0 11 7H-12Z"/><path d="M-9-4H9V4H-9Z" fill="#7c9292"/><g fill="#d2c6a1" stroke="#314a54"><circle cx="-10" r="3.8"/><circle cx="-3" r="3.5"/><circle cx="9" r="4"/><path d="M-11-2h-8m8 4h-8m28-4h8m-8 4h8" fill="none" stroke="#d4d7c6" stroke-width="1.5"/></g>',
  CV:'<path d="M-18-6H12L18 0 12 6H-18Z"/><path d="M-15 0H13" stroke="#e5d4a2" stroke-width="1.5" stroke-dasharray="4 2"/><rect x="4" y="-6" width="8" height="3" fill="#d1d2b9" stroke="#374e54"/><path d="M-8-3V3m-3-3h6M1-3V3m-3-3h6" stroke="#cbd4c5"/>',
  CA:'<path d="M-17 0L-11-6H12L18 0 12 6H-11Z"/><rect x="-5" y="-3" width="10" height="6" fill="#738a8f"/><circle cx="-10" r="3" fill="#c9c3a5"/><circle cx="10" r="3" fill="#c9c3a5"/><path d="M-10 0h-9m29 0h9" stroke="#cbd2c4" stroke-width="1.7"/>',
@@ -154,4 +158,48 @@ board+'.terrain16{cursor:not-allowed;opacity:1!important}';
 document.head.append(tacticalCss);
 window.sd82Art={title,ship,harbor,role,tactical,cacheSize:()=>memo.size,limit:90};
 const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9075 · 해도판'};updateHome09();
+})();
+/* Historical photos supplement artwork in friendly fleet/shipyard/port views.
+   Never attach a photograph to an unidentified enemy or another ship. */
+(()=>{
+const make=([key,file,credit,license])=>({key,file,credit,license,source:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(file.replaceAll(' ','_')),image:'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(file.replaceAll(' ','_'))+'?width=480'});
+const catalog=new Map([["usEnterprise","USS Enterprise, 1944.jpg","U.S. Navy, 1944","PD-USGov-Military-Navy"],["usIowa","USS Iowa (BB-61) at a Pacific anchorage c1944.jpg","U.S. Navy, 1944","PD-USGov-Military-Navy"],["usFletcher","USS Fletcher (DD-445) off New York, 1942.jpg","U.S. Navy, 1942","PD-USGov-Military-Navy"],["usIndianapolis","USS Indianapolis (CA-35) off San Francisco on 1 May 1944 (NH 83607).jpg","U.S. Navy / NHHC NH 83607","PD-USGov-Military-Navy"],["usCleveland","USS Cleveland (CL-55) at anchor on 28 March 1944 (NH 98058).jpg","U.S. Navy / NHHC NH 98058","PD-USGov-Military-Navy"],["usCimarron","USS Cimarron (AO-22) off the Norfolk Naval Shipyard on 6 February 1942 (19-N-30121).jpg","U.S. Navy / NARA 19-N-30121","PD-USGov-Military-Navy"],["usGato","19-N-49790 - The Gato (SS-212).jpg","U.S. Navy / NARA 19-N-49790","PD-USGov-Military-Navy"],["jpYamato","Yamato battleship.jpg","Historical photograph, 30 Oct 1941; Warship profile 30","PD-Japan-oldphoto"],["ukBelfast","HMS Belfast during the Second World War A25665.jpg","Royal Navy official photographer / IWM A25665","PD-UKGov"],["deBismarck","German Battleship Bismarck in the Grimstadfjord.jpg","UK Government reconnaissance photograph, 1941","Public domain"]].map(make).map(x=>[x.key,x]));
+const ports=new Map([["진주만","Pearl Harbor aerial view c1940.jpg","U.S. Navy, circa 1940","PD-USGov-Military-Navy"]].map(make).map(x=>[x.key,x]));
+let show=true;try{show=localStorage.getItem('sd85.navalPhotos')!=='off'}catch{}
+function figure(v,caption){
+ const f=document.createElement('figure');f.className='sd85Archive';f.dataset.sd85Key=v.key;
+ const frame=document.createElement('div');frame.className='sd85PhotoFrame';
+ const img=document.createElement('img');img.alt=caption+' 역사 기록 사진';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
+ img.onload=()=>{frame.dataset.ready='yes'};img.onerror=()=>{img.remove();frame.textContent='기록 사진을 불러오지 못했습니다';frame.dataset.ready='no'};img.src=v.image;frame.append(img);
+ const cap=document.createElement('figcaption'),link=document.createElement('a');link.href=v.source;link.target='_blank';link.rel='noopener noreferrer';link.textContent='기록 사진 출처';link.title=v.credit+' · '+v.license;
+ cap.append(document.createTextNode(caption+' · '),link);f.append(frame,cap);return f
+}
+function decorate(){
+ if(!state||home09||building9||battle)return;
+ for(const [section,hostId,selector] of [['fleet','fleetView','[data-transfer]'],['yard','yardView','[data-build]']]){
+ if(tab!==section||section8==='map')continue;const host=$(hostId);if(!host)continue;
+ if(!host.querySelector('.sd85Toggle')){const l=document.createElement('label');l.className='sd85Toggle';const t=document.createElement('input');t.type='checkbox';t.checked=show;t.onchange=()=>{show=t.checked;try{localStorage.setItem('sd85.navalPhotos',show?'on':'off')}catch{}render()};l.append(t,document.createTextNode(' 실제 함정 기록 사진 표시'));host.prepend(l)}
+ for(const row of host.querySelectorAll('tbody tr')){const control=row.querySelector(selector);if(!control||!row.cells[0])continue;
+ const key=section==='yard'?control.dataset.build:state.ships.find(s=>s.id===+control.dataset.transfer)?.k,v=catalog.get(key);if(!v||!show||row.querySelector('.sd85Archive'))continue;
+ const q=SHIPS[key];if(q)row.cells[0].append(figure(v,q.name));
+ }
+ }
+}
+function port(){
+ if(!state||home09||building9||battle||section8!=='map')return;
+ const host=$('cityDetail'),c=CITIES[selectedCity],v=c&&ports.get(c[0]);if(!host||!v||!show||host.querySelector('.sd85Archive'))return;
+ host.append(figure(v,c[0]+' · 1940년경'));
+}
+const h=renderHQ;renderHQ=function(...a){const r=h(...a);decorate();return r};
+const m=renderMission8;renderMission8=function(...a){const r=m(...a);port();return r};
+const s=sectionSwitch8;sectionSwitch8=function(...a){const r=s(...a);decorate();port();return r};
+const style=document.createElement('style');style.id='sd85ArchiveStyle';style.textContent=`
+.sd85Archive{margin:5px 0;max-width:320px;min-width:0;padding:3px;background:#182f3a;border:1px solid #a99a77}
+.sd85PhotoFrame{min-height:28px;background:#203a46;color:#cdd4c8;text-align:center;font-size:11px}.sd85PhotoFrame img{width:100%;aspect-ratio:16/9;object-fit:contain;display:block;image-rendering:auto}
+.sd85Archive figcaption{color:#e7d5ad;padding:3px;font-size:10px;line-height:1.35;overflow-wrap:anywhere}.sd85Archive a{color:#ead4a4;text-decoration:underline}
+.sd85Toggle{display:flex;gap:6px;align-items:center;min-height:44px;color:var(--gold);font-size:12px}
+#cityDetail .sd85Archive{max-width:none}.sd85Toggle input{min-height:0}
+@media(max-width:620px){.sd85Archive{max-width:130px}#cityDetail .sd85Archive{max-width:100%}}
+`;document.head.append(style);
+window.sd85Archive={ships:()=>[...catalog.values()],ports:()=>[...ports.values()],enabled:()=>show};
 })();

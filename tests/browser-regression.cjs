@@ -249,6 +249,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     assert.ok(art.distinct>=10);assert.equal(new Set(art.ships).size,5);
     await p.screenshot({path:path.join(shotDir,'retro-portraits-v09047.png')});
     await p.evaluate(()=>sectionSwitch8('map'));
+    assert.deepEqual(await p.evaluate(()=>({ships:sd85Archive.ships().length,ports:sd85Archive.ports().length,valid:sd85Archive.ships().every(v=>!!SHIPS[v.key]),ff:sd82Art.tactical('FF')!==sd82Art.tactical('DD')&&sd26Ship({abbr:'FF'})!==sd26Ship({abbr:'DD'})})),{ships:10,ports:1,valid:true,ff:true});
     const portArt=await p.evaluate(()=>{const ids=CITIES.map((_,i)=>i).filter(portOn9),sample=[...new Map(ids.map(i=>[theaterOf(i),i])).values()];return sample.map(i=>sd47Harbor(i))});
     assert.ok(portArt.length>=2);assert.ok(portArt.every(x=>x.includes('data:image/svg+xml,')&&x.includes('sd82Harbor')));assert.ok(await p.evaluate(()=>sd79Visual.cacheSize()<=sd79Visual.limit));assert.ok(portArt.every(s=>s.includes('viewBox="0 0 480 180"')&&!/\b(NaN|undefined|Infinity)\b/.test(s)));assert.equal(new Set(portArt.map(s=>s.slice(s.indexOf('>')+1))).size,portArt.length);
     await p.evaluate(()=>choosePort(selectedCity,true));assert.ok(await p.locator('.sd47Harbor').count()>0);
