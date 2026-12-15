@@ -68,4 +68,19 @@ await p.locator('[data-tech="'+focus.tech+'"]').click();assert.deepEqual(await p
 assert.ok(await p.evaluate(()=>{const d=JSON.parse(JSON.stringify(menuLocal09().d));d.state.researchFocus71='invalid';try{validate02(d);return false}catch(e){return String(e).includes('국가 연구 특화')}}));
 await p.reload();await p.locator('#homeContinue09').click();assert.equal(await p.evaluate(()=>state.researchFocus71),focus.k);assert.equal(await p.evaluate(()=>state.research.k),focus.tech);
 console.log('NATIONAL_RESEARCH_FOCUS_PASS');
+
+// AI budget: controlled in-game fixture; restore after verifying actual investment and cash.
+const aiGrowth=await p.evaluate(()=>{
+ const prior=JSON.stringify(state);try{
+  state.turn=6;const k=(state.activeNations9||nations).find(k=>k!==state.side&&ownedPorts06(k).some(i=>profiles05[i].cap.commerce>=2));
+  if(!k)throw Error('AI investment fixture missing');const i=ownedPorts06(k).find(i=>profiles05[i].cap.commerce>=2);
+  for(const other of nations)if(other!==k){state.diplomacy[pair(k,other)]='peace';delete state.truce[pair(k,other)]}
+  for(const j of ownedPorts06(k)){const c=state.cities[j];c.developed=state.turn}
+  const c=state.cities[i],x=eco06().cities[i];c.commerce=1;c.industry=profiles05[i].cap.industry;c.developed=0;x.order=80;x.damage=0;
+  state.aiTreasury[k]=500;delete ops07().aiGrowth72;const gold=state.gold,before=state.aiTreasury[k],p=sd72AIEconomy.plan(k);
+  if(!p)throw Error('no valid AI growth');const result=sd72AIEconomy.invest(k);
+  return {k,p,result,after:state.aiTreasury[k],before,value:state.cities[p.i][p.kind],again:sd72AIEconomy.invest(k),playerUnchanged:state.gold===gold,reserveBlocked:!sd72AIEconomy.canSpend(k,5,sd40CashReserve(k)+4)}
+ }finally{state=JSON.parse(prior);render();persist()}
+});
+assert.ok(aiGrowth.result&&aiGrowth.playerUnchanged&&aiGrowth.reserveBlocked);assert.equal(aiGrowth.again,false);assert.equal(aiGrowth.after,aiGrowth.before-aiGrowth.p.cost);assert.equal(aiGrowth.value,aiGrowth.p.value+1);console.log('AI_ECONOMY_PASS');
 assert.deepEqual(errors,[]);console.log('AI_STRATEGY_PASS '+JSON.stringify(report));await ctx.close()}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
