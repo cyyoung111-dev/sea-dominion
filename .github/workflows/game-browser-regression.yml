@@ -147,6 +147,27 @@ jobs:
           EXTENDED: '1'
           NATION: 'all'
           DIFFICULTY: ${{ matrix.difficulty }}
+  active-alternate-seed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        nation: [us, jp]
+        difficulty: [normal, hard]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/active-play.cjs
+        env:
+          EXTENDED: '1'
+          NATION: ${{ matrix.nation }}
+          DIFFICULTY: ${{ matrix.difficulty }}
+          PLAY_SEED: '4809027'
   fleet-rebuild:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
