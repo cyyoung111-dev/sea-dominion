@@ -27,7 +27,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       await p.locator('#sd16Mode').selectOption('alliance');
       await p.locator('#goal').selectOption('coalition');
       await p.locator('#reset').click();
-      await p.locator('#sd23Guide').waitFor({state:'visible'});
+      await p.locator('#sd37Council').waitFor({state:'visible'});assert.ok(await p.locator('#sd42More').isVisible());assert.equal(await p.locator('#sd42More').evaluate(e=>e.open),false);assert.equal(await p.locator('#sd23Guide').isVisible(),false);await p.locator('#sd42More > summary').click();await p.locator('#sd23Guide').waitFor({state:'visible'});
       assert.ok(await p.locator('#sd26Diplomacy').isVisible());assert.ok(await p.locator('#sd37Council').isVisible());const option=p.locator('#sd37Choices [data-sd37]').first();if(await option.count()){const old=await p.evaluate(()=>({gold:state.gold,fuel:state.fuel,turn:state.turn}));await option.click();assert.equal(await p.evaluate(()=>launchError(selectedCity)),'');assert.deepEqual(await p.evaluate(()=>({gold:state.gold,fuel:state.fuel,turn:state.turn})),old);}
       assert.ok(await p.locator('#atlas .sd28PortMarker').count()>0);assert.ok(await p.locator('#nav8 .sd28Icon').count()>=9);await p.screenshot({path:path.join(shotDir,'map-'+width+'x'+height+'.png')});
       await p.locator('#navEco06').click();assert.ok(await p.locator('#sd27Workspace #eco06[open]').isVisible());assert.ok(await p.locator('#eco06 .sd28Scene').isVisible());assert.ok(await p.locator('#sd34Trade').isVisible());await p.locator('[data-eco-tab="cities"]').click();assert.ok(await p.locator('#sd34City').isVisible());if(width===390){const before=await p.evaluate(()=>{const i=+$('sd34Port').value;return {i,gold:state.gold,commerce:state.cities[i].commerce,cost:devCost(state.cities[i],'commerce')}});const b=p.locator('[data-sd34="commerce"]');if(await b.isEnabled()){await b.click();const after=await p.evaluate(i=>({gold:state.gold,commerce:state.cities[i].commerce}),before.i);assert.deepEqual(after,{gold:before.gold-before.cost,commerce:before.commerce+1});assert.ok(await b.isDisabled());}}await p.locator('[data-eco-tab="trade"]').click();await p.screenshot({path:path.join(shotDir,'economy-'+width+'x'+height+'.png')});assert.equal(await p.locator('dialog:modal').count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'inline economy overflow');await p.locator('#mapTab8').click();
@@ -38,7 +38,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         return {turn:state.turn,release:d.release,goal:state.goal,active:state.active,share:state.alliance18?.share};
       });
       assert.equal(initial.turn,1);assert.equal(initial.goal,'coalition');
-      assert.ok(Number(initial.release)>=0.9037);assert.ok(Number.isFinite(initial.share));
+      assert.ok(Number(initial.release)>=0.9042);assert.ok(Number.isFinite(initial.share));
       if(await p.locator('#sd23Next').isEnabled()){
         await p.locator('#sd23Next').click();
         assert.equal(await p.evaluate(()=>launchError(selectedCity)),'');
@@ -68,7 +68,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       assert.equal(await p.locator('#sd23Guide').isVisible(),true);
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'map overflows viewport');
       await p.reload();await p.locator('#homeContinue09').click();
-      assert.equal(await p.evaluate(()=>state.turn),1);
+      assert.equal(await p.evaluate(()=>state.turn),1);assert.equal(await p.locator('#sd42More').evaluate(e=>e.open),false);
       assert.equal(await p.evaluate(()=>state.goal),'coalition');
       // Actual legal attack, if the generated small scenario has one. Never fabricate an enemy.
       const target=await p.evaluate(()=>{
