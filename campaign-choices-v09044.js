@@ -27,7 +27,7 @@ function blocked(){
   const reasons=new Map();
   for(const i of neighbors(f.city)){
    if(!portOn9(i))continue;
-   const reason=launchError(i);
+   const reason=launchError(i)||(!friendly(i)&&state.gold-cost(i)<Math.max(0,prefs01().reserve)?'최소 예비 자금 기준 미충족':'');
    if(reason){if(!reasons.has(reason))reasons.set(reason,[]);reasons.get(reason).push(i)}
   }
   for(const [reason,ports] of reasons)out.push({fleet:f.id,reason,ports});
@@ -46,7 +46,7 @@ function paint(){
  const all=oldOptions(),recover=homeOptions(),keys=new Set(recover.map(o=>o.fleet+':'+o.i));
  const sorted=[...recover,...all.filter(o=>!keys.has(o.fleet+':'+o.i))];
  panel.querySelector('summary').textContent='전체 작전 후보 '+all.length+'곳 · 출정 제한 확인';
- $('sd44Hint').textContent=!mine(HOMES[state.side])?(recover.length?'본토 방향의 합법적 다음 항구를 먼저 표시합니다. 선택만 하며 자동 이동하지 않습니다.':'현재 본토까지 연결된 우호 경로가 없습니다. 외교·함대 편성·인접 항구 제한을 확인하세요.'):'모든 합법적 인접 작전을 비교할 수 있습니다. 선택 후 직접 출정하세요.';
+ $('sd44Hint').textContent=!mine(HOMES[state.side])?(recover.length?'본토 방향의 합법적 다음 항구를 먼저 표시합니다. 선택만 하며 자동 이동하지 않습니다.':'현재 본토까지 연결된 우호 경로가 없습니다. 외교·함대 편성·인접 항구 제한을 확인하세요.'):'예비 자금 기준을 충족하는 인접 작전을 비교할 수 있습니다. 선택 후 직접 출정하세요.';
  const host=$('sd44List');host.replaceChildren();
  for(const o of sorted){const b=document.createElement('button');b.type='button';b.dataset.sd44Fleet=o.fleet;b.dataset.sd44Port=o.i;
  const title=document.createElement('b');title.textContent=(keys.has(o.fleet+':'+o.i)?'본토 방향 · ':'')+name(o.i);
@@ -54,7 +54,7 @@ function paint(){
  b.append(title,info);b.onclick=()=>{if(!oldOptions().some(x=>x.fleet===o.fleet&&x.i===o.i))return toast8('작전 조건 변경 · 다시 선택');state.active=o.fleet;choosePort(o.i,true)};host.append(b)}
  if(!sorted.length){const p=document.createElement('p');p.textContent='현재 가능한 인접 작전 없음';host.append(p)}
  const blocks=$('sd44Blocked');blocks.replaceChildren();
- for(const x of blocked()){const b=document.createElement('button');b.type='button';b.dataset.sd44Reason=x.reason;b.textContent='제'+x.fleet+'함대 · '+x.reason+' ('+x.ports.length+'곳)';b.title=x.ports.map(i=>name(i)).join(', ');
+ for(const x of blocked()){const b=document.createElement('button');b.type='button';b.dataset.sd44Reason=x.reason;b.textContent='제'+x.fleet+'함대 · '+x.reason+' ('+x.ports.length+'곳)';b.title=x.ports.map(i=>name(i)).join(', ');const small=document.createElement('small');small.style.display='block';small.textContent=b.title;b.append(small);
  b.onclick=()=>{state.active=x.fleet;if(x.reason.includes('외교'))sectionSwitch8('dip');else sectionSwitch8('fleet')};blocks.append(b)}
 }
 const ren=render;render=function(){ren();paint()};const ss=sectionSwitch8;sectionSwitch8=function(...a){const r=ss(...a);paint();return r};
