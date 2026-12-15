@@ -14,7 +14,29 @@ function draw(){const b=battle;panel.hidden=!b||b.done;if(!b||b.done)return;cons
  $('sd35Report').textContent=b.deploy01?'선택: '+q.name+' · '+q.desc+' · 배치 완료 시 확정':q.name+' · '+(b.round===1?q.desc+(kind==='guard'&&b.posture35.guardUsed?' · 방어 효과 사용':''):'첫 라운드 효과 종료');
  if(effectBattle===b&&effects.length){for(const x of effects.splice(0)){const e=$(x.side+'Grid').querySelectorAll('button.cell')[x.i];if(e){e.classList.add('sd35Flash');if(x.kind==='miss')e.classList.add('sd35Splash')}}}
 }
-const rb=renderBattle;renderBattle=function(){rb();draw()};
+
+// A compact game-status ledger; enemy hidden positions are never consulted.
+function fleetStatus(ships){
+ const sums=ships.reduce((a,s)=>{a.hp+=s.hp;a.max+=s.max;if(s.hp>0){a.alive++;a.ammo+=s.ammo;a.special+=s.special}else a.lost++;return a},{hp:0,max:0,alive:0,lost:0,ammo:0,special:0});
+ return {...sums,readiness:sums.max?Math.round(100*sums.hp/sums.max):0}
+}
+window.sd60FleetStatus=fleetStatus;
+const report=document.createElement('details');report.id='sd60BattleReport';report.hidden=true;report.innerHTML='<summary></summary><div id="sd60BattleMetrics"></div><div id="sd60ShipLedger"></div><p class="muted">아군 상태와 이미 화면에 표시된 게임 정보만 사용합니다. 자동 명령이나 숨은 적군 정보는 제공하지 않습니다.</p>';panel.after(report);
+const reportCss=document.createElement('style');reportCss.textContent='#sd60BattleReport{margin:5px 0;padding:7px;border:1px solid #667d79;background:#193441}#sd60BattleReport[hidden]{display:none!important}#sd60BattleReport summary{color:var(--gold);font-weight:bold;min-height:40px;display:flex;align-items:center;cursor:pointer}#sd60BattleMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:4px;margin:5px 0}#sd60BattleMetrics div,#sd60ShipLedger button{background:#274650;padding:5px;text-align:left;min-width:0}#sd60BattleMetrics b,#sd60BattleMetrics small,#sd60ShipLedger b,#sd60ShipLedger small{display:block;overflow-wrap:anywhere}#sd60ShipLedger{display:grid;gap:4px;grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}#sd60ShipLedger button{min-height:44px;white-space:normal}#sd60ShipLedger [aria-pressed="true"]{border-color:#dfc68a}#sd60BattleReport:not([open])>:not(summary){display:none!important}';document.head.append(reportCss);
+let ledgerBattle=null;
+function drawLedger(){
+ const b=battle;report.hidden=!b||b.done;if(report.hidden)return;
+ if(ledgerBattle!==b){ledgerBattle=b;report.open=false}
+ const ships=b.own.ships.map(s=>({id:s.id,label:SHIPS[s.k].name,hp:total(s.hp),max:shipMax(s),ammo:s.ammo||0,special:s.special||0})),t=fleetStatus(ships);
+ report.querySelector('summary').textContent='전투 현황 · 아군 '+t.alive+'척 · 내구 '+t.readiness+'% · AP '+b.ap;
+ const host=$('sd60BattleMetrics');host.replaceChildren();
+ for(const [k,v] of [['전장',b.n+'×'+b.n],['라운드',b.round],['행동력',b.ap],['탐지',b.sonar],['일반 탄약',t.ammo],['특수 탄약',t.special],['섬·암초',b.terrain16?.length||0],['아군 방어 토큰',b.own.mines16?.length||0]]){
+  const tile=document.createElement('div'),label=document.createElement('small'),val=document.createElement('b');label.textContent=k;val.textContent=v;tile.append(label,val);host.append(tile)
+ }
+ const ledger=$('sd60ShipLedger');ledger.replaceChildren();
+ for(const s of ships){const btn=document.createElement('button');btn.type='button';btn.dataset.sd60Ship=s.id;btn.disabled=!s.hp||!!b.deploy01;btn.setAttribute('aria-pressed',String(b.selected===s.id));const title=document.createElement('b'),info=document.createElement('small');title.textContent=s.label;info.textContent='내구 '+s.hp+'/'+s.max+' · 탄 '+s.ammo+' · 특 '+s.special+(s.hp?'':' · 전투 불능');btn.append(title,info);btn.onclick=()=>{if(battle!==b||b.done||b.deploy01)return;const existing=$('shipOrders').querySelector('[data-order="'+s.id+'"]');if(existing&&!existing.disabled)existing.click()};ledger.append(btn)}
+}
+const rb=renderBattle;renderBattle=function(){rb();draw();drawLedger()};
 const v=validate02;validate02=function(d){const x=v(d),q=x.battle?.posture35;if(q!==undefined&&(!q||!Object.hasOwn(styles,q.kind)||typeof q.guardUsed!=='boolean'))throw Error('전투 방침 저장 오류');return x};
 const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9035'};updateHome09();
 })();
