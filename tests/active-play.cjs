@@ -41,6 +41,16 @@ const server = http.createServer((req,res)=>{
    const c=state.cities[home];if(state.gold>140&&c.developed!==state.turn&&c.commerce<5){const old=c.commerce;develop(home,'commerce');if(c.commerce>old)out.push('commerce')}
    return out;
   });item.actions.push(...manage);
+  // Explicit player choices: service a selected fleet through the same visible command panel.
+  const fleetIds=await p.evaluate(()=>state.fleets.map(f=>f.id));
+  for(const id of fleetIds){
+   await p.evaluate(id=>{state.active=id;sectionSwitch8('fleet')},id);
+   for(const key of ['repair','supply','fill','build']){
+    const button=p.locator('[data-sd31="'+key+'"]');
+    if(await button.count()&&await button.isEnabled()){await button.click();item.actions.push('readiness:'+key)}
+   }
+  }
+  await p.evaluate(()=>sectionSwitch8('map'));
   const candidate=await p.evaluate(last=>{const old=state.active,out=[];try{for(const f of state.fleets){if(f.used===state.turn||!shipsIn(f).length)continue;state.active=f.id;for(const i of neighbors(f.city)){if(launchError(i)||friendly(i)||i===last||state.gold-cost(i)<35)continue;out.push({fleet:f.id,port:i,score:(state.cities[i].owner==='neutral'?4:0)+CITIES[i][1]})}}}finally{state.active=old}return out.sort((a,b)=>b.score-a.score)[0]||null},lastRetreat);
   if(candidate){await p.evaluate(({fleet,port})=>{state.active=fleet;choosePort(port,true)},candidate);await p.locator('#sd10Launch').click();item.actions.push('attack');const result=await fight();if(result)item.battles.push(result)}
   if(!await p.evaluate(()=>ended())){await p.evaluate(()=>endTurn());const result=await fight();if(result)item.battles.push(result);await p.evaluate(()=>validate02(menuLocal09().d));const report=await p.evaluate(()=>({turn:state.turn,monthly:state.monthly29}));assert.ok(report.turn>turn||await p.evaluate(()=>ended()));if(report.turn>turn){assert.equal(report.monthly.to,report.turn);assert.equal(report.monthly.from,turn)}}
