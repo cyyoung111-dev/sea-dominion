@@ -55,19 +55,62 @@ function title(){
 }
 function harbor(i){
  const c=CITIES[i],k=role(c[3]),region=theaterOf(i);
- return cached('p:'+i,()=>{let structures='';
- const climate=/웨이크|미드웨이|타라와|마킨|콰잘레인|사이판|팔라우|트루크/.test(c[0])?'atoll':/스캐퍼|베르겐|트론헤임|나르비크/.test(c[0])?'fjord':/아덴|알렉산드리아|트리폴리|타란토|몰타|지브롤터/.test(c[0])?'dry':'temperate';
- const roof=climate==='dry'?'#ad8060':climate==='atoll'?'#827858':region===2?'#9e6b53':'#51636a';
- const coast=climate==='atoll'?'<path d="M0 94Q58 79 112 91T245 91T480 92V112H0Z" fill="#b7b593"/><g stroke="#425f50" stroke-width="2" fill="#6a8966">'+[32,93,154,222].map((x,j)=>'<path d="M'+x+' 95q-4-16 3-30m0 0q-15-7-20 4m20-4q12-10 20 2m-20-2q-4-13 4-17" fill="none"/>').join('')+'</g>':climate==='fjord'?'<path d="M0 94L42 28 78 61 124 16 171 74 214 42 270 88 325 30 389 66 448 22 480 60V112H0Z" fill="#556e72"/><path d="M42 28L31 45l14-5 10 6M124 16l-16 23 18-7 15 10M325 30l-11 16 13-4 14 10M448 22l-14 19 16-4 13 10" fill="#c6c9bc"/>':climate==='dry'?'<path d="M0 91Q76 65 157 80T300 70T480 83V112H0Z" fill="#ac9672"/><path d="M0 91Q70 83 150 91T302 88T480 92" fill="none" stroke="#d7c6a3" stroke-width="2"/>':'<path d="M0 91L46 62 82 74 134 45 190 70 233 58 290 80 348 62 404 71 480 54V112H0Z" fill="#647b7a"/>';
- function building(x,w,h){return '<path d="M'+x+' '+(104-h)+'h'+w+'v'+h+'h-'+w+'Z" fill="#b1b5a1" stroke="#4f6667"/><path d="M'+(x-4)+' '+(104-h)+'l'+(w/2+4)+' -9 '+(w/2+4)+' 9Z" fill="'+roof+'"/><path d="M'+(x+6)+' '+(110-h)+'v'+Math.max(3,h-13)+'m9 -'+Math.max(3,h-13)+'v'+Math.max(3,h-13)+'" stroke="#425b62" stroke-width="3"/>'}
- const crane=x=>'<path d="M'+x+' 112V43h48l-34 25M'+(x+48)+' 43v43m-6 0h12M'+(x-9)+' 112h18" fill="none" stroke="#d2bb83" stroke-width="2.5"/><path d="M'+x+' 47l12 14-12 11 12 13-12 12" fill="none" stroke="#82928a" stroke-width="1.2"/>';
- for(let x=12,n=0;x<246;x+=32,n++)structures+=building(x,26,16+((i+n*7)%22));
- if(k==='oil')for(const x of [286,353,418])structures+='<ellipse cx="'+x+'" cy="70" rx="25" ry="8" fill="#c9cbbb" stroke="#516a6e"/><path d="M'+(x-25)+' 70v35q25 13 50 0V70" fill="#929f97" stroke="#516a6e"/><ellipse cx="'+x+'" cy="70" rx="25" ry="8" fill="#c3cab8"/><path d="M'+(x-14)+' 78v29" stroke="#d6d3b7"/>';
- else if(k==='yard')structures+=crane(258)+crane(337)+crane(414)+'<path d="M266 108l28-18h100l36 18Z" fill="#344c58" stroke="#d8c49a"/><path d="M279 106h136" stroke="#c1c5b1" stroke-width="5"/>';
- else if(k==='trade'){structures+=crane(258)+crane(405);for(let n=0;n<9;n++)structures+='<rect x="'+(270+n*20)+'" y="'+(106-n%3*8)+'" width="18" height="9" fill="'+['#9e795c','#9fa9a0','#c0ae83'][n%3]+'" stroke="#405a5b"/>'}
- else if(k==='base')structures+=building(275,58,37)+building(356,41,30)+'<path d="M440 111V39m0 0 22 6-22 9" stroke="#e4d4a8" fill="#ad8556" stroke-width="2"/><path d="M280 111h161" stroke="#d1c39a" stroke-width="4"/>';
- else structures+=building(300,42,24)+'<path d="M414 112V48h13v64m-17-64h21l-10-11Z" fill="#d1c8a8" stroke="#52686a" stroke-width="2"/>';
- return wrap(480,180,'sd28Scene sd47Harbor sd74Harbor sd79Harbor sd82Harbor sd77HarborPlate',c[0]+' · '+names[k]+' 창작 삽화',defs+sea(480,180,92)+coast+'<path d="M0 91L80 83 170 88 249 79 310 91 480 86V124H0Z" fill="#777e6b" opacity=".8"/><path d="M0 105H480V124H0Z" fill="#a2a08a" stroke="#dfcda2"/>'+structures+'<path d="M0 122H480V129H0Z" fill="#172b34" opacity=".45"/><path d="M8 119H472" stroke="#f0d5a2" stroke-width=".9" stroke-dasharray="9 4"/><path d="M18 124l-8 12m76-12-7 12m101-12-7 12m100-12-7 12m97-12-7 12m106-12-8 12" stroke="#192d39" stroke-width="3" opacity=".56"/>'+vessel('DD',1,104,.63)+vessel(k==='oil'?'AO':k==='yard'?'CA':'CL',223,113,.83)+'<path d="M0 1H480M0 179H480" stroke="#c2ad83"/><path d="M7 171q48-9 96-2m83 4q87-13 156-6m35 0q46-8 87 0" fill="none" stroke="#a8c2b5" opacity=".47"/>')});
+ const climate=/웨이크|미드웨이|타라와|마킨|콰잘레인|사이판|팔라우|트루크/.test(c[0])?'atoll':/스캐퍼|베르겐|트론헤임|나르비크/.test(c[0])?'fjord':/아덴|알렉산드리아|트리폴리|타란토|몰타|지브롤터|바스라/.test(c[0])?'dry':'temperate';
+ const raw=typeof state!=='undefined'&&state?.cities?.[i]&&typeof eco06==='function'?eco06().cities[i]?.damage:0;
+ const damaged=Number.isFinite(raw)&&raw>=18;
+ return cached('p78:'+i+':'+damaged,()=>{
+ let seed=(Math.imul(i+1,2654435761))>>>0;
+ const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+ const scheme=climate==='dry'?['#b7a079','#887d59','#d1b485','#986e51']:climate==='atoll'?['#b5b99a','#6b8963','#d5cbaa','#686d51']:climate==='fjord'?['#647b73','#45605a','#b7c1a6','#566a71']:['#89966e','#526d56','#c1b68d','#86644d'];
+ const [land,forest,stone,roof]=scheme;
+ const pt=(x,y,z=0)=>[Math.round(26+x+y*.55),Math.round(55+y*.42-x*.19-z)];
+ const poly=(pts,fill,stroke='none',width=.55)=>'<polygon points="'+pts.map(p=>p.join(',')).join(' ')+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+width+'"/>';
+ const surface=(x,y,w,d,z,fill,stroke='none')=>poly([pt(x,y,z),pt(x+w,y,z),pt(x+w,y+d,z),pt(x,y+d,z)],fill,stroke);
+ const edge=(x,y,w,d,h,top,front,side)=>surface(x,y,w,d,h,top,'#394c48')+poly([pt(x,y+d,h),pt(x+w,y+d,h),pt(x+w,y+d),pt(x,y+d)],front,'#394c48')+poly([pt(x+w,y,h),pt(x+w,y+d,h),pt(x+w,y+d),pt(x+w,y)],side,'#394c48');
+ const line=(a,b,stroke,width=1)=>'<path d="M'+a.join(' ')+'L'+b.join(' ')+'" fill="none" stroke="'+stroke+'" stroke-width="'+width+'"/>';
+ const building=(x,y,w,d,h,kind=0)=>{
+  let s=edge(x,y,w,d,h,stone,'#858b76','#626f63');
+  const z=h+6;
+  s+=poly([pt(x-2,y-2,h),pt(x+w/2,y-2,z),pt(x+w/2,y+d+2,z),pt(x-2,y+d+2,h)],roof,'#554e43');
+  s+=poly([pt(x+w/2,y-2,z),pt(x+w+2,y-2,h),pt(x+w+2,y+d+2,h),pt(x+w/2,y+d+2,z)],'#b49369','#554e43');
+  for(let a=5;a<w-3;a+=8){s+=line(pt(x+a,y+d,h-4),pt(x+a,y+d,h-8),'#344b4c',2)}
+  for(let b=5;b<d-3;b+=8){s+=line(pt(x+w,y+b,h-4),pt(x+w,y+b,h-8),'#364f4d',1.8)}
+  if(kind===1)s+=edge(x+w*.58,y+3,5,5,h+13,'#a69c86','#747568','#525f54');
+  return s
+ };
+ const tree=(x,y)=>{const [a,b]=pt(x,y);const h=5+Math.round(random()*5);return '<path d="M'+a+' '+b+'v-'+h+'" stroke="#514f3c" stroke-width="1.4"/><path d="M'+(a-4)+' '+(b-4)+'l4 -'+(h+5)+' 5 '+(h+5)+'Z" fill="'+forest+'" stroke="#425b4d" stroke-width=".5"/>'};
+ const crane=(x,y)=>{const a=pt(x,y),b=pt(x,y,28),e=pt(x+34,y,28),f=pt(x+34,y,9);return line(a,b,'#d6b16b',2.1)+line(b,e,'#e4c887',2.2)+line(e,pt(x+4,y,16),'#c5a66e',1.3)+line(e,f,'#b6c1b4',.8)+line(pt(x-5,y),pt(x+5,y),'#4b5e5b',3)};
+ const shipAt=(x,y,length,type)=>{
+  const a=pt(x,y),b=pt(x+length,y),p=pt(x+length-7,y-5),q=pt(x+8,y-5),r=pt(x+8,y+5),s=pt(x+length-7,y+5);
+  let z=poly([a,q,p,b,s,r],'#233b48','#18313b',1);
+  z+=poly([pt(x+3,y,3),pt(x+9,y-4,3),pt(x+length-8,y-4,3),pt(x+length-2,y,3),pt(x+length-8,y+4,3),pt(x+9,y+4,3)],'#b2b9ac','#657777');
+  if(type==='CV')z+=surface(x+9,y-3,length-18,6,4,'#776f54','#d1c5a5');
+  else{z+=edge(x+length*.38,y-2,13,4,7,'#c7c9b6','#7d8c86','#566f75');z+=edge(x+length*.58,y-2,5,4,9,'#657779','#4f6267','#364c54');for(const u of [x+11,x+length-13]){z+=surface(u,y-2,5,4,4,'#c0c1a8');z+=line(pt(u+2,y,4),pt(u-5,y,4),'#d2d3c0',1.1)}}
+  return z+line(pt(x-5,y+7),pt(x+length-4,y+7),'#9dbdb9',.7)
+ };
+ let out='<defs><linearGradient id="p78sea" x2="0" y2="1"><stop stop-color="#527e83"/><stop offset=".56" stop-color="#285966"/><stop offset="1" stop-color="#173b50"/></linearGradient><pattern id="p78stone" width="6" height="4" patternUnits="userSpaceOnUse"><path d="M0 0H6M3 0V4" stroke="#475d54" opacity=".26" stroke-width=".55"/></pattern></defs><rect width="480" height="180" fill="url(#p78sea)"/>';
+ // Water is painted first; coastline and docks share a single isometric projection.
+ for(let n=0;n<210;n++){const x=Math.floor(random()*480),y=Math.floor(random()*180),w=3+Math.floor(random()*13);out+='<path d="M'+x+' '+y+'h'+w+'" stroke="'+(n%4?'#9bb9b0':'#142f44')+'" stroke-width=".65" opacity=".24"/>'}
+ out+=poly([pt(-110,-140),pt(490,-140),pt(490,89),pt(301,89),pt(301,111),pt(125,111),pt(125,85),pt(-110,85)],land,'#415c50',1);
+ for(let n=0;n<180;n++){const x=random()*420-35,y=random()*110-55;if(y<52){const [a,b]=pt(x,y);out+='<rect x="'+a+'" y="'+b+'" width="'+(1+n%3)+'" height="1" fill="'+(n%2?forest:stone)+'" opacity=".4"/>'}}
+ // Quay stones, connecting roads and warehouses have depth, rather than flat facade icons.
+ out+=surface(-70,59,560,24,0,'#a29e83','#4e625b')+surface(-70,59,560,24,0,'url(#p78stone)');
+ out+=surface(-65,38,540,9,0,'#b3a88a','#697566');
+ for(const x of [55,165,277])out+=surface(x,-40,8,101,0,'#b3a88a');
+ out+=edge(-65,85,190,26,2,stone,'#666e61','#505e58')+edge(125,111,176,9,2,stone,'#666e61','#505e58')+edge(301,89,185,26,2,stone,'#666e61','#505e58');
+ for(const x of [18,140,267])out+=edge(x,105,25,59,2,'#a9a18a','#6e766a','#50645e');
+ for(let n=0;n<32;n++){const x=-20+(n%8)*53+random()*12,y=-47+Math.floor(n/8)*21+random()*4;if(x>250&&y>5)continue;out+=building(x,y,17+Math.floor(random()*12),12+Math.floor(random()*8),9+Math.floor(random()*10),n%9===0?1:0)}
+ for(let n=0;n<32;n++)out+=tree(-35+random()*425,-44+random()*13);
+ if(k==='oil'){for(const x of [285,321,357]){const [a,b]=pt(x,25,13),[aa,bb]=pt(x,25);out+='<path d="M'+(a-11)+' '+b+'v13q11 7 22 0v-13Z" fill="#8d998c" stroke="#526963"/><ellipse cx="'+a+'" cy="'+b+'" rx="11" ry="4" fill="#c8cab0" stroke="#576f66"/>';out+=line(pt(x,28,3),pt(x,43,3),'#b4ad85',2)}}
+ else if(k==='yard'){out+=crane(279,57)+crane(337,57)+edge(284,22,59,25,1,'#405d61','#64776d','#536a63')+shipAt(289,33,47,'CA')}
+ else if(k==='trade'){for(let n=0;n<12;n++)out+=edge(260+(n%4)*14,19+Math.floor(n/4)*10,11,8,5,['#b58b60','#a5ab93','#7b8c82'][n%3],'#7e745f','#57695e');out+=crane(295,59)+crane(350,59)}
+ else{out+=building(282,22,44,22,17,1)+building(346,21,22,17,12);out+=line(pt(335,42),pt(335,42,28),'#dfd3ab',1.5)+poly([pt(335,42,28),pt(355,42,25),pt(335,42,21)],'#a68150')}
+ out+=shipAt(30,145,76,'DD')+shipAt(154,145,93,k==='oil'?'AO':k==='yard'?'CA':'CV')+shipAt(300,145,57,'DD');
+ for(let n=0;n<24;n++){const x=8+n*18;out+=line(pt(x,108,1),pt(x,108,4),'#353f3c',1.5)}
+ if(damaged){for(const x of [82,173,312]){const [a,b]=pt(x,48,2);out+='<ellipse cx="'+a+'" cy="'+b+'" rx="7" ry="3" fill="#4e493d"/><path d="M'+(a-6)+' '+(b-3)+'l6 3 5 -5" stroke="#b08a60" stroke-width="1.2" fill="none"/>'}}
+ out+='<path d="M0 0H480V180H0Z M2 2H478V178H2Z" fill="#c1ae83" fill-rule="evenodd"/>';
+ return wrap(480,180,'sd28Scene sd47Harbor sd74Harbor sd79Harbor sd82Harbor sd77HarborPlate sd78Isometric',c[0]+' · '+names[k]+' 창작 등각 항구 삽화'+(damaged?' · 전쟁 피해':''),out)
+ });
 }
 // Engraved chart symbols. Existing hit targets remain unchanged.
 const glyphs={
