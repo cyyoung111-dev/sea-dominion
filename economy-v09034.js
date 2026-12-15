@@ -17,11 +17,12 @@ function forecast(){const d=eco06(),ports=ownedPorts06(state.side),net=Object.fr
  net.oil-=Math.max(0,Math.ceil(ports.reduce((n,i)=>n+state.cities[i].industry,0)/2));net.parts-=6;return net}
 
 // Estimates use only existing visible game rules, not real-world quantities or hidden fleet information.
-function tradeNeed(stock,domestic,inbound,outbound){
+function tradeNeed(stock,domestic,inbound,outbound,target=100,floor=40){
  const balance=domestic+inbound-outbound,projected=stock+balance;
- const buy=Math.max(0,Math.min(20,Math.floor(100-stock-inbound),Math.ceil(Math.max(50-projected,balance<0&&projected<85?-balance:0))));
- const sell=buy?0:Math.max(0,Math.min(20,Math.floor(stock-100-outbound),Math.floor(balance)));
- return {stock,domestic,inbound,outbound,balance,projected,buy,sell}
+ const trigger=Math.min(target,Math.max(floor+10,Math.ceil(target*.5))),warning=Math.ceil(target*.85);
+ const buy=Math.max(0,Math.min(20,Math.floor(target-stock-inbound),Math.ceil(Math.max(trigger-projected,balance<0&&projected<warning?-balance:0))));
+ const sell=buy?0:Math.max(0,Math.min(20,Math.floor(stock-Math.max(target,floor)-outbound),Math.floor(balance)));
+ return {stock,domestic,inbound,outbound,balance,projected,buy,sell,target,floor}
 }
 window.sd55TradeNeed=tradeNeed;
 function resourcePlan(){
@@ -29,18 +30,18 @@ function resourcePlan(){
  for(const r of d.routes){if(r.paused39||!flows[r.r])continue;const st=routeStatus06(r);if(!st.path)continue;
   if(r.dir==='buy')flows[r.r].inbound+=r.qty;else flows[r.r].outbound+=r.qty
  }
- return resources.map(r=>({r,...tradeNeed(d.res[r],net[r],flows[r].inbound,flows[r].outbound)}))
+ const policy=window.sd76Trade?.policy();return resources.map(r=>({r,...tradeNeed(d.res[r],net[r],flows[r].inbound,flows[r].outbound,policy?.target[r]??100,policy?.floor[r]??40)}))
 }
 window.sd55ResourcePlan=resourcePlan;
 function opportunities(){const d=eco06(),ports=ownedPorts06(state.side),offers=[];if(d.routes.length>=d.convoys)return offers;
  const countries=(state.activeNations9||nations).filter(k=>k!==state.side&&['ally','peace','truce'].includes(relation(state.side,k))&&!ops07().embargo.includes(k));
  const committed=d.routes.filter(x=>!x.paused39&&x.dir==='buy'&&routePath06(x.a,x.b,x.k)).reduce((n,x)=>n+x.qty*Math.ceil(({steel:3,food:2,oil:4,parts:4}[x.r]||4)*1.5),0);
- const cash=Math.max(0,state.gold-reserve()-committed);
+ const buffer=(window.sd76Trade?.policy().buffer||0)*upkeep02();const cash=Math.max(0,state.gold-reserve()-buffer-committed);
  for(const p of resourcePlan()){const r=p.r,dir=p.buy?'buy':p.sell?'sell':null;if(!dir)continue;
  const qty=dir==='buy'?Math.min(p.buy,Math.floor(cash/Math.ceil(({steel:3,food:2,oil:4,parts:4}[r])*1.5))):p.sell;if(qty<1)continue;
  let best=null;
  for(const k of countries){const a=ports.includes(HOMES[state.side])?HOMES[state.side]:ports[0];if(a===undefined)continue;for(const b of ownedPorts06(k)){if(d.routes.some(x=>x.a===a&&x.b===b&&x.r===r&&x.dir===dir))continue;const st=routeStatus06({a,b,k,escort:null});if(!st.path)continue;const price=price06(r,k),delivery=qty-st.risk*Math.ceil(qty/2),score=dir==='buy'?delivery/(qty*price):delivery*price;
- const offer={a,b,k,r,dir,qty,price,risk:st.risk,score,delivery,priority:dir==='buy'?1000+Math.max(0,50-p.projected)*10+Math.max(0,-p.balance):p.sell*price};if(!best||offer.score>best.score)best=offer}}
+ const offer={a,b,k,r,dir,qty,price,risk:st.risk,score,delivery,priority:dir==='buy'?1000+Math.max(0,Math.min(p.target,Math.max(p.floor+10,Math.ceil(p.target*.5)))-p.projected)*10+Math.max(0,-p.balance):p.sell*price};if(!best||offer.score>best.score)best=offer}}
  if(best)offers.push(best);
  }const saving=!!state.national30?.gold&&state.gold<state.national30.gold;
  return offers.sort((a,b)=>(saving?Number(b.dir==='sell')-Number(a.dir==='sell'):0)||b.priority-a.priority||b.score-a.score).slice(0,3)}
@@ -48,7 +49,7 @@ function tradePlanView(){
  const box=document.createElement('details');box.id='sd55ResourcePlan';box.className='sd34Box';const h=document.createElement('summary');h.textContent='자원 수급 분석 · 생산·교역 의존도';box.append(h);
  const fmt=(r,n)=>window.sd54Units?sd54Units.amount(r,n):money(n)+'점';
  for(const p of resourcePlan()){const row=document.createElement('p');row.dataset.sd55Resource=p.r;row.textContent=RES06[p.r]+' · 국내 순생산 '+(p.domestic>=0?'+':'')+fmt(p.r,p.domestic)+' · 수입 약정 '+fmt(p.r,p.inbound)+' / 수출 약정 '+fmt(p.r,p.outbound)+' · '+(p.buy?'추가 수입 검토':p.sell?'잉여 수출 검토':p.balance<0?'비축량 감소 예상':'수급 유지');box.append(row)}
- const note=document.createElement('small');note.textContent='계약 전량 이행 가정의 단순 전망입니다. 실제 손실·재고·비축 보호·예산 제약으로 달라질 수 있습니다. 기존 계약을 자동으로 변경하지 않습니다.';box.append(note);return box
+ const note=document.createElement('small');note.textContent='선택한 국가 비축 정책을 반영한 추천입니다. 계약 전량 이행 가정의 단순 전망입니다. 실제 손실·재고·비축 보호·예산 제약으로 달라질 수 있습니다. 기존 계약을 자동으로 변경하지 않습니다.';box.append(note);return box
 }
 function contract(o){if(!state||battle||ended()||!opportunities().some(x=>x.a===o.a&&x.b===o.b&&x.k===o.k&&x.r===o.r&&x.dir===o.dir&&x.qty===o.qty))return false;if(!addRoute06(o.a,o.b,o.k,o.r,o.dir,o.qty,null))return false;prefs01().tradeGuard11=true;log(state.logs,'교역 계약 · '+name(o.a)+' / '+name(o.b)+' · '+RES06[o.r]);render();persist();drawEco06();return true}
 

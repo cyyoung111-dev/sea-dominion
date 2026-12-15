@@ -36,7 +36,7 @@ function resolveCivic(accept){
  const r=state.civic73;
  if(accept){const d=eco06(),x=d.cities[p.i],c=state.cities[p.i];state.gold-=p.gold;d.res[p.resource]-=p.qty;
   if(p.kind==='repair')x.damage=Math.max(0,x.damage-20);
-  if(p.kind==='relief'){x.morale=Math.min(100,x.morale+12);x.order=Math.min(100,x.order+6)}
+  if(p.kind==='relief'){x.morale=Math.min(100,x.morale+12);x.order=Math.min(100,x.order+6);window.sd61RecordCivil?.(p.i)}
   if(p.kind==='commerce'){c.commerce++;c.developed=state.turn}
   x.work=state.turn;r.status='accepted';
  }else r.status='declined';
@@ -106,7 +106,7 @@ function box(id,host,title,force=false){
 function para(b,t){const p=document.createElement('p');p.textContent=t;b.append(p)}
 function btn(b,id,t,ok,fn){const e=document.createElement('button');e.type='button';e.id=id;e.textContent=t;e.disabled=!ok;e.onclick=()=>{if(confirm(t+'?'))fn()};b.append(e)}
 function civicView(){
- const host=$('sd29Advice');if(!host)return;
+ const host=$('sd29Report');if(!host)return;
  const p=civicPlan(),b=box('sd73Civic',host,'국가 운영 현안 · '+(p?name(p.i)+' / '+p.label:'중장기 검토'),!!p);
  para(b,'12턴 이후 6턴마다 실제 항구 피해·민심·치안·개발 여건을 검토합니다. 지원은 3턴 내 선택하며 강제 지출 또는 자동 불이익은 없습니다.');
  if(!p)return;
@@ -132,7 +132,7 @@ function offerView(){
 function paint(){
  if(!state||home09||building9||battle)return;
  if(session!==state){session=state;opened={};jSelected=null}
- if(section8==='map')civicView();if(section8==='people')careerView();if(section8==='dip')offerView()
+ if(section8==='map'){civicView();const old=$('sd73OfferNotice');old?.remove();const p=offerPlan();if(p){const n=document.createElement('button');n.id='sd73OfferNotice';n.type='button';n.textContent=short03(p.k)+' 외교 제안 · '+(p.expires-state.turn)+'턴 남음 · 외교 본부 열기';n.onclick=()=>sectionSwitch8('dip');$('sd73Civic')?.after(n)}}if(section8==='people')careerView();if(section8==='dip')offerView()
 }
 const hq=renderHQ;renderHQ=function(){hq();if(section8!=='map')paint()};const person=renderPersonnel;renderPersonnel=function(){person();if(section8==='people')paint()};const ren=render;render=function(){ren();paint()};const ss=sectionSwitch8;sectionSwitch8=function(...a){const x=ss(...a);paint();return x};
 const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9063'};updateHome09();

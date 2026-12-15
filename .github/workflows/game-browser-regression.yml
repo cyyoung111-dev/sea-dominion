@@ -6,6 +6,10 @@ on:
     branches: [main]
 permissions:
   contents: read
+# Only superseded PR runs are canceled. Preserve main verification.
+concurrency:
+  group: sea-dominion-regression-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   browser:
     runs-on: ubuntu-24.04
@@ -91,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nation: [us, jp, uk, de, pl, se]
+        nation: [us, jp, uk, de, it, fr, su, nl, au, ca, cn, br, pl, no, gr, nz, fi, ro, th, se]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -103,6 +107,14 @@ jobs:
         env:
           EXTENDED: '1'
           NATION: ${{ matrix.nation }}
+      - name: Preserve country outcomes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: country-normal-${{ matrix.nation }}
+          path: test-results/active-*.json
+          if-no-files-found: warn
+          retention-days: 14
   recovery:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -138,12 +150,12 @@ jobs:
       - run: node tests/ai-strategy.cjs
   active-difficulty:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         difficulty: [easy, hard, expert]
-        group: ['us,jp', 'uk,de', 'pl,se']
+        group: ['us,jp', 'uk,de', 'it,fr', 'su,nl', 'au,ca', 'cn,br', 'pl,no', 'gr,nz', 'fi,ro', 'th,se']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -156,6 +168,14 @@ jobs:
           EXTENDED: '1'
           NATION: ${{ matrix.group }}
           DIFFICULTY: ${{ matrix.difficulty }}
+      - name: Preserve country outcomes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: country-${{ matrix.difficulty }}-${{ matrix.group }}
+          path: test-results/active-*.json
+          if-no-files-found: warn
+          retention-days: 14
   active-alternate-seed:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -189,3 +209,19 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node tests/fleet-rebuild.cjs
       - run: node tests/fleet-range.cjs
+  country-coverage:
+    needs: [active-long, active-difficulty]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: country-*
+          path: country-results
+          merge-multiple: true
+      - run: node tests/country-coverage.cjs country-results

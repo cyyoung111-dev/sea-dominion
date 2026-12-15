@@ -138,10 +138,13 @@
     labels.forEach(([name,lon,lat])=>{let [x,y]=lonLatToXY(lon,lat);const mid=vx+vw/2;while(x-mid>180)x-=360;while(mid-x>180)x+=360;const t=S('text',{x,y,fill:'#b9d8ea','font-size':'4.2'});t.textContent=name;zone.append(t)});
     g.append(zone);
     // selected port ring
-    if(typeof selectedCity==='number' && GEO[selectedCity]){
-      const [x,y]=px(selectedCity);
-      const ring=S('circle',{cx:x,cy:y,r:'2.8',fill:'none',stroke:'#f5d27d','stroke-width':'0.65',class:'sd13-selected'});
-      const ring2=S('circle',{cx:x,cy:y,r:'4.2',fill:'none',stroke:'#f5d27d','stroke-width':'0.3','stroke-opacity':'0.75'});
+    const {i:focusPort}=targetStatus8();
+    if(Number.isInteger(focusPort) && GEO[focusPort]){
+      const [x,y]=px(focusPort);
+      // Keep the selection halo legible without obscuring the coast at high zoom.
+      const {width,height}=svg.getBoundingClientRect(),scale=Math.min(width/vw,height/vh)||1;
+      const ring=S('circle',{cx:x,cy:y,r:12/scale,fill:'none',stroke:'#f5d27d','stroke-width':'2','vector-effect':'non-scaling-stroke',class:'sd13-selected'});
+      const ring2=S('circle',{cx:x,cy:y,r:17/scale,fill:'none',stroke:'#f5d27d','stroke-width':'1','vector-effect':'non-scaling-stroke','stroke-opacity':'0.6'});
       g.append(ring,ring2);
     }
     svg.append(g);

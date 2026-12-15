@@ -25,6 +25,12 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       p.on('dialog',d=>d.accept());
       await p.goto(url);
       assert.ok(await p.locator('#home09 .sd67Title').isVisible());
+      assert.ok(await p.evaluate(()=>{
+        const brand=$('home09').querySelector('.home-brand09'),k=brand.querySelector('.home-kicker09'),h=brand.querySelector('h1');
+        return k.scrollWidth<=k.clientWidth+1&&k.getBoundingClientRect().bottom<=h.getBoundingClientRect().top;
+      }),'hero labels overlap or overflow');
+      assert.equal(await p.locator('#nav8').isVisible(),false,'home must not expose campaign navigation');
+      if(width>height&&mobile)assert.ok((await p.locator('#homeNew09').boundingBox()).y<height-44,'landscape primary action is below the fold');
       const visual=await p.evaluate(async()=>{
         const decode=async s=>{const temp=document.createElement('div');temp.innerHTML=s;const svg=temp.firstElementChild,href=svg.querySelector('image').getAttribute('href'),image=new Image();image.src=href;await image.decode();const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;const g=c.getContext('2d');g.drawImage(image,0,0);const a=g.getImageData(0,0,c.width,c.height).data,colors=new Set();for(let i=0;i<a.length;i+=4)colors.add([a[i],a[i+1],a[i+2]].join(','));return {w:c.width,h:c.height,colors:colors.size,href}};
         const title=await decode(sd67Art.title()),ships=await Promise.all(['BB','CV','SS','DD','CL','CA','AO'].map(abbr=>decode(sd67Art.ship({abbr}))));
@@ -44,10 +50,13 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       await p.locator('#goal').selectOption('coalition');
       await p.locator('#reset').click();
       await p.locator('#sd37Council').waitFor({state:'visible'});assert.ok(await p.locator('#sd42More').isVisible());assert.equal(await p.locator('#sd42More').evaluate(e=>e.open),false);assert.equal(await p.locator('#sd23Guide').isVisible(),false);await p.locator('#sd42More > summary').click();await p.locator('#sd23Guide').waitFor({state:'visible'});
-      assert.ok(await p.locator('#sd26Diplomacy').isVisible());assert.ok(await p.locator('#sd37Council').isVisible());const option=p.locator('#sd37Choices [data-sd37]').first();if(await option.count()){const old=await p.evaluate(()=>({gold:state.gold,fuel:state.fuel,turn:state.turn}));await option.click();assert.equal(await p.evaluate(()=>launchError(selectedCity)),'');assert.deepEqual(await p.evaluate(()=>({gold:state.gold,fuel:state.fuel,turn:state.turn})),old);}
-      assert.ok(await p.locator('#atlas .sd28PortMarker').count()>0);assert.equal(await p.locator('#atlas .sd79Compass').count(),1);assert.ok(await p.locator('#nav8 .sd28Icon').count()>=9);await p.screenshot({path:path.join(shotDir,'map-'+width+'x'+height+'.png')});
-      await p.locator('#navEco06').click();assert.ok(await p.locator('#sd27Workspace #eco06[open]').isVisible());assert.ok(await p.locator('#eco06 .sd28Scene').isVisible());assert.ok(await p.locator('#sd34Trade').isVisible());await p.locator('[data-eco-tab="cities"]').click();assert.ok(await p.locator('#sd34City').isVisible());if(width===390){const before=await p.evaluate(()=>{const i=+$('sd34Port').value;return {i,gold:state.gold,commerce:state.cities[i].commerce,cost:devCost(state.cities[i],'commerce')}});const b=p.locator('[data-sd34="commerce"]');if(await b.isEnabled()){await b.click();const after=await p.evaluate(i=>({gold:state.gold,commerce:state.cities[i].commerce}),before.i);assert.deepEqual(after,{gold:before.gold-before.cost,commerce:before.commerce+1});assert.ok(await b.isDisabled());}}await p.locator('[data-eco-tab="trade"]').click();await p.screenshot({path:path.join(shotDir,'economy-'+width+'x'+height+'.png')});assert.equal(await p.locator('dialog:modal').count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'inline economy overflow');await p.locator('#mapTab8').click();
-      assert.ok(await p.evaluate(()=>window.sd26PixelArt&&window.sd26Ship(Object.values(SHIPS)[0]).includes('crispEdges')));
+      assert.ok(await p.locator('#sd26Diplomacy').isVisible());assert.ok(await p.locator('#sd37Council').isVisible());
+      assert.ok(await p.evaluate(()=>!!($('sd37Council').compareDocumentPosition($('mapWork8'))&Node.DOCUMENT_POSITION_FOLLOWING)),'council must precede the map');
+      assert.equal(await p.locator('#sd37Council').count(),1);assert.equal(await p.locator('#sd81Execute').count(),1);
+      assert.ok(await p.locator('#sd81Selected').isVisible());assert.equal(await p.locator('#sd81Shortcuts button').count(),3);const option=p.locator('#sd37Choices [data-sd37]').first();if(await option.count()){const old=await p.evaluate(()=>({gold:state.gold,fuel:state.fuel,turn:state.turn}));await option.click();assert.equal(await p.evaluate(()=>launchError(selectedCity)),'');assert.deepEqual(await p.evaluate(()=>({gold:state.gold,fuel:state.fuel,turn:state.turn})),old);assert.ok(await p.locator('#sd81Execute').isEnabled(),'legal council choice must enable execution');assert.ok(await p.locator('#sd81Target').innerText());const sync=await p.evaluate(()=>{const b=$('launch'),m=$('sd10Launch'),x=$('sd81Execute');b.disabled=m.disabled=x.disabled=true;sd81SyncCouncil();return {canonical:!b.disabled,mobile:!m.disabled,council:!x.disabled,error:launchError(selectedCity)}});assert.deepEqual(sync,{canonical:true,mobile:true,council:true,error:''});assert.ok(await p.locator('#sd37Choices [aria-pressed="true"]').count()>0);}
+      assert.ok(await p.locator('#atlas .sd28PortMarker').count()>0);assert.ok(await p.evaluate(()=>{const r=$('atlas').querySelector('.sd13-selected')?.getBoundingClientRect();return r&&r.width>16&&r.width<32}),'map selection halo is not screen-sized');assert.equal(await p.locator('#atlas .sd79Compass').count(),1);assert.ok(await p.locator('#atlas .sd80PortSprite').count()>0);assert.equal(await p.locator('#atlas #sd80Relief image').count(),1);if(height>500)assert.ok(await p.locator('#sd80Command').isVisible());assert.ok(await p.locator('#nav8 .sd28Icon').count()>=9);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'command council overflow');await p.locator('#sd37Council').scrollIntoViewIfNeeded();await p.screenshot({path:path.join(shotDir,'council-'+width+'x'+height+'.png')});await p.locator('.atlas-frame').scrollIntoViewIfNeeded();await p.screenshot({path:path.join(shotDir,'map-'+width+'x'+height+'.png')});
+      await p.locator('#navEco06').click();assert.equal(await p.locator('#sd37Council').isVisible(),false);assert.ok(await p.locator('#sd27Workspace #eco06[open]').isVisible());assert.ok(await p.locator('#eco06 .sd28Scene').isVisible());assert.ok(await p.locator('#sd34Trade').isVisible());await p.locator('[data-eco-tab="cities"]').click();assert.ok(await p.locator('#sd34City').isVisible());if(width===390){const before=await p.evaluate(()=>{const i=+$('sd34Port').value;return {i,gold:state.gold,commerce:state.cities[i].commerce,cost:devCost(state.cities[i],'commerce')}});const b=p.locator('[data-sd34="commerce"]');if(await b.isEnabled()){await b.click();const after=await p.evaluate(i=>({gold:state.gold,commerce:state.cities[i].commerce}),before.i);assert.deepEqual(after,{gold:before.gold-before.cost,commerce:before.commerce+1});assert.ok(await b.isDisabled());}}await p.locator('[data-eco-tab="trade"]').click();await p.screenshot({path:path.join(shotDir,'economy-'+width+'x'+height+'.png')});assert.equal(await p.locator('dialog:modal').count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'inline economy overflow');await p.locator('#mapTab8').click();assert.ok(await p.locator('#sd37Council').isVisible());
+      assert.ok(await p.evaluate(()=>window.sd26PixelArt&&window.sd26Ship(Object.values(SHIPS)[0]).includes('data:image/png;base64,')));
       console.log('Profile '+width+'x'+height+' campaign started');
       const initial=await p.evaluate(()=>{
         const d=menuLocal09().d;validate02(d);
@@ -60,7 +69,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         assert.equal(await p.evaluate(()=>launchError(selectedCity)),'');
       }
       if(width===1280){
-        await p.locator('#intelNav03').click();
+        await p.locator('#intelNav03').click();assert.equal(await p.locator('#sd37Council').isVisible(),false,'intelligence must hide the map council');
         const peers=await p.evaluate(()=> (state.activeNations9||nations).filter(k=>k!==state.side&&relation(state.side,k)==='war'&&count03(k)>0));
         assert.ok(peers.length>=2);
         await p.locator('#sd28TargetA').selectOption(peers[0]);await p.locator('#sd28TargetB').selectOption(peers[1]);
@@ -106,6 +115,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         const posture=width===390?'scan':width===1280?'rush':'balanced';
         const base=await p.evaluate(()=>({ap:apMax(),sonar:battle.sonar}));
         await p.locator('[data-sd35="'+posture+'"]').click();
+        if(mobile)assert.ok(await p.evaluate(w=>innerWidth<=w+2&&document.documentElement.scrollWidth<=w+2,width),'deployment must not zoom or overflow horizontally');
         await p.locator('#deployDone01').click();
         const opening=await p.evaluate(()=>({kind:battle.posture35.kind,ap:battle.ap,sonar:battle.sonar}));
         assert.deepEqual(opening,{kind:posture,ap:Math.max(1,base.ap+(posture==='scan'?-1:posture==='rush'?1:0)),sonar:base.sonar+(posture==='scan'?2:posture==='rush'?-2:0)});
@@ -164,6 +174,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         await p.reload();await p.locator('#homeContinue09').click();
         assert.equal(await p.evaluate(()=>battle.round),after.round);assert.equal(await p.evaluate(()=>battle.posture35.kind),posture);
         await p.evaluate(()=>validate02(menuLocal09().d));
+        if(width===1280||width===390){await p.locator('#enemyGrid').scrollIntoViewIfNeeded();await p.screenshot({path:path.join(shotDir,'tactical-grid-'+width+'x'+height+'.png')});}
         await p.screenshot({path:path.join(shotDir,'battle-'+width+'x'+height+'.png')});console.log('Fleet order and battle reload passed',width,height);
         if(width===1280){
           // Isolated test concludes the existing battle with the ordinary game result handler.
@@ -179,6 +190,24 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       console.log(JSON.stringify({width,height,initial,battle:!!target,errors:errors.length}));
       await ctx.close();
     }
+    // Real touch input on the narrowest viewport, with an isolated save slot.
+    const narrow=await browser.newContext({viewport:{width:320,height:640},isMobile:true,hasTouch:true});
+    await narrow.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
+    const np=await narrow.newPage(),narrowErrors=[];np.on('pageerror',e=>narrowErrors.push(e.message));
+    await np.goto(url);await np.locator('#homeNew09').tap();
+    await np.locator('#sd16Mode').selectOption('alliance');await np.locator('#goal').selectOption('coalition');await np.locator('#reset').tap();
+    const recommendation=np.locator('#sd37Choices [data-sd37="move"]').first();
+    const destination=Number(await recommendation.getAttribute('data-sd37-port'));
+    const fleet=Number(await recommendation.getAttribute('data-sd37-fleet'));
+    const turn=await np.evaluate(()=>state.turn);
+    await recommendation.tap();
+    const execute=np.locator('#sd81Execute');assert.ok(await execute.isEnabled(),'320px touch must enable the chosen council order');
+    await execute.scrollIntoViewIfNeeded();await np.screenshot({path:path.join(shotDir,'council-ready-320x640.png')});
+    await execute.tap();
+    assert.deepEqual(await np.evaluate(id=>{const f=state.fleets.find(item=>item.id===id);return {port:f.city,used:f.used,turn:state.turn};},fleet),
+      {port:destination,used:turn,turn},'the same turn must record exactly the selected move');
+    assert.ok(await execute.isDisabled(),'a completed move must not be available a second time');
+    assert.deepEqual(narrowErrors,[]);console.log('COUNCIL_TOUCH_EXECUTED_320x640',fleet,destination,turn);await narrow.close();
     const ctx=await browser.newContext({viewport:{width:1280,height:800}});await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
     const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());await p.goto(url);await p.locator('#homeNew09').click();
     assert.equal(await p.locator('#sd16Mode').inputValue(),'historic');
@@ -190,7 +219,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     assert.ok(await p.evaluate(k=>[...$('atlas').querySelectorAll('[data-port] title')].some(e=>e.textContent.includes(short03(k)+' 기준')),other));
     await p.evaluate(()=>sectionSwitch8('people'));
     assert.ok(await p.locator('.sd26Portrait').count()>0);
-    assert.ok(await p.locator('.sd47Portrait').count()>0);assert.ok(await p.locator('.sd79Portrait image').count()>0);
+    assert.ok(await p.locator('.sd47Portrait').count()>0);assert.ok(await p.locator('.sd79Portrait image').count()>0);assert.ok(await p.locator('#sd80RosterMode').isVisible());await p.locator('#sd80RosterMode').click();assert.equal(await p.locator('.sd80Gallery').count(),0);await p.locator('#sd80RosterMode').click();assert.equal(await p.locator('.sd80Gallery').count(),1);
     assert.ok(await p.locator('.sd47Portrait').evaluateAll(nodes=>nodes.every(n=>n.getAttribute('viewBox')==='0 0 144 172')));
     const art=await p.evaluate(()=>{const a=PEOPLE.filter(x=>x.side==='us'||x.side==='jp').map(x=>sd26Portrait(x));return {distinct:new Set(a.map(s=>s.slice(s.indexOf('>')+1))).size,ships:['BB','CV','SS','DD','AO'].map(abbr=>sd26Ship({abbr})).map(s=>s.slice(s.indexOf('>')+1))}});
     assert.ok(art.distinct>=10);assert.equal(new Set(art.ships).size,5);
@@ -199,6 +228,10 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     const portArt=await p.evaluate(()=>{const ids=CITIES.map((_,i)=>i).filter(portOn9),sample=[...new Map(ids.map(i=>[theaterOf(i),i])).values()];return sample.map(i=>sd47Harbor(i))});
     assert.ok(portArt.length>=2);assert.ok(portArt.every(x=>x.includes('data:image/png;base64,')&&x.includes('sd79Harbor')));assert.ok(await p.evaluate(()=>sd79Visual.cacheSize()<=sd79Visual.limit));assert.ok(portArt.every(s=>s.includes('viewBox="0 0 480 180"')&&!/\b(NaN|undefined|Infinity)\b/.test(s)));assert.equal(new Set(portArt.map(s=>s.slice(s.indexOf('>')+1))).size,portArt.length);
     await p.evaluate(()=>choosePort(selectedCity,true));assert.ok(await p.locator('.sd47Harbor').count()>0);
+    await p.evaluate(()=>sectionSwitch8('map'));
+    const portDetails=p.locator('#detail02');if(await portDetails.getAttribute('aria-pressed')!=='true')await portDetails.click();
+    const harbor=p.locator('.sd47Harbor:visible').first();await harbor.scrollIntoViewIfNeeded({timeout:5000});
+    await p.screenshot({path:path.join(shotDir,'harbor-art-1280x800.png')});
     await p.screenshot({path:path.join(shotDir,'retro-harbor-v09047.png')});
     await p.evaluate(()=>sectionSwitch8('people'));
     assert.ok(await p.locator('#sd32Personnel').isVisible());
