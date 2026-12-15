@@ -190,6 +190,24 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       console.log(JSON.stringify({width,height,initial,battle:!!target,errors:errors.length}));
       await ctx.close();
     }
+    // Real touch input on the narrowest viewport, with an isolated save slot.
+    const narrow=await browser.newContext({viewport:{width:320,height:640},isMobile:true,hasTouch:true});
+    await narrow.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
+    const np=await narrow.newPage(),narrowErrors=[];np.on('pageerror',e=>narrowErrors.push(e.message));
+    await np.goto(url);await np.locator('#homeNew09').tap();
+    await np.locator('#sd16Mode').selectOption('alliance');await np.locator('#goal').selectOption('coalition');await np.locator('#reset').tap();
+    const recommendation=np.locator('#sd37Choices [data-sd37="move"]').first();
+    const destination=Number(await recommendation.getAttribute('data-sd37-port'));
+    const fleet=Number(await recommendation.getAttribute('data-sd37-fleet'));
+    const turn=await np.evaluate(()=>state.turn);
+    await recommendation.tap();
+    const execute=np.locator('#sd81Execute');assert.ok(await execute.isEnabled(),'320px touch must enable the chosen council order');
+    await execute.scrollIntoViewIfNeeded();await np.screenshot({path:path.join(shotDir,'council-ready-320x640.png')});
+    await execute.tap();
+    assert.deepEqual(await np.evaluate(id=>{const f=state.fleets.find(item=>item.id===id);return {port:f.city,used:f.used,turn:state.turn};},fleet),
+      {port:destination,used:turn,turn},'the same turn must record exactly the selected move');
+    assert.ok(await execute.isDisabled(),'a completed move must not be available a second time');
+    assert.deepEqual(narrowErrors,[]);console.log('COUNCIL_TOUCH_EXECUTED_320x640',fleet,destination,turn);await narrow.close();
     const ctx=await browser.newContext({viewport:{width:1280,height:800}});await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
     const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());await p.goto(url);await p.locator('#homeNew09').click();
     assert.equal(await p.locator('#sd16Mode').inputValue(),'historic');

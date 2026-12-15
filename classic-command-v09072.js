@@ -81,9 +81,9 @@ const empty=document.createElement('p');empty.id='sd81NoCandidates';empty.textCo
 $('sd81Execute').onclick=()=>{
  if(!state||home09||building9||battle||section8!=='map'||ended())return;
  // Revalidate the actual current order, not an earlier render's disabled flag.
- syncCouncil();
+ if(!syncCouncil())return;
  const canonical=$('launch');
- if(!canonical||$('sd81Execute').disabled||launchError(selectedCity))return;
+ if(!canonical||canonical.disabled)return;
  canonical.click();
 };
 $('sd81Locate').onclick=()=>{
@@ -95,8 +95,10 @@ function syncCouncil(){
  const ready=!!state&&!home09&&!building9&&!battle&&section8==='map'&&!ended();
  council.hidden=!ready;status.hidden=!ready;quick.hidden=!ready;hint.hidden=!ready;
  if(!ready)return;
- const f=active(),i=selectedCity,valid=Number.isInteger(i)&&!!CITIES[i]&&!!state.cities[i]&&portOn9(i),canonical=$('launch');
- const reason=!f?'작전 함대 선택 필요':!valid?'작전 항구 선택 필요':launchError(i)||'';
+ // Use the map's canonical order snapshot rather than caching a separate
+ // copy of its global selection in this presentation renderer.
+ const {i,f,err}=targetStatus8(),valid=Number.isInteger(i)&&!!CITIES[i]&&!!state.cities[i]&&portOn9(i),canonical=$('launch');
+ const reason=!f?'작전 함대 선택 필요':!valid?'작전 항구 선택 필요':err||'';
  const can=valid&&!!f&&!!canonical&&!reason;
  // Both launch controls are projections of the same live legality rule.
  // The map renderer can have evaluated its button before a later wrapper
@@ -111,6 +113,7 @@ function syncCouncil(){
  const buttons=[...choices.querySelectorAll('[data-sd37]')];
  empty.hidden=buttons.length>0;
  for(const b of buttons)b.setAttribute('aria-pressed',String(+b.dataset.sd37Fleet===f?.id&&+b.dataset.sd37Port===i));
+ return can;
 }
 
 window.sd81SyncCouncil=syncCouncil;

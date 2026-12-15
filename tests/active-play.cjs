@@ -69,7 +69,16 @@ const server = http.createServer((req,res)=>{
     if(extended&&n%3===0&&await p.evaluate(()=>{const i=HOMES[state.side],g=state.national30,p=sd62Infrastructure.plan(i,'market',sd62Infrastructure.level(i)===1);return !!p?.ok&&state.gold-p.gold>=Math.max(g.gold,prefs01().reserve)+upkeep02()+60})){
       const section=p.locator('#sd62Infrastructure');if(!await section.evaluate(e=>e.open))await section.locator('summary').click();await p.locator('#sd62Port').selectOption(String(await p.evaluate(()=>HOMES[state.side])));const upgrading=await p.evaluate(()=>sd62Infrastructure.level(HOMES[state.side])===1);const start=upgrading?p.locator('#sd77Upgrade'):p.locator('[data-sd62-project="market"]');if(await start.isEnabled()){await start.click();assert.ok(await p.evaluate(()=>!!state.infrastructure62.active));item.actions.push(upgrading?'infrastructure:upgrade':'infrastructure:market')}
     }
-    const b=p.locator('[data-sd34="commerce"]');if(await b.isEnabled()){await b.click();item.actions.push('economy:commerce')}
+    // Development can finish a national goal mid-turn; an exiled fleet
+    // likewise has no owned port to develop.
+    const b=p.locator('[data-sd34="commerce"]');
+    if(await b.count()){
+      if(await b.isEnabled()){await b.click();item.actions.push('economy:commerce')}
+    }else{
+      const unavailable=await p.evaluate(()=>({finished:ended(),ports:ownedPorts06(state.side).length}));
+      assert.ok(unavailable.finished||unavailable.ports===0,'commerce control missing in a live campaign with owned ports');
+      item.actions.push(unavailable.finished?'economy:goal-finished':'economy:no-owned-port');
+    }
     await p.locator('[data-eco-tab="trade"]').click();if(extended&&n===0){const s=p.locator('#sd76Policy');await s.selectOption('liquidity');item.actions.push('budget:liquidity-policy')}const saving=extended&&await p.evaluate(()=>!!state.national30?.gold&&state.gold<state.national30.gold&&mine(HOMES[state.side]));if(saving){const ids=await p.evaluate(()=>eco06().routes.filter(r=>r.dir==='buy'&&!r.paused39&&eco06().res[r.r]>=40).map(r=>r.id));for(const id of ids){await p.locator('[data-sd39-route="'+id+'"]').click();item.actions.push('budget:pause-import')}const exportOffer=p.locator('[data-sd34-trade][data-direction="sell"]:enabled').first();if(await exportOffer.count()){await exportOffer.click();item.actions.push('budget:export-surplus')}await p.locator('[data-eco-tab="cities"]').click();const tax=await p.evaluate(()=>eco06().tax),safe=await p.evaluate(()=>ownedPorts06(state.side).every(i=>eco06().cities[i].morale>=70));if(safe&&tax!=='high'){await p.locator('#tax06').selectOption('high');item.actions.push('budget:high-tax')}else if(!safe&&tax!=='normal'){await p.locator('#tax06').selectOption('normal');item.actions.push('budget:normal-tax')}if(await p.evaluate(()=>eco06().policy!=='trade')){await p.locator('#policy06').selectOption('trade');item.actions.push('budget:trade-policy')}}else{const offer=p.locator('[data-sd34-trade]').first();if(await offer.count()&&await offer.isEnabled()){await offer.click();item.actions.push('economy:trade')}}
     await p.evaluate(()=>sectionSwitch8('map'));
   }
