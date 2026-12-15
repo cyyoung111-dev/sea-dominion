@@ -53,3 +53,7 @@ Basra is Iraqi, with Allied use following 1941; Saigon retains French/Vichy colo
 - basra: https://wartimearchive.com/document/the-london-gazette-issue-37685-1946-08-13-pages-4093
 - saigon: https://history.state.gov/historicaldocuments/frus1941v05/d270
 - indochina: https://www.cambridge.org/core/journals/journal-of-southeast-asian-studies/article/abs/japanese-period-in-indochina-and-the-coup-of-9-march-1945/275B1ABEED60A9B95F85297F68603286
+
+## Integrated expansion candidate
+
+Integrated with v0.9075 chartroom, portrait, 27-country/187-port registry and regional campaign selection. Existing main saves migrate through the expansion registry, with inactive appended records; this change does not add further operational port IDs. The additional historical reference map is collapsible to avoid duplicating the primary campaign briefing. Historical reference-only metadata does not replace scenario starting ownership. The historical regression suite combines original expansion assertions with additional reference checks. Canal commerce tests remain in budget.cjs. Integration requires full CI and visual review before production deployment.

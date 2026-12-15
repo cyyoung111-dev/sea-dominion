@@ -7,6 +7,7 @@ const profiles={
  pl:['지역 자립','security','food',.20],no:['호송 상업','trade','escort',.05],gr:['지역 자립','security','food',.20],nz:['식량 공급','security','food',.20],
  fi:['지역 자립','security','food',.20],ro:['정유 산업','industry','oil',.15],th:['식량 공급','security','food',.20],se:['중립 교역','trade','peace',.04]
 };
+Object.assign(profiles,{"tr":["해협 교역","trade","peace",0.04],"es":["연안 교역","trade","peace",0.04],"pt":["대서양 교역","trade","peace",0.04],"ar":["농산물 교역","security","food",0.15],"za":["호송 교역","trade","escort",0.05],"dk":["연안 방위","security","food",0.15],"cl":["태평양 교역","trade","peace",0.04]});
 const profile=k=>{const a=profiles[k];return a?{label:a[0],policy:a[1],resource:a[2],rate:a[3]}:null};
 function productionBonus(p,policy,base,site){
  if(!p||p.policy!==policy||p.policy==='trade'||!Number.isFinite(base)||base<4||site.damage>=40)return 0;

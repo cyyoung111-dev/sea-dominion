@@ -15,7 +15,7 @@ const server = http.createServer((req,res)=>{
 // Scripted decision-oriented play, not human enjoyment measurement. Never inspect hidden enemy ship locations.
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const url='http://127.0.0.1:'+server.address().port+'/';const browser=await chromium.launch({headless:true});let allBattles=0,allOrders=0;const extended=process.env.EXTENDED==='1',limit=extended?120:10,difficulty=process.env.DIFFICULTY||'normal',seed=Number(process.env.PLAY_SEED||2909029);assert.ok(Number.isInteger(seed)&&seed>=0&&seed<=4294967295);console.log('ACTIVE_SEED '+seed);
- const roster=["us","jp","uk","de","it","fr","su","nl","au","ca","cn","br","pl","no","gr","nz","fi","ro","th","se"],selection=process.env.NATION||'pl',sides=extended?(selection==='all'?roster:selection.split(',')):['us','jp','pl'];
+ const roster=["us","jp","uk","de","it","fr","su","nl","au","ca","cn","br","pl","no","gr","nz","fi","ro","th","se","tr","es","pt","ar","za","dk","cl"],selection=process.env.NATION||'pl',sides=extended?(selection==='all'?roster:selection.split(',')):['us','jp','pl'];
  assert.ok(sides.length>0&&new Set(sides).size===sides.length&&sides.every(k=>roster.includes(k)),'invalid nation selection');
  console.log('ACTIVE_CAMPAIGNS '+JSON.stringify({sides,difficulty,seed,limit}));
  try{for(const side of sides){

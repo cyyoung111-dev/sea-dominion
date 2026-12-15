@@ -69,8 +69,8 @@ function renderPortMap(year,side){
  }const listDetails=document.createElement('details');listDetails.open=portListOpen;const listSummary=document.createElement('summary');listSummary.textContent='항구별 역사 자료 ('+list.childElementCount+'곳)';listDetails.append(listSummary,list);listDetails.addEventListener('toggle',()=>{portListOpen=listDetails.open});wrap.append(listDetails);select.onchange=()=>{mapRegion=select.value;wrap.replaceWith(renderPortMap(year,side));$('sdHistoricalRegion').focus()};return wrap;
 }
 
-const box=document.createElement('details');box.id='sdHistoricalBriefing';box.open=true;
-const summary=document.createElement('summary');summary.textContent='시나리오 역사 브리핑';box.append(summary);
+const box=document.createElement('details');box.id='sdHistoricalBriefing';box.open=!window.sd91Scenario;
+const summary=document.createElement('summary');summary.textContent=window.sd91Scenario?'추가 역사 항구·운하 자료':'시나리오 역사 브리핑';box.append(summary);
 const body=document.createElement('div');box.append(body);
 const style=document.createElement('style');style.textContent='#sdHistoricalBriefing{padding:10px;border:1px solid var(--line);margin:8px 0;min-width:0;overflow-wrap:anywhere}#sdHistoricalBriefing summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--gold)}#sdHistoricalBriefing p{margin:5px 0;font-size:12px;line-height:1.55}#sdHistoricalBriefing h4{margin:7px 0}#sdHistoricalBriefing a{display:inline-block;padding:8px 0;text-decoration:underline;color:inherit}';document.head.append(style);
 $('scalePreview9').after(box);
@@ -92,7 +92,7 @@ function paint(){
  for(const [label,url] of sources){const p=document.createElement('p'),a=document.createElement('a');a.textContent=label;a.href=url;a.target='_blank';a.rel='noopener noreferrer';p.append(a);refs.append(p);}
  const note=document.createElement('p');note.textContent='역사 자료는 참고용입니다. 실제 국경 폴리곤 및 사진은 별도 검증·라이선스 확인 이후 적용합니다.';refs.append(note);body.append(refs);
 }
-for(const o of $('startYear').options){const item=years[+o.value];if(item)o.textContent=o.value+'년 — '+item[0];}
+if(!window.sd91Scenario)for(const o of $('startYear').options){const item=years[+o.value];if(item)o.textContent=o.value+'년 — '+item[0];}
 const oldSetup=updateSetup9;updateSetup9=function(...args){const result=oldSetup(...args);paint();return result};
 const oldPreview=setupPreview8;setupPreview8=function(...args){const result=oldPreview(...args);paint();return result};
 for(const id of ['startYear','startSide','historyMode','sd16Mode','nationCount9','size9','nationSelectMode01'])$(id)?.addEventListener('change',paint);

@@ -2,6 +2,7 @@
 (()=>{
 const tracks={"industry":{"label":"산업·군수 연구","tech":["logistics","armor"],"tip":"장기 운영과 함대 유지 기반"},"aviation":{"label":"항공·탐지 연구","tech":["aircraft","radar"],"tip":"항공 전력과 탐지 기술"},"escort":{"label":"호송·탐지 연구","tech":["logistics","radar"],"tip":"보급 중심의 안정적 운영"},"maneuver":{"label":"기동·보급 연구","tech":["engine","logistics"],"tip":"연료 효율과 원거리 운영"},"defense":{"label":"연안 방위 연구","tech":["armor","radar"],"tip":"생존과 방위 기반"},"gunnery":{"label":"함대 전력 연구","tech":["fire","engine"],"tip":"기존 함대 기술 중심 성장"}};
 const countries={"us":["industry","aviation"],"jp":["aviation","gunnery"],"uk":["escort","aviation"],"de":["maneuver","gunnery"],"it":["gunnery","maneuver"],"fr":["industry","defense"],"su":["industry","defense"],"nl":["escort","maneuver"],"au":["maneuver","escort"],"ca":["escort","industry"],"cn":["defense","industry"],"br":["escort","defense"],"pl":["defense","maneuver"],"no":["escort","defense"],"gr":["defense","gunnery"],"nz":["escort","maneuver"],"fi":["defense","maneuver"],"ro":["maneuver","defense"],"th":["maneuver","escort"],"se":["defense","industry"]};
+Object.assign(countries,{"tr":["defense","escort"],"es":["defense","escort"],"pt":["defense","escort"],"ar":["defense","escort"],"za":["defense","escort"],"dk":["defense","escort"],"cl":["defense","escort"]});
 function cost(base,focus,key){return Number.isFinite(base)&&base>=0?Math.ceil(base*(tracks[focus]?.tech.includes(key)?.8:1)):null}
 function choices(side){return (countries[side]||[]).slice()}
 function decision(side,focus,tech,completed,active,gold,reserve,base){
