@@ -1,0 +1,17 @@
+/* v0.9039: discretionary import suspension and transparent cash planning. */
+(()=>{
+const paused=r=>r.paused39===true;
+function budget(){const routes=eco06().routes,active=routes.filter(r=>!paused(r)&&routePath06(r.a,r.b,r.k));let buy=0,sell=0;
+ for(const r of active){const max=r.qty*price06(r.r,r.k);if(r.dir==='buy')buy+=max;else sell+=max}
+ const taxes=income(),upkeep=upkeep02(),target=state.national30?.gold||0;return {taxes,upkeep,buy,sell,base:taxes-upkeep,target,shortfall:Math.max(0,target-state.gold),reserve:prefs01().reserve}}
+function toggle(id){if(!state||battle||ended())return false;const r=eco06().routes.find(x=>x.id===id);if(!r)return false;r.paused39=!paused(r);r.last=r.paused39?'일시 중지 · 사용자 선택':'재개 · 다음 턴 거래';log(state.logs,RES06[r.r]+' 교역 '+(r.paused39?'일시 중지':'재개'));persist();drawEco06();return true}
+const oldTrade=tradeTick06;tradeTick06=function(){const d=eco06(),all=d.routes;try{d.routes=all.filter(r=>!paused(r));oldTrade()}finally{d.routes=all}};
+const oldValidate=validate02;validate02=function(d){const x=oldValidate(d);if(x.state.economy06?.routes.some(r=>r.paused39!==undefined&&typeof r.paused39!=='boolean'))throw Error('교역 일시 중지 저장 오류');return x};
+const css=document.createElement('style');css.textContent='#sd39Budget{background:#193441;border:1px solid #657d79;padding:8px;margin:6px 0}#sd39Budget h3{margin:0 0 5px;color:var(--gold)}#sd39Budget .sd34Grid button{min-height:42px}#sd39Budget .sd39Line{display:flex;justify-content:space-between;gap:6px;align-items:center;padding:5px 0;border-top:1px solid var(--line);font-size:12px}#sd39Budget .sd39Line button{flex-shrink:0;min-height:38px}';document.head.append(css);
+function renderBudget(){if(!state||home09||building9||battle)return;const pane=$('ecoPane06');if(!pane||ecoTab06!=='trade'&&ecoTab06!=='cities')return;const q=budget(),d=eco06(),box=document.createElement('section');box.id='sd39Budget';box.innerHTML='<h3>국가 재정 계획</h3><div class="sd34Forecast">'+[['예상 세입',q.taxes],['함대 유지비',-q.upkeep],['기본 잉여',q.base],['수입 약정 상한',-q.buy],['수출 약정 상한',q.sell]].map(([k,n])=>'<div><small>'+k+'</small><b>'+money(n)+'</b></div>').join('')+'</div><p class="muted">현재 가격·계약 수량 기준 추정 · 손실, 실제 거래량, 추가 지출 제외. '+(q.target?'엔딩 자금 '+money(q.target)+'금 · 부족 '+money(q.shortfall)+'금 · ':'')+'최소 자금 '+money(q.reserve)+'금</p>';
+ if(q.shortfall>0&&q.buy>0){const n=document.createElement('p');n.textContent='재정 목표 달성을 위해 생산이 충분한 자원의 수입 중지를 검토하세요. 계약은 해지하지 않고 재개할 수 있습니다.';box.append(n)}
+ for(const r of d.routes){const row=document.createElement('div');row.className='sd39Line';const desc=document.createElement('span');desc.textContent=RES06[r.r]+' '+(r.dir==='buy'?'수입':'수출')+' · '+short03(r.k)+' · '+money(r.qty*price06(r.r,r.k))+'금/턴 상한'+(paused(r)?' · 일시 중지':'');const b=document.createElement('button');b.type='button';b.dataset.sd39Route=String(r.id);b.dataset.direction=r.dir;b.dataset.resource=r.r;b.dataset.paused=String(paused(r));b.textContent=paused(r)?'재개':'일시 중지';b.disabled=ended();b.onclick=()=>toggle(r.id);row.append(desc,b);box.append(row)}
+ pane.prepend(box)}
+const draw=drawEco06;drawEco06=function(){draw();renderBudget()};
+const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9039'};updateHome09();
+})();
