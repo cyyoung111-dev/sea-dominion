@@ -58,4 +58,14 @@ const assigned=await p.evaluate(({a,b,plan})=>{const slots=sd70Personnel.roster(
 assert.deepEqual(assigned,{a:personnel.b.j,b:personnel.a.j,count:2,gold:personnel.gold,stale:false});
 await p.reload();await p.locator('#homeContinue09').click();assert.equal(await p.evaluate(k=>sd70Personnel.roster().find(s=>s.key===k).j,personnel.b.key),personnel.a.j);
 console.log('PERSONNEL_COUNCIL_PASS');
+
+// National research choice: real button, cost and reserve checks, persistent selection.
+const focus=await p.evaluate(()=>{sectionSwitch8('tech');state.gold=Math.max(state.gold,500+prefs01().reserve);render();const k=sd71Doctrine.choices(state.side).find(k=>sd71Doctrine.profile(k).tech.some(t=>!state.tech.includes(t)));const tech=sd71Doctrine.profile(k).tech.find(t=>!state.tech.includes(t));return {k,tech,gold:state.gold,base:TECH[tech][1],turn:state.turn}});
+const research=p.locator('#sd71Research');if(!await research.evaluate(e=>e.open))await research.locator('summary').click();await research.locator('[data-sd71-focus="'+focus.k+'"]').click();
+const quote=await p.evaluate(({k,tech})=>({p:sd71Doctrine.plan(tech),chosen:state.researchFocus71,again:sd71Doctrine.choose(sd71Doctrine.choices(state.side).find(x=>x!==k))}),focus);
+assert.equal(quote.chosen,focus.k);assert.equal(quote.again,false);assert.equal(quote.p.price,Math.ceil(focus.base*.8));assert.ok(quote.p.ok);
+await p.locator('[data-tech="'+focus.tech+'"]').click();assert.deepEqual(await p.evaluate(()=>({gold:state.gold,research:state.research})),{gold:focus.gold-quote.p.price,research:{k:focus.tech,ready:focus.turn+2}});
+assert.ok(await p.evaluate(()=>{const d=JSON.parse(JSON.stringify(menuLocal09().d));d.state.researchFocus71='invalid';try{validate02(d);return false}catch(e){return String(e).includes('국가 연구 특화')}}));
+await p.reload();await p.locator('#homeContinue09').click();assert.equal(await p.evaluate(()=>state.researchFocus71),focus.k);assert.equal(await p.evaluate(()=>state.research.k),focus.tech);
+console.log('NATIONAL_RESEARCH_FOCUS_PASS');
 assert.deepEqual(errors,[]);console.log('AI_STRATEGY_PASS '+JSON.stringify(report));await ctx.close()}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
