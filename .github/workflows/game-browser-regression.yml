@@ -128,3 +128,22 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/ai-strategy.cjs
+  active-difficulty:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        difficulty: [easy, hard, expert]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/active-play.cjs
+        env:
+          EXTENDED: '1'
+          NATION: 'all'
+          DIFFICULTY: ${{ matrix.difficulty }}
