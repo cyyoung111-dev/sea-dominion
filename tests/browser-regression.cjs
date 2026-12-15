@@ -38,7 +38,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         return {turn:state.turn,release:d.release,goal:state.goal,active:state.active,share:state.alliance18?.share};
       });
       assert.equal(initial.turn,1);assert.equal(initial.goal,'coalition');
-      assert.ok(Number(initial.release)>=0.9034);assert.ok(Number.isFinite(initial.share));
+      assert.ok(Number(initial.release)>=0.9035);assert.ok(Number.isFinite(initial.share));
       if(await p.locator('#sd23Next').isEnabled()){
         await p.locator('#sd23Next').click();
         assert.equal(await p.evaluate(()=>launchError(selectedCity)),'');
@@ -86,7 +86,13 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         await p.evaluate(({fleet,port})=>{state.active=fleet;choosePort(port,true)},target);
         await p.locator(mobile?'#sd10Launch':'#launch').click();
         console.log('Attack launched',width,height);
+        assert.ok(await p.locator('#sd35Posture').isVisible());
+        const posture=width===390?'scan':width===1280?'rush':'balanced';
+        const base=await p.evaluate(()=>({ap:apMax(),sonar:battle.sonar}));
+        await p.locator('[data-sd35="'+posture+'"]').click();
         await p.locator('#deployDone01').click();
+        const opening=await p.evaluate(()=>({kind:battle.posture35.kind,ap:battle.ap,sonar:battle.sonar}));
+        assert.deepEqual(opening,{kind:posture,ap:Math.max(1,base.ap+(posture==='scan'?-1:posture==='rush'?1:0)),sonar:base.sonar+(posture==='scan'?2:posture==='rush'?-2:0)});
         console.log('Deployment complete',width,height);
         if(mobile){
           // Public recommendation and single-order path; no hidden enemy coordinates supplied.
@@ -110,7 +116,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         assert.ok(after.ap<before.ap||after.round>before.round||after.sonar<before.sonar||after.ammo<before.ammo||after.done,'fleet order did not execute');
         await p.evaluate(()=>{if(battle.terrain16?.some(i=>canTarget8(i)))throw Error('terrain target accepted');validate02(menuLocal09().d)});
         await p.reload();await p.locator('#homeContinue09').click();
-        assert.equal(await p.evaluate(()=>battle.round),after.round);
+        assert.equal(await p.evaluate(()=>battle.round),after.round);assert.equal(await p.evaluate(()=>battle.posture35.kind),posture);
         await p.evaluate(()=>validate02(menuLocal09().d));
         await p.screenshot({path:path.join(shotDir,'battle-'+width+'x'+height+'.png')});console.log('Fleet order and battle reload passed',width,height);
       }
