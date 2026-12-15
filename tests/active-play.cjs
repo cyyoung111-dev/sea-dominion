@@ -44,10 +44,10 @@ const server = http.createServer((req,res)=>{
   if((side==='pl'||side==='se')&&n%3===0){
     await p.evaluate(()=>openEco06());await p.locator('[data-eco-tab="cities"]').click();
     const b=p.locator('[data-sd34="commerce"]');if(await b.isEnabled()){await b.click();item.actions.push('economy:commerce')}
-    await p.locator('[data-eco-tab="trade"]').click();const offer=p.locator('[data-sd34-trade]').first();if(await offer.count()&&await offer.isEnabled()){await offer.click();item.actions.push('economy:trade')}
+    await p.locator('[data-eco-tab="trade"]').click();const saving=extended&&await p.evaluate(()=>!!state.national30?.gold&&state.gold<state.national30.gold&&mine(HOMES[state.side]));if(saving){const ids=await p.evaluate(()=>eco06().routes.filter(r=>r.dir==='buy'&&!r.paused39&&eco06().res[r.r]>=40).map(r=>r.id));for(const id of ids){await p.locator('[data-sd39-route="'+id+'"]').click();item.actions.push('budget:pause-import')}await p.locator('[data-eco-tab="cities"]').click();const tax=await p.evaluate(()=>eco06().tax),safe=await p.evaluate(()=>ownedPorts06(state.side).every(i=>eco06().cities[i].morale>=70));if(safe&&tax!=='high'){await p.locator('#tax06').selectOption('high');item.actions.push('budget:high-tax')}else if(!safe&&tax!=='normal'){await p.locator('#tax06').selectOption('normal');item.actions.push('budget:normal-tax')}if(await p.evaluate(()=>eco06().policy!=='trade')){await p.locator('#policy06').selectOption('trade');item.actions.push('budget:trade-policy')}}else{const offer=p.locator('[data-sd34-trade]').first();if(await offer.count()&&await offer.isEnabled()){await offer.click();item.actions.push('economy:trade')}}
     await p.evaluate(()=>sectionSwitch8('map'));
   }
-  if(extended&&['pl','se'].includes(side)&&n%4===0&&!await p.evaluate(()=>ended())){
+  if(extended&&['pl','se'].includes(side)&&n%4===0&&!await p.evaluate(()=>ended())&&await p.evaluate(()=>!state.national30?.gold||state.gold>=state.national30.gold+60)){
    await p.evaluate(()=>sectionSwitch8('people'));
    const train=p.locator('[data-sd32-train]:enabled').first();if(await train.count()){await train.click();item.actions.push('academy')}
    const pro=p.locator('[data-sd32-promote]:enabled').first();if(await pro.count()){await pro.click();item.actions.push('promotion')}
@@ -59,7 +59,7 @@ const server = http.createServer((req,res)=>{
    await p.evaluate(id=>{state.active=id;sectionSwitch8('fleet')},id);
    for(const key of ['repair','supply','fill','build']){
     const button=p.locator('[data-sd31="'+key+'"]');
-    if(await button.count()&&await button.isEnabled()){await button.click();item.actions.push('readiness:'+key)}
+    if(await button.count()&&await button.isEnabled()&&!(extended&&key==='build'&&await p.evaluate(()=>state.national30?.gold&&mine(HOMES[state.side])&&state.gold<state.national30.gold+100))){await button.click();item.actions.push('readiness:'+key)}
    }
   }
   await p.evaluate(()=>sectionSwitch8('map'));
