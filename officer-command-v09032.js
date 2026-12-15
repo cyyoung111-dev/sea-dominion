@@ -10,7 +10,7 @@ function effectiveAbility(base,xp=0,rank=0,loyalty=75){
 }
 function effective(j,attr){
  if(!state||!Number.isInteger(j)||!owned(j))return 0;
- const p=PEOPLE[j],d=state.personData[j];return effectiveAbility(p[attr],d.xp||0,d.rank||0,d.loyalty??75)
+ const p=PEOPLE[j],d=state.personData[j];return Math.min(100,effectiveAbility(p[attr],d.xp||0,d.rank||0,d.loyalty??75)+(state.career73?.[j]?.focus===attr?4:0))
 }
 function governorYield(base,j){
  if(!state||!Number.isInteger(j)||!owned(j))return base;
