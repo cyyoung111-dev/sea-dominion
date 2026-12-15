@@ -94,6 +94,13 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         const opening=await p.evaluate(()=>({kind:battle.posture35.kind,ap:battle.ap,sonar:battle.sonar}));
         assert.deepEqual(opening,{kind:posture,ap:Math.max(1,base.ap+(posture==='scan'?-1:posture==='rush'?1:0)),sonar:base.sonar+(posture==='scan'?2:posture==='rush'?-2:0)});
         console.log('Deployment complete',width,height);
+        assert.ok(await p.locator('#sd60BattleReport summary').isVisible());await p.locator('#sd60BattleReport summary').click();
+        const ledger=await p.evaluate(()=>{const a=battle.own.ships.map(s=>({hp:total(s.hp),max:shipMax(s),ammo:s.ammo||0,special:s.special||0})),r=sd60FleetStatus(a);return {alive:r.alive,readiness:r.readiness,count:a.length,selected:battle.selected}});
+        assert.equal(await p.locator('[data-sd60-ship]').count(),ledger.count);assert.ok((await p.locator('#sd60BattleReport summary').innerText()).includes('내구 '+ledger.readiness+'%'));
+        const ship=p.locator('[data-sd60-ship]:enabled').first();if(await ship.count()){const id=Number(await ship.getAttribute('data-sd60-ship'));await ship.click();assert.equal(await p.evaluate(()=>battle.selected),id)}
+        await p.locator('#sd60BattleReport summary').click();
+        console.log('BATTLE_LEDGER_PASS',width,height);
+
         if(mobile){
           // Public recommendation and single-order path; no hidden enemy coordinates supplied.
           await p.evaluate(()=>{mode='sonar';renderBattle()});
