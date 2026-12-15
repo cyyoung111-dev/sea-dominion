@@ -23,11 +23,11 @@ function goalScope(g){
  if(!enabled()||!profiles[state.side])return null;
  const ids=anchorIds(state.side).filter(portOn9),small=g.kind==='small'||g.kind==='neutral',mineAtStart=ids.filter(mine);
  if(small){if(!mineAtStart.length)return null;return {title:profiles[state.side][0],ports:mineAtStart,own:true,target:Math.min(mineAtStart.length,2)}}
- const eligible=ids.filter(i=>friendly(i)||state.cities[i].owner==='neutral'||relation(state.side,state.cities[i].owner)==='war');
- if(!eligible.length)return null;const initial=eligible.filter(friendly).length;
+ const eligible=ids.filter(i=>alliedPort(i)||state.cities[i].owner==='neutral'||relation(state.side,state.cities[i].owner)==='war');
+ if(!eligible.length)return null;const initial=eligible.filter(alliedPort).length;
  return {title:profiles[state.side][0],ports:eligible,own:false,target:Math.min(eligible.length,Math.max(1,Math.min(2,initial+1)))};
 }
-function goalRow(scope){if(!scope)return null;return [scope.title+' · '+(scope.own?'자국 주요 항구 유지':'자국·동맹 주요 항구'),scope.ports.filter(i=>portOn9(i)&&(scope.own?mine(i):friendly(i))).length,scope.target]}
+function goalRow(scope){if(!scope)return null;return [scope.title+' · '+(scope.own?'자국 주요 항구 유지':'자국·동맹 주요 항구'),scope.ports.filter(i=>portOn9(i)&&(scope.own?mine(i):alliedPort(i))).length,scope.target]}
 function validate(s,scope){if(!scope)return;const p=profiles[s.side],allowed=s.activePorts9||CITIES.map((_,i)=>i),ids=anchorIds(s.side);if(!p||scope.title!==p[0]||typeof scope.own!=='boolean'||scope.own!==['small','neutral'].includes(s.national30.kind)||!Array.isArray(scope.ports)||!scope.ports.length||new Set(scope.ports).size!==scope.ports.length||scope.ports.some(i=>!Number.isInteger(i)||!allowed.includes(i)||!ids.includes(i))||!Number.isInteger(scope.target)||scope.target<1||scope.target>Math.min(2,scope.ports.length))throw Error('국가별 작전 해역 목표 저장 오류')}
 const css=document.createElement('style');css.textContent='#sd92RegionalPanel{margin:6px 0;padding:8px;border:1px solid #af9e7b;background:#203b48;color:#e9e1cf;min-width:0}#sd92RegionalPanel label{display:flex;gap:6px;align-items:center;min-height:44px;color:#eed6a1;font-weight:700;font-size:13px}#sd92RegionalPanel p,#sd92RegionalCountries,#sd92RegionalPanel small{font-size:12px;line-height:1.45;margin:4px 0;overflow-wrap:anywhere}';document.head.append(css);
 window.sd92Regional={profiles,enabled,participants,anchorIds,priority,goalScope,goalRow,validate,paint};updateSetup9();updateHome09();

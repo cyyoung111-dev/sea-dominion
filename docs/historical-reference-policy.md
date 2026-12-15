@@ -97,3 +97,7 @@ AI civilian investment evaluates safe routes using the acting nation rather than
 ## v0.9076 integrated release candidate
 
 Preserve the deployed v0.9075 tree and integrate the prepared logistics, port access, refinery and AI recovery changes into one candidate. Update title, save release, export name and future-version checks together without changing schema version 9. Foreign-port departure restrictions continue after access expiry until departure; regression now exercises actual signature, payment, duplicate denial, supply, expiry and ownership. Historical sources for Basra and Saigon checked against US Army Corps of Engineers and US State Department FRUS August 5 1941 (d270); gameplay ownership remains an abstraction. AI treaty negotiation, forced withdrawal after hostile capture, full browser CI and live device verification remain unverified.
+
+## Port access and territorial victory isolation
+
+Review of the integrated v0.9076 candidate identified that movement-friendly ports could unintentionally count as alliance territory in sea, coalition, national and regional victory conditions. All four goal evaluation paths and their progress displays now count only actual owned/allied ports via alliedPort; temporary access remains available for fleet navigation. No victory targets have been lowered. Regression verifies coalition status and owned/allied count before and after signing actual port access. Foreign fleet handling on hostile capture and AI negotiation remain separate unverified lifecycle work.
