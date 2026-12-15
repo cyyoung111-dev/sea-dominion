@@ -45,6 +45,7 @@ const chronicle=await p.evaluate(()=>{const old=state.turn,before=sd69Chronicle.
 assert.ok(chronicle.legacy&&chronicle.valid);assert.equal(chronicle.turn,chronicle.old+1);assert.equal(chronicle.rows.length,1);assert.deepEqual(chronicle.rows[0].before,chronicle.before);assert.deepEqual(chronicle.rows[0].after,chronicle.after);
 assert.ok(await p.evaluate(()=>{const d=JSON.parse(JSON.stringify(menuLocal09().d));d.state.chronicle69[0].after.gold=null;try{validate02(d);return false}catch(e){return String(e).includes('국가 연대기')}}));
 await p.reload();await p.locator('#homeContinue09').click();assert.deepEqual(await p.evaluate(()=>state.chronicle69),chronicle.rows);
-if(await p.locator('#sd69Chronicle').isVisible()){await p.locator('#sd69Chronicle summary').click();assert.equal(await p.locator('#sd69Detail tbody tr').count(),9);assert.equal(await p.locator('#sd69Month option').count(),1)}
+assert.equal(await p.locator('#sd69Chronicle').isVisible(),true);await p.locator('#sd69Chronicle summary').click();assert.equal(await p.locator('#sd69Detail tbody tr').count(),9);assert.equal(await p.locator('#sd69Month option').count(),1);
+assert.ok(await p.evaluate(()=>{const {appendRecord,validHistory,delta}=sd69Chronicle;const sample=state.chronicle69[0];let h=[];for(let t=2;t<=17;t++)h=appendRecord(h,{...sample,turn:t});return h.length===12&&h[0].turn===6&&validHistory(h,17)&&appendRecord(h,{...sample,turn:17}).length===12&&appendRecord(h,{...sample,turn:19}).length===1&&delta([], 'gold')===null}));
 console.log('CAMPAIGN_CHRONICLE_PASS');
 assert.deepEqual(errors,[]);console.log('AI_STRATEGY_PASS '+JSON.stringify(report));await ctx.close()}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
