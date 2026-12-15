@@ -43,6 +43,51 @@ const navalTrial=await p.evaluate(()=>{const saved={state:JSON.stringify(state),
  return {closed,raw,aiBlocked,aiAllowed,reason,noChange,open,valid,moved:f.city===b,used:f.used===state.turn,fuel:state.fuel===fuel-expectedCost,suez:distance07(a,b),panama:distance07(ny,sd),reverse:distance07(sd,ny)};
  }finally{state=JSON.parse(saved.state);battle=saved.battle;mode=saved.mode;tab=saved.tab;selectedCity=saved.selectedCity;Math.random=random;render();persist();drawEco06()}});
 assert.deepEqual(navalTrial,{closed:true,raw:true,aiBlocked:true,aiAllowed:true,reason:true,noChange:true,open:true,valid:true,moved:true,used:true,fuel:true,suez:1650,panama:4500,reverse:4500});console.log('CANAL_NAVAL_PASS');
+const accessTrial=await p.evaluate(()=>{const saved={state:JSON.stringify(state),battle,mode,tab,selectedCity};try{
+ const f=active(),k=nations.find(k=>k!==state.side&&nationOn9(k)&&ownedPorts06(k).length),i=ownedPorts06(k)[0],owner=state.cities[i].owner;
+ state.diplomacy[pair(state.side,k)]='peace';state.affinity27??={};state.affinity27[pair(state.side,k)]=30;ops07().embargo=[];state.gold=1000;delete state.portAccess95;
+ const beforeGoal=sd22Goal(),beforeAllied=CITIES.map((_,j)=>j).filter(j=>portOn9(j)&&alliedPort(j)).length;
+ const cash=state.gold,foreign=state.aiTreasury[k]||0,signed=sdPortAccess.sign(i),signCost=cash-state.gold,recipient=(state.aiTreasury[k]||0)-foreign,duplicate=!sdPortAccess.sign(i);
+ const afterGoal=sd22Goal(),afterAllied=CITIES.map((_,j)=>j).filter(j=>portOn9(j)&&alliedPort(j)).length,goalUnchanged=beforeGoal.text===afterGoal.text&&beforeGoal.win===afterGoal.win&&beforeAllied===afterAllied&&!alliedPort(i);
+ f.city=i;f.supply=1;f.used=0;selectedCity=i;
+ const docking=friendly(i),notAlliance=relation(state.side,k)==='peace',noNetwork=!connectedSupply(i),gold=state.gold;const paid=sdPortAccess.supply(i),after=state.gold,twice=!sdPortAccess.supply(i);
+ state.diplomacy[pair(state.side,k)]='war';const revoked=!sdPortAccess.active(i);state.diplomacy[pair(state.side,k)]='peace';state.turn+=6;const expired=!sdPortAccess.active(i),hostile=state.cities.findIndex((c,j)=>portOn9(j)&&j!==i&&!friendly(j)),departureRestricted=hostile>=0&&launchError(hostile).includes('외국 기항지에서 공격 불가');
+ return {goalUnchanged,signed,signCost,recipient,duplicate,docking,notAlliance,noNetwork,paid,cost:gold-after,supply:f.supply,twice,ownerSame:state.cities[i].owner===owner,revoked,expired,departureRestricted}
+ }finally{state=JSON.parse(saved.state);battle=saved.battle;mode=saved.mode;tab=saved.tab;selectedCity=saved.selectedCity;render();persist();drawEco06()}});
+assert.deepEqual(accessTrial,{goalUnchanged:true,signed:true,signCost:40,recipient:40,duplicate:true,docking:true,notAlliance:true,noNetwork:true,paid:true,cost:12,supply:2,twice:true,ownerSame:true,revoked:true,expired:true,departureRestricted:true});console.log('NEUTRAL_PORT_ACCESS_PASS');
+const guestTrial=await p.evaluate(()=>{const saved={state:JSON.stringify(state),battle,mode,tab,selectedCity};try{
+ const f=active(),k=nations.find(k=>k!==state.side&&nationOn9(k)&&ownedPorts06(k).length),i=ownedPorts06(k)[0],enemy=nations.find(a=>a!==k&&a!==state.side&&nationOn9(a));
+ if(!enemy)throw Error('guest fixture needs 3 nations');state.diplomacy[pair(state.side,k)]='peace';state.diplomacy[pair(state.side,enemy)]='war';state.portAccess95={[i]:{owner:k,until:state.turn+6}};f.city=i;const ids=shipsIn(f).map(s=>s.id),excluded=shipsIn(f).every(s=>sdPortAccess.guestShip(i,s));ops07().tasks[f.id]={kind:'defend',target:i};capture(i,enemy);
+ return {excluded,owner:state.cities[i].owner===enemy,evacuated:f.city!==i&&mine(f.city),preserved:JSON.stringify(ids)===JSON.stringify(shipsIn(f).map(s=>s.id)),used:f.used===state.turn,manual:ops07().tasks[f.id]?.kind==='manual',revoked:!sdPortAccess.active(i)}
+ }finally{state=JSON.parse(saved.state);battle=saved.battle;mode=saved.mode;tab=saved.tab;selectedCity=saved.selectedCity;render();persist();drawEco06()}});
+assert.deepEqual(guestTrial,{excluded:true,owner:true,evacuated:true,preserved:true,used:true,manual:true,revoked:true});console.log('GUEST_EVACUATION_PASS');
+const offerRules=await p.evaluate(()=>{const row={kind:'access',active:true,affordable:true,embargo:false,relation:'peace',affinity:25,priority:4,k:'uk',i:1};return {eligible:sd73Depth.offerPick([row])?.kind==='access',low:sd73Depth.offerPick([{...row,affinity:19}])===null,war:sd73Depth.offerPick([{...row,relation:'war'}])===null,tradeFirst:sd73Depth.offerPick([row,{...row,kind:'trade',treaty:false,affinity:10}])?.kind==='trade'}});
+assert.deepEqual(offerRules,{eligible:true,low:true,war:true,tradeFirst:true});console.log('AI_ACCESS_OFFER_RULES_PASS');
+const offerTrial=await p.evaluate(()=>{const saved={state:JSON.stringify(state),battle,mode,tab,selectedCity};try{
+ state.turn=6;state.gold=1000;delete state.offer73;delete state.portAccess95;const f=active(),side=state.side;
+ // Use a real open map edge, not the incidental location left by the earlier budget tests.
+ // Prefer a player harbor; if none is adjacent, stage a player harbor at the real origin only in this fixture.
+ for(const other of nations)if(other!==side&&nationOn9(other))state.diplomacy[pair(side,other)]='peace';
+ const ports=state.cities.map((_,j)=>j).filter(j=>portOn9(j)),origins=[...ports.filter(j=>mine(j)),...ports.filter(j=>!mine(j))];
+ let origin,i;
+ for(const j of origins){
+  const target=neighbors(j).find(n=>n!==j&&portOn9(n)&&nations.includes(state.cities[n].owner)&&!mine(n)&&nationOn9(state.cities[n].owner));
+  if(target!==undefined){origin=j;i=target;break}
+ }
+ if(i===undefined)throw Error('AI access fixture requires a real open route to a foreign port');
+ state.cities[origin].owner=side;f.city=origin;
+ if(!shipsIn(f).length||!mine(origin)||!neighbors(f.city).includes(i))throw Error('AI access fleet must occupy a player harbor next to the foreign port');
+ const k=state.cities[i].owner;
+ state.affinity27??={};state.diplomacy[pair(state.side,k)]='peace';state.affinity27[pair(state.side,k)]=50;
+ ops07().embargo=(state.activeNations9||nations).filter(a=>a!==state.side&&a!==k);ops07().treaties=ops07().treaties.filter(t=>t.k!==k);ops07().treaties.push({k,turn:state.turn});
+ const x=eco06().cities[i];x.damage=0;x.order=85;state.offer73={turn:6,expires:9,k,kind:'access',i,status:'pending'};
+ const candidate=sdPortAccess.offerCandidates().some(a=>a.i===i),plan=sd73Depth.offerPlan(),cash=state.gold,foreign=state.aiTreasury[k]||0;
+ const accepted=sd73Depth.resolveOffer(true),cost=cash-state.gold,receipt=(state.aiTreasury[k]||0)-foreign;
+ return {candidate,valid:plan?.ok===true,accepted,cost,receipt,active:sdPortAccess.active(i),duplicate:!sd73Depth.resolveOffer(true),owner:state.cities[i].owner===k};
+ }finally{state=JSON.parse(saved.state);battle=saved.battle;mode=saved.mode;tab=saved.tab;selectedCity=saved.selectedCity;render();persist();drawEco06()}});
+assert.deepEqual(offerTrial,{candidate:true,valid:true,accepted:true,cost:40,receipt:40,active:true,duplicate:true,owner:true});console.log('AI_ACCESS_OFFER_SETTLEMENT_PASS');
+const refineryTrial=await p.evaluate(()=>{const saved={state:JSON.stringify(state),battle,mode,tab,selectedCity};try{const d=eco06(),ports=ownedPorts06(state.side);for(const i of ports){state.cities[i].industry=4;d.cities[i].damage=0;d.cities[i].order=85}const healthy=sdRefinery.plan();for(const i of ports)d.cities[i].damage=75;const damaged=sdRefinery.plan();d.res.oil=1;const before=state.fuel,settled=sdRefinery.settle(),after=state.fuel;const empty=sdRefinery.settle();const forecast=sd55ResourcePlan().find(x=>x.r==='oil').domestic,plan=sdRefinery.plan();return {healthy:healthy.capacity===healthy.nominal,damaged:damaged.capacity<healthy.capacity,quantity:settled.quantity,oil:d.res.oil,fuel:after-before,empty:empty.quantity,noExtra:state.fuel===after,forecast:forecast===plan.production-plan.capacity,zero:sdRefinery.capacity([{industry:4,damage:100,order:85}])}}finally{state=JSON.parse(saved.state);battle=saved.battle;mode=saved.mode;tab=saved.tab;selectedCity=saved.selectedCity;render();persist();drawEco06()}});
+assert.deepEqual(refineryTrial,{healthy:true,damaged:true,quantity:1,oil:0,fuel:1,empty:0,noExtra:true,forecast:true,zero:0});console.log('REFINERY_BALANCE_PASS');
 console.log('TRADE_POLICY_ALIGNMENT_SAVE_REPAIR_PASS');console.log('NATIONAL_STOCK_POLICY_PASS');await ctx.close();
 const ctx3=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await ctx3.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());const p3=await ctx3.newPage(),projectErrors=[];p3.on('pageerror',e=>projectErrors.push(e.message));p3.on('dialog',d=>d.accept());await p3.goto(url);await p3.locator('#homeNew09').click();await p3.locator('#startSide').selectOption('se');await p3.locator('#goal').selectOption('national');await p3.locator('#sd16Mode').selectOption('historic');await p3.evaluate(()=>{$('size9').value='world';applyPreset9()});await p3.locator('#reset').click();
 await p3.evaluate(()=>openEco06());await p3.locator('[data-eco-tab="cities"]').click();await p3.locator('#sd62Infrastructure summary').click();

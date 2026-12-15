@@ -73,3 +73,39 @@ The existing Alexandria–Aden and New York–San Diego graph links are classifi
 ## Landscape command visibility regression
 
 Run 49575903725 browser job confirms Korean glyph rendering at 320, 390, 412 and 891 widths, but the 891x411 landscape attack button is not visible after reload. Compact layout previously required pointer:coarse; short landscape viewport now independently activates compact layout even on hybrid input, with explicit map-only fallback visibility and class reconciliation on render. The actual attack click remains in the test, with layout diagnostics. Root cause is a hypothesis until the new browser run succeeds. No gameplay/save changes in this fix.
+
+## Basra and Saigon operational logistics ports (next candidate)
+
+Append IDs 200 and 201 without renumbering existing ports. Both are merchant ports, not oilfields; Basra supports Persian Gulf logistics and Saigon connects South China Sea/Thailand routes. Historical map sovereignty/administration stays Iraqi and French/Vichy. The separate gameplay ownership model represents military/logistics use: Basra neutral in January 1939/1941 and UK-operated in January 1943/1944, Saigon French in January 1939, neutral in January 1941 to avoid conflating Vichy and Free France, and Japanese operational use in 1943/1944. These are explicit gameplay abstractions, not claims of legal sovereignty. The existing neutral port model remains contestable; protected neutral basing agreements remain future work. Migration recognizes 154-, 187- and 200-port saves, appends inactive entries, preserves existing assets and active IDs. Full game CI is pending. Sources: https://www.usace.army.mil/Media/Fact-Sheets/Fact-Sheets-View/Article/4465518/064-engineer-construction-in-the-persian-gulf-provided-a-key-lifeline-during-wo/ ; https://history.state.gov/historicaldocuments/frus1941v05/d270
+
+## Logistics-port economic differentiation
+
+Basra and Saigon receive independent population, commercial, industrial and naval-facility capacities (150,000/4/2/4 and 300,000/5/3/4 respectively). These values are explicitly game calibration estimates, not historical census statistics. Existing trade and port development systems consume these profiles; neither port is classified as a producing oilfield. Existing 200 port IDs and their profiles are unchanged. Tests verify trade specialization, capacity, non-verified population provenance and preservation of prior saves. This candidate includes the landscape fix, without updating the active PR while its CI is running.
+
+## Peaceful foreign port access (prepared)
+
+Paid six-turn access (40 gold) for a specific port of an active peaceful nation, affinity at least -12 and no embargo. Access does not imply alliance or sovereignty; it is excluded from the home supply network. A stationed idle fleet may spend one action and 12 gold for one supply, not ammo. Expiry, war, embargo or ownership change suspends access. No attack from an active foreign access port. Existing saves default to no agreements; optional records validated. This is a player-side first implementation; AI treaty negotiation, guaranteed neutrality for unrepresented neutral ports, actual full game CI and detailed UI verification remain pending.
+
+## Refinery capacity and fuel reconciliation (prepared)
+
+Healthy refinery capacity retains the existing ceil(total industry/2) rule. Facility damage proportionally reduces effective industry and order below 60 reduces it further; actual conversion is bounded by available oil and capacity. Each converted oil point decreases oil and increases naval fuel by exactly one, with no additional storage fields. The trade forecast uses the same capacity (not a duplicate formula), and its UI distinguishes domestic oil production, base fuel replenishment, refining capacity and current-stock conversion. Existing base fuel supply remains unchanged to avoid untested global balance disruption; refinery investment currently provides oil supply under existing rules. Pure rule checks 9/9 pass; real settlement regression authored, full CI pending. Game calibration, not historical statistics.
+
+## AI recovery investment (prepared)
+
+AI civilian investment evaluates safe routes using the acting nation rather than the player's canal permissions. Every existing six-turn review, an affordable damaged safe home/industrial port repair may take priority over growth (15 gold, damage -15, same development action and cash reserve guard). Existing AI growth frequency, reserve threshold, player assets and win rules are unchanged. Pure decision tests 6/6; game regression authored, not run. AI diplomatic port-access negotiations remain pending.
+
+## v0.9076 integrated release candidate
+
+Preserve the deployed v0.9075 tree and integrate the prepared logistics, port access, refinery and AI recovery changes into one candidate. Update title, save release, export name and future-version checks together without changing schema version 9. Foreign-port departure restrictions continue after access expiry until departure; regression now exercises actual signature, payment, duplicate denial, supply, expiry and ownership. Historical sources for Basra and Saigon checked against US Army Corps of Engineers and US State Department FRUS August 5 1941 (d270); gameplay ownership remains an abstraction. AI treaty negotiation, forced withdrawal after hostile capture, full browser CI and live device verification remain unverified.
+
+## Port access and territorial victory isolation
+
+Review of the integrated v0.9076 candidate identified that movement-friendly ports could unintentionally count as alliance territory in sea, coalition, national and regional victory conditions. All four goal evaluation paths and their progress displays now count only actual owned/allied ports via alliedPort; temporary access remains available for fleet navigation. No victory targets have been lowered. Regression verifies coalition status and owned/allied count before and after signing actual port access. Foreign fleet handling on hostile capture and AI negotiation remain separate unverified lifecycle work.
+
+## Integrated foreign-access lifecycle (prepared, not yet attached)
+
+Existing AI attack resolution excludes player guest ships stationed under a foreign port access record from the host's defending force. On hostile/non-allied transfer, the existing emergency retreat rule returns guest fleets to a player port (existing fallback may be non-adjacent); ownership and remaining ships are preserved when a friendly home exists, action is used, tasks reset and escorts released. War/ownership changes invalidate the access record and trigger reconciliation on turn/AI boundaries. Expired peaceful access remains a departure-only situation. AI diplomatic offers may include nearby peaceful ports with affinity >=20, damage <40 and order >=60; existing truce/trade offers have precedence, and accepting access pays existing 40 gold, not an AI subsidy. This is AI-initiated access offered to the player, not AI-to-AI naval access. Actual browser regression pending; no changes to victory targets.
+
+## Browser font probe reliability and access acceptance
+
+Main post-merge run 49580236026 passed 91/92 jobs but the desktop glyph CDP response was empty after four successful viewport checks. The previously verified PR and deployed tree are identical; this is a rendering-probe timing hypothesis, not proof of a production font failure. Require visible probe, document.fonts.ready, two animation frames and a real element screenshot before the same strict eight-glyph family assertion. Only an empty response receives one further paint-frame observation; a wrong family or glyph count still fails. The combined foreign-access regression now also covers acceptance of a pending AI access offer and the actual 40-gold transfer, ownership, and duplicate denial. These changes are prepared, not executed in CI yet.

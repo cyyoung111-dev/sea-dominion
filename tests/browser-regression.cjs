@@ -26,12 +26,16 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       await p.goto(url);
       // Verify actual Korean glyph rendering, not only DOM strings or font availability.
       if(process.platform==='linux'){
-        await p.evaluate(()=>{const e=document.createElement('div');e.id='sdKoreanGlyphProbe';e.textContent='해양패권한글검증';e.style.cssText='position:fixed;top:0;left:0;font:inherit;pointer-events:none';document.body.append(e)});
+        await p.evaluate(()=>{const e=document.createElement('div');e.id='sdKoreanGlyphProbe';e.textContent='해양패권한글검증';e.style.cssText='position:fixed;top:0;left:0;z-index:2147483647;display:block;visibility:visible;opacity:1;font:inherit;white-space:nowrap;pointer-events:none';document.body.append(e)});
         const cdp=await ctx.newCDPSession(p);
         try{
           await cdp.send('DOM.enable');await cdp.send('CSS.enable');
           const {root}=await cdp.send('DOM.getDocument');const {nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'#sdKoreanGlyphProbe'});
-          const {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId});
+          // Wait for a real painted glyph run; an empty CDP response before paint is not a missing font.
+          await p.evaluate(async()=>{await document.fonts.ready;const e=document.querySelector('#sdKoreanGlyphProbe');e.getBoundingClientRect();await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});
+          await p.locator('#sdKoreanGlyphProbe').screenshot({animations:'disabled'});
+          let {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId});
+          if(!fonts.length){await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));({fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId}))}
           assert.ok(fonts.some(f=>/Noto Sans CJK KR|Noto Sans KR|Nanum|Malgun|UnDotum|UnGothic/i.test(f.familyName)&&f.glyphCount===8),'Korean glyph fallback missing: '+JSON.stringify(fonts));
           console.log('KOREAN_GLYPH_RENDER_PASS',fonts.map(f=>f.familyName).join(','));
         }finally{await cdp.detach();await p.evaluate(()=>document.querySelector('#sdKoreanGlyphProbe')?.remove())}
@@ -53,7 +57,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
           const esc=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
           const people=['Chester Nimitz','Isoroku Yamamoto','Andrew Cunningham'].map(en=>PEOPLE.find(x=>x.en===en)).filter(Boolean);
           const ships=['jpYamato','usEnterprise','usGato'].map(k=>SHIPS[k]).filter(Boolean);
-          return '<style>body{margin:0;background:#152a37;color:#f2d7a2;font:16px sans-serif;padding:20px}h1{font-size:23px}h2{font-size:18px}.sample{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}article{padding:8px;border:1px solid #bda77e;background:#263e4a;text-align:center}svg{width:100%;height:auto;display:block}small{display:block;color:#d4dcd6;font-size:12px;margin-top:4px}.portrait svg{max-width:144px;margin:auto}</style><h1>SEA DOMINION · v0.9075</h1><h2>인물 · 기존 창작 대체 삽화</h2><div class="sample">'+people.map(q=>'<article class="portrait">'+sd79Visual.portrait(q)+'<b>'+esc(q.name)+'</b><small>실제 얼굴 고증 아님</small></article>').join('')+'</div><h2>함정 · 현재 함종 기반 식별 삽화</h2><div class="sample">'+ships.map(q=>'<article>'+sd82Art.ship(q)+'<b>'+esc(q.name)+'</b><small>실제 사진 아님</small></article>').join('')+'</div>';
+          return '<style>body{margin:0;background:#152a37;color:#f2d7a2;font:16px sans-serif;padding:20px}h1{font-size:23px}h2{font-size:18px}.sample{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}article{padding:8px;border:1px solid #bda77e;background:#263e4a;text-align:center}svg{width:100%;height:auto;display:block}small{display:block;color:#d4dcd6;font-size:12px;margin-top:4px}.portrait svg{max-width:144px;margin:auto}</style><h1>SEA DOMINION · v0.9076</h1><h2>인물 · 기존 창작 대체 삽화</h2><div class="sample">'+people.map(q=>'<article class="portrait">'+sd79Visual.portrait(q)+'<b>'+esc(q.name)+'</b><small>실제 얼굴 고증 아님</small></article>').join('')+'</div><h2>함정 · 현재 함종 기반 식별 삽화</h2><div class="sample">'+ships.map(q=>'<article>'+sd82Art.ship(q)+'<b>'+esc(q.name)+'</b><small>실제 사진 아님</small></article>').join('')+'</div>';
         });
         const preview=await ctx.newPage();await preview.setViewportSize({width:1000,height:550});await preview.setContent(asset);await preview.locator('svg image').evaluateAll(async nodes=>{await Promise.all(nodes.map(n=>{const im=new Image();im.src=n.getAttribute('href');return im.decode()}))});await preview.screenshot({path:path.join(shotDir,'asset-samples.png'),fullPage:true});await preview.close();
       }

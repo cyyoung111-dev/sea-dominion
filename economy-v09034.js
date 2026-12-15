@@ -14,7 +14,7 @@ function project(i,k){
 }
 function act(i,k){const q=project(i,k);if(!q?.ok)return false;const before=state.gold;if(k==='repair'){if(!repairCity06(i))return false;log(state.logs,name(i)+' 시설 복구')}else if(k==='fort'){if(!fortCity06(i))return false;log(state.logs,name(i)+' 방어시설 강화')}else develop(i,k);if(state.gold===before)return false;render();persist();drawEco06();return true}
 function forecast(){const d=eco06(),ports=ownedPorts06(state.side),net=Object.fromEntries(resources.map(k=>[k,0]));for(const i of ports){const p=production06(i);for(const k of resources)net[k]+=p[k];net.food-=Math.max(1,Math.ceil(Math.log10(d.cities[i].pop)-3))}
- net.oil-=Math.max(0,Math.ceil(ports.reduce((n,i)=>n+state.cities[i].industry,0)/2));net.parts-=6;return net}
+ net.oil-=sdRefinery.plan().capacity;net.parts-=6;return net}
 
 // Estimates use only existing visible game rules, not real-world quantities or hidden fleet information.
 function tradeNeed(stock,domestic,inbound,outbound,target=100,floor=40){
@@ -115,6 +115,9 @@ function renderEconomy(){if(!state||building9||home09||battle)return;const pane=
  const grid=document.createElement('div');grid.className='sd34Grid';for(const [k,title,ic] of [['commerce','상업 개발','eco'],['industry','공업 개발','yard'],['port','군항 개발','fleet'],['repair','시설 복구','yard'],['fort','방어 강화','ops']]){const q=project(i,k);if(!q)continue;const btn=document.createElement('button');btn.type='button';btn.dataset.sd34=k;btn.disabled=!q.ok;btn.innerHTML=window.sd28Icon(ic)+'<b>'+title+'</b><small>'+q.cost+'금 · '+html8(q.desc)+'</small>';btn.onclick=()=>act(i,k);grid.append(btn)}b.append(grid);pane.prepend(b,civilView(i));const agenda=developmentProgram();if(agenda)pane.prepend(agenda)
  }else if(ecoTab06==='trade'){
  const b=box('교역 전망 · 내정 전략');b.id='sd34Trade';const net=forecast(),d=eco06(),tiles=document.createElement('div');tiles.className='sd34Forecast';for(const r of resources){const el=document.createElement('div');el.innerHTML='<small>'+RES06[r]+' '+d.res[r]+'</small><b class="'+(net[r]<0?'sd34Negative':'sd34Positive')+'">'+(net[r]>=0?'+':'')+net[r]+'</b>';tiles.append(el)}b.append(tiles);const note=document.createElement('p');note.className='muted';note.textContent='자체 생산·소비 추정 (교역·손실·상한 제외) · 최소 자금 '+reserve()+'금 · 추천 계약 체결 시 기존 비축 보호 적용';b.append(note);
+ const ref=sdRefinery.plan(),fuel=document.createElement('p');fuel.id='sd96Refinery';fuel.textContent='연료 수급 · 기본 보급 '+ref.basicFuel+'점/턴 · 국내 석유 생산 '+ref.production+'점/턴 · 정유 한도 '+ref.capacity+'/'+ref.nominal+'점/턴 · 현재 석유 재고 기준 전환 '+ref.quantity+'점';b.append(fuel);
+ const explanation=document.createElement('small');explanation.textContent='석유 1점 → 연료 1점. 시설 피해와 치안 악화는 정유 능력을 감소시킵니다. 정유 한도는 수입·수출·생산 정산 후 실제 재고에 적용됩니다. 기본 보급은 기존 규칙에 따른 별도 연료 수입입니다.';b.append(explanation);
+
  const grid=document.createElement('div');grid.className='sd34Grid';for(const o of opportunities()){const btn=document.createElement('button');btn.type='button';btn.dataset.sd34Trade=o.r;btn.dataset.direction=o.dir;btn.innerHTML=window.sd28Icon('eco')+'<b>'+RES06[o.r]+' '+(o.dir==='buy'?'수입':'수출')+'</b><small>'+html8(short03(o.k))+' · '+o.qty+'/턴 · 기준 '+o.price+'금/개 · 손실 위험 '+Math.round(o.risk*100)+'%</small>';btn.onclick=()=>{if(confirm('추천 교역 계약을 체결합니까? 비축 보호가 적용됩니다.'))contract(o)};grid.append(btn)}if(!grid.children.length){const p=document.createElement('p');p.className='muted';p.textContent='현재 추천 조건에 맞는 신규 교역 없음 · 직접 계약은 아래에서 설정';grid.append(p)}b.append(grid);pane.prepend(b,tradePlanView())
  }}
 const draw=drawEco06;drawEco06=function(){draw();renderEconomy()};

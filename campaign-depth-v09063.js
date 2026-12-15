@@ -11,8 +11,8 @@ function civicPick(rows,food){
 }
 function meritTier(wins,level){return level===0&&wins>=2?{tier:1,cost:25,xp:20,loyalty:8}:level===1&&wins>=5?{tier:2,cost:45,xp:40,loyalty:12}:null}
 function offerPick(rows){
- return rows.filter(x=>x.active&&x.affordable&&!x.embargo&&(x.kind==='trade'?['ally','peace'].includes(x.relation)&&!x.treaty&&x.affinity>=10:x.kind==='extend'&&!x.locked&&x.relation==='truce'&&x.remaining>=1&&x.remaining<=3&&x.affinity>=-12))
- .sort((a,b)=>Number(b.kind==='extend')-Number(a.kind==='extend')||b.affinity-a.affinity||b.priority-a.priority||a.k.localeCompare(b.k))[0]??null
+ return rows.filter(x=>x.active&&x.affordable&&!x.embargo&&(x.kind==='trade'?['ally','peace'].includes(x.relation)&&!x.treaty&&x.affinity>=10:x.kind==='access'?x.relation==='peace'&&x.affinity>=20:x.kind==='extend'&&!x.locked&&x.relation==='truce'&&x.remaining>=1&&x.remaining<=3&&x.affinity>=-12))
+ .sort((a,b)=>Number(b.kind==='extend')-Number(a.kind==='extend')||Number(a.kind==='access')-Number(b.kind==='access')||b.affinity-a.affinity||b.priority-a.priority||a.k.localeCompare(b.k))[0]??null
 }
 const ready=()=>!!state&&!home09&&!building9&&!battle&&!ended();
 const reserve=()=>Math.max(0,prefs01().reserve);
@@ -63,24 +63,23 @@ function offerRows(){
   const rel=relation(state.side,k),affinity=sd27Affinity(state.side,k),common={k,active:true,embargo:d.embargo?.includes(k)||false,relation:rel,affinity,priority:sd49Doctrine(k).trade,treaty:d.treaties?.some(t=>t.k===k)||false};
   rows.push({...common,kind:'trade',affordable:sd72AIEconomy.canSpend(k,20)});
   rows.push({...common,kind:'extend',locked:!!state.history33&&state.goal!=='world',remaining:(state.truce[pair(state.side,k)]||0)-state.turn,affordable:sd72AIEconomy.canSpend(k,35)});
- }return rows
+ }return rows.concat(window.sdPortAccess?.offerCandidates()||[])
 }
 function offerReview(){
  if(!state||state.turn<6||state.turn%6!==0||state.offer73?.turn===state.turn)return false;
  const p=offerPick(offerRows());if(!p)return false;
- state.offer73={turn:state.turn,expires:state.turn+3,k:p.k,kind:p.kind,status:'pending'};
+ state.offer73={turn:state.turn,expires:state.turn+3,k:p.k,kind:p.kind,...(p.kind==='access'?{i:p.i}:{}),status:'pending'};
  log(state.logs,short03(p.k)+' · 외교 제안 도착');return true
 }
 function offerPlan(){
  const p=state?.offer73;if(!p||p.status!=='pending'||state.turn>=p.expires)return null;
- const row=offerRows().find(r=>r.k===p.k&&r.kind===p.kind),ok=ready()&&!!row&&!!offerPick([row]);
- return {...p,price:p.kind==='trade'?20:35,ok,reason:ok?'':'협정 조건 변경 · 수락 불가'}
+ const row=offerRows().find(r=>r.k===p.k&&r.kind===p.kind&&(p.kind!=='access'||r.i===p.i)),ok=ready()&&!!row&&!!offerPick([row]);
+ return {...p,price:p.kind==='access'?40:p.kind==='trade'?20:35,ok,reason:ok?'':'협정 조건 변경 · 수락 불가'}
 }
 function resolveOffer(accept){
  const p=offerPlan();if(!p||!ready()||accept&&!p.ok)return false;
  if(accept){
-  state.aiTreasury[p.k]-=p.price;state.gold+=p.price;
-  if(p.kind==='trade')ops07().treaties.push({k:p.k,turn:state.turn});else state.truce[pair(state.side,p.k)]=state.turn+6;
+  if(p.kind==='access'){if(!window.sdPortAccess?.sign(p.i,true))return false}else{state.aiTreasury[p.k]-=p.price;state.gold+=p.price;if(p.kind==='trade')ops07().treaties.push({k:p.k,turn:state.turn});else state.truce[pair(state.side,p.k)]=state.turn+6;}
   state.offer73.status='accepted';
  }else state.offer73.status='declined';
  log(state.logs,short03(p.k)+' · 외교 제안 '+(accept?'수락':'거절'));event07('외교',short03(p.k)+' · '+(accept?'협정 수락':'제안 거절'));render();persist();return true
@@ -89,7 +88,7 @@ window.sd73Depth={civicPick,meritTier,offerPick,civicReview,civicPlan,resolveCiv
 const v=validate02;validate02=function(d){
  const x=v(d),s=x.state,validRecord=(p,min)=>p&&Number.isInteger(p.turn)&&p.turn>=min&&p.turn%6===0&&p.turn<=s.turn&&p.expires===p.turn+3&&['pending','accepted','declined'].includes(p.status);
  const c=s.civic73;if(c!==undefined&&(!validRecord(c,12)||!Object.hasOwn(civicKinds,c.kind)||!Number.isInteger(c.i)||!s.cities[c.i]))throw Error('국가 현안 저장 오류');
- const o=s.offer73;if(o!==undefined&&(!validRecord(o,6)||!nations.includes(o.k)||o.k===s.side||!['trade','extend'].includes(o.kind)))throw Error('외교 제안 저장 오류');
+ const o=s.offer73;if(o!==undefined&&(!validRecord(o,6)||!nations.includes(o.k)||o.k===s.side||(!['trade','extend','access'].includes(o.kind)||(o.kind==='access'&&(!Number.isInteger(o.i)||!s.cities[o.i])))))throw Error('외교 제안 저장 오류');
  const m=s.career73;if(m!==undefined&&(!m||typeof m!=='object'||Array.isArray(m)||Object.entries(m).some(([j,a])=>String(Number(j))!==j||!PEOPLE[j]||PEOPLE[j].side!==s.side||!a||![null,'politics','intel'].includes(a.focus)||![0,1,2].includes(a.merit))))throw Error('인물 경력 저장 오류');return x
 };
 const turn=endTurn;endTurn=function(){
@@ -125,8 +124,8 @@ function careerView(){
 }
 function offerView(){
  const host=$('dipView'),p=offerPlan(),b=box('sd73Offers',host,'상대국 외교 제안 · '+(p?short03(p.k):'대기'),!!p);
- para(b,'6턴마다 상대국이 우호도·기존 관계·재정 조건을 검토하여 무역 협정 또는 휴전 갱신을 제안할 수 있습니다. 수락은 직접 결정하며 역사 진영 제한을 유지합니다. 상대국의 정확한 재정은 표시하지 않습니다.');
- if(!p)return;para(b,(p.kind==='trade'?'무역 협정 체결':'휴전 6턴 갱신')+' · 상대국 부담 '+p.price+'금 수령 · '+(p.expires-state.turn)+'턴 남음'+(p.reason?' · '+p.reason:''));
+ para(b,'6턴마다 상대국이 우호도·기존 관계·재정 조건을 검토하여 무역 협정·휴전 갱신 또는 인접한 평화국 항구 기항권을 제안할 수 있습니다. 수락은 직접 결정하며 역사 진영 제한을 유지합니다. 상대국의 정확한 재정은 표시하지 않습니다.');
+ if(!p)return;para(b,(p.kind==='access'?name(p.i)+' · 기항권 6턴 / 자국 부담 '+p.price+'금':(p.kind==='trade'?'무역 협정 체결':'휴전 6턴 갱신')+' · 상대국 부담 '+p.price+'금 수령')+' · '+(p.expires-state.turn)+'턴 남음'+(p.reason?' · '+p.reason:''));
  btn(b,'sd73OfferAccept','제안 수락',p.ok,()=>resolveOffer(true));btn(b,'sd73OfferDecline','제안 거절',ready(),()=>resolveOffer(false))
 }
 function paint(){

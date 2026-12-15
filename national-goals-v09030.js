@@ -41,14 +41,14 @@ function programStatus(g=state?.national30){
 window.sd61Program=programStatus;
 window.sd61RecordCivil=i=>{const p=state?.national30?.program61;if(p&&portOn9(i)&&mine(i)&&!p.civil.includes(i))p.civil.push(i)};
 function makeGoal(){
- const [kind,title,prefer,growth]=profiles[state.side],ports=activePorts(),initial=ports.filter(mine).length,home=HOMES[state.side],region=ports.some(i=>theaterOf(i)===prefer)?prefer:theaterOf(home),regional=ports.filter(i=>theaterOf(i)===region),initialFriendly=regional.filter(friendly).length,available=ports.filter(i=>!friendly(i)).length;
+ const [kind,title,prefer,growth]=profiles[state.side],ports=activePorts(),initial=ports.filter(mine).length,home=HOMES[state.side],region=ports.some(i=>theaterOf(i)===prefer)?prefer:theaterOf(home),regional=ports.filter(i=>theaterOf(i)===region),initialFriendly=regional.filter(alliedPort).length,available=ports.filter(i=>!alliedPort(i)).length;
  const small=kind==='small'||kind==='neutral',span=ports.length<=24?12:ports.length<=70?18:24;
  const homeCity=state.cities[home],neutral=kind==='neutral'&&!state.alliance18&&(state.activeNations9||nations).every(k=>k===state.side||relation(state.side,k)!=='war');
  const t=calibratedTargets({kind,growth,ports:ports.length,initial,available,regional:regional.length,initialFriendly,difficulty:state.difficulty,gold:state.gold,net:small?income()-upkeep02():0,commerce:homeCity.commerce,cap:profiles05[home].cap.commerce});
  const goal={kind,title,region,home,...t,turns:small?span:Math.max(4,Math.floor(span/2)),neutral,...(small?{program61:newProgram(ports)}:{})};const scope=window.sd92Regional?.goalScope(goal);if(scope)goal.scope92=scope;return goal;
 }
 function evaluate(){
- const g=state.national30,ports=activePorts(),own=ports.filter(mine).length,regional=ports.filter(i=>theaterOf(i)===g.region&&friendly(i)).length,home=state.cities[g.home].owner===state.side,war=(state.activeNations9||nations).filter(k=>k!==state.side&&relation(state.side,k)==='war').length;
+ const g=state.national30,ports=activePorts(),own=ports.filter(mine).length,regional=ports.filter(i=>theaterOf(i)===g.region&&alliedPort(i)).length,home=state.cities[g.home].owner===state.side,war=(state.activeNations9||nations).filter(k=>k!==state.side&&relation(state.side,k)==='war').length;
  const rows=[['본토 '+name(g.home),home?1:0,1],['자국 항구',own,g.own],['경과 턴',state.turn-1,g.turns]];
  if(g.regionTarget)rows.push([REGIONS[g.region]+' 자국·동맹 항구',regional,g.regionTarget]);
  if(g.gold)rows.push(['보유 자금',state.gold,g.gold]);
@@ -90,8 +90,8 @@ function briefing(){
  const base=()=>row('본토 '+name(home),mine(home)?1:0,1);
  let rows=result.conditions,title=result.title||goalLabels[mode]||'캠페인 목표';
  if(!rows){
-  const legacy=mode==='national'?country()[5]:mode,allied=state.cities.filter((c,i)=>friendly(i)).length;
-  if(mode==='coalition')rows=[base(),row('자국·동맹 항구',CITIES.map((_,i)=>i).filter(i=>portOn9(i)&&friendly(i)).length,state.coalitionGoal22||Math.ceil(count*.75))];
+  const legacy=mode==='national'?country()[5]:mode,allied=state.cities.filter((c,i)=>alliedPort(i)).length;
+  if(mode==='coalition')rows=[base(),row('자국·동맹 항구',CITIES.map((_,i)=>i).filter(i=>portOn9(i)&&alliedPort(i)).length,state.coalitionGoal22||Math.ceil(count*.75))];
   else if(mode==='national'&&legacy==='national')rows=[base(),row('자국 항구',own,Math.min(count,state.initialPorts+8))];
   else if(legacy==='survival')rows=[base(),row('경과 턴',state.turn-1,24)];
   else if(legacy==='sea')rows=[base(),row('자국·동맹 항구',allied,Math.ceil(count*.55)),row('자국 항구',own,Math.min(count,state.initialPorts+5))];
