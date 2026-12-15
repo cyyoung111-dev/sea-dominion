@@ -59,6 +59,36 @@ function ship(q){
 }
 window.sd26Ship=ship;
 const oldShip=shipArt;shipArt=t=>window.sd26PixelArt?ship({abbr:t}):oldShip(t);
-const css=document.createElement('style');css.textContent='body.sd26-retro .sd47Portrait{image-rendering:pixelated;max-height:112px;width:100%;height:auto}body.sd26-retro .sd47Ship{image-rendering:pixelated;max-height:74px}body.sd26-retro .person-card .monogram:has(.sd47Portrait){width:76px;height:89px;flex:none}body.sd26-retro .person-card .monogram .sd47Portrait{display:block;width:100%;height:100%}@media(max-width:760px){body.sd26-retro .person-card .monogram:has(.sd47Portrait){width:62px;height:73px}}';document.head.append(css);
+// Original illustrated harbor backgrounds. Distinct regional silhouettes, facility details, and layered lighting.
+const portCache=new Map();
+function harbor(i){
+ const c=CITIES[i],region=theaterOf(i),role=c[3],kind=/공업|조선|군항/.test(role)?'yard':/요새|해협/.test(role)?'fort':/무역|상업/.test(role)?'trade':'harbor';
+ const key=i+':'+kind;if(portCache.has(key))return portCache.get(key);
+ const seed=h(c[0]),rng=(n,m)=>(Math.imul(seed+n*83,1103515245)>>>0)%m;
+ const colors=[['#294759','#718b86','#435d59','#b6bb97'],['#344454','#667b7c','#465e5c','#b9b0a1'],['#4e5860','#b3a78c','#7c806a','#d1bf99'],['#39555a','#8c9d80','#52765d','#c5c39b'],['#3c4a56','#899b97','#596c68','#c7c7b2']][region]||['#294759','#718b86','#435d59','#b6bb97'];
+ let a=r(0,0,320,104,colors[0]);
+ for(let y=0;y<45;y+=3)a+=r(0,y,320,3,y<17?colors[0]:y<32?colors[1]:'#a7aaa0');
+ for(let n=0;n<16;n++){const x=rng(n,320),y=6+rng(n+21,22),w=12+rng(n+52,27);a+=r(x,y,w,2,'#aab5ae')+r(x+3,y-2,Math.max(3,w-8),2,'#aab5ae')}
+ let far='0,56 ';for(let x=0;x<=320;x+=8)far+=x+','+(30+rng(x,15))+' ';a+=p(far+'320,64 0,64',colors[2]);
+ let near='0,61 ';for(let x=0;x<=320;x+=8)near+=x+','+(43+rng(x+80,10))+' ';a+=p(near+'320,70 0,70','#344d4d');
+ a+=r(0,64,320,40,'#244b5e');for(let y=65;y<104;y+=2){for(let x=(y*7)%17;x<315;x+=17){const w=3+rng(x+y,11);a+=r(x,y,w,1,y%4===1?'#507f88':'#386577')}}
+ const house=(x,y,w,hh,roof,wall)=>{a+=r(x,y-hh,w,hh,wall)+r(x+w-3,y-hh,3,hh,'#4f6060')+p((x-2)+','+(y-hh)+' '+(x+Math.floor(w/2))+','+(y-hh-5)+' '+(x+w+2)+','+(y-hh),roof)+r(x,y-2,w,2,'#525f59');for(let yy=y-hh+4;yy<y-3;yy+=5)for(let xx=x+3;xx<x+w-3;xx+=5)a+=r(xx,yy,2,3,'#d2c69e')};
+ const crane=x=>{a+=r(x-3,58,7,6,'#465250')+l(x,60,x,20,'#c0aa77',2)+l(x,20,x+30,20,'#c0aa77',2)+l(x,20,x+18,30,'#9a936d')+l(x+30,20,x+30,49,'#c7c2a3')+r(x+27,49,6,2,'#b8a779');for(let y=24;y<56;y+=5)a+=l(x-1,y,x+4,y+4,'#8b8568')};
+ a+=p('0,57 190,57 207,63 320,63 320,73 0,73','#63736c')+r(0,60,193,2,'#9c9d87')+r(0,70,320,3,'#394e4f');
+ if(region===0||region===3){for(let n=0;n<5;n++){const x=12+n*26;house(x,58,19,10+rng(n,9),'#475858','#8f9c88');if(region===3){a+=r(x+22,44,2,13,'#6c765d')+p((x+17)+',44 '+(x+28)+',44 '+(x+22)+',36','#597c5d')}}}
+ else if(region===1||region===4){for(let n=0;n<6;n++)house(5+n*23,58,19,12+rng(n+5,14),'#47545a','#9b9e8e')}
+ else{for(let n=0;n<6;n++)house(4+n*23,58,21,12+rng(n,11),'#a28a72','#bfb59c')}
+ if(kind==='yard'){for(const x of [157,218,268])crane(x);house(174,63,34,14,'#4c5c5b','#889b96');house(243,63,22,11,'#4d5f5d','#8d9f98');a+=r(147,69,160,4,'#9f9d84')}
+ else if(kind==='fort'){a+=r(171,36,100,24,'#858e80')+r(172,34,97,3,'#c2c0a1')+r(190,28,15,31,'#949b87')+r(236,28,15,31,'#949b87');for(let x=175;x<270;x+=11)a+=r(x,38,4,4,'#394b4c');a+=r(208,52,23,8,'#435653')}
+ else if(kind==='trade'){for(const x of [160,252])crane(x);for(let n=0;n<8;n++){let x=176+n*9,y=58-rng(n,3)*4;a+=r(x,y,8,6,n%2?'#9a7658':'#a8a491')+r(x,y,8,1,'#c5b89a')}}
+ else{house(175,63,34,18,'#566967','#9fa897');a+=r(251,30,7,32,'#b9c1b0')+r(249,27,11,4,'#445a5f')+r(250,29,9,3,'#d1be86')+r(248,61,13,2,'#4a5d5b')}
+ // Small foreground vessels and wakes are illustrative rather than actual ship locations.
+ for(const [x,y,w] of [[25,83,82],[182,91,100]]){a+=p(x+','+y+' '+(x+w)+','+y+' '+(x+w-9)+','+(y+5)+' '+(x+9)+','+(y+5),'#243d49')+r(x+7,y-3,w-14,3,'#a4b1ad')+r(x+Math.floor(w*.4),y-8,20,5,'#c4c9b8')+r(x+Math.floor(w*.5),y-13,2,6,'#b1c1b9')+r(x+4,y+6,w-8,1,'#779da4')}
+ a+=r(0,0,320,1,'#b6a67e')+r(0,103,320,1,'#776a50');
+ const result=svg('sd28Scene sd47Harbor',320,104,a,c[0]+' · '+role+' 창작 항구 삽화');portCache.set(key,result);return result;
+}
+window.sd47Harbor=harbor;
+const oldPort=portArt8;portArt8=i=>window.sd26PixelArt?'<div class="port-art8 sd28Port sd47Port">'+harbor(i)+'</div>':oldPort(i);
+const css=document.createElement('style');css.textContent='body.sd26-retro .sd47Port .sd47Harbor{width:100%;max-height:126px;image-rendering:pixelated}body.sd26-retro .sd47Portrait{image-rendering:pixelated;max-height:112px;width:100%;height:auto}body.sd26-retro .sd47Ship{image-rendering:pixelated;max-height:74px}body.sd26-retro .person-card .monogram:has(.sd47Portrait){width:76px;height:89px;flex:none}body.sd26-retro .person-card .monogram .sd47Portrait{display:block;width:100%;height:100%}@media(max-width:760px){body.sd26-retro .person-card .monogram:has(.sd47Portrait){width:62px;height:73px}}';document.head.append(css);
 const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9047'};updateHome09();
 })();
