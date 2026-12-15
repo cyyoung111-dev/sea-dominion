@@ -128,6 +128,30 @@ const css=document.createElement('style');css.id='sd82ChartRoom';css.textContent
 'body.sd26-retro #home09 .home-tile09.primary{background:#876a40!important}'+
 '@media(max-width:999px){body.sd26-retro #sd37Note{font-size:11px!important}body.sd26-retro #sd37Choices button[data-sd37]{min-height:52px!important}body.sd26-retro #sd81Selected{padding:5px!important}}';
 document.head.append(css);
+// Tactical charts: original miniature engravings, driven only by existing public
+// DOM classes. Preserve textContent, hit targets, scan numbers and enemy fog.
+const marks={
+ terrain16:'<path d="M3 27Q7 17 16 18L23 5 30 15 35 11 45 27Z" fill="#435947" stroke="#adc0a2" stroke-width="1.3"/><path d="M12 24L23 5l7 10-7-3-5 10M30 24l5-13 8 14" fill="#8b9678" stroke="#d5d0a2" stroke-width=".8"/><path d="M1 30Q8 27 15 30T30 30T47 30M6 34h11m15 0h10" fill="none" stroke="#b0c4b6" stroke-width="1.1"/>',
+ mine16:'<g stroke="#b7c9c0" stroke-width="2"><path d="M24 4v7m0 14v7M9 18h7m16 0h7M13 7l5 5m12 12 5 5M35 7l-5 5M18 24l-5 5"/><circle cx="24" cy="18" r="9" fill="#263b43"/><circle cx="21" cy="15" r="2" fill="#d9ce9c" stroke="none"/></g>',
+ spent16:'<path d="M14 26l7-7-8-6m20 13-6-7 7-6M12 29l6-1m17 1-5-1" fill="none" stroke="#b2beb5" stroke-width="2"/><circle cx="24" cy="18" r="12" fill="none" stroke="#b2beb5" stroke-dasharray="3 5"/>',
+ hit:'<path d="M24 2l4 10 10-5-5 10 13 4-13 3 3 10-10-5-5 6-4-9-13 3 7-9-6-8 13 2Z" fill="#e9a061" stroke="#f5ce8f"/><path d="M24 10l3 7 7 3-8 4-4 6-3-8-7-3 8-2Z" fill="#f9e3b0"/>',
+ sunk:'<path d="M4 22L12 13l14 2 4 5 11 3-7 5-19 1Z" fill="#6d7880" stroke="#b4b9aa"/><path d="M24 12l-6 5 7 3-5 8M4 32Q12 29 19 32T34 32T45 31" fill="none" stroke="#c6d0c1" stroke-width="1.5"/>',
+ miss:'<ellipse cx="24" cy="24" rx="15" ry="6" stroke="#9ebcbf" fill="none"/><path d="M24 23L19 10l5 5 4-12 3 16 5-6-7 10" stroke="#c4d8ce" fill="none" stroke-width="1.3"/>',
+ scan:'<g fill="none" stroke="#a8c9b2" stroke-width="1.1"><circle cx="24" cy="18" r="14"/><circle cx="24" cy="18" r="9"/><path d="M24 4v28M10 18h28M24 18l10-10"/></g>'
+};
+const surface={terrain16:'#344f4b',mine16:'#36545b',spent16:'#405862',hit:'#713d32',sunk:'#303e49',miss:'#355b70',scan:'#315b57'};
+const tacticalCss=document.createElement('style');tacticalCss.id='sd82BattleEngravings';
+const board='body.sd26-retro #battleView .grid button.cell';
+tacticalCss.textContent=Object.keys(marks).map(k=>{
+ const uri=encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 36">'+marks[k]+'</svg>');
+ // terrain and spent also carry .miss; exclude them from the water-splash rule.
+ const selector=board+'.'+k+(k==='miss'?':not(.terrain16):not(.spent16)':'');
+ return selector+'{background-color:'+surface[k]+'!important;background-image:url("data:image/svg+xml,'+uri+'")!important;background-position:center!important;background-repeat:no-repeat!important;background-size:contain!important;color:#fff3d5!important;text-shadow:0 1px 2px #101d25,1px 0 #101d25,-1px 0 #101d25,0 -1px #101d25;font-weight:800}';
+}).join('\n')+
+board+':not(.ship):not(.terrain16):not(.mine16):not(.spent16):not(.hit):not(.sunk):not(.miss):not(.scan){background-image:linear-gradient(155deg,#ffffff08 0 30%,transparent 30% 70%,#ffffff06 70%)}'+
+board+'.scan{box-shadow:inset 0 0 0 1px #88b4a2}'+
+board+'.terrain16{cursor:not-allowed;opacity:1!important}';
+document.head.append(tacticalCss);
 window.sd82Art={title,ship,harbor,role,tactical,cacheSize:()=>memo.size,limit:90};
 const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9075 · 해도판'};updateHome09();
 })();

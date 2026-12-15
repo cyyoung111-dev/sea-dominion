@@ -120,6 +120,17 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         const opening=await p.evaluate(()=>({kind:battle.posture35.kind,ap:battle.ap,sonar:battle.sonar}));
         assert.deepEqual(opening,{kind:posture,ap:Math.max(1,base.ap+(posture==='scan'?-1:posture==='rush'?1:0)),sonar:base.sonar+(posture==='scan'?2:posture==='rush'?-2:0)});
         console.log('Deployment complete',width,height);
+        // Artwork must preserve the existing public state and not reveal enemy vessels or mines.
+        const engraving=await p.evaluate(()=>{
+          const grid=$('enemyGrid'),own=$('ownGrid'),keys=['terrain16','mine16','spent16','hit','sunk','miss','scan'];
+          const before=JSON.stringify(battle),fixtures=keys.map(k=>{
+            const cell=document.createElement('button');cell.className='cell '+k+(['terrain16','spent16'].includes(k)?' miss':'');cell.textContent=k==='scan'?'2':'?';cell.hidden=true;grid.append(cell);return cell;
+          });
+          const art=fixtures.map(e=>getComputedStyle(e).backgroundImage);fixtures.forEach(e=>e.remove());
+          return {count:new Set(art).size,all:art.every(x=>x.includes('data:image/svg+xml')),same:before===JSON.stringify(battle),terrain:[...grid.querySelectorAll('.terrain16')].every(e=>e.disabled&&getComputedStyle(e).backgroundImage.includes('data:image/svg+xml')),terrainCount:grid.querySelectorAll('.terrain16').length,hidden:grid.querySelectorAll('.sd80TacticalSprite,.mine16').length,ownShips:own.querySelectorAll('.sd80TacticalSprite[data-sd82-hull]').length};
+        });
+        assert.ok(engraving.all&&engraving.count===7&&engraving.same&&engraving.terrain&&engraving.terrainCount>0&&engraving.hidden===0&&engraving.ownShips>0,'tactical artwork / fog / terrain regression');
+        console.log('TACTICAL_ENGRAVINGS_FOG_PASS',width,height);
         assert.ok(await p.locator('#sd60BattleReport summary').isVisible());await p.locator('#sd60BattleReport summary').click();
         const ledger=await p.evaluate(()=>{const a=battle.own.ships.map(s=>({hp:total(s.hp),max:shipMax(s),ammo:s.ammo||0,special:s.special||0})),r=sd60FleetStatus(a);return {alive:r.alive,readiness:r.readiness,count:a.length,selected:battle.selected}});
         assert.equal(await p.locator('[data-sd60-ship]').count(),ledger.count);assert.ok((await p.locator('#sd60BattleReport summary').innerText()).includes('내구 '+ledger.readiness+'%'));
