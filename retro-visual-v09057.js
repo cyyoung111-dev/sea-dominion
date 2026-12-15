@@ -56,13 +56,35 @@ function vessel(g,type,x,y,w,seed){
  L('#c0c8b5',9,14,142,14);L('#628995',17,17,110,17);
 }
 function wrap(key,w,h,cls,label,draw){if(cache.has(key))return cache.get(key);const {c,g}=canvas(w,h);draw(g);const url=c.toDataURL('image/png');const result='<svg class="'+cls+'" viewBox="0 0 '+w+' '+h+'" shape-rendering="crispEdges" role="img" aria-label="'+html8(label)+'"><image width="'+w+'" height="'+h+'" href="'+url+'" style="image-rendering:pixelated"/></svg>';cache.set(key,result);return result}
-function title(){return wrap('title',384,176,'sd28Scene sd67Title','해양패권 · 새벽 함대 창작 도트 삽화',g=>{
- sea(g,384,176,88,42039,true);poly(g,'#e5c299',[[37,68],[40,63],[49,60],[62,60],[72,65],[75,69],[75,87],[37,87]]);
- poly(g,'#56636b',[[0,89],[0,82],[19,78],[29,82],[45,80],[66,84],[84,79],[110,84],[138,87],[138,92],[0,92]]);
- poly(g,'#485b66',[[235,89],[256,81],[270,79],[288,84],[307,77],[328,83],[354,76],[371,81],[384,79],[384,93],[235,93]]);
- vessel(g,'DD',256,103,81,5);vessel(g,'CV',-9,116,124,8);vessel(g,'BB',108,133,250,19);
- for(let k=0;k<70;k++){const x=(k*31)%384,y=153+(k*17)%22;fill(g,k%4?'#365e70':'#7c9a9b',x,y,4+k%12,1)}
- fill(g,'#b69d72',0,0,384,1);fill(g,'#745c47',0,175,384,1)
+function title(){return wrap('title',384,176,'sd28Scene sd67Title','해양패권 · 북대서양 새벽 함대 창작 도트 삽화',g=>{
+ const w=384,h=176,horizon=86,rand=rng(62039),sky=['#152339','#23354b','#34495b','#536272','#777b80','#9b8c80','#c3a78b','#dfbe92'];
+ for(let y=0;y<horizon;y++){let a=Math.min(7,Math.floor(y*8/horizon));fill(g,sky[a],0,y,w,1);for(let n=0;n<12;n++)if(rand(4)===0)fill(g,sky[Math.max(0,a-1)],rand(w),y,2+rand(12),1)}
+ // stepped cirrus, soft sunrise, distant coastline.
+ for(let j=0;j<15;j++){const x=rand(384),y=8+rand(57),len=22+rand(90);for(let k=0;k<4;k++)fill(g,k<2?'#586777':'#84908c',x+k*4,y+k,len-k*7,1)}
+ for(let y=-14;y<=14;y++){const dx=Math.floor(Math.sqrt(196-y*y));fill(g,y<3?'#ecd3a5':'#dfb788',294-dx,65+y,dx*2+1,1)}
+ let coast=[[0,85]];for(let x=0;x<=384;x+=6)coast.push([x,75+rand(9)]);coast.push([384,87],[0,87]);poly(g,'#46585f',coast);
+ for(let y=horizon;y<h;y++){const p=(y-horizon)/(h-horizon),col=p<.2?'#57717a':p<.45?'#3b6475':p<.72?'#284c61':'#1a394c';fill(g,col,0,y,w,1);for(let k=0;k<22;k++){let x=rand(w),l=2+rand(5+Math.floor(p*20));fill(g,k%5===0?'#8a9f9b':k%3===0?'#18394d':'#4c7986',x,y,l,1)}}
+ // Distant escorts are atmospheric silhouettes, not part of playable state.
+ vessel(g,'DD',30,99,90,31);vessel(g,'CV',219,105,132,71);
+ // Hero vessel: three-quarter perspective and foreshortened deck instead of a flat side silhouette.
+ const P=(c,pts)=>poly(g,c,pts),R=(c,x,y,ww,hh)=>fill(g,c,x,y,ww,hh),L=(c,x,y,a,b,w=1)=>line(g,c,x,y,a,b,w);
+ P('#102735',[[40,145],[83,114],[253,96],[340,116],[308,152],[118,169]]);
+ P('#3c555c',[[45,143],[84,115],[253,98],[337,116],[301,145],[119,164]]);
+ P('#708480',[[56,139],[88,115],[250,98],[324,114],[285,132],[113,153]]);
+ P('#a89c7f',[[64,138],[91,116],[251,99],[317,114],[282,130],[114,150]]);
+ L('#d4c4a0',64,138,251,99);L('#d0c3a2',251,99,317,114);L('#b7b59b',114,150,282,130);
+ P('#293f49',[[47,146],[119,160],[302,140],[301,149],[118,168]]);L('#a1745d',122,161,294,143);
+ for(let j=0;j<25;j++){const x=94+j*8,y=Math.round(155-(x-94)*.105);R('#263c46',x,y,3,2)}
+ const block=(x,y,w,h)=>{P('#4a6165',[[x,y],[x+w,y-3],[x+w,y-h],[x,y-h+3]]);P('#9aa49a',[[x,y-h+3],[x+w,y-h],[x+w-8,y-h-5],[x-8,y-h-2]]);P('#667c7a',[[x-8,y-h-2],[x,y-h+3],[x,y],[x-8,y-4]]);L('#c1c7ae',x-8,y-h-2,x+w-8,y-h-5)};
+ const turret=(x,y,w)=>{P('#435960',[[x-8,y],[x+w,y-4],[x+w-5,y+7],[x-10,y+9]]);P('#8c9b94',[[x-9,y],[x-3,y-9],[x+w-6,y-11],[x+w,y-4],[x+w-5,y+1],[x-9,y+4]]);L('#d2cbb0',x-3,y-8,x+w-7,y-10);for(let n=0;n<3;n++)L('#c3c6b1',x+3+n*3,y-4+n,x-20+n*3,y-12+n,2)};
+ turret(100,133,24);turret(136,124,22);turret(264,119,22);
+ block(176,123,60,15);block(180,109,43,14);block(184,97,29,13);block(188,85,18,9);
+ R('#263d48',190,78,14,3);L('#bcc7ba',195,76,195,46);L('#a0a99d',181,66,211,66);L('#879a96',195,49,181,66);L('#879a96',195,49,211,66);
+ block(231,109,13,24);R('#172b37',229,84,16,4);L('#bfc4aa',231,89,243,87);
+ L('#d3c6a6',195,53,237,79);L('#a8aea0',195,60,265,107);
+ for(let n=0;n<8;n++){R('#203741',184+n*5,104-(n%2),3,2)}
+ for(let n=0;n<52;n++){const x=31+rand(304),y=149+rand(26);if((x<110&&y>146)||(x>=110&&y>170-(x-110)*.09))R(n%4?'#6f969e':'#c0c7b3',x,y,2+rand(12),1)}
+ R('#b69d72',0,0,384,1);R('#745c47',0,175,384,1)
  })}
 function ship(q){const t=q.abbr||'DD';return wrap('ship:'+t,192,64,'ship-art sd26Ship sd47Ship sd67Ship',t+' · 창작 도트 함정 삽화',g=>{sea(g,192,64,35,hash(t),false);vessel(g,t,22,46,148,hash(t+'art'))})}
 window.sd26Ship=ship;
