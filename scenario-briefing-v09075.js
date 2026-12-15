@@ -202,6 +202,8 @@ const css=el('style','sd98CampaignStyle');css.textContent=`
 #setup8 .sd91Map{overflow:hidden}
 #setup8 #setupActions8{position:sticky;bottom:0;background:#182f3df5;padding:7px 0;z-index:4;border-top:1px solid #9b9c86}
 #setup8 #setupActions8 button{min-height:44px}
+/* Keep the start action from covering historical port touch targets on small screens. */
+@media(max-width:620px),(max-height:540px){#setup8 #setupActions8{position:static}}
 @media(max-width:620px){#setup8{width:calc(100% - 10px)!important;max-width:calc(100% - 10px)!important;padding:8px!important;max-height:94dvh!important}
 #setup8 #sd98Years,#setup8 #sd98Sectors{grid-template-columns:repeat(2,minmax(0,1fr))}
 #setup8 #countryGrid8{grid-template-columns:repeat(3,minmax(0,1fr))}
