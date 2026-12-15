@@ -154,7 +154,19 @@ const independentAccess=await p.evaluate(()=>{
   const expires=a.until-state.turn===4;
   state.cities[h].owner=host;state.turn=a.until;
   const expiredNoAutoRenew=sdPortAccess.aiResupply()===0&&state.aiTreasury[buyer]===166;
-  return {badAffinity,minimumReserve,cappedHost,signed,balanced,duplicate,goodSave,corrupt,serviced,deniedWar,deniedCapture,expires,expiredNoAutoRenew}
+  // Trigger normal capture damage and prove the AI can settle useful support without a wounded ship.
+  delete ops07().aiPortAccess96;state.aiTreasury[buyer]=230;state.aiTreasury[host]=80;
+  state.cities[i].owner=enemy;Object.assign(d.cities[i],{damage:0,fort:0,order:85,morale:80});capture(i,buyer);
+  for(const q of cityShips(i))if(SHIPS[q.k].side===buyer)q.hp.fill(SHIPS[q.k].armor+(q.upgrade||0));
+  const x=d.cities[i],captureDamage=x.damage===22;x.work=state.turn;
+  const noDoubleDockWork=sdPortAccess.aiTick(buyer,[i])===false&&state.aiTreasury[buyer]===230;
+  delete x.work;
+  const dockPlan=sdPortAccess.aiPlan(buyer,[i]);
+  const dockRepair=dockPlan?.kind==='dock'&&sdPortAccess.aiTick(buyer,[i])&&x.damage===16&&x.work===state.turn&&
+    state.aiTreasury[buyer]===178&&state.aiTreasury[host]===132&&state.cities[i].owner===buyer&&state.gold===playerCash;
+  state.turn++;
+  const noMinorRepair=sdPortAccess.aiResupply()===0&&x.damage===16&&state.aiTreasury[buyer]===178;
+  return {badAffinity,minimumReserve,cappedHost,signed,balanced,duplicate,goodSave,corrupt,serviced,deniedWar,deniedCapture,expires,expiredNoAutoRenew,captureDamage,noDoubleDockWork,dockRepair,noMinorRepair}
  }finally{state=JSON.parse(raw);render();persist()}
 });
 assert.ok(Object.values(independentAccess).every(Boolean),JSON.stringify(independentAccess));console.log('AI_PORT_ACCESS_SETTLEMENT_PASS '+JSON.stringify(independentAccess));

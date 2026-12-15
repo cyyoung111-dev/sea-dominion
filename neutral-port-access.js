@@ -43,15 +43,21 @@ const aiCanSettle=(k,h,cost)=>{
 function aiNeeds(k,ports){
  const out=[];
  for(const i of ports){
-  if(!portOn9(i)||state.cities[i]?.owner!==k||eco06().cities[i].damage>=40)continue;
-  const adjacent=neighbors(i,k),threat=adjacent.filter(j=>portOn9(j)&&state.cities[j].owner!=='neutral'&&relation(k,state.cities[j].owner)==='war').length;
+  if(!portOn9(i)||state.cities[i]?.owner!==k)continue;
+  const dock=eco06().cities[i],adjacent=neighbors(i,k),threat=adjacent.filter(j=>portOn9(j)&&state.cities[j].owner!=='neutral'&&relation(k,state.cities[j].owner)==='war').length;
   if(!threat)continue;
+  const doctrine=sd49Doctrine(k),priority=threat+(i===HOMES[k]?doctrine.home*3:doctrine.region);
+  // The existing capture resolver already inflicts infrastructure damage.
+  // A paid emergency repair cannot repeat the same port work or keep repairing minor wear.
+  if(dock.damage>=18&&dock.order>=35&&dock.work!==state.turn)
+   out.push({kind:'dock',i,adjacent,repair:Math.min(6,dock.damage),score:Math.min(20,dock.damage)+priority});
+  if(dock.damage>=40)continue;
   for(const ship of cityShips(i)){
    if(SHIPS[ship.k]?.side!==k||!total(ship.hp))continue;
    const max=SHIPS[ship.k].armor+(ship.upgrade||0),damage=shipMax(ship)-total(ship.hp);
    const segment=ship.hp.findIndex(h=>h>0&&h<max);
    if(segment<0||damage<2)continue;
-   out.push({i,ship,segment,adjacent,score:Math.min(20,damage)*2+threat+(i===HOMES[k]?sd49Doctrine(k).home*3:sd49Doctrine(k).region)});
+   out.push({kind:'ship',i,ship,segment,adjacent,score:Math.min(20,damage)*2+priority});
   }
  }
  return out
@@ -79,7 +85,7 @@ function aiPlan(k,ports,allowNew=true){
      priority:need.score+sd49Doctrine(h).trade*2+state.cities[i].commerce})
   }
  }
- return candidates.sort((a,b)=>b.priority-a.priority||a.port-b.port||a.i-b.i||a.ship.id-b.ship.id)[0]??null
+ return candidates.sort((a,b)=>b.priority-a.priority||a.port-b.port||a.i-b.i||(a.ship?.id??0)-(b.ship?.id??0))[0]??null
 }
 function aiTick(k,ports,allowNew=true){
  if(state&&!battle){const prior=aiLedger(state)?.[k];if(prior&&!aiHost(k,prior.i,prior.owner))prior.revoked=true}
@@ -88,8 +94,10 @@ function aiTick(k,ports,allowNew=true){
  if(p.sign)ledger[k]={i:p.port,owner:p.host,until:state.turn+duration,last:state.turn};
  else ledger[k].last=state.turn;
  state.aiTreasury[k]-=p.cost;state.aiTreasury[p.host]=(state.aiTreasury[p.host]||0)+p.cost;
- p.ship.hp[p.segment]++;
- log(state.logs,SIDES[k]+' · '+SIDES[p.host]+' '+name(p.port)+(p.sign?' 기항 협정·민간 보급':' 기항 협정 민간 보급'));
+ if(p.kind==='dock'){const x=eco06().cities[p.i];x.damage-=p.repair;x.work=state.turn}
+ else p.ship.hp[p.segment]++;
+ const service=p.kind==='dock'?'항만 응급 복구':'민간 보급';
+ log(state.logs,SIDES[k]+' · '+SIDES[p.host]+' '+name(p.port)+' 기항 협정'+(p.sign?' 체결 · ':' · ')+service);
  return true
 }
 // Existing support is serviced on the normal AI clock, independent of the
