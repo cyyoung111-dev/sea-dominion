@@ -1,0 +1,19 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const server = http.createServer((req,res)=>{
+  const file = path.resolve(root, '.' + new URL(req.url,'http://localhost').pathname.replace(/\/$/,'/index.html'));
+  if(!file.startsWith(root + path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404).end();return}
+  res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8');
+  fs.createReadStream(file).pipe(res);
+});
+
+
+
+
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';const browser=await chromium.launch({headless:true});try{const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.stack||e.message));p.on('dialog',d=>d.accept());await p.goto(url);await p.locator('#homeNew09').click();await p.locator('#startSide').selectOption('us');await p.locator('#goal').selectOption('world');await p.evaluate(()=>{$('size9').value='world';applyPreset9()});await p.locator('#reset').click();
+const fixture=await p.evaluate(()=>{const f=active(),i=f.city,original=shipsIn(f).filter(s=>!SHIPS[s.k].serial06);if(!original.length)throw Error('missing original designs');while(shipsIn(f).length>1)loseShip(shipsIn(f).at(-1));state.gold=2000;eco06().res.steel=200;eco06().res.parts=200;const ports=ownedPorts06(state.side);const port=ports.find(j=>sd43Plans(j).length);if(port===undefined)throw Error('no legal serial project');const k=sd43Plans(port)[0],q=SHIPS[k];f.city=port;render();persist();return {port,k,gold:state.gold,steel:eco06().res.steel,parts:eco06().res.parts,cost:Math.ceil(q.cost*.85),mat:mat06(q),count:eco06().serial.length}});
+await p.evaluate(()=>sectionSwitch8('fleet'));assert.ok(await p.locator('#sd43Rebuild').isVisible());const ok=await p.evaluate(({port,k})=>sd43Order(port,k),fixture);assert.equal(ok,true);const after=await p.evaluate(()=>({gold:state.gold,steel:eco06().res.steel,parts:eco06().res.parts,count:eco06().serial.length,queued:state.queue.filter(q=>SHIPS[q.k].serial06).length}));assert.deepEqual(after,{gold:fixture.gold-fixture.cost,steel:fixture.steel-fixture.mat.steel,parts:fixture.parts-fixture.mat.parts,count:fixture.count+1,queued:1});assert.equal(await p.evaluate(({port,k})=>sd43Order(port,k),fixture),false);await p.reload();await p.locator('#homeContinue09').click();assert.equal(await p.evaluate(()=>state.queue.filter(q=>SHIPS[q.k].serial06).length),1);await p.evaluate(()=>validate02(menuLocal09().d));assert.deepEqual(errors,[]);console.log('FLEET_REBUILD_PASS');await ctx.close()}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});

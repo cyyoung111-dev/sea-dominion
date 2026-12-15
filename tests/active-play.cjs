@@ -62,13 +62,19 @@ const server = http.createServer((req,res)=>{
     if(await button.count()&&await button.isEnabled()&&!(extended&&key==='build'&&await p.evaluate(()=>state.national30?.gold&&mine(HOMES[state.side])&&state.gold<state.national30.gold+100))){await button.click();item.actions.push('readiness:'+key)}
    }
   }
+  if(extended&&await p.evaluate(()=>!mine(HOMES[state.side])&&state.national30?.kind==='major')){
+   for(const id of fleetIds){
+    await p.evaluate(id=>{state.active=id;sectionSwitch8('fleet')},id);
+    const rebuild=p.locator('[data-sd43-build]').first();if(await rebuild.count()&&await rebuild.isEnabled()){await rebuild.click();item.actions.push('rebuild:serial');break}
+   }
+  }
   await p.evaluate(()=>sectionSwitch8('map'));
   const candidate=await p.evaluate(last=>{const old=state.active,out=[];try{for(const f of state.fleets){if(f.used===state.turn||!shipsIn(f).length)continue;state.active=f.id;for(const i of neighbors(f.city)){if(launchError(i)||friendly(i)||i===last||state.gold-cost(i)<35)continue;out.push({fleet:f.id,port:i,score:(state.cities[i].owner==='neutral'?4:0)+CITIES[i][1]})}}}finally{state.active=old}return out.sort((a,b)=>b.score-a.score)[0]||null},lastRetreat);
-  const recovery=extended&&side==='pl'?await p.evaluate(()=>sd37Options().find(x=>x.kind==='recover')):null;
+  const recovery=extended?await p.evaluate(()=>sd37Options().find(x=>x.kind==='recover')):null;
   if(recovery){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},recovery);await p.locator('#sd10Launch').click();item.actions.push('recover');const result=await fight();if(result)item.battles.push(result)}
   else if(candidate&&(!extended||!['pl','se'].includes(side))){await p.evaluate(({fleet,port})=>{state.active=fleet;choosePort(port,true)},candidate);await p.locator('#sd10Launch').click();item.actions.push('attack');const result=await fight();if(result)item.battles.push(result)}
   if(!recovery&&(!candidate||['pl','se'].includes(side))&&extended&&!await p.evaluate(()=>ended())){
-   const move=await p.evaluate(()=>sd37Options().find(x=>x.kind==='defend'||x.kind==='supply'));
+   const move=await p.evaluate(()=>{const a=sd37Options();return a.find(x=>x.kind==='defend'||x.kind==='supply')||(!mine(HOMES[state.side])?a.filter(x=>x.kind==='move'&&distance07(x.i,HOMES[state.side])<distance07(state.fleets.find(f=>f.id===x.fleet).city,HOMES[state.side])).sort((x,y)=>distance07(x.i,HOMES[state.side])-distance07(y.i,HOMES[state.side]))[0]:null)});
    if(move){await p.evaluate(({fleet,i})=>{state.active=fleet;choosePort(i,true)},move);await p.locator('#sd10Launch').click();item.actions.push(move.kind)}
   }
   if(!await p.evaluate(()=>ended())){await p.evaluate(()=>endTurn());const result=await fight();if(result)item.battles.push(result);await p.evaluate(()=>validate02(menuLocal09().d));const report=await p.evaluate(()=>({turn:state.turn,monthly:state.monthly29}));assert.ok(report.turn>turn||await p.evaluate(()=>ended()));if(report.turn>turn){assert.equal(report.monthly.to,report.turn);assert.equal(report.monthly.from,turn)}}
