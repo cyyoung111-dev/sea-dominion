@@ -24,6 +24,13 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       const p=await ctx.newPage();p.setDefaultTimeout(12000);p.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('PAGE ERROR',e.stack||e.message)});
       p.on('dialog',d=>d.accept());
       await p.goto(url);
+      assert.ok(await p.locator('#home09 .sd67Title').isVisible());
+      const visual=await p.evaluate(async()=>{
+        const decode=async s=>{const temp=document.createElement('div');temp.innerHTML=s;const svg=temp.firstElementChild,href=svg.querySelector('image').getAttribute('href'),image=new Image();image.src=href;await image.decode();const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;const g=c.getContext('2d');g.drawImage(image,0,0);const a=g.getImageData(0,0,c.width,c.height).data,colors=new Set();for(let i=0;i<a.length;i+=4)colors.add([a[i],a[i+1],a[i+2]].join(','));return {w:c.width,h:c.height,colors:colors.size,href}};
+        const title=await decode(sd67Art.title()),ships=await Promise.all(['BB','CV','SS','DD','CL','CA','AO'].map(abbr=>decode(sd67Art.ship({abbr}))));
+        return {title:[title.w,title.h,title.colors],ships:ships.map(x=>[x.w,x.h,x.colors]),distinct:new Set(ships.map(x=>x.href)).size}
+      });assert.equal(visual.title[0],384);assert.equal(visual.title[1],176);assert.ok(visual.title[2]>=20);assert.equal(visual.distinct,7);assert.ok(visual.ships.every(x=>x[0]===192&&x[1]===64&&x[2]>=16));assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'main artwork overflow');
+      await p.screenshot({path:path.join(shotDir,'retro-title-'+width+'x'+height+'.png')});console.log('RASTER_ART_7_CLASS_PASS',width,height);
       assert.equal(await p.locator('#sd12Training,#sd12Academy').count(),0);assert.equal(await p.getByText('초보자 실습 캠페인',{exact:true}).count(),0);
       const snapshot=await p.evaluate(()=>({state:JSON.stringify(state),save:JSON.stringify(menuLocal09()?.d??null)}));
       await p.locator('#homeTutorial09').click();assert.ok(await p.locator('#tutorial9').isVisible());assert.ok((await p.locator('#sd63AcademyIntro').innerText()).includes('22개'));
@@ -112,14 +119,15 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         assert.ok(await p.locator('#sd66Support summary').isVisible());
         if(width===390){
           // Isolated fixture for the second support command; use a living own ship and a non-destroyed damaged compartment.
-          const fixture=await p.evaluate(()=>{const ship=battle.own.ships.find(s=>total(s.hp)>0&&SHIPS[s.k].armor+(s.upgrade||0)>=2);if(!ship)return null;
-            const max=SHIPS[ship.k].armor+(ship.upgrade||0),part=ship.hp.findIndex(h=>h>0);const saved={hp:ship.hp[part],ap:battle.ap,stock:state.stock,mode,round:battle.round};ship.hp[part]=max-1;battle.ap=Math.max(3,battle.ap);state.stock=Math.max(6,state.stock);renderBattle();return {id:ship.id,part,max,saved,ap:battle.ap,stock:state.stock,round:battle.round}});
+          const fixture=await p.evaluate(()=>{const ship=battle.own.ships.find(s=>total(s.hp)>0&&SHIPS[s.k].armor+(s.upgrade||0)>=2)||battle.own.ships.find(s=>total(s.hp)>0);if(!ship)throw Error('missing living ship for repair fixture');
+            const base=state.ships.find(s=>s.id===ship.id),part=ship.hp.findIndex(h=>h>0),saved={hp:ship.hp[part],ap:battle.ap,stock:state.stock,mode,round:battle.round,upgrade:ship.upgrade??null,baseUpgrade:base.upgrade??null};
+            if(SHIPS[ship.k].armor+(ship.upgrade||0)<2){ship.upgrade=1;base.upgrade=1}const max=SHIPS[ship.k].armor+(ship.upgrade||0);ship.hp[part]=max-1;battle.ap=Math.max(3,battle.ap);state.stock=Math.max(6,state.stock);renderBattle();return {id:ship.id,part,max,saved,ap:battle.ap,stock:state.stock,round:battle.round}});
           if(fixture){
             await p.locator('#sd66Support summary').click();await p.locator('#sd66Target').selectOption(fixture.id+':'+fixture.part);await p.locator('[data-sd66="repair"]').click();
             const actual=await p.evaluate(({id,part})=>({hp:battle.own.ships.find(s=>s.id===id).hp[part],ap:battle.ap,stock:state.stock,record:battle.support66,rejected:sd66Support.apply('scan')}),fixture);
             assert.deepEqual(actual,{hp:fixture.max,ap:fixture.ap-2,stock:fixture.stock-6,record:{kind:'repair',round:fixture.round,stock:6,ship:fixture.id,part:fixture.part},rejected:false});
             await p.evaluate(()=>validate02(menuLocal09().d));await p.reload();await p.locator('#homeContinue09').click();assert.deepEqual(await p.evaluate(()=>battle.support66),actual.record);assert.equal(await p.evaluate(()=>sd66Support.plan('repair').ok),false);
-            await p.evaluate(({id,part,saved})=>{battle.own.ships.find(s=>s.id===id).hp[part]=saved.hp;battle.ap=saved.ap;state.stock=saved.stock;mode=saved.mode;delete battle.support66;render();persist()},fixture);
+            await p.evaluate(({id,part,saved})=>{const ship=battle.own.ships.find(s=>s.id===id),base=state.ships.find(s=>s.id===id);ship.hp[part]=saved.hp;if(saved.upgrade===null)delete ship.upgrade;else ship.upgrade=saved.upgrade;if(saved.baseUpgrade===null)delete base.upgrade;else base.upgrade=saved.baseUpgrade;battle.ap=saved.ap;state.stock=saved.stock;mode=saved.mode;delete battle.support66;render();persist()},fixture);
             console.log('BATTLE_SUPPORT_REPAIR_AND_RELOAD_PASS');
           }else console.log('BATTLE_SUPPORT_REPAIR_FIXTURE_UNAVAILABLE');
         }
