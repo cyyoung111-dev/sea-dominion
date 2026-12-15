@@ -83,4 +83,25 @@ const aiGrowth=await p.evaluate(()=>{
  }finally{state=JSON.parse(prior);render();persist()}
 });
 assert.ok(aiGrowth.result&&aiGrowth.playerUnchanged&&aiGrowth.reserveBlocked);assert.equal(aiGrowth.again,false);assert.equal(aiGrowth.after,aiGrowth.before-aiGrowth.p.cost);assert.equal(aiGrowth.value,aiGrowth.p.value+1);console.log('AI_ECONOMY_PASS');
+
+// Integrated late-campaign decisions, officer development and reciprocal diplomacy.
+const depth=await p.evaluate(()=>{
+ const raw=JSON.stringify(state);try{
+  sectionSwitch8('map');state.turn=12;state.gold=1000+prefs01().reserve;
+  const i=ownedPorts06(state.side)[0],d=eco06(),x=d.cities[i];for(const n of ownedPorts06(state.side)){d.cities[n].work=state.turn;state.cities[n].developed=state.turn}
+  x.damage=40;x.work=0;state.cities[i].developed=0;d.res.parts=100;
+  delete state.civic73;const generated=sd73Depth.civicReview(),cp=sd73Depth.civicPlan(),cash=state.gold,stock=d.res.parts,damage=x.damage;
+  const applied=sd73Depth.resolveCivic(true),civicOK=generated&&applied&&cp.kind==='repair'&&state.gold===cash-cp.gold&&d.res.parts===stock-cp.qty&&x.damage===damage-20&&!sd73Depth.resolveCivic(true);
+  const j=state.people.find(j=>allowedPerson(j)&&PEOPLE[j].side===state.side);state.personData[j].xp=160;state.personData[j].loyalty=70;delete state.career73;ops07().officerStats[j]={wins:2,losses:0};
+  const prior=sd58Staff.effective(j,'politics'),funds=state.gold,trained=sd73Depth.careerApply(j,'politics'),delta=sd58Staff.effective(j,'politics')-prior;
+  const awarded=sd73Depth.careerApply(j,'award'),careerOK=trained&&delta===Math.min(4,100-prior)&&awarded&&state.gold===funds-55&&state.personData[j].xp===180&&state.personData[j].loyalty===78&&!sd73Depth.careerApply(j,'award')&&!sd73Depth.careerApply(j,'intel');
+  const k=(state.activeNations9||nations).find(k=>k!==state.side&&ownedPorts06(k).length);
+  for(const a of nations.filter(a=>a!==state.side)){state.diplomacy[pair(a,state.side)]='peace';delete state.truce[pair(a,state.side)]}
+  ops07().embargo=nations.filter(a=>a!==state.side&&a!==k);ops07().treaties=ops07().treaties.filter(t=>t.k!==k);state.affinity27??={};state.affinity27[pair(k,state.side)]=30;state.aiTreasury[k]=500;delete state.offer73;
+  const offered=sd73Depth.offerReview(),op=sd73Depth.offerPlan(),g=state.gold,foreign=state.aiTreasury[k],accepted=sd73Depth.resolveOffer(true);
+  const offerOK=offered&&accepted&&op.kind==='trade'&&op.k===k&&state.gold===g+20&&state.aiTreasury[k]===foreign-20&&ops07().treaties.some(t=>t.k===k)&&!sd73Depth.resolveOffer(true);
+  return {civicOK,careerOK,offerOK}
+ }finally{state=JSON.parse(raw);sectionSwitch8('map');render();persist()}
+});
+assert.deepEqual(depth,{civicOK:true,careerOK:true,offerOK:true});console.log('CAMPAIGN_DEPTH_PASS');
 assert.deepEqual(errors,[]);console.log('AI_STRATEGY_PASS '+JSON.stringify(report));await ctx.close()}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
