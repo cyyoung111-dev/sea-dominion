@@ -28,7 +28,7 @@ function programStatus(g=state?.national30){
  const p=g?.program61;if(!p)return null;
  const retained=p.ports.filter(x=>portOn9(x.i)&&mine(x.i)),d=eco06();
  const achieved={
-  development:retained.some(x=>['commerce','industry','port'].some(k=>state.cities[x.i][k]>x[k])),
+  development:retained.some(x=>['commerce','industry','port'].some(k=>state.cities[x.i][k]>x[k])||!!window.sd62Infrastructure?.built(x.i)),
   defense:retained.some(x=>d.cities[x.i].fort>x.fort),
   civil:p.civil.some(i=>portOn9(i)&&mine(i)),
   trade:(state.ops07?.treaties||[]).some(x=>['ally','peace','truce'].includes(relation(state.side,x.k))&&!state.ops07?.embargo?.includes(x.k)&&ownedPorts06(x.k).length>0),
