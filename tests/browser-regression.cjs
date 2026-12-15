@@ -28,7 +28,8 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       await p.locator('#reset').click();
       await p.locator('#sd23Guide').waitFor({state:'visible'});
       assert.ok(await p.locator('#sd26Diplomacy').isVisible());
-      await p.locator('#navEco06').click();assert.ok(await p.locator('#sd27Workspace #eco06[open]').isVisible());assert.equal(await p.locator('dialog:modal').count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'inline economy overflow');await p.locator('#mapTab8').click();
+      assert.ok(await p.locator('#atlas .sd28PortMarker').count()>0);assert.ok(await p.locator('#nav8 .sd28Icon').count()>=9);
+      await p.locator('#navEco06').click();assert.ok(await p.locator('#sd27Workspace #eco06[open]').isVisible());assert.ok(await p.locator('#eco06 .sd28Scene').isVisible());assert.equal(await p.locator('dialog:modal').count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'inline economy overflow');await p.locator('#mapTab8').click();
       assert.ok(await p.evaluate(()=>window.sd26PixelArt&&window.sd26Ship(Object.values(SHIPS)[0]).includes('crispEdges')));
       console.log('Profile '+width+'x'+height+' campaign started');
       const initial=await p.evaluate(()=>{
@@ -36,7 +37,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         return {turn:state.turn,release:d.release,goal:state.goal,active:state.active,share:state.alliance18?.share};
       });
       assert.equal(initial.turn,1);assert.equal(initial.goal,'coalition');
-      assert.ok(Number(initial.release)>=0.9027);assert.ok(Number.isFinite(initial.share));
+      assert.ok(Number(initial.release)>=0.9028);assert.ok(Number.isFinite(initial.share));
       if(await p.locator('#sd23Next').isEnabled()){
         await p.locator('#sd23Next').click();
         assert.equal(await p.evaluate(()=>launchError(selectedCity)),'');
@@ -114,7 +115,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     assert.ok(peer);const before=await p.evaluate(k=>({score:sd27Affinity(state.side,k),gold:state.gold,rel:relation(state.side,k)}),peer);
     await p.locator('[data-affinity-nation="'+peer+'"] button').click();const after=await p.evaluate(k=>({score:sd27Affinity(state.side,k),gold:state.gold,rel:relation(state.side,k)}),peer);
     assert.equal(after.score,before.score+8);assert.equal(after.gold,before.gold-20);assert.equal(after.rel,before.rel);assert.ok(await p.locator('[data-affinity-nation="'+peer+'"] button').isDisabled());
-    for(const [id,nav] of [['eco06','navEco06'],['intelDialog03','intelNav03'],['design05','navDesign05'],['ops07','navOps07']]){await p.evaluate(nav=>$(nav).click(),nav);assert.ok(await p.locator('#sd27Workspace #'+id+'[open]').isVisible());assert.equal(await p.locator('dialog:modal').count(),0);assert.ok(await p.locator('#nav8 .sd27Icon').count()>=9);}
+    for(const [id,nav] of [['eco06','navEco06'],['intelDialog03','intelNav03'],['design05','navDesign05'],['ops07','navOps07']]){await p.evaluate(nav=>$(nav).click(),nav);assert.ok(await p.locator('#sd27Workspace #'+id+'[open]').isVisible());assert.equal(await p.locator('dialog:modal').count(),0);assert.ok(await p.locator('#nav8 .sd28Icon').count()>=9);}
     await p.evaluate(()=>sectionSwitch8('map'));assert.ok(await p.locator('#sd27Workspace').isHidden());
     await p.evaluate(()=>validate02(menuLocal09().d));assert.deepEqual(errors,[]);console.log('Historical default, pixel portraits and diplomatic atlas verified');await ctx.close();
   } finally {await browser.close();server.close()}
