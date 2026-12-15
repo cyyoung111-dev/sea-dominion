@@ -35,5 +35,5 @@ const draw=drawEco06;drawEco06=function(){draw();if(!state||home09||building9||b
  const note=document.createElement('small');note.textContent='이 정책은 교역 정산에만 적용합니다. 이후 생산·소비·건설에 따라 재고와 자금은 감소할 수 있습니다. 기존 저장은 균형 비축으로 해석합니다.';box.append(note);host.prepend(box)
 };
 function dAmount(r,n){return window.sd54Units?sd54Units.amount(r,n):n+'점'}
-const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9071'};updateHome09()
+const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9074'};updateHome09()
 })();
