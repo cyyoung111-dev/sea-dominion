@@ -6,6 +6,7 @@ const profiles={
  nl:['regional','동인도 교역권 수호',3,2],au:['regional','남태평양 방어선',0,2],ca:['regional','대서양 호송망 확보',1,2],cn:['regional','동아시아 연안 재건',0,2],br:['regional','남대서양 해상권 확보',1,2],
  pl:['small','폴란드 해군의 존속',4,0],no:['small','노르웨이 해상권 보전',1,0],gr:['small','그리스 연안 방어',2,0],nz:['small','뉴질랜드 해상 방위',0,0],fi:['small','핀란드 독립 수호',4,0],ro:['small','흑해 연안 방어',4,0],th:['small','태국 해군의 자립',3,0],
  se:['neutral','스웨덴 무장 중립',4,0]};
+Object.assign(profiles,{"tr":["neutral","해협 통제권·연안 항구 보전 및 비전쟁 외교",4,0],"es":["neutral","본토 연안 유지·중립 교역·해군 재건",2,0],"pt":["neutral","대서양 항로·기존 항구 유지 및 교역",1,0],"ar":["neutral","남대서양 해상 교통과 라플라타강 하구 방어",1,0],"za":["small","희망봉 항구 보전·연합 호송과 교역",1,0],"dk":["small","본토 해협·해군 존속, 점령 시 망명 또는 생존",4,0],"cl":["neutral","남태평양 연안 유지·마젤란 해협 및 교역",0,0]});
 const className={major:'강대국형',regional:'지역강국형',small:'소국형',neutral:'중립국형'};
 const activePorts=()=>CITIES.map((_,i)=>i).filter(portOn9);
 // Calibrate fixed new-campaign targets to starting coalition strength, not a universal share.

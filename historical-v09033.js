@@ -3,23 +3,28 @@
 const core=['uk','au','ca','nz'],west=['uk','au','ca','nz','fr','pl','no','nl','gr'],axis=['de','it','jp','ro'];
 const events=[
  [193909,'유럽 전쟁 발발',(s,g,c)=>{g([...core,'fr','pl'],'ally');c(['de'],[...core,'fr','pl'],'war');s('su','pl','war')}],
+ [193909,'남아프리카 연방 참전',(s,g,c)=>{g([...core,'za'],'ally');s('za','de','war')}],
  [193911,'겨울전쟁',(s)=>s('su','fi','war')],
  [194003,'겨울전쟁 종결',(s)=>s('su','fi','peace')],
  [194004,'노르웨이 전역',(s,g,c)=>{g([...core,'fr','pl','no'],'ally');s('de','no','war')}],
+ [194004,'덴마크 점령 (게임 내 생존 전력)',(s)=>s('de','dk','war')],
  [194005,'네덜란드 참전',(s,g)=>{g([...core,'fr','pl','no','nl'],'ally');s('de','nl','war')}],
- [194006,'이탈리아 참전',(s,g,c)=>c(['it'],west.filter(k=>k!=='gr'),'war')],
+ [194006,'이탈리아 참전',(s,g,c)=>c(['it'],[...west.filter(k=>k!=='gr'),'za'],'war')],
  [194009,'삼국동맹',(s,g)=>g(['de','it','jp'],'ally')],
  [194010,'이탈리아·그리스 전쟁',(s)=>s('it','gr','war')],
  [194011,'루마니아 추축 진영 참가',(s,g)=>g(axis,'ally')],
  [194104,'그리스 전역',(s,g)=>{g(west,'ally');s('de','gr','war')}],
  [194106,'독일·소련 전쟁 및 핀란드 공동 교전',(s,g,c)=>{g([...west,'su'],'ally');c(['de','it','ro'],['su'],'war');s('de','fi','ally');s('su','fi','war');s('su','jp','peace')}],
- [194112,'미국 참전 및 태평양 전쟁 확대',(s,g,c)=>{g([...west,'su','us','cn'],'ally');c(['de','it','ro'],['us'],'war');c(['jp'],[...west,'us','cn'],'war');s('jp','th','ally');s('uk','fi','war')}],
+ [194112,'미국 참전 및 태평양 전쟁 확대',(s,g,c)=>{g([...west,'su','us','cn','za'],'ally');c(['de','it','ro'],['us','za'],'war');c(['jp'],[...west,'us','cn','za'],'war');s('jp','th','ally');s('uk','fi','war')}],
  [194201,'태국·영국 교전',(s)=>s('th','uk','war')],
- [194208,'브라질 참전',(s,g,c)=>{g([...west,'us','cn','su','br'],'ally');c(['br'],['de','it'],'war')}],
+ [194208,'브라질 참전',(s,g,c)=>{g([...west,'us','cn','su','br','za'],'ally');c(['br'],['de','it'],'war')}],
  [194309,'이탈리아 휴전',(s,g,c)=>{c(['it'],[...west,'us','su','cn','br','jp','ro'],'peace');s('it','de','war')}],
  [194310,'이탈리아 대독 공동 교전',(s)=>{s('it','uk','ally');s('it','us','ally')}],
  [194408,'루마니아 진영 전환',(s,g,c)=>{c(['ro'],['de'],'war');c(['ro'],['jp','it','su','uk','us'],'peace')}],
  [194409,'핀란드 휴전 및 독일과 교전',(s)=>{s('fi','su','peace');s('fi','uk','peace');s('fi','de','war')}],
+ [194502,'튀르키예 참전',(s)=>{s('tr','de','war');s('tr','jp','war')}],
+ [194503,'아르헨티나 참전',(s)=>{s('ar','de','war');s('ar','jp','war')}],
+ [194504,'칠레 대일 선전포고',(s)=>s('cl','jp','war')],
  [194508,'소련 대일 참전',(s)=>s('su','jp','war')]
 ];
 function matrix(date){const m={};const set=(a,b,r)=>{if(a!==b)m[pair(a,b)]=r},group=(ks,r)=>{for(const a of ks)for(const b of ks)set(a,b,r)},cross=(aa,bb,r)=>{for(const a of aa)for(const b of bb)set(a,b,r)};
