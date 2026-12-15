@@ -37,24 +37,25 @@ function apply(i,k){
 }
 window.sd45Apply=apply;
 const css=document.createElement('style');css.textContent='#sd45Investment{border:1px solid #657d79;background:#193441;padding:6px 8px;margin:6px 0}#sd45Investment summary{cursor:pointer;min-height:42px;display:flex;align-items:center;color:var(--gold);font-weight:bold}#sd45Investment:not([open])>:not(summary){display:none!important}#sd45Investment button{white-space:normal;text-align:left;min-height:46px}#sd45Investment small{display:block}';document.head.append(css);
-let previousState=null,expanded=false;
+let previousState=null,expanded=false,filter='recommended';
 function paint(){
  if(!state||building9||home09||battle||ended()||ecoTab06!=='cities')return;
  const pane=$('ecoPane06');if(!pane)return;
- if(previousState!==state){previousState=state;expanded=false}
+ if(previousState!==state){previousState=state;expanded=false;filter='recommended'}
  pane.querySelector('#sd45Investment')?.remove();
  const all=plans(),box=document.createElement('details');box.id='sd45Investment';box.open=expanded;box.ontoggle=()=>{if(box.isConnected)expanded=box.open};
  const summary=document.createElement('summary');summary.textContent='국가 투자 검토 · '+all.length+'건';box.append(summary);
  const note=document.createElement('p');note.className='muted';note.textContent='전국 항구의 기존 개발 명령을 비교합니다. 최소 자금 '+money(reserve())+'금 보호 · 엔딩 목표 자금 부족 예상은 별도 표시 · 선택한 사업만 실행';box.append(note);
+ const select=document.createElement('select');select.id='sd45Filter';select.setAttribute('aria-label','투자 분야');select.add(new Option('분야별 우선 추천','recommended'));for(const [k,label] of Object.entries(labels))select.add(new Option(label+' ('+all.filter(o=>o.k===k).length+'건)',k));select.value=filter;select.onchange=()=>{filter=select.value;expanded=true;paint()};box.append(select);
  const grid=document.createElement('div');grid.className='sd34Grid';
- const shortlist=[];for(const kind of ['repair','commerce','industry','port','fort']){const o=all.find(x=>x.k===kind);if(o)shortlist.push(o)}
+ const shortlist=[];if(filter==='recommended'){for(const kind of Object.keys(labels)){const o=all.find(x=>x.k===kind);if(o)shortlist.push(o)}}else shortlist.push(...all.filter(o=>o.k===filter));
  for(const o of shortlist.sort((a,b)=>b.score-a.score)){
   const b=document.createElement('button');b.type='button';b.dataset.sd45Kind=o.k;b.dataset.sd45Port=o.i;
   const title=document.createElement('b');title.textContent=name(o.i)+' · '+labels[o.k];
   const desc=document.createElement('small');desc.textContent=o.cost+'금 · '+o.detail+(o.shortfall?' · 목표 자금 미달 예상':'');
   b.append(title,desc);b.onclick=()=>{if(confirm(title.textContent+' / '+desc.textContent+' · 실행하시겠습니까?'))apply(o.i,o.k)};grid.append(b)
  }
- if(!shortlist.length){const p=document.createElement('p');p.textContent='이번 턴 예산·시설 조건을 충족하는 사업 없음';grid.append(p)}
+ if(!shortlist.length){const p=document.createElement('p');p.textContent='선택 분야에 이번 턴 예산·시설 조건을 충족하는 사업 없음';grid.append(p)}
  box.append(grid);pane.prepend(box);
 }
 const draw=drawEco06;drawEco06=function(){draw();paint()};
