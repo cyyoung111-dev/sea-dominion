@@ -22,5 +22,13 @@ const graph=await p.evaluate(()=>{const adj=[[1,2],[0,3],[0,4],[1,4],[2,3]],m=sd
 assert.deepEqual(graph,{d:2,next:2,end:false,blocked:true});
 const legal=await p.evaluate(()=>{const snap=()=>JSON.stringify({turn:state.turn,gold:state.gold,fuel:state.fuel,stock:state.stock,active:state.active,owners:state.cities.map(c=>c.owner),fleets:state.fleets,ships:state.ships,battle});const all=sd37Options(),before=snap(),a=sd46Choices();return {same:before===snap(),valid:a.every(o=>all.some(x=>x.fleet===o.fleet&&x.i===o.i)&&o.route.at(-1)===HOMES[state.side]&&new Set(o.route).size===o.route.length)}});
 assert.deepEqual(legal,{same:true,valid:true});
-await p.evaluate(()=>validate02(menuLocal09().d));assert.deepEqual(errors,[]);console.log('RECOVERY_LOCAL_SUPPLY_PASS');await ctx.close();
+await p.evaluate(()=>validate02(menuLocal09().d));console.log('RECOVERY_LOCAL_SUPPLY_PASS');
+// Isolated allied harbor: a paid emergency option, never available at a neutral or hostile port.
+const ally=await p.evaluate(()=>{const f=active(),i=f.city,k='uk';state.cities[i].owner=k;state.diplomacy[pair(state.side,k)]='ally';state.cities[i].port=2;eco06().cities[i].damage=0;state.gold=Math.max(state.gold,prefs01().reserve+100);state.stock=Math.max(state.stock,30);f.supply=0;shipsIn(f).forEach(s=>s.ammo=0);state.ops07.embargo=state.ops07.embargo.filter(x=>x!==k);render();persist();sectionSwitch8('fleet');const q=sd65Readiness(f);return {gold:state.gold,stock:state.stock,foreign:state.aiTreasury[k]||0,allied:q.alliedEmergency,canSupply:q.canSupply,linked:q.linked,k}});
+assert.deepEqual({allied:ally.allied,canSupply:ally.canSupply,linked:ally.linked},{allied:true,canSupply:true,linked:false});
+await p.locator('[data-sd31="supply"]').click();
+assert.deepEqual(await p.evaluate(k=>({gold:state.gold,stock:state.stock,foreign:state.aiTreasury[k],supply:active().supply,ammo:shipsIn(active()).every(s=>s.ammo===ammoMax(s))}),ally.k),{gold:ally.gold-35,stock:ally.stock-12,foreign:ally.foreign+35,supply:3,ammo:true});
+assert.ok(await p.locator('[data-sd31="supply"]').isDisabled());
+const denied=await p.evaluate(k=>{const f=active(),x=eco06().cities[f.city];f.supply=0;const check=()=>!sd65Readiness(f).canSupply;x.damage=40;const damage=check();x.damage=0;ops07().embargo.push(k);const embargo=check();ops07().embargo=ops07().embargo.filter(x=>x!==k);state.diplomacy[pair(state.side,k)]='peace';const peace=check();state.diplomacy[pair(state.side,k)]='war';const war=check();return {damage,embargo,peace,war}},ally.k);
+assert.deepEqual(denied,{damage:true,embargo:true,peace:true,war:true});assert.deepEqual(errors,[]);console.log('RECOVERY_ALLIED_SUPPLY_PASS');await ctx.close();
 }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
