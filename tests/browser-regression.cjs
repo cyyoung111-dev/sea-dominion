@@ -20,7 +20,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       const ctx=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
       const errors=[];
       await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
-      const p=await ctx.newPage();p.setDefaultTimeout(12000);p.on('pageerror',e=>errors.push(e.message));
+      const p=await ctx.newPage();p.setDefaultTimeout(12000);p.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('PAGE ERROR',e.stack||e.message)});
       p.on('dialog',d=>d.accept());
       await p.goto(url);await p.locator('#homeNew09').click();
       await p.locator('#goal').selectOption('coalition');
@@ -59,13 +59,16 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       if(target){
         await p.evaluate(({fleet,port})=>{state.active=fleet;choosePort(port,true)},target);
         await p.locator(mobile?'#sd10Launch':'#launch').click();
+        console.log('Attack launched',width,height);
         await p.locator('#deployDone01').click();
+        console.log('Deployment complete',width,height);
         if(mobile){
           // Public recommendation and single-order path; no hidden enemy coordinates supplied.
           await p.evaluate(()=>{mode='sonar';renderBattle()});
           const direct=p.locator('#sd23Direct');
           if(await direct.isVisible()&&await direct.isEnabled()){
             const before=await p.evaluate(()=>({ap:battle.ap,sonar:battle.sonar,logs:battle.logs.length}));
+            console.log('Executing recommendation',width,height);
             await direct.click();
             const after=await p.evaluate(()=>({ap:battle.ap,sonar:battle.sonar,logs:battle.logs.length}));
             assert.ok(after.ap<before.ap||after.sonar<before.sonar||after.logs>before.logs,'recommendation did not execute');
