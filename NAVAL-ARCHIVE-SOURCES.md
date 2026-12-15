@@ -74,3 +74,19 @@ The developer states the game is a non-commercial personal project. Explicit non
 | ukKing George V | [HMS King George V viewed from HMS Victorious between 2 and 9 March 1942.jpg](https://commons.wikimedia.org/wiki/File:HMS_King_George_V_viewed_from_HMS_Victorious_between_2_and_9_March_1942.jpg) | C. H. Parnall, Royal Navy / IWM A 7873 | PD-UKGov; PD-scan |
 | ukVictorious | [HMS Victorious at sea A5977.jpg](https://commons.wikimedia.org/wiki/File:HMS_Victorious_at_sea_A5977.jpg) | Royal Navy official photographer / IWM A 5977 | PD-UKGov; PD-scan |
 | ukIllustrious | [HMS Illustrious (87) at the Norfolk Naval Shipyard in November 1941.jpg](https://commons.wikimedia.org/wiki/File:HMS_Illustrious_(87)_at_the_Norfolk_Naval_Shipyard_in_November_1941.jpg) | U.S. Navy, Norfolk Naval Shipyard, 1941 | Public domain (Commons) |
+
+
+## Additional verified vessel images — 2026-12-15
+
+The following files depict the named vessels during or before the campaign period. Source pages show the listed public-domain basis; territorial rights are not guaranteed globally. No external image bytes copied. Preserve the visible attribution and exact source link; distinguish original archive pictures from invented artwork. Do not use postwar or ambiguous images merely to increase coverage.
+
+| Game key | Exact Commons file | Credit | Source rights label |
+|---|---|---|---|
+| usWichita | [USS Wichita CA-45.jpg](https://commons.wikimedia.org/wiki/File:USS_Wichita_CA-45.jpg) | U.S. Navy / NHHC 80-G-21010, 22 Apr 1942 | PD-USGov-Military-Navy |
+| usNew Orleans | [USS New Orleans (CA-32) underway in Puget Sound on 30 July 1943 (NH 94847).jpg](https://commons.wikimedia.org/wiki/File:USS_New_Orleans_(CA-32)_underway_in_Puget_Sound_on_30_July_1943_(NH_94847).jpg) | U.S. Navy / NHHC NH 94847, 30 Jul 1943 | PD-USGov-Military-Navy |
+| usYorktown (CV-10) | [USS Yorktown (CV-10) underway, circa in mid-1943 (80-G-K-14379).jpg](https://commons.wikimedia.org/wiki/File:USS_Yorktown_(CV-10)_underway%2C_circa_in_mid-1943_(80-G-K-14379).jpg) | U.S. Navy / NHHC 80-G-K-14379, 1943; Commons colour adjusted | PD-USGov-Military-Navy |
+| auCanberra | [HMAS Canberra (D33) leaving Wellington, New Zealand, on 22 July 1942 (80-G-13454-A).jpg](https://commons.wikimedia.org/wiki/File:HMAS_Canberra_(D33)_leaving_Wellington%2C_New_Zealand%2C_on_22_July_1942_(80-G-13454-A).jpg) | U.S. Navy / NHHC 80-G-13454-A, 22 Jul 1942 | PD-USGov-Military-Navy |
+| ukSuffolk | [HMS Suffolk (55).jpg](https://commons.wikimedia.org/wiki/File:HMS_Suffolk_(55).jpg) | Royal Navy official photographer / IWM FL 3942, under tow, 30 Jun 1942 | PD-UKGov |
+| jpTakao | [IJN cruiser Takao on trial run in 1939.jpg](https://commons.wikimedia.org/wiki/File:IJN_cruiser_Takao_on_trial_run_in_1939.jpg) | Unknown photographer / Kure Maritime Museum, 14 Jul 1939 | PD-Japan-oldphoto; PD-1996 |
+| jpAtago | [Atago trials 1939.jpg](https://commons.wikimedia.org/wiki/File:Atago_trials_1939.jpg) | Japanese Navy, 25 Aug 1939; Lacroix & Wells collection | PD-Japan-oldphoto |
+| jpHaruna | [Haruna 1935.jpg](https://commons.wikimedia.org/wiki/File:Haruna_1935.jpg) | Shizuo Fukui / Kure Maritime Museum, 1935; Commons brightness adjustment | PD-Japan-oldphoto |
