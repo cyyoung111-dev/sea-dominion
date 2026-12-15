@@ -28,16 +28,17 @@ const join=await p.evaluate(()=>{
  const f=state.fleets.find(f=>shipsIn(f).length>=2);if(!f)throw Error('missing two-ship fleet');
  state.active=f.id;const original=shipsIn(f).slice(),detached=original.slice(1),origin=f.city;
  for(const ship of detached){delete ship.fleet;ship.city=origin}
- const option=sd37Options().find(o=>o.fleet===f.id&&mine(o.i));
+ let option=sd37Options().find(o=>o.fleet===f.id&&mine(o.i)&&SIZES[CITIES[o.i][1]].cap>=2);
+ if(!option)for(const port of ownedPorts06(state.side)){f.city=port;option=sd37Options().find(o=>o.fleet===f.id&&mine(o.i)&&SIZES[CITIES[o.i][1]].cap>=2);if(option)break}
  if(!option)throw Error('missing legal friendly destination');
  detached[0].city=option.i;render();persist();
  return {fleet:f.id,origin,target:option.i,shipIds:detached.map(s=>s.id)};
 });
 await p.evaluate(()=>sectionSwitch8('fleet'));
 const joinOptions=await p.evaluate(()=>sd46Rendezvous(active()));assert.ok(joinOptions.some(o=>o.i===join.target&&o.first===join.target&&o.spare>=1));
-const joinButton=p.locator('[data-sd46-join="'+join.target+'"]');
-if(await joinButton.count()){const before=await p.evaluate(()=>JSON.stringify({gold:state.gold,fuel:state.fuel,ships:state.ships,fleets:state.fleets}));await joinButton.click();assert.equal(await p.evaluate(()=>JSON.stringify({gold:state.gold,fuel:state.fuel,ships:state.ships,fleets:state.fleets})),before)}
-await p.evaluate(({fleet,shipIds})=>{state.active=fleet;for(const id of shipIds){const s=state.ships.find(s=>s.id===id);s.fleet=fleet;delete s.city}render();persist()},join);
+const joinButton=p.locator('[data-sd46-join]').first();assert.ok(await joinButton.isVisible());
+{const before=await p.evaluate(()=>JSON.stringify({gold:state.gold,fuel:state.fuel,ships:state.ships,fleets:state.fleets}));await joinButton.click();assert.equal(await p.evaluate(()=>JSON.stringify({gold:state.gold,fuel:state.fuel,ships:state.ships,fleets:state.fleets})),before)}
+await p.evaluate(({fleet,origin,shipIds})=>{state.active=fleet;active().city=origin;for(const id of shipIds){const s=state.ships.find(s=>s.id===id);s.fleet=fleet;delete s.city}render();persist()},join);
 
 const fixture=await p.evaluate(()=>{const f=active(),i=f.city,original=shipsIn(f).filter(s=>!SHIPS[s.k].serial06);if(!original.length)throw Error('missing original designs');while(shipsIn(f).length>1)loseShip(shipsIn(f).at(-1));state.gold=2000;eco06().res.steel=200;eco06().res.parts=200;const ports=ownedPorts06(state.side);const port=ports.find(j=>sd43Plans(j).length);if(port===undefined)throw Error('no legal serial project');const k=sd43Plans(port)[0],q=SHIPS[k];f.city=port;render();persist();return {port,k,gold:state.gold,steel:eco06().res.steel,parts:eco06().res.parts,cost:Math.ceil(q.cost*.85),mat:mat06(q),count:eco06().serial.length}});
 await p.evaluate(()=>sectionSwitch8('fleet'));assert.ok(await p.locator('#sd43Rebuild').isVisible());const ok=await p.evaluate(({port,k})=>sd43Order(port,k),fixture);assert.equal(ok,true);const after=await p.evaluate(()=>({gold:state.gold,steel:eco06().res.steel,parts:eco06().res.parts,count:eco06().serial.length,queued:state.queue.filter(q=>SHIPS[q.k].serial06).length}));assert.deepEqual(after,{gold:fixture.gold-fixture.cost,steel:fixture.steel-fixture.mat.steel,parts:fixture.parts-fixture.mat.parts,count:fixture.count+1,queued:1});assert.equal(await p.evaluate(({port,k})=>sd43Order(port,k),fixture),false);await p.reload();await p.locator('#homeContinue09').click();assert.equal(await p.evaluate(()=>state.queue.filter(q=>SHIPS[q.k].serial06).length),1);await p.evaluate(()=>validate02(menuLocal09().d));assert.deepEqual(errors,[]);console.log('FLEET_REBUILD_PASS');await ctx.close()}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
