@@ -65,3 +65,7 @@ Integrated with v0.9075 chartroom, portrait, 27-country/187-port registry and re
 ## Korean visual regression fix (prepared while integration CI runs)
 
 CI screenshot review found missing Korean glyphs, rather than a confirmed production encoding error. Add Korean platform font fallbacks and install Noto CJK only in screenshot-producing browser and national-goals jobs. Browser regression uses Chromium CDP to confirm actual glyph rendering; no network font fetch at runtime. An isolated local Chromium probe rendered all 8 Hangul glyphs using Noto Sans CJK KR. Full game screenshot and production device checks remain required. No gameplay or save changes.
+
+## Canal naval movement
+
+The existing Alexandria–Aden and New York–San Diego graph links are classified as Suez and Panama crossings, with approximate game route distances 1,650 and 4,500 nautical miles respectively. Other graph links are not classified by broad endpoint region. Closed passage removes only the direct link for the acting nation; actual movement uses existing action, fuel, range, fatigue and cooldown rules. AI uses its own relations rather than the player's; the player's embargo does not apply to AI. No new save fields or port IDs. Regression covers denied movement without state change, friendly movement, actual fuel deduction, AI-specific access and distance symmetry. Full browser CI not yet run for this candidate.
