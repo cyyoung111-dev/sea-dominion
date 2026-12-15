@@ -48,4 +48,14 @@ await p.reload();await p.locator('#homeContinue09').click();assert.deepEqual(awa
 assert.equal(await p.locator('#sd69Chronicle').isVisible(),true);await p.locator('#sd69Chronicle summary').click();assert.equal(await p.locator('#sd69Detail tbody tr').count(),9);assert.equal(await p.locator('#sd69Month option').count(),1);
 assert.ok(await p.evaluate(()=>{const {appendRecord,validHistory,delta}=sd69Chronicle;const sample=state.chronicle69[0];let h=[];for(let t=2;t<=17;t++)h=appendRecord(h,{...sample,turn:t});return h.length===12&&h[0].turn===6&&validHistory(h,17)&&appendRecord(h,{...sample,turn:17}).length===12&&appendRecord(h,{...sample,turn:19}).length===1&&delta([], 'gold')===null}));
 console.log('CAMPAIGN_CHRONICLE_PASS');
+
+// Personnel council: actual UI swap, no duplicate assignment, unchanged cash and save reload.
+const personnel=await p.evaluate(()=>{sectionSwitch8('people');const slots=sd70Personnel.roster(),candidates=slots.filter(s=>!s.locked&&s.j!=null&&allowedPerson(s.j));const a=candidates[0],b=candidates.find(s=>s.j!==a?.j);if(!a||!b)throw Error('two assigned officers required');const before=JSON.stringify(state),plan=sd70Personnel.plan(a.j,b.key);return {a,b,plan,pure:before===JSON.stringify(state),gold:state.gold}});
+assert.ok(personnel.pure&&personnel.plan.ok&&personnel.plan.kind==='swap');
+const council=p.locator('#sd70Council');if(!await council.evaluate(e=>e.open))await council.locator('summary').click();
+await council.locator('#sd70Role').selectOption(personnel.b.key);await council.locator('#sd70Officer').selectOption(String(personnel.a.j));await council.locator('#sd70Apply').click();
+const assigned=await p.evaluate(({a,b,plan})=>{const slots=sd70Personnel.roster();return {a:slots.find(s=>s.key===a.key).j,b:slots.find(s=>s.key===b.key).j,count:slots.filter(s=>s.j===a.j||s.j===b.j).length,gold:state.gold,stale:sd70Personnel.apply(plan)}},personnel);
+assert.deepEqual(assigned,{a:personnel.b.j,b:personnel.a.j,count:2,gold:personnel.gold,stale:false});
+await p.reload();await p.locator('#homeContinue09').click();assert.equal(await p.evaluate(k=>sd70Personnel.roster().find(s=>s.key===k).j,personnel.b.key),personnel.a.j);
+console.log('PERSONNEL_COUNCIL_PASS');
 assert.deepEqual(errors,[]);console.log('AI_STRATEGY_PASS '+JSON.stringify(report));await ctx.close()}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
