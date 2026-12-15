@@ -28,7 +28,15 @@ const server = http.createServer((req,res)=>{
  for(let i=0;i<CITIES.length;i++)if(portOn9(i))state.cities[i].owner=state.side;
  if(g.neutral)for(const k of nations)if(k!==state.side)state.diplomacy[pair(state.side,k)]='peace';
  const win=goalStatus().win;state.turn=g.turns;const early=goalStatus().win;state.turn=g.turns+1;state.cities[g.home].owner='neutral';const lost=goalStatus().win;return {win,early,lost}});
- assert.deepEqual(check,{win:true,early:false,lost:false});assert.deepEqual(errors,[]);console.log(JSON.stringify({side,goal:g.goal,conditions:g.status.conditions,boundary:check}));await ctx.close();
+ assert.deepEqual(check,{win:true,early:false,lost:false});
+ if(['us','pl','se'].includes(side)){
+  await p.evaluate(()=>{const g=state.national30;state.cities[g.home].owner=state.side;if(state.history33)state.history33.date=date04();render();persist()});
+  assert.ok(await p.locator('#sd36Ending').isVisible());assert.ok((await p.locator('#sd36Ending h2').innerText()).startsWith('승리'));assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+  await p.reload();await p.locator('#homeContinue09').click();assert.ok(await p.locator('#sd36Ending').isVisible());
+  await p.evaluate(()=>{for(const c of state.cities)if(c.owner===state.side)c.owner='neutral';render()});
+  assert.ok((await p.locator('#sd36Ending h2').innerText()).startsWith('패배'));
+ }
+assert.deepEqual(errors,[]);console.log(JSON.stringify({side,goal:g.goal,conditions:g.status.conditions,boundary:check}));await ctx.close();
  }
  // All nations still have the world conquest option. Check minimum map and neutral alternate scenario.
  for(const side of ['us','pl','se']){const ctx=await browser.newContext();await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());const p=await ctx.newPage();p.on('dialog',d=>d.accept());await p.goto(url);await p.locator('#homeNew09').click();await p.locator('#startSide').selectOption(side);await p.locator('#sd16Mode').selectOption('alliance');await p.locator('#goal').selectOption('national');await p.evaluate(()=>{$('nationCount9').value=2;$('portCount9').value=2;updateSetup9()});await p.locator('#reset').click();assert.ok(await p.evaluate(()=>state.national30.own<=portCount9()&&!goalStatus().win&&(!state.national30.neutral)));await p.evaluate(()=>validate02(menuLocal09().d));await p.reload();await p.locator('#homeNew09').click();await p.locator('#goal').selectOption('world');await p.locator('#reset').click();assert.ok(await p.evaluate(()=>state.goal==='world'&&!state.national30&&!goalStatus().win));await ctx.close();}
