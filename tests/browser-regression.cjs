@@ -10,6 +10,7 @@ const server = http.createServer((req,res)=>{
   res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8');
   fs.createReadStream(file).pipe(res);
 });
+const shotDir=path.join(root,'test-screenshots');fs.mkdirSync(shotDir,{recursive:true});
 const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1280,800,false]];
 (async()=>{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -28,8 +29,8 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       await p.locator('#reset').click();
       await p.locator('#sd23Guide').waitFor({state:'visible'});
       assert.ok(await p.locator('#sd26Diplomacy').isVisible());
-      assert.ok(await p.locator('#atlas .sd28PortMarker').count()>0);assert.ok(await p.locator('#nav8 .sd28Icon').count()>=9);
-      await p.locator('#navEco06').click();assert.ok(await p.locator('#sd27Workspace #eco06[open]').isVisible());assert.ok(await p.locator('#eco06 .sd28Scene').isVisible());assert.equal(await p.locator('dialog:modal').count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'inline economy overflow');await p.locator('#mapTab8').click();
+      assert.ok(await p.locator('#atlas .sd28PortMarker').count()>0);assert.ok(await p.locator('#nav8 .sd28Icon').count()>=9);await p.screenshot({path:path.join(shotDir,'map-'+width+'x'+height+'.png')});
+      await p.locator('#navEco06').click();assert.ok(await p.locator('#sd27Workspace #eco06[open]').isVisible());assert.ok(await p.locator('#eco06 .sd28Scene').isVisible());await p.screenshot({path:path.join(shotDir,'economy-'+width+'x'+height+'.png')});assert.equal(await p.locator('dialog:modal').count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'inline economy overflow');await p.locator('#mapTab8').click();
       assert.ok(await p.evaluate(()=>window.sd26PixelArt&&window.sd26Ship(Object.values(SHIPS)[0]).includes('crispEdges')));
       console.log('Profile '+width+'x'+height+' campaign started');
       const initial=await p.evaluate(()=>{
@@ -106,7 +107,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         await p.reload();await p.locator('#homeContinue09').click();
         assert.equal(await p.evaluate(()=>battle.round),after.round);
         await p.evaluate(()=>validate02(menuLocal09().d));
-        console.log('Fleet order and battle reload passed',width,height);
+        await p.screenshot({path:path.join(shotDir,'battle-'+width+'x'+height+'.png')});console.log('Fleet order and battle reload passed',width,height);
       }
       assert.deepEqual(errors,[]);
       console.log(JSON.stringify({width,height,initial,battle:!!target,errors:errors.length}));
@@ -133,5 +134,18 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     await p.evaluate(()=>sectionSwitch8('map'));assert.ok(await p.locator('#sd27Workspace').isHidden());
     await p.locator('#intelNav03').click();assert.equal(await p.locator('[data-sd28-action]:enabled').count(),0);
     await p.evaluate(()=>validate02(menuLocal09().d));assert.deepEqual(errors,[]);console.log('Historical default, pixel portraits and diplomatic atlas verified');await ctx.close();
+    const coupCtx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    await coupCtx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
+    const cp=await coupCtx.newPage(),coupErrors=[];cp.on('pageerror',e=>coupErrors.push(e.message));cp.on('dialog',d=>d.accept());await cp.goto(url);await cp.locator('#homeNew09').click();await cp.locator('#sd16Mode').selectOption('alliance');await cp.locator('#reset').click();
+    await cp.locator('#intelNav03').click();const peers=await cp.evaluate(()=> (state.activeNations9||nations).filter(k=>k!==state.side&&relation(state.side,k)==='war'&&count03(k)>0));assert.ok(peers.length>=2);
+    await cp.locator('#sd28TargetA').selectOption(peers[0]);await cp.locator('#sd28TargetB').selectOption(peers[1]);await cp.screenshot({path:path.join(shotDir,'intelligence-390x844.png'),fullPage:true});
+    const baseline=await cp.evaluate(k=>{const i=ownedPorts06(k)[0];return {i,r:production06(i),gold:state.gold,turn:state.turn}},peers[0]);
+    await cp.evaluate(()=>{window.sd28TestRandom=Math.random;Math.random=()=>0});await cp.locator('[data-sd28-action="cabinet"]').click();
+    const changed=await cp.evaluate(({i,k})=>({r:production06(i),gold:state.gold,until:state.cabinet28[k],slots:slots03()}),{i:baseline.i,k:peers[0]});
+    assert.equal(changed.gold,baseline.gold-120);assert.equal(changed.until,baseline.turn+4);assert.equal(changed.slots,1);for(const k of Object.keys(baseline.r))assert.equal(changed.r[k],Math.floor(baseline.r[k]*.8));
+    await cp.evaluate(()=>{Math.random=()=>.999999});await cp.locator('[data-sd28-action="split"]').click();
+    assert.equal(await cp.evaluate(([a,b])=>relation(a,b),peers.slice(0,2)),'ally');assert.equal(await cp.evaluate(()=>state.gold),baseline.gold-200);assert.equal(await cp.evaluate(()=>slots03()),0);
+    await cp.evaluate(()=>{Math.random=window.sd28TestRandom;delete window.sd28TestRandom;validate02(menuLocal09().d)});
+    await cp.reload();await cp.locator('#homeContinue09').click();assert.equal(await cp.evaluate(k=>state.cabinet28[k],peers[0]),changed.until);assert.deepEqual(coupErrors,[]);console.log('Cabinet event, failed action charge, production modifier and save restore passed');await coupCtx.close();
   } finally {await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});
