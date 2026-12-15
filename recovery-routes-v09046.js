@@ -40,6 +40,49 @@ function choices(){
  return out.sort((a,b)=>Number(a.cautious)-Number(b.cautious)||a.weight-b.weight||b.score-a.score||a.fleet-b.fleet||a.i-b.i);
 }
 window.sd46Choices=choices;
+function rendezvous(f){
+ if(!state||battle||ended()||!f)return [];
+ const a=shipsIn(f),cap=Math.min(4,SIZES[CITIES[f.city][1]].cap);
+ if(a.length>=cap||!a.length)return [];
+ const spareAt=i=>state.ships.filter(s=>s.fleet==null&&s.city===i&&SHIPS[s.k]?.side===state.side&&total(s.hp)>0).length;
+ const nodes=CITIES.map((_,i)=>i).filter(i=>portOn9(i)&&friendly(i));
+ if(!nodes.includes(f.city))return [];
+ const range=range07(f),weight=(i,j)=>distance07(i,j)<=range?1:Infinity;
+ const legal=sd37Options().filter(o=>o.fleet===f.id&&friendly(o.i)),out=[];
+ for(const i of ownedPorts06(state.side)){
+  if(i===f.city)continue;
+  const spare=spareAt(i),queued=state.queue.filter(q=>q.city===i).length;
+  if(!spare&&!queued)continue;
+  const {dist,next}=paths(nodes,i,j=>neighbors(j),weight);
+  const steps=dist.get(f.city);
+  if(!Number.isFinite(steps))continue;
+  const first=legal.filter(o=>(dist.get(o.i)??Infinity)<steps).sort((a,b)=>dist.get(a.i)-dist.get(b.i)||b.score-a.score)[0];
+  if(!first)continue;
+  const route=[first.i];let j=first.i;while(next.has(j)&&route.length<=nodes.length){j=next.get(j);route.push(j)}
+  if(route.at(-1)!==i)continue;
+  out.push({fleet:f.id,i,first:first.i,route,steps:route.length,spare,queued});
+ }
+ return out.sort((a,b)=>Number(!a.spare)-Number(!b.spare)||a.steps-b.steps||b.spare-a.spare||a.i-b.i);
+}
+window.sd46Rendezvous=rendezvous;
+function paintRendezvous(){
+ if(!state||building9||home09||battle||section8!=='fleet')return;
+ const host=$('fleetView');host.querySelector('#sd46Rendezvous')?.remove();
+ const f=active();if(!f||ended())return;
+ const options=rendezvous(f);if(!options.length)return;
+ const box=document.createElement('section');box.id='sd46Rendezvous';box.className='sd34Box';
+ const title=document.createElement('h3');title.textContent='예비 함정 합류 · 재편성';box.append(title);
+ const note=document.createElement('p');note.className='muted';note.textContent='다른 자국 항구의 예비함·건조함을 합류 후보로 표시합니다. 이동과 완공 후 편성은 기존 명령으로 직접 수행합니다.';box.append(note);
+ const grid=document.createElement('div');grid.className='sd34Grid';
+ for(const o of options.slice(0,3)){
+  const b=document.createElement('button');b.type='button';b.dataset.sd46Join=o.i;b.dataset.sd46First=o.first;
+  const t=document.createElement('b');t.textContent=name(o.i)+' · 예비 '+o.spare+'척 / 건조 '+o.queued+'척';
+  const d=document.createElement('small');d.textContent=o.route.map(i=>name(i)).join(' → ')+' · '+o.steps+'회 이동 후보';
+  b.append(t,d);b.onclick=()=>{if(!rendezvous(active()).some(x=>x.i===o.i&&x.first===o.first))return toast8('합류 조건 변경');state.active=o.fleet;sectionSwitch8('map');choosePort(o.first,true)};grid.append(b);
+ }
+ box.append(grid);const anchor=$('sd43Rebuild')||$('sd31Ready');if(anchor)anchor.after(box);else host.prepend(box);
+}
+
 const panel=document.createElement('section');panel.id='sd46Recovery';panel.hidden=true;
 $('sd38Recovery').after(panel);
 const css=document.createElement('style');css.textContent='#sd46Recovery{border:1px solid #b29866;background:#213c45;padding:8px;margin:6px 0}#sd46Recovery[hidden]{display:none!important}#sd46Recovery h3{margin:0;color:var(--gold)}#sd46Recovery button{min-height:46px;white-space:normal;text-align:left}#sd46Recovery small{display:block}';document.head.append(css);
@@ -55,6 +98,6 @@ function paint(){
  if(!options.length){const p=document.createElement('p');p.textContent='현재 함대 조건으로 본토 방향의 연결 경로를 찾지 못했습니다. 함대 편성·항속거리·외교·보급을 확인하세요.';grid.append(p)}
  const f=document.createElement('button');f.type='button';f.textContent='함대 준비·편성 확인';f.onclick=()=>sectionSwitch8('fleet');grid.append(f);panel.append(grid);
 }
-const ren=render;render=function(){ren();paint()};const ss=sectionSwitch8;sectionSwitch8=function(...a){const r=ss(...a);paint();return r};
+const ren=render;render=function(){ren();paint()};const hq=renderHQ;renderHQ=function(){hq();paintRendezvous()};const ss=sectionSwitch8;sectionSwitch8=function(...a){const r=ss(...a);paint();paintRendezvous();return r};
 const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9046'};updateHome09();
 })();
