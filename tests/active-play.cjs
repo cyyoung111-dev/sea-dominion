@@ -69,6 +69,13 @@ const server = http.createServer((req,res)=>{
     const rebuild=p.locator('[data-sd43-build]').first();if(await rebuild.count()&&await rebuild.isEnabled()){await rebuild.click();item.actions.push('rebuild:serial');break}
    }
   }
+  if(extended&&await p.evaluate(()=>state.national30?.kind==='major')){
+   for(const id of fleetIds){
+    await p.evaluate(id=>{state.active=id;sectionSwitch8('fleet')},id);
+    const plan=await p.evaluate(()=>sd51RangePlans(active()).find(x=>x.kind==='join'||x.kind==='refit'));
+    if(plan){const button=p.locator('[data-sd51="'+plan.kind+'"]').first();assert.ok(await button.isVisible());await button.click();assert.ok(await p.evaluate(expected=>range07(active())>=expected,plan.after));item.actions.push('readiness:range:'+plan.kind)}
+   }
+  }
   await p.evaluate(()=>sectionSwitch8('map'));
   const candidate=await p.evaluate(last=>{const old=state.active,out=[];try{for(const f of state.fleets){if(f.used===state.turn||!shipsIn(f).length)continue;state.active=f.id;for(const i of neighbors(f.city)){if(launchError(i)||friendly(i)||i===last||state.gold-cost(i)<35)continue;out.push({fleet:f.id,port:i,score:(state.cities[i].owner==='neutral'?4:0)+CITIES[i][1]})}}}finally{state.active=old}return out.sort((a,b)=>b.score-a.score)[0]||null},lastRetreat);
   const recovery=extended?await p.evaluate(()=>sd44HomeOptions().find(x=>x.kind==='recover')):null;
