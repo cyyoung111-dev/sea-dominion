@@ -20,6 +20,11 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - name: Install Korean screenshot fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fc-match -f '%{family}\n' 'Noto Sans CJK KR:lang=ko' | grep -F 'Noto Sans CJK KR'
       - name: Install and verify Chromium runtime
         shell: bash
         run: |
@@ -113,6 +118,11 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - name: Install Korean screenshot fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fc-match -f '%{family}\n' 'Noto Sans CJK KR:lang=ko' | grep -F 'Noto Sans CJK KR'
       - name: Install and verify Chromium runtime
         shell: bash
         run: |

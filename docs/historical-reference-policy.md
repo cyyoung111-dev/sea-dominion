@@ -61,3 +61,7 @@ Integrated with v0.9075 chartroom, portrait, 27-country/187-port registry and re
 ## Operational Asian port expansion
 
 13 appended ports (indices 187–199, total 200): Hong Kong, Macau, Karachi, Calcutta, Madras, Cochin, Visakhapatnam, Jinhae, Busan, Takao, Rangoon, Trincomalee and Port Blair. Existing IDs are unchanged. Historical guided mode uses the same January ownership as the reference map. Generic economy, movement, capture, trade and scenario selection use the appended registry; port size and routes are game abstractions. Basra and Saigon remain references because Iraqi sovereignty and Vichy/Japanese overlapping authority are not independent playable factions. Canals remain separate strategic trade facilities, not ports. The 154- and 187-port exact legacy schema migrates appended ports to inactive rows without changing existing assets, participants or active port IDs. No version bump beyond the unreleased 0.9075 candidate.
+
+## Korean visual regression fix (prepared while integration CI runs)
+
+CI screenshot review found missing Korean glyphs, rather than a confirmed production encoding error. Add Korean platform font fallbacks and install Noto CJK only in screenshot-producing browser and national-goals jobs. Browser regression uses Chromium CDP to confirm actual glyph rendering; no network font fetch at runtime. An isolated local Chromium probe rendered all 8 Hangul glyphs using Noto Sans CJK KR. Full game screenshot and production device checks remain required. No gameplay or save changes.
