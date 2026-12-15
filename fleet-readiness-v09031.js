@@ -20,6 +20,39 @@ function act(kind,id){const f=state.fleets.find(x=>x.id===id),p=plan(f);if(!p)re
  if(kind==='build'&&p.buildKey){build(p.buildKey,f.city);return true}
  return false;
 }
+// Fleet composition planner: use the existing fictional game range rule and existing paid commands.
+const baseRange={DD:2800,CL:3800,CA:4500,BB:5200,CV:5500,SS:4800,AO:7000};
+const individual=(s,extra=0)=>(baseRange[SHIPS[s.k].abbr]||3500)+(crew07(s).refit+extra)*500;
+function rangeOf(ships,refits=[]){if(!ships.length)return 0;return Math.min(...ships.map(s=>individual(s,refits.includes(s.id)?1:0)))+(ships.some(s=>SHIPS[s.k].abbr==='AO')?2200:0)}
+function rangePlans(f){
+ if(!state||battle||ended()||!f||!shipsIn(f).length||!mine(f.city)||f.used===state.turn)return [];
+ const ss=shipsIn(f),range=range07(f),reserve=Math.max(0,prefs01().reserve),out=[];
+ const old=state.active;let blocked;try{state.active=f.id;blocked=neighbors(f.city).filter(i=>portOn9(i)&&launchError(i).includes('항속거리 부족'))}finally{state.active=old}
+ if(!blocked.length)return [];
+ const add=(kind,ids,ships,refits=[])=>{const after=rangeOf(ships,refits),ports=blocked.filter(i=>distance07(f.city,i)<=after&& (friendly(i)||ships.length<=SIZES[CITIES[i][1]].cap));if(after>range&&ports.length)out.push({kind,ids,range,after,ports,cost:kind==='refit'?45*ids.length:0,parts:kind==='refit'?8*ids.length:0})};
+ if(ss.length<7)for(const s of cityShips(f.city).filter(s=>SHIPS[s.k].side===state.side&&SHIPS[s.k].abbr==='AO'&&total(s.hp)>0))add('join',[s.id],[...ss,s]);
+ if(ss.length>1){const weak=ss.filter(s=>individual(s)===Math.min(...ss.map(x=>individual(x))));const remain=ss.filter(s=>!weak.includes(s));if(remain.length&&remain.some(s=>SHIPS[s.k].abbr!=='AO'))add('detach',weak.map(s=>s.id),remain)}
+ const lowest=Math.min(...ss.map(s=>individual(s))),refits=ss.filter(s=>individual(s)===lowest);
+ if(state.tech.includes('engine')&&state.cities[f.city].industry>=3&&eco06().cities[f.city].damage<40&&refits.every(s=>crew07(s).refit<2&&crew07(s).trained!==state.turn)&&state.gold-reserve>=45*refits.length&&eco06().res.parts>=8*refits.length)add('refit',refits.map(s=>s.id),ss,refits.map(s=>s.id));
+ return out.sort((a,b)=>b.ports.length-a.ports.length||a.cost-b.cost||a.ids.length-b.ids.length||a.kind.localeCompare(b.kind))
+}
+window.sd51RangePlans=rangePlans;
+function applyRange(f,kind,ids){
+ const p=rangePlans(f).find(x=>x.kind===kind&&x.ids.join(',')===ids.join(','));if(!p)return false;
+ if(kind==='join')transfer(ids[0],String(f.id));else if(kind==='detach')for(const id of ids)transfer(id,'');else if(kind==='refit')for(const id of ids){const s=state.ships.find(s=>s.id===id);if(!refit07(s))throw Error('항속 개량 조건 변경')}
+ render();persist();return range07(f)>=p.after;
+}
+window.sd51ApplyRange=applyRange;
+function paintRange(box,f){
+ const ss=shipsIn(f);if(!ss.length)return;
+ const host=document.createElement('div');host.id='sd51Range';host.style.cssText='border-top:1px solid #657d79;margin-top:8px;padding-top:8px';
+ const title=document.createElement('b');title.textContent='함대 항속거리 · '+money(range07(f))+' 해리';host.append(title);
+ const weak=ss.filter(s=>individual(s)===Math.min(...ss.map(individualSafe)));function individualSafe(s){return individual(s)}
+ const note=document.createElement('p');note.className='muted';note.textContent='제한 함정: '+weak.map(s=>SHIPS[s.k].name).join(', ')+' · 최단 항속 함정과 보급함 편성에 따라 달라집니다.';host.append(note);
+ for(const o of rangePlans(f)){const b=document.createElement('button');b.type='button';b.dataset.sd51=o.kind;b.style.cssText='width:100%;min-height:44px;text-align:left;white-space:normal;margin:3px 0';
+ const action={join:'보급함 편성',detach:'단거리 함정 예비 전력 전환',refit:'제한 함정 항속 개량'}[o.kind];b.textContent=action+' · '+money(o.after)+' 해리 · '+o.ports.map(name).join(', ')+(o.cost?' · '+o.cost+'금 / 부품 '+o.parts:'');b.onclick=()=>{if(confirm(b.textContent+' · 실행하시겠습니까?'))applyRange(f,o.kind,o.ids)};host.append(b)}
+ box.append(host)
+}
 const css=document.createElement('style');css.textContent=`
 #sd31Ready{margin:8px 0;padding:8px;border:1px solid #657d79;background:#193441}#sd31Ready h3{margin:0 0 6px;color:var(--gold)}#sd31Summary{display:grid;gap:5px;grid-template-columns:repeat(auto-fit,minmax(95px,1fr))}.sd31Tile{padding:5px;background:#274650;font-size:12px}.sd31Tile b{display:block;font-size:14px}.sd31Bar{height:5px;background:#40585f;margin:4px 0}.sd31Bar i{display:block;height:100%;background:#79b6a7}#sd31Actions{display:grid;gap:5px;margin-top:6px;grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}#sd31Actions button{min-height:46px;text-align:left;white-space:normal;padding:6px}#sd31Actions small{display:block;line-height:1.35}#sd31Actions button:disabled{opacity:.65}#sd31Ready .sd28Icon{width:26px;height:15px}
 `;document.head.append(css);
@@ -32,7 +65,7 @@ function panel(){
  box.querySelector('#sd31Advice').textContent=name(f.city)+' · '+status+' · 최소 보유 자금 '+money(p.reserve)+'금 유지';
  const choices=[['repair','수리 '+p.repairs.length+'척',p.repairs.length?p.repair+'금 · 예산 내 수리':p.damaged.length?'자국 항구 또는 예산 부족':'손상 없음',!!p.repairs.length,'yard'],['supply','재보급',p.canSupply?(p.emergency?'현지 긴급 보급 · 20금 / 군수 12':'군수 8 · 탄약과 보급 회복'):!p.linked&&!p.emergency?'보급선 단절 · 자국 군항 2 이상 필요':!p.need?'보급 양호':'군수 또는 예산 부족',p.canSupply,'fuel'],['fill','예비함 편성',p.spare.length?p.spare.length+'척 · 현재 항구':p.ss.length>=p.cap?'추천 편성 충족':'예비함 없음 또는 행동 완료',!!p.spare.length,'fleet'],['build','함정 건조',p.buildKey?SHIPS[p.buildKey].name+' · '+SHIPS[p.buildKey].cost+'금 · '+buildTime05(SHIPS[p.buildKey])+'턴':p.ss.length>=p.cap?'추천 편성 충족':state.queue.some(q=>q.city===f.city)?'건조 진행 중':'시설·물자·예산 또는 설계 확인',!!p.buildKey,'yard']];
  for(const [key,title,detail,on,icon] of choices){const b=document.createElement('button');b.type='button';b.dataset.sd31=key;b.disabled=!on;b.innerHTML=window.sd28Icon(icon)+'<b>'+html8(title)+'</b><small>'+html8(detail)+'</small>';b.onclick=()=>{if(key==='build'&&!confirm(detail+' · 건조하시겠습니까?'))return;act(key,f.id)};box.querySelector('#sd31Actions').append(b)}
- const go=document.createElement('button');go.type='button';go.innerHTML=window.sd28Icon('map')+'<b>작전 지도</b><small>현재 함대 위치 확인</small>';go.onclick=()=>{sectionSwitch8('map');choosePort(f.city,true)};box.querySelector('#sd31Actions').append(go);
+ const go=document.createElement('button');go.type='button';go.innerHTML=window.sd28Icon('map')+'<b>작전 지도</b><small>현재 함대 위치 확인</small>';go.onclick=()=>{sectionSwitch8('map');choosePort(f.city,true)};box.querySelector('#sd31Actions').append(go);paintRange(box,f);
 }
 const hq=renderHQ;renderHQ=function(){hq();panel()};
 const ss=sectionSwitch8;sectionSwitch8=function(...a){const result=ss(...a);panel();return result};
