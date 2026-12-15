@@ -144,6 +144,15 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         assert.equal(await p.evaluate(()=>battle.round),after.round);assert.equal(await p.evaluate(()=>battle.posture35.kind),posture);
         await p.evaluate(()=>validate02(menuLocal09().d));
         await p.screenshot({path:path.join(shotDir,'battle-'+width+'x'+height+'.png')});console.log('Fleet order and battle reload passed',width,height);
+        if(width===1280){
+          // Isolated test concludes the existing battle with the ordinary game result handler.
+          const before=await p.evaluate(()=>{const ids=battle.own.ships.map(s=>s.id);if(!battle.done)finish(false,true);const r=sd66Support.outcome();return {ids,report:r,actual:state.ships.filter(s=>ids.includes(s.id)).length,unchangedGold:state.gold}});
+          assert.equal(before.report.total,before.ids.length);assert.equal(before.report.survivors,before.actual);assert.equal(before.report.survivors+before.report.lost,before.report.total);assert.equal(await p.locator('[data-sd66-outcome]').count(),before.ids.length);
+          assert.ok(await p.locator('#sd66AfterAction').isVisible());await p.reload();await p.locator('#homeContinue09').click();assert.deepEqual(await p.evaluate(()=>sd66Support.outcome()),before.report);await p.evaluate(()=>validate02(menuLocal09().d));
+          const recovery=p.locator('#sd66Recovery');if(await recovery.isEnabled()){await recovery.click();assert.ok(await p.locator('#sd65Command summary').isVisible());assert.equal(await p.evaluate(()=>state.gold),before.unchangedGold);assert.equal(await p.evaluate(()=>!!battle),false)}
+          console.log('BATTLE_AFTER_ACTION_RECONCILE_PASS');
+        }
+
       }
       assert.deepEqual(errors,[]);
       console.log(JSON.stringify({width,height,initial,battle:!!target,errors:errors.length}));
