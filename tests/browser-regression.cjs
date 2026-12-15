@@ -36,6 +36,15 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         const title=await decode(sd67Art.title()),ships=await Promise.all(['BB','CV','SS','DD','CL','CA','AO'].map(abbr=>decode(sd67Art.ship({abbr}))));
         return {title:[title.w,title.h,title.colors],ships:ships.map(x=>[x.w,x.h,x.colors]),distinct:new Set(ships.map(x=>x.href)).size}
       });assert.equal(visual.title[0],640);assert.equal(visual.title[1],300);assert.ok(visual.title[2]>=20);assert.equal(visual.distinct,7);assert.equal(await p.evaluate(()=>new Set(['BB','CV','CA','CL','DD','SS','AO'].map(t=>sd82Art.tactical(t))).size),7);assert.deepEqual(await p.evaluate(()=>['본토 군항','조선소','무역항','유전','전초기지'].map(sd82Art.role)),['base','yard','trade','oil','outpost']);assert.ok(visual.ships.every(x=>x[0]===320&&x[1]===116&&x[2]>=16));assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'main artwork overflow');
+      if(width===320){
+        const asset=await p.evaluate(()=>{
+          const esc=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+          const people=['Chester Nimitz','Isoroku Yamamoto','Andrew Cunningham'].map(en=>PEOPLE.find(x=>x.en===en)).filter(Boolean);
+          const ships=['jpYamato','usEnterprise','usGato'].map(k=>SHIPS[k]).filter(Boolean);
+          return '<style>body{margin:0;background:#152a37;color:#f2d7a2;font:16px sans-serif;padding:20px}h1{font-size:23px}h2{font-size:18px}.sample{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}article{padding:8px;border:1px solid #bda77e;background:#263e4a;text-align:center}svg{width:100%;height:auto;display:block}small{display:block;color:#d4dcd6;font-size:12px;margin-top:4px}.portrait svg{max-width:144px;margin:auto}</style><h1>SEA DOMINION · v0.9075</h1><h2>인물 · 기존 창작 대체 삽화</h2><div class="sample">'+people.map(q=>'<article class="portrait">'+sd79Visual.portrait(q)+'<b>'+esc(q.name)+'</b><small>실제 얼굴 고증 아님</small></article>').join('')+'</div><h2>함정 · 현재 함종 기반 식별 삽화</h2><div class="sample">'+ships.map(q=>'<article>'+sd82Art.ship(q)+'<b>'+esc(q.name)+'</b><small>실제 사진 아님</small></article>').join('')+'</div>';
+        });
+        const preview=await ctx.newPage();await preview.setViewportSize({width:1000,height:550});await preview.setContent(asset);await preview.locator('svg image').evaluateAll(async nodes=>{await Promise.all(nodes.map(n=>{const im=new Image();im.src=n.getAttribute('href');return im.decode()}))});await preview.screenshot({path:path.join(shotDir,'asset-samples.png'),fullPage:true});await preview.close();
+      }
       await p.screenshot({path:path.join(shotDir,'retro-title-'+width+'x'+height+'.png')});console.log('RASTER_ART_7_CLASS_PASS',width,height);
       assert.equal(await p.locator('#sd12Training,#sd12Academy').count(),0);assert.equal(await p.getByText('초보자 실습 캠페인',{exact:true}).count(),0);
       const snapshot=await p.evaluate(()=>({state:JSON.stringify(state),save:JSON.stringify(menuLocal09()?.d??null)}));
@@ -129,7 +138,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
           const art=fixtures.map(e=>getComputedStyle(e).backgroundImage);fixtures.forEach(e=>e.remove());
           return {count:new Set(art).size,all:art.every(x=>x.includes('data:image/svg+xml')),same:before===JSON.stringify(battle),terrain:[...grid.querySelectorAll('.terrain16')].every(e=>e.disabled&&getComputedStyle(e).backgroundImage.includes('data:image/svg+xml')),terrainCount:grid.querySelectorAll('.terrain16').length,hidden:grid.querySelectorAll('.sd80TacticalSprite,.mine16').length,ownShips:own.querySelectorAll('.sd80TacticalSprite[data-sd82-hull]').length};
         });
-        assert.ok(engraving.all&&engraving.count===7&&engraving.same&&engraving.terrain&&engraving.terrainCount>0&&engraving.hidden===0&&engraving.ownShips>0,'tactical artwork / fog / terrain regression');
+        assert.ok(engraving.all&&engraving.count===7&&engraving.same&&engraving.terrain&&engraving.terrainCount>0&&engraving.hidden===0&&engraving.ownShips>0,'tactical artwork / fog / terrain regression '+JSON.stringify(engraving));
         console.log('TACTICAL_ENGRAVINGS_FOG_PASS',width,height);
         assert.ok(await p.locator('#sd60BattleReport summary').isVisible());await p.locator('#sd60BattleReport summary').click();
         const ledger=await p.evaluate(()=>{const a=battle.own.ships.map(s=>({hp:total(s.hp),max:shipMax(s),ammo:s.ammo||0,special:s.special||0})),r=sd60FleetStatus(a);return {alive:r.alive,readiness:r.readiness,count:a.length,selected:battle.selected}});

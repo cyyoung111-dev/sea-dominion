@@ -161,6 +161,23 @@ board+':not(.ship):not(.terrain16):not(.mine16):not(.spent16):not(.hit):not(.sun
 board+'.scan{box-shadow:inset 0 0 0 1px #88b4a2}'+
 board+'.terrain16{cursor:not-allowed;opacity:1!important}';
 document.head.append(tacticalCss);
+// Some older renderBattle wrappers rebuild the own-cell markup after drawGrid.
+ // Paint only the final, already-visible friendly ship cells; use the public
+ // own-board cell index, not the rendered text, which may contain status badges.
+function finalFriendlyArt(){
+ if(!enabled()||!battle||battle.done)return;
+ const f=battle.own;
+ $('ownGrid').querySelectorAll('button.cell').forEach((cell,i)=>{
+  if(!cell.classList.contains('ship')||cell.classList.contains('terrain16'))return;
+  const loc=f.cells[i],s=loc&&f.ships[loc[0]],t=s&&SHIPS[s.k]?.abbr;
+  if(!types.includes(t))return;
+  let icon=cell.querySelector('.sd80TacticalSprite');
+  if(!icon){icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('class','sd80TacticalSprite');icon.setAttribute('aria-hidden','true');cell.prepend(icon)}
+  for(const old of cell.querySelectorAll('svg.ship-art,svg.deck02,.sd80TacticalSprite'))if(old!==icon)old.remove();
+  icon.setAttribute('viewBox','-20 -9 40 18');icon.setAttribute('data-sd82-hull',t);icon.innerHTML=tactical(t);
+ });
+}
+const finalBattle=renderBattle;renderBattle=function(...a){const r=finalBattle(...a);finalFriendlyArt();return r};
 window.sd82Art={title,ship,harbor,role,tactical,cacheSize:()=>memo.size,limit:90};
 const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9075 · 해도판'};updateHome09();
 })();
