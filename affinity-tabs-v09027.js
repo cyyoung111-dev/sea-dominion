@@ -31,7 +31,44 @@ for(const [k,fn] of Object.entries(redraw)){/* Existing actions continue to call
 const d07=draw07;draw07=function(){d07();icons()};const d06=drawEco06;drawEco06=function(){d06();icons()};
 function affinityView(){if(!state||home09||battle||section8!=='dip')return;const host=$('dipView');let box=host.querySelector('#sd27Affinity');if(box)box.remove();box=document.createElement('div');box.id='sd27Affinity';const title=document.createElement('p');title.id='sd27AffinityTitle';title.className='muted';title.textContent='우호도 −100~+100 (게임 지표) · 기존 동맹/교전은 자동 변경하지 않음 · 사절 20금 / 4턴 간격 · 동맹·휴전 협상 비용과 지원 순서에 반영';host.querySelector('#sd27AffinityTitle')?.remove();host.prepend(title,box);
 for(const k of (state.activeNations9||nations).filter(k=>k!==state.side)){const n=affinity(state.side,k),c=document.createElement('div');c.className='card';c.dataset.affinityNation=k;c.innerHTML='<div class="row"><span>'+flagImg(k)+' '+html8(short03(k))+'</span><b class="sd27Value" style="color:'+(n>=0?'#6bd4a5':'#ff7770')+'">'+(n>0?'+':'')+n+'</b></div><div class="sd27Meter"><i style="left:'+(n<0?50+n/2:50)+'%;width:'+Math.abs(n)/2+'%;background:'+(n>=0?'#6bd4a5':'#ff7770')+'"></i></div>';const btn=document.createElement('button');btn.textContent='친선 사절 20금';btn.disabled=ended()||relation(state.side,k)==='war'||!ownedPorts06(k).length||state.gold<20||(state.envoy27?.[k]||0)>state.turn||n>=100;btn.onclick=()=>envoy(k);c.append(btn);box.append(c)}}
-const hq=renderHQ;renderHQ=function(){hq();affinityView();icons()};
+
+// Preview existing fictional game diplomatic commands without mutating the campaign.
+function relationDelta(old,next,count){return ((next==='ally'?1:0)-(old==='ally'?1:0))*count}
+function diplomaticPreview(k,next){
+ if(!state||battle||!nationOn9(k)||k===state.side)return null;
+ const old=relation(state.side,k),legal=old==='war'&&next==='truce'||old==='ally'&&next==='peace'||old==='peace'&&['war','ally'].includes(next);
+ if(!legal)return null;
+ const ports=ownedPorts06(k),g=state.national30,scope=g?.regionTarget?ports.filter(i=>theaterOf(i)===g.region):ports;
+ const totalDelta=relationDelta(old,next,ports.length),regionalDelta=relationDelta(old,next,scope.length),price=diplomacyPrice(next,k);
+ const goal=window.sd50Briefing?.(),row=goal?.rows.find(x=>x.label.includes('자국·동맹 항구'));
+ const goalDelta=row?regionalDelta:0;
+ const fleets=old==='ally'&&next!=='ally'?state.fleets.filter(f=>ports.includes(f.city)).length:0;
+ const routes=next==='war'?eco06().routes.filter(r=>r.k===k&&!r.paused39&&routePath06(r.a,r.b,k)).length:0;
+ const locked=!!state.history33&&state.goal!=='world';
+ return {k,old,next,price,ports:ports.length,totalDelta,goalDelta,goalCurrent:row?.value??null,goalTarget:row?.target??null,fleets,routes,locked,affordable:state.gold>=price,reserveWarning:state.gold-price<Math.max(0,prefs01().reserve),neutralWarning:!!g?.neutral&&next==='war'}
+}
+window.sd57DiplomaticPreview=diplomaticPreview;
+function paintDiplomaticPreview(){
+ if(!state||home09||battle||section8!=='dip')return;
+ const host=$('dipView');if(!host)return;
+ const fmt=n=>window.sd54Units?sd54Units.shortGold(n)+' ('+money(n)+'금)':money(n)+'금';
+ for(const btn of host.querySelectorAll('[data-dip]')){
+  const [k,next]=btn.dataset.dip.split(':'),p=diplomaticPreview(k,next);if(!p)continue;
+  let info=btn.nextElementSibling;if(!info?.classList.contains('sd57Impact')){info=document.createElement('small');info.className='sd57Impact';btn.after(info)}
+  info.style.cssText='display:block;line-height:1.5;margin:3px 0 6px;color:var(--muted)';
+  const pieces=[p.price?'비용 '+fmt(p.price):'비용 없음'];
+  if(p.totalDelta)pieces.push('자국·동맹 항구 '+(p.totalDelta>0?'+':'')+p.totalDelta+'개');
+  if(p.goalTarget!==null&&p.goalDelta)pieces.push('목표 해역·동맹 조건 '+p.goalCurrent+' → '+(p.goalCurrent+p.goalDelta)+' / '+p.goalTarget);
+  if(p.fleets)pieces.push('주둔 함대 '+p.fleets+'개 철수');
+  if(p.routes)pieces.push('직접 교역 '+p.routes+'건 중단');
+  if(p.neutralWarning)pieces.push('중립 승리 조건 미충족');
+  if(p.reserveWarning)pieces.push('예비자금 미달');
+  if(p.locked)pieces.push('역사 모드 변경 제한');
+  info.textContent=pieces.join(' · ');
+  info.dataset.sd57Nation=k;info.dataset.sd57Next=next;
+ }
+}
+const hq=renderHQ;renderHQ=function(){hq();affinityView();icons();paintDiplomaticPreview()};
 const ren=render;render=function(){ren();if(!state||building9||home09||battle)return;if(keys.includes(section8)&&lastTurn!==state.turn){lastTurn=state.turn;redraw[section8]?.()}icons()};
 icons();const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9027'};updateHome09();
 })();
