@@ -79,7 +79,8 @@ $('sd10Fleet').onchange=e=>{$('fleetSelect8').value=e.target.value;$('fleetSelec
 $('sd10Dest').onchange=e=>{if(e.target.value!=='')choosePort(+e.target.value,true)};
 $('sd10Next').onclick=()=>{$('nextFleet04')?.click();$('regionalMap').click()};$('sd10HomePort').onclick=()=>{$('homeFleet04')?.click();$('regionalMap').click()};$('sd10Recon').onclick=()=>$('directRecon04')?.click();$('sd10Launch').onclick=()=>$('launch').click();
 $('sd10Detail').onclick=()=>{if(!$('cityDetail').classList.contains('expanded02'))$('detail02').click();$('detail02').scrollIntoView({block:'start',behavior:'auto'})};
-function mapRefresh(){if(!state||battle||home09||!$('fleetSelect8'))return;const f=active(),i=selectedCity;
+function mapRefresh(){if(building9||!state||battle||home09||!$('fleetSelect8'))return;const f=active(),i=selectedCity;
+if(!Number.isInteger(i)||!CITIES[i]||!state.cities[i]||!portOn9(i)){ $('sd10Target').textContent='작전 항구 선택 필요';$('sd10Launch').disabled=true;$('sd10Recon').disabled=true;return;}
 $('sd10Fleet').innerHTML=$('fleetSelect8').innerHTML;$('sd10Fleet').value=$('fleetSelect8').value;$('sd10Fleet').disabled=$('fleetSelect8').disabled;
 const dest=$('sd10Dest');dest.replaceChildren(new Option('작전 가능 항구 선택',''));if(f){const valid=neighbors(f.city).filter(j=>!launchError(j));for(const j of valid)dest.add(new Option((friendly(j)?'이동 · ':'공격 · ')+name(j),String(j)));dest.disabled=!valid.length;dest.value=valid.includes(i)?String(i):''}else dest.disabled=true;
 $('sd10Target').textContent=name(i)+' · '+(SIDES[state.cities[i].owner]||'미확보');$('sd10Status').textContent=$('missionStatus8').textContent;
