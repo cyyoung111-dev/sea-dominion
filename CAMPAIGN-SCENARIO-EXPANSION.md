@@ -15,3 +15,7 @@ Four January snapshots: 1939, 1941, 1943, 1944. Historical initial port control 
 Do not expand until save validation, country count bounds, geographical graph, naval roster, leadership, economy, national goals, diplomatic timeline and all-country tests are extended together.
 
 Sources: https://www.nationalww2museum.org/war/articles/pacific-strategy-1941-1944 ; https://nzhistory.govt.nz/war/second-world-war/war-in-the-pacific/timeline ; https://encyclopedia.ushmm.org/content/en/article/western-desert-campaign-egypt-and-libya ; https://1997-2001.state.gov/regions/eur/rpt_9806_ng_neutrality.pdf ; https://1997-2001.state.gov/www/policy_remarks/1998/980602_eizenstat_nazigld.html .
+
+## Country-focused campaign selection
+
+All 20 existing countries now have a curated related-country order and a named operational corridor. A default-on setting for national goals uses those countries and prioritizes eligible named ports in the selected size. Explicit manual selection, world size, coalition mode and other goals retain the prior rules. New national saves may include a fixed scope92 objective: major/regional powers count eligible own/allied key ports; small/neutral powers retain starting own key ports. No change to existing goals or saves without scope92. These are designed campaign sea lanes, not legal territorial waters. Related country lists are game-design priorities, not an assertion of historical alliance. Historical diplomacy remains driven by the timeline.
