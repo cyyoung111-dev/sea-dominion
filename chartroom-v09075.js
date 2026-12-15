@@ -203,3 +203,79 @@ const style=document.createElement('style');style.id='sd85ArchiveStyle';style.te
 `;document.head.append(style);
 window.sd85Archive={ships:()=>[...catalog.values()],ports:()=>[...ports.values()],enabled:()=>show};
 })();
+
+
+/* Illustrated headquarters: original presentation-only artwork and readable
+   live summaries. Existing action elements and game rules remain authoritative. */
+(()=>{
+const scenes={
+ eco:{title:'내정·교역 본부',sub:'산업 · 물자 · 해상 교역',art:'<path d="M0 86H640V150H0Z" fill="#315767"/><path d="M0 86L86 49 146 68 228 37 302 61 385 39 465 73 640 49V94H0Z" fill="#617b76"/><path d="M0 93H640V113H0Z" fill="#9b967c"/><g stroke="#293e46" stroke-width="2"><path d="M22 93V54H100V93M113 93V48H185V93M198 93V62H250V93" fill="#b3b6a4"/><path d="M17 54l44-19 44 19M108 48l41-21 41 21M193 62l31-17 31 17" fill="#586b69"/><path d="M38 69h47m44-5h39m-130 15h47m44-5h39" stroke="#415b5d" stroke-width="6"/><path d="M272 93V28h70l-46 25m46-25v45m-60 20h-20m90 0V18h82l-58 29m58-29v57" fill="none" stroke="#d0b77c" stroke-width="4"/><path d="M263 118h252l-31 20H294Z" fill="#283e48"/><path d="M290 118V95h29v23m20 0V99h32v19m12 0V92h36v26m29 0V80h32v38" fill="#a2aea6"/></g><path d="M0 124h202m-173 12h185m280-5h145" stroke="#b8c7bd" opacity=".55"/>'},
+ dip:{title:'외교 회담실',sub:'국가 관계 · 협정 · 교섭',art:'<path d="M0 0H640V108H0Z" fill="#30454a"/><path d="M60 0H580V105H60Z" fill="#718580"/><path d="M66 6H574V99H66Z" fill="#b0ad94"/><path d="M78 70l25-39 52-11 29 18 38-7 23 18-33 19-20 22-48-8-19-22-29 17Zm203-46 37-9 21 16 44-10 41 9 15 20-35 7-28 23-26-13-16-24-40 9Zm131 53 34-20 49 8 33 22-40 8-18-12-34 4Z" fill="#6d8277" stroke="#6a786a" stroke-width="1.4"/><path d="M0 0h49v115H0m591-115h49v115h-49" fill="#40534e"/><path d="M10 6h27v98H10m593-98h27v98h-27" fill="#a4936b"/><path d="M74 150L132 93H508L567 150Z" fill="#6c5845" stroke="#d1bd94" stroke-width="2"/><path d="M180 114l81-9 24 24-88 10Zm176-9 80 9-16 25-88-10Z" fill="#e2d6b7" stroke="#998b70"/><path d="M200 119l52-6m-48 12 54-6m99-6 56 6m-59 0 55 7" stroke="#7d806d"/><path d="M303 110h34v21h-34Z" fill="#314c50"/><path d="M320 110V82m0 0-20 8m20-8 20 8" stroke="#d1b77b" stroke-width="3"/>'},
+ intel:{title:'해군 정보국',sub:'정찰 보고 · 정보 분석 · 작전',art:'<path d="M0 0H640V150H0Z" fill="#263e45"/><path d="M24 14H345V104H24Z" fill="#abb09a" stroke="#c8bb90" stroke-width="3"/><path d="M34 67l61-34 48 8 43-20 69 19 47-6 30 43-65 9-35-20-39 25-54-13-43 15Z" fill="#647b73"/><g fill="none" stroke="#a16c50" stroke-width="1.4" stroke-dasharray="5 3"><path d="M94 64L180 43 250 78 304 47"/></g><g fill="#cfaa76"><circle cx="94" cy="64" r="4"/><circle cx="180" cy="43" r="4"/><circle cx="250" cy="78" r="4"/><circle cx="304" cy="47" r="4"/></g><rect x="388" y="19" width="212" height="91" rx="4" fill="#182f34" stroke="#a99d78" stroke-width="3"/><g fill="none" stroke="#719c87"><circle cx="494" cy="64" r="38"/><circle cx="494" cy="64" r="24"/><circle cx="494" cy="64" r="11"/><path d="M456 64h76m-38-38v76m0-38 28-26"/></g><path d="M0 150L45 116H593L640 150Z" fill="#685b49" stroke="#b6a27b"/><path d="M104 128l81-10 30 23-88 7Z" fill="#d8ceb0"/><path d="M123 131l58-7m-52 12 57-7" stroke="#7f826e"/><path d="M269 119h72v22h-72Z" fill="#283c42" stroke="#b5ad88"/><g fill="#b6b095"><circle cx="282" cy="130" r="3"/><circle cx="295" cy="130" r="3"/><circle cx="311" cy="130" r="3"/><circle cx="327" cy="130" r="3"/></g>'}
+};
+const scene=k=>{const o=scenes[k];return '<svg class="sd28Scene sd86Illustration" viewBox="0 0 640 150" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="150" fill="#77918e"/>'+o.art+'<path d="M3 3H637V147H3Z" fill="none" stroke="#c9b78b" stroke-width="2"/></svg>'};
+const labels={ally:'동맹',war:'교전',peace:'평화',truce:'휴전'};
+const hostFor=k=>$(k==='eco'?'eco06':k==='intel'?'intelDialog03':'dipView');
+const active=k=>!!state&&!home09&&!building9&&!battle&&section8===k;
+function text(tag,cls,value){const e=document.createElement(tag);e.className=cls;e.textContent=value;return e}
+function banner(k){
+ if(!active(k)||!window.sd26PixelArt)return;
+ const host=hostFor(k),o=scenes[k];if(!host)return;
+ let box=host.querySelector(':scope > .sd86Banner');
+ if(!box){box=document.createElement('div');box.className='sd86Banner';box.dataset.sd86Scene=k;const label=document.createElement('div');label.className='sd86BannerLabel';label.append(text('strong','',o.title),text('small','',o.sub));box.innerHTML=scene(k);box.append(label);host.prepend(box)}
+}
+function economy(){
+ if(!active('eco'))return;banner('eco');
+ const host=$('sd34City'),select=$('sd34Port');if(!host||!select)return;
+ const i=+select.value,c=state.cities[i];if(!c||!CITIES[i])return;
+ let v=host.querySelector('.sd86PortBrief');if(!v){v=document.createElement('div');v.className='sd86PortBrief';select.after(v)}
+ const key=[i,c.commerce,c.industry,c.port].join(':');if(v.dataset.key===key)return;v.dataset.key=key;v.innerHTML=sd47Harbor(i);
+ const levels=document.createElement('div');levels.className='sd86Levels';
+ for(const [k,n] of [['commerce','상업'],['industry','공업'],['port','군항']]){const cell=document.createElement('div'),value=Number(c[k])||0;cell.append(text('span','',n),text('b','',String(value)+' / 5'));const bar=document.createElement('div');bar.className='sd86Track';const fill=document.createElement('i');fill.style.width=Math.max(0,Math.min(100,value*20))+'%';bar.append(fill);cell.append(bar);levels.append(cell)}v.append(levels);
+}
+function diplomacy(){
+ if(!active('dip'))return;banner('dip');
+ const host=$('dipView'),aff=$('sd27Affinity');if(!host||!aff)return;
+ const counts={ally:0,war:0,peace:0,truce:0};
+ for(const card of aff.querySelectorAll('[data-affinity-nation]')){const k=card.dataset.affinityNation,r=relation(state.side,k);if(!(r in counts))continue;counts[r]++;card.dataset.sd86Relation=r;let tag=card.querySelector('.sd86Relation');if(!tag){tag=text('small','sd86Relation',labels[r]);card.querySelector('.row')?.after(tag)}tag.textContent=labels[r]}
+ let overview=host.querySelector('#sd86DipSummary');if(!overview){overview=document.createElement('div');overview.id='sd86DipSummary';aff.before(overview)}overview.replaceChildren();
+ for(const r of Object.keys(counts)){const cell=document.createElement('div');cell.dataset.sd86Relation=r;cell.append(text('small','',labels[r]),text('b','',counts[r]+'개국'));overview.append(cell)}
+}
+function intelligence(){
+ if(!active('intel'))return;banner('intel');
+ const budget=$('intelBudget03'),report=$('intelReport03');if(budget)budget.classList.add('sd86IntelBudget');if(report)report.classList.add('sd86IntelReport');
+ const history=$('intelHistory03');if(history)history.classList.add('sd86Log');
+}
+function legend(){
+ if(!active('map')||!window.sd26PixelArt)return;const atlas=$('atlas'),frame=atlas?.closest('.atlas-frame');if(!frame)return;
+ let l=document.getElementById('sd86AtlasLegend');if(l)return;l=document.createElement('div');l.id='sd86AtlasLegend';l.setAttribute('aria-label','지도 관계 범례');
+ for(const [label,color] of [['자국','#64d5ff'],['동맹','#6bd4a5'],['교전','#ff7770'],['평화·휴전','#e1ba73'],['미확보','#abb9bc']]){const s=text('span','',label),dot=document.createElement('i');dot.style.background=color;s.prepend(dot);l.append(s)}frame.before(l)
+}
+function paint(){economy();diplomacy();intelligence();legend()}
+const oldEco=drawEco06;drawEco06=function(...a){const r=oldEco(...a);economy();return r};
+const oldIntel=drawIntel03;drawIntel03=function(...a){const r=oldIntel(...a);intelligence();return r};
+const oldHQ=renderHQ;renderHQ=function(...a){const r=oldHQ(...a);diplomacy();return r};
+const oldSwitch=sectionSwitch8;sectionSwitch8=function(...a){const r=oldSwitch(...a);paint();return r};
+const oldApply=applySection8;applySection8=function(...a){const r=oldApply(...a);paint();return r};
+const oldRender=render;render=function(...a){const r=oldRender(...a);paint();return r};
+const css=document.createElement('style');css.id='sd86HeadquartersStyle';css.textContent=`
+.sd86Banner{display:grid;grid-template-columns:minmax(0,1fr) minmax(116px,34%);align-items:stretch;min-width:0;gap:0;background:#213b49;border:1px solid #baa77e;margin:3px 0 10px}
+.sd86Banner .sd86Illustration{max-height:none;display:block;width:100%;height:auto;min-height:60px;image-rendering:auto;border:0}
+.sd86BannerLabel{display:flex;flex-direction:column;justify-content:center;padding:8px 10px;gap:4px;border-left:1px solid #a49372;min-width:0}
+.sd86BannerLabel strong{font-size:17px;line-height:1.25;color:#f2d8a4;overflow-wrap:anywhere}.sd86BannerLabel small{font-size:11px;color:#d0d7cb;line-height:1.4}
+body.sd26-retro #eco06:has(.sd86Banner)>.sd28SectionArt,body.sd26-retro #intelDialog03:has(.sd86Banner)>.sd28SectionArt{display:none}
+body.sd26-retro #eco06 .ecoTotals06,body.sd26-retro #sd34Trade .sd34Forecast{gap:5px}
+body.sd26-retro #eco06 .ecoTotals06>div,body.sd26-retro #sd34Trade .sd34Forecast>div{background:#1a3443;border:1px solid #81928a;padding:6px;min-width:0}
+body.sd26-retro #eco06 .ecoTabs06 button,body.sd26-retro #sd34City .sd34Grid button,body.sd26-retro #sd28IntelActions button,body.sd26-retro #intelDialog03 [data-op03],body.sd26-retro #sd27Affinity button,body.sd26-retro #dipView [data-dip]{min-height:44px;white-space:normal}
+.sd86PortBrief{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:7px;align-items:center;margin:7px 0}.sd86PortBrief .sd82Harbor{max-height:none;image-rendering:auto}
+.sd86Levels{display:grid;gap:5px}.sd86Levels>div{display:grid;grid-template-columns:1fr auto;gap:2px;font-size:11px;color:#e6dec8}.sd86Track{grid-column:1/-1;background:#182f3c;height:6px;border:1px solid #7f8e81}.sd86Track i{display:block;height:100%;background:#d4bb83}
+#sd86DipSummary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:6px 0}#sd86DipSummary>div{display:flex;flex-direction:column;gap:2px;padding:6px;background:#203a48;border:1px solid #869287;border-top:3px solid var(--sd86Rel,#d5bd84);font-variant-numeric:tabular-nums}
+[data-sd86-relation=ally]{--sd86Rel:#6bd4a5}[data-sd86-relation=war]{--sd86Rel:#ff8b81}[data-sd86-relation=peace]{--sd86Rel:#e1ba73}[data-sd86-relation=truce]{--sd86Rel:#a8c6d7}
+#sd27Affinity [data-sd86-relation]{border-top:3px solid var(--sd86Rel)}.sd86Relation{display:block;color:var(--sd86Rel);font-size:11px;font-weight:700}
+.sd86IntelBudget,.sd86IntelReport{padding:8px;border:1px solid #82978a;background:#1a3542;line-height:1.5;overflow-wrap:anywhere}.sd86IntelBudget{color:#ead19d;font-weight:700}.sd86Log p{padding:5px 7px;border-left:2px solid #ad9974;background:#243e4a;margin:3px 0}
+#sd86AtlasLegend{display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center;font-size:11px;color:#eadfc6;margin:3px 0 6px}#sd86AtlasLegend span{display:flex;align-items:center;gap:4px;white-space:nowrap}#sd86AtlasLegend i{width:8px;height:8px;display:inline-block;transform:rotate(45deg);border:1px solid #203a47}
+body:not(.sd26-retro) .sd86Banner,body:not(.sd26-retro) #sd86AtlasLegend{display:none}
+@media(max-width:620px){.sd86Banner{grid-template-columns:minmax(0,1fr) minmax(104px,42%)}.sd86BannerLabel{padding:4px 6px}.sd86BannerLabel strong{font-size:13px}.sd86BannerLabel small{font-size:10px}.sd86PortBrief{grid-template-columns:1fr}.sd86Levels{grid-template-columns:repeat(3,minmax(0,1fr))}#sd86DipSummary>div{padding:4px}#sd86DipSummary small{font-size:10px}#sd86DipSummary b{font-size:13px}}
+`;document.head.append(css);
+window.sd86Headquarters={scene,paint};
+})();
