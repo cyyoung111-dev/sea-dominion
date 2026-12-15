@@ -39,3 +39,16 @@ All non-photo ships receive class-based original identification illustrations, n
 | nzAchilles | [HMS Achilles (70).jpg](https://commons.wikimedia.org/wiki/File:HMS_Achilles_(70).jpg) | Royal Navy official photographer / IWM HU 205, 1939 | PD-UKGov |
 
 The Dutch source requires visible attribution, now provided in both archive views. The Australian source marks the image public domain in Australia; worldwide rights are not independently established. Images remain external links; no source bytes copied. No historical photo is assigned to a different vessel or derived design. Actual remote image loading remains to be tested.
+
+
+## 2026-12-15 additional individually reviewed museum / government archives
+
+| Game key | Exact file source | Attribution | Rights label |
+|---|---|---|---|
+| usSaratoga | [USS Saratoga (CV-3) underway, circa in 1942 (80-G-K-459).jpg](https://commons.wikimedia.org/wiki/File:USS_Saratoga_(CV-3)_underway%2C_circa_in_1942_(80-G-K-459).jpg) | U.S. Navy / NHHC 80-G-K-459 / NARA 178141238 | PD-USGov-Military-Navy |
+| usNorth Carolina | [USS North Carolina (BB-55) in heavy seas, December 1944.jpg](https://commons.wikimedia.org/wiki/File:USS_North_Carolina_(BB-55)_in_heavy_seas%2C_December_1944.jpg) | U.S. Navy / NHHC 80-G-301356 | PD-USGov-Military-Navy |
+| usWashington | [80-G-358634 (24936151675).jpg](https://commons.wikimedia.org/wiki/File:80-G-358634_(24936151675).jpg) | U.S. Navy / National Museum of the U.S. Navy / NARA 80-G-358634 | PD-USGov-Military-Navy |
+| usEssex | [USS Essex (CV-9) underway in the Atlantic Ocean, 10 May 1943 (80-G-68099).jpg](https://commons.wikimedia.org/wiki/File:USS_Essex_(CV-9)_underway_in_the_Atlantic_Ocean%2C_10_May_1943_(80-G-68099).jpg) | U.S. Navy / NARA 175540036 | PD-USGov-Military-Navy |
+| auAustralia | [HMAS Australia (D84) at sea on 31 August 1942.jpg](https://commons.wikimedia.org/wiki/File:HMAS_Australia_(D84)_at_sea_on_31_August_1942.jpg) | U.S. Navy / NHHC 80-G-12107 | PD-USGov-Military-Navy |
+
+HMAS Sydney (AWM 301473) remains a research candidate only and is excluded from the active photo catalog until additional territorial rights evidence is established; its original illustration remains available. The image depicting Artigliere in an Australian museum's Sydney collection must not be used as a Sydney portrait. Museum ownership is not a copyright clearance. Prefer individually verified public domain or CC0; also accept explicit commercial-reuse permission, CC BY and CC BY-SA with author, source, exact license and modifications recorded, and share-alike for adapted images. Do not use NC, ambiguous rights or mismatched depictions. Link-only display is not itself copyright clearance. US public-domain labels are jurisdiction-specific; no worldwide guarantee. Existing entries retain their previous evidence and are not newly re-audited. External image rendering is unverified.

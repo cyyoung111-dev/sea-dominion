@@ -45,3 +45,8 @@ Images are linked remotely, not downloaded. Photo failures show a labelled text 
 | 드와이트 아이젠하워 | [Dwight D Eisenhower.jpg](https://commons.wikimedia.org/wiki/File:Dwight_D_Eisenhower.jpg) | U.S. Army, 1943 | Public domain |
 | 더글러스 맥아더 | [Portrait of General Douglas MacArthur.jpg](https://commons.wikimedia.org/wiki/File:Portrait_of_General_Douglas_MacArthur.jpg) | Commons archival portrait, 1945 | Public domain |
 | 버나드 몽고메리 | [General Sir Bernard Montgomery in England, 1943 TR1040.jpg](https://commons.wikimedia.org/wiki/File:General_Sir_Bernard_Montgomery_in_England%2C_1943_TR1040.jpg) | War Office / IWM TR1040, 1943 | PD-UKGov |
+
+
+## Reuse policy
+
+Museum/archive collection membership alone is not permission. Accept CC0, documented public domain, or explicit commercial reuse with applicable attribution and share-alike conditions; hold unclear or non-commercial-only images. Visible credit is now included for naval portraits as well as source links. Preserve source-specific author and license; no claim of worldwide legal clearance. Existing image identities and rights still require periodic source-specific verification.

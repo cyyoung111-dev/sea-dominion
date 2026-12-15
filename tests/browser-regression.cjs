@@ -258,7 +258,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     assert.ok(art.distinct>=10);assert.equal(new Set(art.ships).size,5);
     await p.screenshot({path:path.join(shotDir,'retro-portraits-v09047.png')});
     await p.evaluate(()=>sectionSwitch8('map'));
-    assert.deepEqual(await p.evaluate(()=>({ships:sd85Archive.ships().length,ports:sd85Archive.ports().length,valid:sd85Archive.ships().every(v=>!!SHIPS[v.key]),ff:sd82Art.tactical('FF')!==sd82Art.tactical('DD')&&sd26Ship({abbr:'FF'})!==sd26Ship({abbr:'DD'})})),{ships:20,ports:1,valid:true,ff:true});
+    assert.deepEqual(await p.evaluate(()=>({ships:sd85Archive.ships().length,ports:sd85Archive.ports().length,valid:sd85Archive.ships().every(v=>!!SHIPS[v.key]),ff:sd82Art.tactical('FF')!==sd82Art.tactical('DD')&&sd26Ship({abbr:'FF'})!==sd26Ship({abbr:'DD'})})),{ships:24,ports:1,valid:true,ff:true});
     const allArt=await p.evaluate(()=>{const all=sd87Fleet.rows().filter(x=>!x.derived),a=all.map(x=>sd82Art.ship(x.q));return {total:all.length,distinct:new Set(a).size,all:a.every(x=>x.includes('sd87NamedShip')&&x.includes('data:image/svg+xml,')&&!/\\b(NaN|undefined|Infinity)\\b/.test(x)),cache:sd82Art.cacheSize(),countries:new Set(all.filter(x=>x.q.side!=='neutral').map(x=>x.q.side)).size}});
     assert.ok(allArt.total>=279&&allArt.distinct===allArt.total&&allArt.all&&allArt.cache<=90&&allArt.countries===20,'full named vessel artwork coverage');
     await p.evaluate(()=>sectionSwitch8('yard'));
@@ -266,10 +266,10 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     await p.locator('#yardView .sd87Directory summary').click();
     await p.locator('#yardView .sd87Directory select').first().selectOption('all');
     await p.locator('#yardView .sd87Directory select[aria-label="함정 도감 그래픽 종류"]').selectOption('photo');
-    assert.ok((await p.locator('#yardView .sd87Count').innerText()).includes('검색 20종'));
+    assert.ok((await p.locator('#yardView .sd87Count').innerText()).includes('검색 24종'));
     assert.equal(await p.locator('#yardView .sd87Grid article').count(),18);
     await p.locator('#yardView .sd87Pager button').last().click();
-    assert.equal(await p.locator('#yardView .sd87Grid article').count(),2);
+    assert.equal(await p.locator('#yardView .sd87Grid article').count(),6);
     await p.locator('#yardView .sd87Directory select[aria-label="함정 도감 그래픽 종류"]').selectOption('art');
     assert.ok((await p.locator('#yardView .sd87Count').innerText()).includes('기록 사진 연결 0종'));
     await p.locator('#yardView .sd87Directory select[aria-label="함정 도감 그래픽 종류"]').selectOption('all');
