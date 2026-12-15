@@ -68,7 +68,43 @@ drawAtlas=function(...args){
  return result
 };
 const portPanel=document.querySelector('.port-panel8'),head=document.createElement('div');head.id='sd80Command';head.setAttribute('aria-label','작전 지휘관');
-portPanel?.prepend(head);
+// Command workbench: one canonical council and one explicit action, above the map.
+const council=$('sd37Council'),work=$('mapWork8');
+const banner=document.createElement('div');banner.id='sd81CouncilHeader';banner.append(council.querySelector('h3'),head);
+council.prepend(banner);work.before(council);
+const choices=$('sd37Choices'),quick=document.createElement('div');quick.id='sd81Shortcuts';quick.setAttribute('aria-label','내정·인사·함대 빠른 메뉴');
+const status=document.createElement('div');status.id='sd81Selected';
+status.innerHTML='<div class="sd81Selection"><b id="sd81Target">작전 대상 선택</b><small id="sd81Reason" role="status" aria-live="polite"></small></div><button type="button" id="sd81Locate">지도 확인</button><button type="button" id="sd81Execute" class="primary" disabled>이동 / 공격</button>';
+choices.after(status,quick);
+const hint=document.createElement('small');hint.id='sd81ScrollHint';hint.textContent='작전 후보를 좌우로 밀어 확인할 수 있습니다.';choices.before(hint);
+const empty=document.createElement('p');empty.id='sd81NoCandidates';empty.textContent='현재 실행 가능한 추천 작전이 없습니다. 함대 준비 또는 외교 상태를 확인하세요.';choices.after(empty);
+$('sd81Execute').onclick=()=>{
+ if(!state||home09||building9||battle||section8!=='map'||ended())return;
+ const canonical=$('launch'),mobile=$('sd10Launch');
+ if(!canonical||canonical.disabled||launchError(selectedCity)){syncCouncil();return}
+ (mobile&&!mobile.disabled?mobile:canonical).click();
+};
+$('sd81Locate').onclick=()=>{
+ if(!state||home09||battle||section8!=='map')return;
+ document.querySelector('.atlas-frame')?.scrollIntoView({block:'start',behavior:'auto'});
+};
+let lastSelection=null;
+function syncCouncil(){
+ const ready=!!state&&!home09&&!building9&&!battle&&section8==='map'&&!ended();
+ status.hidden=!ready;quick.hidden=!ready;hint.hidden=!ready;
+ if(!ready)return;
+ const f=active(),i=selectedCity,valid=Number.isInteger(i)&&!!CITIES[i]&&!!state.cities[i]&&portOn9(i),canonical=$('launch');
+ const reason=!f?'작전 함대 선택 필요':!valid?'작전 항구 선택 필요':launchError(i)||'';
+ const can=valid&&!!f&&!!canonical&&!canonical.disabled&&!reason;
+ const label=valid?'제'+(f?.id??'–')+'함대 · '+name(i):'작전 항구 선택 필요';
+ const displayReason=reason||(can?'명령 가능 · 직접 실행':'현재 명령 불가');
+ const key=[label,displayReason,can,canonical?.textContent].join('|');
+ if(lastSelection!==key){lastSelection=key;$('sd81Target').textContent=label;$('sd81Reason').textContent=displayReason;$('sd81Execute').disabled=!can;$('sd81Execute').textContent=can?canonical.textContent:'이동 / 공격';$('sd81Locate').disabled=!valid}
+ const buttons=[...choices.querySelectorAll('[data-sd37]')];
+ empty.hidden=buttons.length>0;
+ for(const b of buttons)b.setAttribute('aria-pressed',String(+b.dataset.sd37Fleet===f?.id&&+b.dataset.sd37Port===i));
+}
+
 function command(){
  if(!enabled()||!state||home09||building9||battle||section8!=='map'){head.hidden=true;return}head.hidden=false;
  const f=active(),p=f?.commander!=null?PEOPLE[f.commander]:null,port=CITIES[selectedCity],owner=state.cities[selectedCity]?.owner;
@@ -104,8 +140,8 @@ drawGrid=function(f,id,enemy){
   wrap.append(shape);cell.prepend(wrap);
  }return r
 };
-const oldRender=render;render=function(...a){const r=oldRender(...a);command();return r};
-const oldSwitch=sectionSwitch8;sectionSwitch8=function(...a){const r=oldSwitch(...a);command();decorateRoster();return r};
+const oldRender=render;render=function(...a){const r=oldRender(...a);command();syncCouncil();return r};
+const oldSwitch=sectionSwitch8;sectionSwitch8=function(...a){const r=oldSwitch(...a);command();syncCouncil();decorateRoster();return r};
 const css=document.createElement('style');css.id='sd80Classic';css.textContent=`
 body.sd26-retro{--bg:#162a37;--panel:#24364b;--line:#9b8a68;--gold:#f2d6a0;--muted:#d0d3cd;background:#142737;color:#f3edda;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif}
 body.sd26-retro main{max-width:1700px;padding:8px 12px 20px}
@@ -184,6 +220,60 @@ body.sd26-retro #home09 .home-tile09.primary{background:#865f3c!important}
  body.sd26-retro .sd80Gallery .person-top .monogram{width:75px;height:90px}
 }
 @media(max-width:420px){body.sd26-retro main{padding:4px}body.sd26-retro #nav8 button{min-width:0;font-size:11px;padding:4px}body.sd26-retro #stats .stat{font-size:11px}body.sd26-retro #home09 .home-intro09{display:none}body.sd26-retro .sd80Gallery .ability-grid{grid-template-columns:1fr 1fr}}
+
+/* Map-first command hierarchy. No extra sticky overlay over the map. */
+#sd37Council{margin:3px 0 5px!important;padding:7px!important;border:2px ridge #b8a580!important;min-width:0}
+#sd81CouncilHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+#sd81CouncilHeader h3{font-size:16px!important;line-height:1.35}
+#sd81CouncilHeader #sd80Command{margin:0;padding:3px 5px;border:0;flex:0 1 auto;max-width:58%;background:transparent}
+#sd81CouncilHeader .sd80CommanderPortrait{width:32px;height:39px}
+#sd81CouncilHeader .sd80CommandInfo{gap:1px}
+#sd81CouncilHeader .sd80CommandInfo strong{font-size:12px;overflow-wrap:anywhere}
+#sd81CouncilHeader .sd80CommandInfo small,#sd81CouncilHeader .sd80CommandInfo b{font-size:11px;line-height:1.25}
+#sd37Note{font-size:11px!important;line-height:1.4;margin:4px 0!important}
+#sd37Choices{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px!important;min-width:0}
+#sd37Choices button[data-sd37]{min-height:55px!important;padding:5px 6px!important;line-height:1.3;min-width:0;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;align-content:center;gap:3px;scroll-snap-align:start}
+#sd37Choices button[data-sd37] b{font-size:13px;color:inherit;flex:1}
+#sd37Choices button[data-sd37] small{font-size:11px;line-height:1.35;width:100%;color:inherit;opacity:.9}
+#sd37Choices button[data-sd37][aria-pressed="true"]{border-color:#ffe2a0!important;background:#7d603d!important;outline:2px solid #ead5a1;outline-offset:-2px}
+#sd37Choices button[data-sd37="recover"]{border-left:3px solid #f1ac83}
+#sd37Choices button[data-sd37="supply"]{border-left:3px solid #a8d0a7}
+#sd81Selected{display:flex;align-items:center;gap:4px;padding:5px;background:#112d3e;border:1px solid #8f8e73;margin:5px 0;min-width:0}
+.sd81Selection{flex:1;min-width:0;display:grid;gap:2px}
+#sd81Target{font-size:14px;color:#f7dfaa;overflow-wrap:anywhere}
+#sd81Reason{font-size:12px;color:#d4dfd8;line-height:1.35;overflow-wrap:anywhere}
+#sd81Selected button{min-height:44px!important;padding:6px 9px!important;font-size:12px;flex:none}
+#sd81Execute{min-width:100px}
+#sd81Shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#sd81Shortcuts button{min-height:44px!important;padding:4px 5px!important;line-height:1.25;text-align:left;min-width:0}
+#sd81Shortcuts button b{display:block;font-size:12px}
+#sd81Shortcuts button small{display:block;font-size:11px;color:inherit;opacity:.9}
+#sd81ScrollHint{display:none;color:var(--muted)}
+#sd81NoCandidates{font-size:12px;margin:5px 0}
+#sd81Selected[hidden],#sd81Shortcuts[hidden],#sd81ScrollHint[hidden],#sd81NoCandidates[hidden]{display:none!important}
+.atlas-frame{scroll-margin-top:90px}
+@media(max-width:999px){
+ #sd37Choices{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(145px,46%);overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x proximity;padding:2px 2px 5px;scrollbar-width:thin}
+ #sd81ScrollHint{display:block;font-size:10px;margin:2px 0}
+ #sd81Shortcuts button{min-height:44px!important;text-align:center}
+ #sd81Shortcuts button small{display:none}
+ #sd81Selected button{min-width:0;padding:5px!important}
+ #sd81CouncilHeader h3{font-size:14px!important}
+}
+@media(max-width:400px){
+ #sd81Target{font-size:12px}
+ #sd81Reason{font-size:11px}
+ #sd81Selected{flex-wrap:wrap}
+ .sd81Selection{flex:1 1 100%}
+ #sd81Selected button{flex:1}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #sd81CouncilHeader #sd80Command{display:none}
+ #sd37Note{margin:2px 0!important}
+ #sd37Choices{grid-auto-columns:minmax(132px,23%);grid-template-columns:none;grid-auto-flow:column;overflow-x:auto}
+ #sd81Shortcuts{display:none}
+ #sd81Selected{margin:3px 0}
+}
 `;document.head.append(css);
-const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9072 · 클래식 화면'};updateHome09();
+const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9073 · 클래식 화면'};updateHome09();
 })();
