@@ -19,3 +19,15 @@ Next: independently verify each date-specific boundary, flag, ship and person re
 - europe: https://history.state.gov/historicaldocuments/frus1940v01/d104
 - papua: https://www.awm.gov.au/papua-campaign/timeline
 - solomons: https://www.history.navy.mil/content/history/nhhc/browse-by-topic/wars-conflicts-and-operations/world-war-ii/1942/guadalcanal/naval-battle-of-guadalcanal/guadalcanal-historical-summary.html
+
+## East and South Asian reference expansion
+
+Adds eight records (24 records total; 17 existing game ports and 7 reference-only locations). Hong Kong changes UK to Japan after December 1941; Macau retains Portuguese neutral administration without adding Portugal to the playable nations. Bombay already exists. Karachi, Calcutta, Madras, Cochin and Visakhapatnam are historical reference-only markers, not naval movement destinations. Cochin has complex princely-state/colonial jurisdiction. Added India and Hong Kong/Macau regional zoom; no change to 154 operational ports or save structure. Operational expansion requires coordinated port-count and save migration work, including economy arrays, selection and campaign goals.
+
+- hongkong: https://www.grs.gov.hk/ws/online/80VWR/en/sec1/index.html
+- macau: https://www.cambridge.org/core/books/abs/neutrality-and-collaboration-in-south-china/last-lone-island/F137872583BBED1807D7273EB3A69192
+- india: https://indiannavy.gov.in/content/genesis-indian-navy?language=en
+- karachi: https://indiannavy.gov.in/sites/default/files/Under%20_Two_Ensigns_The_Indian_Navy_1945-1950.pdf#page=50
+- madras: https://www.chennaiport.gov.in/profile-history
+- cochin: https://cochinport.gov.in/historytimeline/ZW4~ZIp34I8-
+- vizag: https://teluguhistory.org/en/places/visakhapatnam/
