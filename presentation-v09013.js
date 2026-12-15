@@ -140,8 +140,10 @@
     // selected port ring
     if(typeof selectedCity==='number' && GEO[selectedCity]){
       const [x,y]=px(selectedCity);
-      const ring=S('circle',{cx:x,cy:y,r:'2.8',fill:'none',stroke:'#f5d27d','stroke-width':'0.65',class:'sd13-selected'});
-      const ring2=S('circle',{cx:x,cy:y,r:'4.2',fill:'none',stroke:'#f5d27d','stroke-width':'0.3','stroke-opacity':'0.75'});
+      // Keep the selection halo legible without obscuring the coast at high zoom.
+      const {width,height}=svg.getBoundingClientRect(),scale=Math.min(width/vw,height/vh)||1;
+      const ring=S('circle',{cx:x,cy:y,r:12/scale,fill:'none',stroke:'#f5d27d','stroke-width':'2','vector-effect':'non-scaling-stroke',class:'sd13-selected'});
+      const ring2=S('circle',{cx:x,cy:y,r:17/scale,fill:'none',stroke:'#f5d27d','stroke-width':'1','vector-effect':'non-scaling-stroke','stroke-opacity':'0.6'});
       g.append(ring,ring2);
     }
     svg.append(g);

@@ -50,12 +50,23 @@ function rangeBlocked(f){
  if(!state||battle||ended()||!f||!shipsIn(f).length||!mine(f.city)||f.used===state.turn)return [];
  const old=state.active;try{state.active=f.id;return neighbors(f.city).filter(i=>portOn9(i)&&launchError(i).includes('항속거리 부족'))}finally{state.active=old}
 }
-function researchNeed(f){
- const blocked=rangeBlocked(f);if(!blocked.length||state.tech.includes('engine')||state.cities[f.city].industry<3||eco06().cities[f.city].damage>=40)return null;
+function refitNeed(f){
+ const blocked=rangeBlocked(f);if(!blocked.length||eco06().cities[f.city].damage>=40)return null;
  const ss=shipsIn(f),rows=ss.map(s=>({id:s.id,base:baseRange[SHIPS[s.k].abbr]||3500,refit:crew07(s).refit,support:SHIPS[s.k].abbr==='AO'}));
  const destinations=blocked.filter(i=>friendly(i)||ss.length<=SIZES[CITIES[i][1]].cap),p=refitProjection(rows,destinations.map(i=>distance07(f.city,i)));
  if(!p)return null;return {...p,ports:destinations.filter(i=>p.future.includes(distance07(f.city,i)))}
 }
+function researchNeed(f){
+ const need=refitNeed(f);return need&&!state.tech.includes('engine')&&refitYardReady07(f.city)?need:null;
+}
+function rangeYard(f){
+ const need=refitNeed(f);if(!need||refitYardReady07(f.city))return null;
+ const c=state.cities[f.city],max=profiles05[f.city].cap.industry,min=c.port>=3?2:3;
+ if(max<min)return null;
+ const cost=devCost(c,'industry');return {port:f.city,level:c.industry,need:min,cost,ports:need.ports,
+  ok:c.developed!==state.turn&&state.gold-Math.max(0,prefs01().reserve)>=cost};
+}
+window.sd78RangeYard=rangeYard;
 window.sd78RangeNeed=researchNeed;
 function rangePlans(f){
  if(!state||battle||ended()||!f||!shipsIn(f).length||!mine(f.city)||f.used===state.turn)return [];
@@ -66,7 +77,7 @@ function rangePlans(f){
  if(ss.length<7)for(const s of cityShips(f.city).filter(s=>SHIPS[s.k].side===state.side&&SHIPS[s.k].abbr==='AO'&&total(s.hp)>0))add('join',[s.id],[...ss,s]);
  if(ss.length>1){const weak=ss.filter(s=>individual(s)===Math.min(...ss.map(x=>individual(x))));const remain=ss.filter(s=>!weak.includes(s));if(remain.length&&remain.some(s=>SHIPS[s.k].abbr!=='AO'))add('detach',weak.map(s=>s.id),remain)}
  const lowest=Math.min(...ss.map(s=>individual(s))),refits=ss.filter(s=>individual(s)===lowest);
- if(state.tech.includes('engine')&&state.cities[f.city].industry>=3&&eco06().cities[f.city].damage<40&&refits.every(s=>crew07(s).refit<2&&crew07(s).trained!==state.turn)&&state.gold-reserve>=45*refits.length&&eco06().res.parts>=8*refits.length){
+ if(state.tech.includes('engine')&&refitYardReady07(f.city)&&eco06().cities[f.city].damage<40&&refits.every(s=>crew07(s).refit<2&&crew07(s).trained!==state.turn)&&state.gold-reserve>=45*refits.length&&eco06().res.parts>=8*refits.length){
   const ids=refits.map(s=>s.id);add('refit',ids,ss,ids);
   if(!out.some(x=>x.kind==='refit')){
    const rows=ss.map(s=>({id:s.id,base:baseRange[SHIPS[s.k].abbr]||3500,refit:crew07(s).refit,support:SHIPS[s.k].abbr==='AO'}));
@@ -91,6 +102,9 @@ function paintRange(box,f){
  const note=document.createElement('p');note.className='muted';note.textContent='제한 함정: '+weak.map(s=>SHIPS[s.k].name).join(', ')+' · 최단 항속 함정과 보급함 편성에 따라 달라집니다.';host.append(note);
  for(const o of rangePlans(f)){const b=document.createElement('button');b.type='button';b.dataset.sd51=o.kind;b.style.cssText='width:100%;min-height:44px;text-align:left;white-space:normal;margin:3px 0';
  const action={join:'보급함 편성',detach:'단거리 함정 예비 전력 전환',refit:'제한 함정 항속 개량'}[o.kind];b.textContent=action+' · '+money(o.after)+' 해리 · '+(o.ports.length?o.ports.map(name).join(', '):'추가 개량 필요 · 최종 '+money(o.ceiling)+' 해리 · '+o.futurePorts.map(name).join(', '))+(o.cost?' · '+o.cost+'금 / 부품 '+o.parts:'');b.onclick=()=>{if(confirm(b.textContent+' · 실행하시겠습니까?'))applyRange(f,o.kind,o.ids)};host.append(b)}
+ const yard=rangeYard(f);if(yard){const b=document.createElement('button');b.type='button';b.id='sd78RangeYard';
+ b.disabled=!yard.ok;b.textContent='정비 공업 개발 '+yard.level+'→'+(yard.level+1)+' · '+yard.cost+'금 · '+yard.ports.map(name).join(', ');
+ b.onclick=()=>{const now=rangeYard(f);if(now?.ok&&now.level===yard.level&&now.cost===yard.cost&&confirm(b.textContent+' · 기존 공업 개발을 실행하시겠습니까?'))develop(now.port,'industry')};host.append(b)}
  const need=researchNeed(f);if(need){const b=document.createElement('button');b.type='button';b.id='sd78Engine';b.textContent='기관 개량 연구 검토 · 추가 개량 가능 항구 '+need.ports.map(name).join(', ');b.onclick=()=>sectionSwitch8('tech');host.append(b)}
  box.append(host)
 }

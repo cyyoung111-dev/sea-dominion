@@ -195,10 +195,19 @@ body.sd26-retro #battleView .grid .cell.hit{background-color:#934a34}
 body.sd26-retro #battleView .grid .cell.sunk{background-color:#53333b}
 body.sd26-retro #battleView .grid .cell.scan{background-color:#496f60}
 .sd80TacticalSprite{width:95%;height:55%;pointer-events:none;flex-shrink:0}
+/* The deployment panel must be above the board's transformed cells. */
+#battleView #battleControls01:has(.deploy01){position:relative;z-index:2;min-width:0}
+#battleView #deployDone01{position:relative;min-height:44px}
+html:has(body.sd17-mobile.battle-mode8),body.sd17-mobile.battle-mode8{max-width:100%;overflow-x:clip}
+body.sd17-mobile #battleView #battleControls01 select{min-width:0;max-width:100%}
+body.sd17-mobile #battleView .deploy01 .row{flex-wrap:wrap}
+
+
 body.sd26-retro #home09 .home-brand09{position:relative;display:block!important;padding:0!important;border:4px ridge #c7ae7a;background:#20364a!important}
 body.sd26-retro #home09 .home-brand09 .sd79Title{width:100%;max-width:none;margin:0;border:0;display:block}
-body.sd26-retro #home09 .home-brand09 h1{position:absolute;z-index:2;top:12%;left:5%;font-family:serif;font-size:clamp(36px,7vw,84px);color:#ffe8af;text-shadow:3px 3px #162635,-1px -1px #564931;letter-spacing:.14em}
-body.sd26-retro #home09 .home-kicker09{position:absolute;z-index:2;left:5%;top:5%;color:#ffedc7;font-size:12px}
+body.home09 #nav8:not(.hidden){display:none!important}
+body.sd26-retro #home09 .home-brand09 h1{position:absolute;z-index:2;top:calc(5% + 18px);left:5%;margin:0;font-family:serif;font-size:clamp(36px,7vw,84px);color:#ffe8af;text-shadow:3px 3px #162635,-1px -1px #564931;letter-spacing:.14em}
+body.sd26-retro #home09 .home-kicker09{position:absolute;z-index:2;left:5%;right:5%;top:5%;color:#ffedc7;font-size:clamp(9px,2.55vw,12px);letter-spacing:.14em;line-height:1.2;white-space:nowrap}
 body.sd26-retro #home09 .home-intro09{position:absolute;z-index:2;left:5%;bottom:4%;max-width:90%;font-size:12px;padding:4px 7px;background:#112638db;color:#f7e7be}
 body.sd26-retro #home09 .home-menu09{gap:3px}
 body.sd26-retro #home09 .home-tile09{border:2px ridge #bea77c;background:#284b45!important;min-height:75px;text-align:center}
@@ -270,6 +279,10 @@ body.sd26-retro #home09 .home-tile09.primary{background:#865f3c!important}
  #sd81Selected button{flex:1}
 }
 @media(max-height:500px) and (orientation:landscape){
+ body.sd26-retro.home09 #home09{min-height:0;gap:8px;padding:8px 12px}
+ body.sd26-retro #home09 .home-brand09 .sd79Title{max-height:44svh}
+ body.sd26-retro #home09 .home-intro09{display:none}
+ body.sd26-retro #home09 .home-tile09{min-height:52px;padding:5px 8px;gap:2px}
  #sd81CouncilHeader #sd80Command{display:none}
  #sd37Note{margin:2px 0!important}
  #sd37Choices{grid-auto-columns:minmax(132px,23%);grid-template-columns:none;grid-auto-flow:column;overflow-x:auto}

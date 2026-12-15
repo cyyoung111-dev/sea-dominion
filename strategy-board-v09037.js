@@ -4,6 +4,8 @@ const reserve=()=>Math.max(0,prefs01().reserve);
 function options(){
  if(!state||battle||ended())return [];
  const prev=state.active,out=[],ports=ownedPorts06(state.side),lostHome=!mine(HOMES[state.side]);
+ const g=state.national30,regionNeed=state.goal==='national'&&Number.isInteger(g?.region)&&g.regionTarget&&
+  goalStatus().conditions?.some(x=>x.label.includes('자국·동맹 항구')&&!x.ok);
  const frontier=i=>neighbors(i).filter(j=>state.cities[j].owner!=='neutral'&&relation(state.side,state.cities[j].owner)==='war').length;
  try{for(const f of state.fleets){const ships=shipsIn(f);if(!ships.length||f.used===state.turn)continue;state.active=f.id;
   for(const i of neighbors(f.city)){if(launchError(i))continue;const move=friendly(i),source=f.city,owner=state.cities[i].owner,sp=specialty06(i),fuel=fuelCost(i,f),gold=move?0:cost(i);
@@ -12,7 +14,7 @@ function options(){
   if(!move&&state.gold-gold<reserve())continue;
   const kind=!move&&home&&lostHome?'recover':move?(defend?'defend':!connectedSupply(source)&&connectedSupply(i)?'supply':'move'):'attack';
   let score=kind==='recover'?30:kind==='defend'?12+(home?8:0):kind==='supply'?14:kind==='attack'?8+(owner==='neutral'?3:0)+CITIES[i][1]+(sp==='oil'?2:0):3+frontier(i)*2;
-  if(kind==='attack'||kind==='recover'){score-=ready<.65?8:0;score-=ships.some(s=>s.ammo>0||s.special>0)?0:10;if(source===HOMES[state.side]&&frontier(source)>0)score-=4;}
+  if(kind==='attack'||kind==='recover'){if(kind==='attack'&&regionNeed&&theaterOf(i)===g.region&&ready>=.65)score+=5;score-=ready<.65?8:0;score-=ships.some(s=>s.ammo>0||s.special>0)?0:10;if(source===HOMES[state.side]&&frontier(source)>0)score-=4;}
   if(move&&frontier(i)===0&&frontier(source)>0&&kind!=='supply')score-=3;
   out.push({fleet:f.id,i,kind,score:score-fuel*.025,fuel,gold,owner});
  }
