@@ -96,5 +96,19 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       console.log(JSON.stringify({width,height,initial,battle:!!target,errors:errors.length}));
       await ctx.close();
     }
+    const ctx=await browser.newContext({viewport:{width:1280,height:800}});await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
+    const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());await p.goto(url);await p.locator('#homeNew09').click();
+    assert.equal(await p.locator('#sd16Mode').inputValue(),'historic');
+    await p.locator('#startYear').selectOption('1943');await p.locator('#reset').click();
+    assert.ok(await p.evaluate(()=>!state.alliance18&&relation('us','uk')==='ally'&&relation('su','jp')==='peace'));
+    assert.ok(await p.locator('#sd26Perspective').isVisible());
+    const other=await p.evaluate(()=> (state.activeNations9||nations).find(k=>k!==state.side));
+    await p.locator('#sd26Perspective').selectOption(other);
+    assert.ok(await p.evaluate(k=>[...$('atlas').querySelectorAll('[data-port] title')].some(e=>e.textContent.includes(short03(k)+' 기준')),other));
+    await p.evaluate(()=>sectionSwitch8('people'));
+    assert.ok(await p.locator('.sd26Portrait').count()>0);
+    await p.evaluate(()=>sectionSwitch8('map'));
+    await p.locator('#sd26DipGo').click();assert.equal(await p.evaluate(()=>section8),'dip');
+    await p.evaluate(()=>validate02(menuLocal09().d));assert.deepEqual(errors,[]);console.log('Historical default, pixel portraits and diplomatic atlas verified');await ctx.close();
   } finally {await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});
