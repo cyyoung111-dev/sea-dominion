@@ -20,12 +20,13 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       const ctx=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
       const errors=[];
       await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
-      const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
+      const p=await ctx.newPage();p.setDefaultTimeout(12000);p.on('pageerror',e=>errors.push(e.message));
       p.on('dialog',d=>d.accept());
       await p.goto(url);await p.locator('#homeNew09').click();
       await p.locator('#goal').selectOption('coalition');
       await p.locator('#reset').click();
       await p.locator('#sd23Guide').waitFor({state:'visible'});
+      console.log('Profile '+width+'x'+height+' campaign started');
       const initial=await p.evaluate(()=>{
         const d=menuLocal09().d;validate02(d);
         return {turn:state.turn,release:d.release,goal:state.goal,active:state.active,share:state.alliance18?.share};
@@ -57,7 +58,7 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       });
       if(target){
         await p.evaluate(({fleet,port})=>{state.active=fleet;choosePort(port,true)},target);
-        await p.locator('#launch').click();
+        await p.locator(mobile?'#sd10Launch':'#launch').click();
         await p.locator('#deployDone01').click();
         if(mobile){
           // Public recommendation and single-order path; no hidden enemy coordinates supplied.
