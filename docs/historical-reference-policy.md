@@ -45,3 +45,11 @@ Adds eight references only (32 total), chosen for distinct historical role: Jinh
 - suez: https://www.nam.ac.uk/explore/struggle-north-africa-1940-43
 - sueztreaty: https://doi.org/10.1017/S0020743800027616
 - panama: https://history.state.gov/milestones/1899-1913/panama-canal
+
+## Basra, Saigon and canal commerce
+
+Basra is Iraqi, with Allied use following 1941; Saigon retains French/Vichy colonial administration while Japanese military presence expands in 1941. Two added reference markers (34 total). Canal commerce models permission by UK/US game relations and embargo, a -2 pp open/+12 pp closed trade risk adjustment, and a 75% detour quantity cap (minimum one). Existing trade settlement, prices, reserve policies, route quantities and save data remain intact. Trade routes use simplified geographic endpoint classification, not real-world sea paths. Fleet passage and playable port additions remain separate work. Reference rendering uses temporary historical metadata, avoiding unintended changes to campaign initialization when integrated with newer expansion branches.
+
+- basra: https://wartimearchive.com/document/the-london-gazette-issue-37685-1946-08-13-pages-4093
+- saigon: https://history.state.gov/historicaldocuments/frus1941v05/d270
+- indochina: https://www.cambridge.org/core/journals/journal-of-southeast-asian-studies/article/abs/japanese-period-in-indochina-and-the-coup-of-9-march-1945/275B1ABEED60A9B95F85297F68603286

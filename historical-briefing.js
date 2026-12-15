@@ -17,27 +17,36 @@ Object.assign(portSources,{"hongkong":"https://www.grs.gov.hk/ws/online/80VWR/en
 portRecords.push(...[["홍콩",["uk","uk","jp","jp"],"영국 식민지의 항구. 1941년 12월 일본 점령.",["hongkong"],[114.16,22.29]],["마카오",["pt","pt","pt","pt"],"포르투갈 관할. 일본의 압력에도 전쟁 중 공식 점령되지 않은 중립 항구. 교역·난민·외교 거점.",["macau"],[113.54,22.19]],["봄베이",["uk","uk","uk","uk"],"영국령 인도. 왕립 인도 해군(RIN)의 서부 거점 (현재 뭄바이).",["india"]],["카라치",["uk","uk","uk","uk"],"영국령 인도 당시 항구. 왕립 인도 해군 거점 (현재 파키스탄).",["karachi"],[66.99,24.81]],["캘커타",["uk","uk","uk","uk"],"영국령 인도. 벵골만 교역·해군 거점 (현재 콜카타).",["india"],[88.32,22.54]],["마드라스",["uk","uk","uk","uk"],"영국령 인도의 동부 무역항 (현재 첸나이).",["madras"],[80.29,13.1]],["코친",["uk","uk","uk","uk"],"1936년 인도 정부가 항만 행정을 인수. 코친 번왕국과 관할이 얽힌 항구 (현재 코치).",["cochin"],[76.26,9.96]],["비사카파트남",["uk","uk","uk","uk"],"1933년 개항한 영국령 인도의 항구. 1941년 조선 기업 설립.",["vizag"],[83.29,17.69]]]);
 Object.assign(portSources,{"jinhae":"https://archive.much.go.kr/data/01/folderView.do?jobdirSeq=1013","busan":"https://www.busan.go.kr/historyoccu","takao":"https://www.govinfo.gov/content/pkg/GOVPUB-N27-931f8e10a666c59829c4d0bad0d8db8c/html/GOVPUB-N27-931f8e10a666c59829c4d0bad0d8db8c.htm","rangoon":"https://www.nam.ac.uk/explore/battle-imphal","trinco":"https://ccf.gov.lk/heritage-sites/trincomalee-fort/","andaman":"https://southandaman.nic.in/history/","suez":"https://www.nam.ac.uk/explore/struggle-north-africa-1940-43","sueztreaty":"https://doi.org/10.1017/S0020743800027616","panama":"https://history.state.gov/milestones/1899-1913/panama-canal"});
 portRecords.push(...[["진해",["jp","jp","jp","jp"],"일제강점기 조선의 일본 해군 군항 및 사령부 소재지. 식민지 지배를 표시하며 일본의 정당한 영유권을 의미하지 않는다.",["jinhae"],[128.66,35.15]],["부산",["jp","jp","jp","jp"],"일제강점기 조선의 주요 항만과 대륙 연결 교통 거점. 식민지 지배를 표시하며 일본의 정당한 영유권을 의미하지 않는다.",["busan"],[129.04,35.1]],["다카오(가오슝)",["jp","jp","jp","jp"],"일본 식민지 통치하 대만의 주요 해군 기지 및 항만.",["takao"],[120.28,22.61]],["랑군(양곤)",["uk","uk","jp","jp"],"영국령 버마의 주요 항구; 1942년 일본 점령. 1943년 일본 영향하의 버마국 성립 이후에도 일본의 군사적 지배를 표시.",["rangoon"],[96.16,16.77]],["트링코말리",["uk","uk","uk","uk"],"영국령 실론(현재 스리랑카)의 주요 연합국 군항. 영국 동양함대의 거점.",["trinco"],[81.23,8.57]],["포트블레어",["uk","uk","jp","jp"],"영국령 안다만 제도의 항구. 1942~1945년 일본 군사 점령.",["andaman"],[92.74,11.67]],["수에즈 운하",["eg","eg","eg","eg"],"이집트 영토의 국제 운하. 당시 영국군은 조약에 따라 방위에 주둔했으며, 영국 영토나 일반 점령항으로 분류하지 않는다.",["suez","sueztreaty"],[32.55,30]],["파나마 운하지대",["us","us","us","us"],"파나마 영토 전체가 아니라 당시 미국의 조약상 관할 운하지대. 대서양과 태평양을 연결하는 해상 교통 거점.",["panama"],[-79.57,9.08]]]);
+Object.assign(portSources,{"basra":"https://wartimearchive.com/document/the-london-gazette-issue-37685-1946-08-13-pages-4093","saigon":"https://history.state.gov/historicaldocuments/frus1941v05/d270","indochina":"https://www.cambridge.org/core/journals/journal-of-southeast-asian-studies/article/abs/japanese-period-in-indochina-and-the-coup-of-9-march-1945/275B1ABEED60A9B95F85297F68603286"});
+portRecords.push(...[["바스라",["iq","iq","iq","iq"],"이라크 항구. 1941년 영국군 개입 이후 연합국 보급 거점으로 활용되었으나 이라크의 주권과 영국군의 역할은 구분한다.",["basra"],[47.81,30.51]],["사이공",["fr","vf","vf","vf"],"프랑스령 인도차이나. 1940년 이후 비시 프랑스 행정 유지, 1941년 7월부터 일본군 주둔 확대. 일본의 직접 행정 장악은 1945년 3월.",["saigon","indochina"],[106.71,10.77]]]);
 const historicalYears=[1939,1941,1943,1944];
 const portByIndex=new Map(portRecords.map(row=>[CITIES.findIndex(c=>c[0]===row[0]),row]).filter(([i])=>i>=0));
 function controlAt(i,year){const row=portByIndex.get(i),col=historicalYears.indexOf(year);return row&&col>=0?row[1][col]:null}
 const referenceOnly=portRecords.filter(row=>CITIES.findIndex(c=>c[0]===row[0])<0&&Array.isArray(row[4]));
-const ownerLabel=k=>({pt:'포르투갈',eg:'이집트'})[k]||(SIDES[k]||k).replace(' 해군','');
+const ownerLabel=k=>({pt:'포르투갈',eg:'이집트',iq:'이라크',vf:'비시 프랑스 행정'})[k]||(SIDES[k]||k).replace(' 해군','');
 window.sdHistoricalControl=(name,year)=>{const row=portRecords.find(x=>x[0]===name),col=historicalYears.indexOf(year);return row&&col>=0?row[1][col]:null};
 // Synchronize the existing in-campaign reference layer without touching state.cities.
-const previousHistoryOwner=historicalOwner02;
-historicalOwner02=function(i,year=state.startYear){return controlAt(i,year)||previousHistoryOwner(i,year)};
-for(const [i,row] of portByIndex)historyPorts02[i]=[row[1][0],row[1][2],row[2],row[1][3]];
+// Reference-only overlay. Keep gameplay historyPorts02 unchanged, including newer branches that use it during fresh().
 const historyCheckbox=$('historyRef02');
-if(historyCheckbox?.parentElement)for(const n of historyCheckbox.parentElement.childNodes)if(n.nodeType===3)n.textContent=' 역사 항구 참고 ('+portByIndex.size+'곳)';
+function withReference(fn){
+ if(!historyCheckbox?.checked||!state)return fn();
+ const prior=historicalOwner02,previous=new Map();
+ for(const [i,row] of portByIndex){if(!SIDES[controlAt(i,state.startYear)])continue;previous.set(i,historyPorts02[i]);historyPorts02[i]=[row[1][0],row[1][2],row[2],row[1][3]]}
+ historicalOwner02=function(i,year=state.startYear){const k=controlAt(i,year);return k&&SIDES[k]?k:prior(i,year)};
+ try{return fn()}finally{historicalOwner02=prior;for(const [i,value] of previous){if(value===undefined)delete historyPorts02[i];else historyPorts02[i]=value}}
+}
+if(historyCheckbox?.parentElement)for(const n of historyCheckbox.parentElement.childNodes)if(n.nodeType===3)n.textContent=' 역사 항구 참고';
 const previousAtlas=drawAtlas;
-drawAtlas=function(...args){const result=previousAtlas(...args);if(state&&historyCheckbox?.checked)$('atlasCount').textContent='역사 항구 참고 · '+portByIndex.size+'곳 자료 (시작연도 1월)';return result};
+drawAtlas=function(...args){return withReference(()=>{const result=previousAtlas(...args);if(state&&historyCheckbox?.checked)$('atlasCount').textContent='역사 항구 참고 (시작연도 1월)';return result})};
+const previousUpdate=updateUI02;
+updateUI02=function(...args){return withReference(()=>previousUpdate(...args))};
 let mapRegion='world',portListOpen=false;
 function renderPortMap(year,side){
  const wrap=document.createElement('section');wrap.id='sdHistoricalPortMap';
  const title=document.createElement('h4');title.textContent='세계 역사 항구도 · '+year+'년 1월';wrap.append(title);
  const desc=document.createElement('p');desc.textContent='선택 항구의 당시 관할 또는 실효 지배를 표시합니다. 국경 및 영유권 지도나 실제 게임 시작 배치는 아닙니다. 역사 참고 전용 항구는 이동·교역·전투 대상이 아닙니다.';wrap.append(desc);
  const label=document.createElement('label');label.textContent='지도 범위 ';const select=document.createElement('select');select.id='sdHistoricalRegion';
- const ranges={world:[0,4,360,166],europe:[165,22,47,38],pacific:[275,42,85,75],india:[242,60,36,25],southchina:[112+180,65,4,5],eastasia:[297,49,15,22],canals:[94,44,127,47]};
+ const ranges={world:[0,4,360,166],europe:[165,22,47,38],pacific:[275,42,85,75],india:[220,54,61,38],southchina:[112+180,65,4,5],eastasia:[297,49,15,22],canals:[94,44,127,47]};
  for(const [key,caption] of [['world','세계'],['europe','유럽'],['pacific','아시아·태평양'],['india','인도양'],['southchina','홍콩·마카오'],['eastasia','한반도·대만'],['canals','대서양·지중해 운하']]){const o=document.createElement('option');o.value=key;o.textContent=caption;select.append(o)}select.value=mapRegion;label.append(select);wrap.append(label);
  const map=svgEl('svg',{viewBox:ranges[mapRegion].join(' '),role:'img','aria-label':year+'년 역사 항구 참고 지도',width:'100%',preserveAspectRatio:'xMidYMid meet'});
  map.style.cssText='display:block;max-height:280px;background:#152f40;border:1px solid #687d86;border-radius:3px;margin:6px 0';
@@ -51,7 +60,7 @@ function renderPortMap(year,side){
  const [vx,vy,vw,vh]=ranges[mapRegion];
  for(const [row,coords,isReference] of [...Array.from(portByIndex,([i,row])=>[row,GEO[i],false]),...referenceOnly.map(row=>[row,row[4],true])]){const owner=window.sdHistoricalControl(row[0],year);if(!owner||!coords)continue;
  const x=coords[0]+180,y=90-coords[1];if(x<vx||x>vx+vw||y<vy||y>vy+vh)continue;
- const rel=owner==='pt'?'neutral':owner==='eg'?'special':owner===side?'own':matrix[pair(side,owner)]||'peace',color=colors[rel]||colors.peace;
+ const rel=owner==='pt'?'neutral':['eg','iq','vf'].includes(owner)?'special':owner===side?'own':matrix[pair(side,owner)]||'peace',color=colors[rel]||colors.peace;
  const marker=svgEl('circle',{cx:x,cy:y,r:vw/180,fill:color,stroke:'#13232e','stroke-width':vw/900,'data-history-port':row[0],'data-owner':owner,'data-reference-only':String(isReference)});marker.append(svgEl('title',{},row[0]+' · '+ownerLabel(owner)+(isReference?' · 역사 참고':'') ));map.append(marker);if(mapRegion==='southchina')map.append(svgEl('text',{x:x+.04,y:y-.07,'font-size':'.14',fill:'#f4e8d0'},row[0]));
  const item=document.createElement('div');item.dataset.historyName=row[0];item.dataset.owner=owner;item.dataset.referenceOnly=String(isReference);item.style.cssText='padding:7px;border:1px solid var(--line);min-width:0';
  const name=document.createElement('strong');name.textContent=row[0]+' · '+ownerLabel(owner)+(isReference?' · 역사 참고 전용':'');name.style.color=color;
