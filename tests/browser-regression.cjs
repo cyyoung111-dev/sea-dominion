@@ -48,10 +48,10 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         const peers=await p.evaluate(()=> (state.activeNations9||nations).filter(k=>k!==state.side&&relation(state.side,k)==='war'&&count03(k)>0));
         assert.ok(peers.length>=2);
         await p.locator('#sd28TargetA').selectOption(peers[0]);await p.locator('#sd28TargetB').selectOption(peers[1]);
-        const oldGold=await p.evaluate(()=>state.gold);await p.evaluate(()=>{window.sd28TestRandom=Math.random;Math.random=()=>0});
+        const oldGold=await p.evaluate(()=>state.gold);assert.ok(oldGold>=180,'insufficient test scenario gold');await p.evaluate(()=>{window.sd28TestRandom=Math.random;Math.random=()=>0});
         await p.locator('[data-sd28-action="split"]').click();
         assert.equal(await p.evaluate(([a,b])=>relation(a,b),peers.slice(0,2)),'peace');
-        await p.locator('[data-sd28-action="conflict"]').click();
+        assert.ok(await p.locator('[data-sd28-action="conflict"]').isEnabled(),'conflict must be available after successful split');await p.locator('[data-sd28-action="conflict"]').click();
         assert.equal(await p.evaluate(([a,b])=>relation(a,b),peers.slice(0,2)),'war');
         assert.equal(await p.evaluate(()=>state.gold),oldGold-180);assert.equal(await p.evaluate(()=>slots03()),0);
         await p.evaluate(()=>{Math.random=window.sd28TestRandom;delete window.sd28TestRandom;validate02(menuLocal09().d)});
