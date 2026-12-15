@@ -337,7 +337,10 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     const coupCtx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
     await coupCtx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
     const cp=await coupCtx.newPage(),coupErrors=[];cp.on('pageerror',e=>coupErrors.push(e.message));cp.on('dialog',d=>d.accept());await cp.goto(url);await cp.locator('#homeNew09').click();await cp.locator('#sd16Mode').selectOption('alliance');await cp.locator('#reset').click();
-    await cp.locator('#intelNav03').click();const peers=await cp.evaluate(()=> (state.activeNations9||nations).filter(k=>k!==state.side&&relation(state.side,k)==='war'&&count03(k)>0));assert.ok(peers.length>=2);
+    // This is an isolated two-target intelligence fixture, not a coalition balance assertion.
+    // The automatically balanced opposing coalition may legitimately have only one country.
+    const peers=await cp.evaluate(()=>{const ks=(state.activeNations9||nations).filter(k=>k!==state.side&&count03(k)>0).slice(0,2);if(ks.length!==2)throw Error('two active target nations required');for(const k of ks){state.diplomacy[pair(state.side,k)]='war';delete state.truce[pair(state.side,k)]}state.diplomacy[pair(ks[0],ks[1])]='ally';delete state.truce[pair(ks[0],ks[1])];render();persist();return ks});
+    await cp.locator('#intelNav03').click();assert.equal(peers.length,2);
     await cp.locator('#sd28TargetA').selectOption(peers[0]);await cp.locator('#sd28TargetB').selectOption(peers[1]);await cp.screenshot({path:path.join(shotDir,'intelligence-390x844.png'),fullPage:true});
     const baseline=await cp.evaluate(k=>{state.gold=Math.max(state.gold,prefs01().reserve+200);drawIntel03();const i=ownedPorts06(k)[0];return {i,r:production06(i),gold:state.gold,turn:state.turn}},peers[0]);
     await cp.evaluate(()=>{window.sd28TestRandom=Math.random;Math.random=()=>0});await cp.locator('[data-sd28-action="cabinet"]').click();
