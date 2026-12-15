@@ -422,5 +422,22 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     assert.equal(await cp.evaluate(([a,b])=>relation(a,b),peers.slice(0,2)),'ally');assert.equal(await cp.evaluate(()=>state.gold),baseline.gold-200);assert.equal(await cp.evaluate(()=>slots03()),0);
     await cp.evaluate(()=>{Math.random=window.sd28TestRandom;delete window.sd28TestRandom;validate02(menuLocal09().d)});
     await cp.reload();await cp.locator('#homeContinue09').click();assert.equal(await cp.evaluate(k=>state.cabinet28[k],peers[0]),changed.until);assert.deepEqual(coupErrors,[]);console.log('Cabinet event, failed action charge, production modifier and save restore passed');await coupCtx.close();
+    // Isolated national-goal UI regression: navigating to a candidate does not issue an order.
+    for(const [w,h] of [[320,640],[1280,800]]) {
+     const c=await browser.newContext({viewport:{width:w,height:h},isMobile:w===320,hasTouch:w===320});await c.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(url); const act=sel=>w===320?p.locator(sel).tap():p.locator(sel).click();
+     await act('#homeNew09');await p.locator('#sd16Mode').selectOption('alliance');await p.locator('#goal').selectOption('national');await act('#reset');assert.equal(await p.evaluate(()=>SD_RELEASE),await p.evaluate(()=>snapshot08().release));
+     const read=()=>p.evaluate(()=>JSON.stringify({goal:goalStatus(),turn:state.turn,gold:state.gold,fuel:state.fuel,fleets:state.fleets,battle}));
+     const a=await read();assert.ok(await p.locator('#sd99ObjectiveDesk').isVisible());assert.match(await p.locator('#sd99ObjectiveDesk strong').innerText(),/목표 해역/);
+     const checks=await p.locator('#sd99ObjectiveDesk [data-sd99-port]').evaluateAll(bs=>bs.map(b=>Number(b.dataset.sd99Port)));
+     assert.equal(new Set(checks).size,checks.length);assert.ok(checks.length<=2);assert.ok(checks.every(i=>Number.isInteger(i)));
+     await p.locator('#sd99ObjectiveDesk').screenshot({path:path.join(shotDir,'goal-desk-'+w+'.png')});
+     const bsel=checks.length?'#sd99ObjectiveDesk [data-sd99-port]':'#sd99ObjectiveDesk button';
+     const l=p.locator(bsel).first();if(w===320)await l.tap();else await l.click();assert.equal(await read(),a);assert.equal(await p.evaluate(()=>section8),'map');if(checks.length)assert.equal(await p.evaluate(()=>selectedCity),checks[0]);
+     // Isolated fixture: move the objective's home to an existing opposing side and persist no external data.
+     await p.evaluate(()=>{state.cities[state.national30.home].owner='jp';render()});
+     assert.match(await p.locator('#sd99ObjectiveDesk strong').innerText(),/우선 목표.*회복/);assert.equal(await p.evaluate(()=>state.cities[state.national30.home].owner),'jp');
+     const r=await p.evaluate(()=>snapshot08());assert.equal(r.version,9);assert.deepEqual(errors,[]);console.log('PASS',w,h,'candidateCount',checks.length,'no-turn-or-resource-change','lost-home-priority');
+     await c.close();
+    }
   } finally {await browser.close();server.close()}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});
