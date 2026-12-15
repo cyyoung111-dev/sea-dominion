@@ -61,5 +61,56 @@ function paint(){panel.hidden=building9||!state||home09||!!battle||section8!=='m
  $('sd30Note').textContent=custom?'모든 조건을 동시에 충족하면 국가별 엔딩을 달성합니다. 목표 수치는 시작 시 확정됩니다.':state.goal==='world'?'동맹 항구는 세계 제패에 포함되지 않습니다.':'기존 캠페인 승리 조건을 유지합니다.';
 }
 const ren=render;render=function(){ren();paint()};const ss=sectionSwitch8;sectionSwitch8=function(...a){const result=ss(...a);paint();return result};
+// Dedicated campaign briefing: shown before the map after a successful new start.
+const goalLabels={national:'국가별 목표',world:'세계 제패',sea:'해상권 장악',survival:'생존',coalition:'동맹 공동 승리'};
+function briefing(){
+ const result=goalStatus(),home=HOMES[state.side],own=ownCount(),count=portCount9(),mode=state.goal;
+ const row=(label,value,target)=>({label,value,target,ok:value>=target});
+ const base=()=>row('본토 '+name(home),mine(home)?1:0,1);
+ let rows=result.conditions,title=result.title||goalLabels[mode]||'캠페인 목표';
+ if(!rows){
+  const legacy=mode==='national'?country()[5]:mode,allied=state.cities.filter((c,i)=>friendly(i)).length;
+  if(mode==='coalition')rows=[base(),row('자국·동맹 항구',CITIES.map((_,i)=>i).filter(i=>portOn9(i)&&friendly(i)).length,state.coalitionGoal22||Math.ceil(count*.75))];
+  else if(mode==='national'&&legacy==='national')rows=[base(),row('자국 항구',own,Math.min(count,state.initialPorts+8))];
+  else if(legacy==='survival')rows=[base(),row('경과 턴',state.turn-1,24)];
+  else if(legacy==='sea')rows=[base(),row('자국·동맹 항구',allied,Math.ceil(count*.55)),row('자국 항구',own,Math.min(count,state.initialPorts+5))];
+  else rows=[row('자국 직접 지배 항구',own,count)];
+ }
+ return {title,mode,rows,win:result.win,defeat:own===0};
+}
+window.sd50Briefing=briefing;
+const brief=document.createElement('section');brief.id='sd50Brief';brief.hidden=true;brief.setAttribute('aria-labelledby','sd50Title');brief.innerHTML='<div class="sd50Top"><div><div class="sd50Eyebrow">CAMPAIGN BRIEFING · 승리 조건</div><h2 id="sd50Title"></h2><p id="sd50Meta"></p></div><button type="button" id="sd50Toggle" aria-controls="sd50Body" aria-expanded="false">목표 상세</button></div><div id="sd50Body" hidden><p id="sd50Intro"></p><div id="sd50Rows" role="list"></div><p id="sd50Rule"></p><button id="sd50Start" type="button" class="primary">목표 확인 · 작전 시작</button></div>';
+$('stats').after(brief);
+let briefState=null,expanded=false,first=false;
+const css50=document.createElement('style');css50.textContent=`
+#sd50Brief{border:2px solid #bda36b;background:#162e3a;padding:12px 15px;margin:7px 0 10px;color:#eef0e3;box-shadow:inset 0 0 0 2px #354c51}#sd50Brief[hidden],#sd50Body[hidden]{display:none!important}#sd50Brief .sd50Top{display:flex;align-items:center;justify-content:space-between;gap:10px}#sd50Brief h2{font-size:21px;line-height:1.3;margin:3px 0;color:#f1dba6}#sd50Brief .sd50Eyebrow{font-size:11px;letter-spacing:.08em;color:#cfba8d}#sd50Meta{font-size:12px;color:#c4d3d4;margin:3px 0}#sd50Brief button{min-height:44px}#sd50Toggle{flex-shrink:0}#sd50Rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:7px}#sd50Rows .sd50Row{padding:9px;border:1px solid #617975;background:#203e48;min-width:0}#sd50Rows b,#sd50Rows span,#sd50Rows small{display:block;overflow-wrap:anywhere}#sd50Rows b{font-size:13px;color:#e1d2a9}#sd50Rows .sd50Target{font-size:21px;font-weight:bold;line-height:1.45;color:#f5e4b9;font-variant-numeric:tabular-nums}#sd50Rows small{font-size:12px;color:#cedadb}#sd50Rows [data-ok="true"]{border-color:#76ad92}#sd50Rows [data-ok="true"] .sd50Target{color:#9be1b2}#sd50Rule,#sd50Intro{font-size:13px;line-height:1.6;margin:9px 0}#sd50Start{width:100%;min-height:48px;font-size:15px;font-weight:bold}#sd50Brief:not(.sd50Expanded){padding:7px 10px}#sd50Brief:not(.sd50Expanded) h2{font-size:15px}#sd50Brief:not(.sd50Expanded) .sd50Eyebrow{display:none}@media(max-width:760px){#sd50Brief{padding:9px}#sd50Brief h2{font-size:18px}#sd50Rows{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}#sd50Rows .sd50Row{padding:7px}#sd50Rows .sd50Target{font-size:18px}#sd50Toggle{font-size:12px;padding:5px}#sd50Brief:not(.sd50Expanded) h2{font-size:14px}}
+`;document.head.append(css50);
+function displayRow(x){
+ const binary=x.target===1&&(x.label.startsWith('본토 ')||x.label==='비교전 상태');
+ const units=x.label.includes('항구')?'개':x.label==='경과 턴'?'턴':x.label==='보유 자금'?'금':x.label==='본토 상업'?'단계':'';
+ const el=document.createElement('div');el.className='sd50Row';el.dataset.ok=String(x.ok);el.setAttribute('role','listitem');
+ const label=document.createElement('b');label.textContent=x.label;const target=document.createElement('span');target.className='sd50Target';target.textContent=binary?(x.label==='비교전 상태'?'비교전 유지':'자국 보유'):money(x.target)+(units?' '+units:'')+' 이상';
+ const now=document.createElement('small');now.textContent='현재 '+(binary?(x.ok?'충족':'미충족'):money(x.value)+(units?' '+units:''))+' · '+(x.ok?'충족':'미충족');
+ el.append(label,target,now);return el;
+}
+function paintBrief(){
+ brief.hidden=!state||building9||home09||!!battle;if(brief.hidden)return;
+ if(briefState!==state){briefState=state;expanded=false;first=false}
+ const g=briefing(),done=g.rows.filter(x=>x.ok).length;
+ brief.classList.toggle('sd50Expanded',expanded);$('sd50Body').hidden=!expanded;$('sd50Toggle').setAttribute('aria-expanded',String(expanded));$('sd50Toggle').textContent=expanded?'목표 접기':'목표 상세';
+ $('sd50Title').textContent=g.title;
+ $('sd50Meta').textContent=SIDES[state.side]+' · '+state.startYear+'년 시작 · '+rules().label+' · '+done+'/'+g.rows.length+' 조건 충족'+(g.win?' · 승리':g.defeat?' · 패배':'');
+ if(!expanded)return;
+ $('sd50Intro').textContent=first?'이번 캠페인의 확정 승리 목표입니다. 목표 수치와 현재 시작 상태를 먼저 확인하십시오.':'현재 캠페인의 승리 목표와 달성 현황입니다.';
+ $('sd50Rows').replaceChildren(...g.rows.map(displayRow));
+ $('sd50Rule').textContent=(g.mode==='world'?'모든 참가 항구를 자국이 직접 지배해야 합니다. 동맹 항구는 포함되지 않습니다.':'표시된 모든 승리 조건을 동시에 충족해야 합니다. 자국 항구와 자국·동맹 항구는 별도로 계산합니다.')+' 모든 자국 항구를 잃으면 패배합니다.';
+ $('sd50Start').textContent=first?'목표 확인 · 작전 시작':'목표 확인 · 게임 계속';
+}
+function foldBrief(){expanded=false;first=false;paintBrief()}
+$('sd50Toggle').onclick=()=>{expanded=!expanded;paintBrief();if(expanded)brief.scrollIntoView({block:'start'})};
+$('sd50Start').onclick=()=>{foldBrief();window.scrollTo({top:0,behavior:'auto'})};
+const start50=$('reset').onclick;$('reset').onclick=function(...args){const before=state,res=start50.apply(this,args);if(state&&state!==before&&!home09&&!battle){briefState=state;expanded=true;first=true;paintBrief();brief.scrollIntoView({block:'start'});$('sd50Start').focus({preventScroll:true})}return res};
+const render50=render;render=function(){render50();paintBrief()};
+const section50=sectionSwitch8;sectionSwitch8=function(...args){const res=section50(...args);paintBrief();return res};
 setup();const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9030'};updateHome09();
 })();
