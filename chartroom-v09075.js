@@ -360,3 +360,86 @@ const st=document.createElement('style');st.id='sd87FleetStyle';st.textContent=`
 `;document.head.append(st);
 window.sd87Fleet={rows,mount};
 })();
+
+
+/* Player-first command flow. Reuse existing navigation and order handlers.
+   No campaign economy, action costs, fog, validation or save-schema changes. */
+(()=>{
+const menu=[['mapTab8','지도','1'],['fleetTab','함대','2'],['navEco06','내정','3'],['intelNav03','정보','4']];
+const nav=$('nav8'),more=nav.querySelector('.more08'),summary=more?.querySelector('summary');
+const shortcuts={'1':'mapTab8','2':'fleetTab','3':'navEco06','4':'intelNav03'};
+const valid=()=>!!state&&!home09&&!building9&&!battle&&!ended();
+function idleFleets(){return state.fleets.filter(f=>f.used!==state.turn&&shipsIn(f).length>0)}
+function text(tag,cls,value){const e=document.createElement(tag);e.className=cls;e.textContent=value;return e}
+function label(e,value){if(!e)return;const nodes=[...e.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE);if(nodes.length){nodes[0].nodeValue=value;nodes.slice(1).forEach(n=>n.remove())}else e.append(document.createTextNode(value))}
+for(const [id,n,k] of menu){const b=$(id);label(b,n);b.setAttribute('aria-keyshortcuts',k)}
+if(summary){summary.setAttribute('aria-keyshortcuts','5');label(summary,'관리 ▾')}
+const group=more?.querySelector('.more-list08');
+if(group){
+ for(const [title,ids] of [['함대·조선',['yardTab','navDesign05']],['국가 운영',['peopleTab','techTab','dipTab','navOps07']]]){
+  const h=text('div','sd89MenuGroup',title);group.append(h);for(const id of ids){const b=$(id);if(b)group.append(b)}
+ }
+}
+const help=text('small','sd89Keyboard','PC 단축키: 1 지도 · 2 함대 · 3 내정 · 4 정보 · 5 관리');
+help.id='sd89Keyboard';nav.after(help);
+const turn=$('endTurn');const turnBadge=text('span','sd89TurnIdle','');turnBadge.id='sd89TurnIdle';turnBadge.setAttribute('aria-hidden','true');turn.append(turnBadge);
+const resolve=text('button','sd89Resolve','');resolve.id='sd89Resolve';resolve.type='button';resolve.hidden=true;$('sd81Selected').after(resolve);
+function remedy(reason){
+ if(/외교|선전포고|휴전/.test(reason))return ['외교 관계 확인','dipTab'];
+ if(/보급|함정 편성|함대를 창설|전장 출정 한도/.test(reason))return ['함대 준비 확인','fleetTab'];
+ if(/자금|연료/.test(reason))return ['내정·교역 확인','navEco06'];
+ if(/이번 턴 행동 완료/.test(reason))return ['다음 미행동 함대','nextFleet04'];
+ return null;
+}
+let lastFleetKey='';
+function fleetOverview(){
+ if(section8!=='fleet'||!valid())return;const host=$('fleetView'),fleets=state.fleets;if(!host)return;
+ const data=fleets.map(f=>({id:f.id,port:f.city,count:shipsIn(f).length,supply:f.supply??0,acted:f.used===state.turn,selected:f.id===state.active}));
+ const key=JSON.stringify(data),old=host.querySelector(':scope > .sd89FleetOverview');if(old?.dataset.key===key)return;old?.remove();
+ const box=text('section','sd89FleetOverview','');box.dataset.key=key;box.append(text('h3','','함대 현황 · 바로 선택'));
+ const note=text('p','sd89FleetNote','함대 '+fleets.length+'개 · 미행동 '+idleFleets().length+'개 · 함정 및 보급 상태 확인');box.append(note);
+ const grid=text('div','sd89FleetGrid','');
+ for(const f of data){
+  const card=text('button','sd89FleetCard','');card.type='button';card.dataset.sd89Fleet=f.id;card.setAttribute('aria-pressed',String(f.selected));
+  card.append(text('b','', '제'+f.id+'함대 · '+name(f.port)),text('small','',f.count+'척 · 보급 '+f.supply+'/3'),text('small','sd89FleetStatus',f.acted?'행동 완료':!f.count?'함정 없음':f.supply===0?'보급 없음 · 이동 조건 확인':'미행동'));
+  card.onclick=()=>{if(!valid())return;const current=state.fleets.find(x=>x.id===f.id);if(!current)return;const select=$('fleetSelect8');if(!select||![...select.options].some(o=>o.value===String(f.id)))return;select.value=String(f.id);select.dispatchEvent(new Event('change',{bubbles:true}));if(section8==='fleet')fleetOverview()};
+  grid.append(card);
+ }
+ box.append(grid);host.prepend(box);
+}
+function paint(){
+ const ok=valid();help.hidden=!ok;
+ const n=ok?idleFleets().length:0;turnBadge.hidden=!ok;turnBadge.textContent=n?'미행동 '+n:'모두 확인';turn.dataset.sd89Idle=String(n);
+ if(ok)turn.setAttribute('aria-label','턴 종료 · 미행동 함대 '+n+'개');else turn.removeAttribute('aria-label');
+ if(summary){const selected=group?.querySelector('button.nav-current');summary.classList.toggle('sd89Current',!!selected);summary.setAttribute('aria-label',selected?'관리 메뉴 · '+selected.textContent.trim():'관리 메뉴')}
+ if(ok&&section8==='map'){
+  const r=remedy(targetStatus8().err||'');const b=r&&$(r[1]);resolve.hidden=!r||!b||b.disabled;
+  if(r&&!resolve.hidden){resolve.textContent=r[0]+' →';resolve.onclick=()=>{if(!valid()||section8!=='map')return;const next=remedy(targetStatus8().err||'');if(next&&$(next[1])&&!$(next[1]).disabled)$(next[1]).click()}}
+ }else resolve.hidden=true;
+ if(ok)fleetOverview();
+}
+document.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||!valid()||document.querySelector('dialog:modal')||e.target.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])'))return;
+ if(e.key==='Escape'&&more?.open){more.open=false;e.preventDefault();summary?.focus();return}
+ if(e.key==='5'&&more){e.preventDefault();more.open=!more.open;summary?.focus();return}
+ const id=shortcuts[e.key],b=id&&$(id);if(b&&!b.disabled){e.preventDefault();if(more)more.open=false;b.click()}
+});
+const hq=renderHQ;renderHQ=function(...a){const r=hq(...a);fleetOverview();return r};
+const oldRender=render;render=function(...a){const r=oldRender(...a);paint();return r};
+const oldSwitch=sectionSwitch8;sectionSwitch8=function(...a){const r=oldSwitch(...a);paint();return r};
+const oldApply=applySection8;applySection8=function(...a){const r=oldApply(...a);paint();return r};
+const style=document.createElement('style');style.id='sd89PlayerFlow';style.textContent=`
+.sd89Keyboard{font-size:11px;color:var(--muted);margin:0 0 4px;display:block}.sd89Keyboard[hidden],#sd89Resolve[hidden],.sd89TurnIdle[hidden]{display:none!important}
+.sd89MenuGroup{font-size:11px;color:#eed5a1;border-bottom:1px solid #a99570;padding:5px 3px;font-weight:700}
+#nav8 .more08 summary.sd89Current{background:#665338;color:#fff0cb;border-color:#e3c58a}
+#endTurn .sd89TurnIdle{display:block;font-size:10px;line-height:1.15;color:inherit;white-space:nowrap;font-weight:600}
+#sd89Resolve{min-height:44px;width:100%;text-align:left;border:1px solid #a99775;color:#f1d6a1;background:#233f4b;font-size:12px;margin:4px 0}
+.sd89FleetOverview{border:1px solid #b4a27c;background:#233e4b;margin:5px 0 8px;padding:7px;min-width:0}.sd89FleetOverview h3{margin:0;font-size:15px;color:#f0d6a1}.sd89FleetNote{font-size:12px;color:var(--muted);margin:4px 0 6px}
+.sd89FleetGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:5px}
+.sd89FleetCard{min-width:0;min-height:66px;display:grid;gap:2px;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:6px;background:#203947;border:1px solid #8c9b90;color:#e8e2d1}
+.sd89FleetCard[aria-pressed=true]{border:2px solid #e2c283;background:#65553d;color:#fff0cc}
+.sd89FleetCard b{font-size:13px}.sd89FleetCard small{font-size:11px;color:inherit}.sd89FleetStatus{font-weight:600}
+@media(max-width:760px),(max-height:500px) and (orientation:landscape){.sd89Keyboard{display:none}#endTurn .sd89TurnIdle{font-size:9px}#nav8 #endTurn{gap:1px}#nav8 #endTurn .sd28Icon{height:12px}#sd89Resolve{font-size:11px}.sd89FleetGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.sd89FleetCard b{font-size:12px}}
+`;document.head.append(style);
+window.sd89UX={idleFleets,remedy,paint};paint();
+})();
