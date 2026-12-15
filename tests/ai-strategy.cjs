@@ -83,6 +83,13 @@ const aiGrowth=await p.evaluate(()=>{
  }finally{state=JSON.parse(prior);render();persist()}
 });
 assert.ok(aiGrowth.result&&aiGrowth.playerUnchanged&&aiGrowth.reserveBlocked);assert.equal(aiGrowth.again,false);assert.equal(aiGrowth.after,aiGrowth.before-aiGrowth.p.cost);assert.equal(aiGrowth.value,aiGrowth.p.value+1);console.log('AI_ECONOMY_PASS');
+const repair=await p.evaluate(()=>{const prior=JSON.stringify(state);try{
+ state.turn=6;const k=(state.activeNations9||nations).find(k=>k!==state.side&&ownedPorts06(k).length),ports=ownedPorts06(k),i=ports[0],d=eco06();
+ for(const other of nations)if(other!==k)state.diplomacy[pair(k,other)]='peace';
+ for(const j of ports){state.cities[j].developed=state.turn;d.cities[j].work=state.turn}
+ const x=d.cities[i];state.cities[i].developed=0;x.work=0;x.damage=60;x.order=80;delete ops07().aiGrowth72;state.aiTreasury[k]=sd40CashReserve(k)+100+14;const policy=state.difficulty;state.difficulty='easy';const blocked=!sd72AIEconomy.plan(k);state.aiTreasury[k]=500;const before=state.aiTreasury[k],gold=state.gold,p=sd72AIEconomy.plan(k),result=sd72AIEconomy.invest(k);return {blocked,kind:p?.kind,result,damage:x.damage,cost:before-state.aiTreasury[k],samePlayer:state.gold===gold,again:sd72AIEconomy.invest(k)}
+ }finally{state=JSON.parse(prior);render();persist()}});
+assert.deepEqual(repair,{blocked:true,kind:'repair',result:true,damage:45,cost:15,samePlayer:true,again:false});console.log('AI_REPAIR_PRIORITY_PASS');
 
 // Integrated late-campaign decisions, officer development and reciprocal diplomacy.
 const depth=await p.evaluate(()=>{

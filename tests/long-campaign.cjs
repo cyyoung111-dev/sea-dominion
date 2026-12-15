@@ -30,7 +30,7 @@ const server = http.createServer((req,res)=>{
    await p.evaluate(()=>{$('size9').value='world';applyPreset9()});
    await p.locator('#reset').click();
    const initial=await p.evaluate(()=>({side:state.side,ports:portCount9(),nations:(state.activeNations9||nations).length,turn:state.turn}));
-   assert.deepEqual(initial,{side,ports:200,nations:27,turn:1});
+   assert.deepEqual(initial,{side,ports:202,nations:27,turn:1});
    const reports=[];
    for(const limit of [30,60,120]){
     const result=await p.evaluate(limit=>{

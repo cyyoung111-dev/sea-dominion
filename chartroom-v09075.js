@@ -179,7 +179,7 @@ function finalFriendlyArt(){
 }
 const finalBattle=renderBattle;renderBattle=function(...a){const r=finalBattle(...a);finalFriendlyArt();return r};
 window.sd82Art={title,ship,harbor,role,tactical,cacheSize:()=>memo.size,limit:90};
-const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9075 · 해도판'};updateHome09();
+const home=updateHome09;updateHome09=function(){home();const e=document.querySelector('.home-status09 b');if(e)e.textContent='개발 버전 v0.9076 · 해도판'};updateHome09();
 })();
 /* Historical photos supplement artwork in friendly fleet/shipyard/port views.
    Never attach a photograph to an unidentified enemy or another ship. */
