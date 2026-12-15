@@ -60,7 +60,7 @@ function renderPortMap(year,side){
  const [vx,vy,vw,vh]=ranges[mapRegion];
  for(const [row,coords,isReference] of [...Array.from(portByIndex,([i,row])=>[row,GEO[i],false]),...referenceOnly.map(row=>[row,row[4],true])]){const owner=window.sdHistoricalControl(row[0],year);if(!owner||!coords)continue;
  const x=coords[0]+180,y=90-coords[1];if(x<vx||x>vx+vw||y<vy||y>vy+vh)continue;
- const rel=owner==='pt'?'neutral':['eg','iq','vf'].includes(owner)?'special':owner===side?'own':matrix[pair(side,owner)]||'peace',color=colors[rel]||colors.peace;
+ const rel=owner===side?'own':['eg','iq','vf'].includes(owner)?'special':owner==='pt'&&!nations.includes('pt')?'neutral':matrix[pair(side,owner)]||'peace',color=colors[rel]||colors.peace;
  const marker=svgEl('circle',{cx:x,cy:y,r:vw/180,fill:color,stroke:'#13232e','stroke-width':vw/900,'data-history-port':row[0],'data-owner':owner,'data-reference-only':String(isReference)});marker.append(svgEl('title',{},row[0]+' · '+ownerLabel(owner)+(isReference?' · 역사 참고':'') ));map.append(marker);if(mapRegion==='southchina')map.append(svgEl('text',{x:x+.04,y:y-.07,'font-size':'.14',fill:'#f4e8d0'},row[0]));
  const item=document.createElement('div');item.dataset.historyName=row[0];item.dataset.owner=owner;item.dataset.referenceOnly=String(isReference);item.style.cssText='padding:7px;border:1px solid var(--line);min-width:0';
  const name=document.createElement('strong');name.textContent=row[0]+' · '+ownerLabel(owner)+(isReference?' · 역사 참고 전용':'');name.style.color=color;

@@ -37,6 +37,7 @@ const raw=[
  ['트리폴리',['it','it','it','uk'],'1943년 1월 23일 추축군 철수. 1944년 1월 영국군 통제.',refs.africa],
  ['트론헤임',['no','de','de','de'],'1940년 4월 독일 점령.',refs.norway]
 ];
+raw.push(...PORTS94.map(p=>[p.name,p.owners,p.note,p.source]));
 const years=[1939,1941,1943,1944],byPort=new Map(raw.map(([name,owners,note,source])=>[CITIES.findIndex(c=>c[0]===name),{name,owners,note,source}]));
 if(byPort.has(-1)||byPort.size!==raw.length)throw Error('scenario historical port mismatch');
 const verified=(i,y)=>{const r=byPort.get(i),j=years.indexOf(Number(y));return r&&j>=0?r.owners[j]:null};

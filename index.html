@@ -223,6 +223,13 @@ for(const [k,v] of Object.entries(EXPANSION93)){
  addPeople(k,v.people.map((en,j)=>en+':'+(j?'normal':'economy')).join(';'));
 }
 if(LEGACY93.ports!==154||LEGACY93.nations.length!==20||CITIES.length!==187||nations.length!==27||NEW_GEO93.length!==33)throw Error('expansion registry mismatch');
+// Append-only Asian port registry; existing 154/187 IDs never change.
+const PORTS94=[{"name":"홍콩","size":2,"kind":"무역항","region":0,"links":["광저우","마닐라"],"geo":[114.16,22.29],"owners":["uk","uk","jp","jp"],"note":"영국 식민지의 항구. 1941년 12월 일본 점령.","source":"https://www.grs.gov.hk/ws/online/80VWR/en/sec1/index.html"},{"name":"마카오","size":1,"kind":"무역항","region":0,"links":["홍콩","광저우"],"geo":[113.54,22.19],"owners":["pt","pt","pt","pt"],"note":"포르투갈 관할. 일본의 압력에도 전쟁 중 공식 점령되지 않은 중립 항구. 교역·난민·외교 거점.","source":"https://www.cambridge.org/core/books/abs/neutrality-and-collaboration-in-south-china/last-lone-island/F137872583BBED1807D7273EB3A69192"},{"name":"카라치","size":2,"kind":"군항","region":3,"links":["봄베이","아덴"],"geo":[66.99,24.81],"owners":["uk","uk","uk","uk"],"note":"영국령 인도 당시 항구. 왕립 인도 해군 거점 (현재 파키스탄).","source":"https://indiannavy.gov.in/sites/default/files/Under%20_Two_Ensigns_The_Indian_Navy_1945-1950.pdf#page=50"},{"name":"캘커타","size":3,"kind":"무역항","region":3,"links":["마드라스","랑군(양곤)"],"geo":[88.32,22.54],"owners":["uk","uk","uk","uk"],"note":"영국령 인도. 벵골만 교역·해군 거점 (현재 콜카타).","source":"https://indiannavy.gov.in/content/genesis-indian-navy?language=en"},{"name":"마드라스","size":2,"kind":"무역항","region":3,"links":["봄베이","콜롬보"],"geo":[80.29,13.1],"owners":["uk","uk","uk","uk"],"note":"영국령 인도의 동부 무역항 (현재 첸나이).","source":"https://www.chennaiport.gov.in/profile-history"},{"name":"코친","size":1,"kind":"군항","region":3,"links":["봄베이","콜롬보"],"geo":[76.26,9.96],"owners":["uk","uk","uk","uk"],"note":"1936년 인도 정부가 항만 행정을 인수. 코친 번왕국과 관할이 얽힌 항구 (현재 코치).","source":"https://cochinport.gov.in/historytimeline/ZW4~ZIp34I8-"},{"name":"비사카파트남","size":2,"kind":"조선소","region":3,"links":["마드라스","캘커타"],"geo":[83.29,17.69],"owners":["uk","uk","uk","uk"],"note":"1933년 개항한 영국령 인도의 항구. 1941년 조선 기업 설립.","source":"https://teluguhistory.org/en/places/visakhapatnam/"},{"name":"진해","size":2,"kind":"군항","region":0,"links":["구레","부산"],"geo":[128.66,35.15],"owners":["jp","jp","jp","jp"],"note":"일제강점기 조선의 일본 해군 군항 및 사령부 소재지. 식민지 지배를 표시하며 일본의 정당한 영유권을 의미하지 않는다.","source":"https://archive.much.go.kr/data/01/folderView.do?jobdirSeq=1013"},{"name":"부산","size":2,"kind":"무역항","region":0,"links":["진해","하코다테","칭다오"],"geo":[129.04,35.1],"owners":["jp","jp","jp","jp"],"note":"일제강점기 조선의 주요 항만과 대륙 연결 교통 거점. 식민지 지배를 표시하며 일본의 정당한 영유권을 의미하지 않는다.","source":"https://www.busan.go.kr/historyoccu"},{"name":"다카오(가오슝)","size":2,"kind":"군항","region":0,"links":["홍콩","마닐라"],"geo":[120.28,22.61],"owners":["jp","jp","jp","jp"],"note":"일본 식민지 통치하 대만의 주요 해군 기지 및 항만.","source":"https://www.govinfo.gov/content/pkg/GOVPUB-N27-931f8e10a666c59829c4d0bad0d8db8c/html/GOVPUB-N27-931f8e10a666c59829c4d0bad0d8db8c.htm"},{"name":"랑군(양곤)","size":2,"kind":"무역항","region":3,"links":["캘커타","싱가포르"],"geo":[96.16,16.77],"owners":["uk","uk","jp","jp"],"note":"영국령 버마의 주요 항구; 1942년 일본 점령. 1943년 일본 영향하의 버마국 성립 이후에도 일본의 군사적 지배를 표시.","source":"https://www.nam.ac.uk/explore/battle-imphal"},{"name":"트링코말리","size":2,"kind":"군항","region":3,"links":["콜롬보","마드라스"],"geo":[81.23,8.57],"owners":["uk","uk","uk","uk"],"note":"영국령 실론(현재 스리랑카)의 주요 연합국 군항. 영국 동양함대의 거점.","source":"https://ccf.gov.lk/heritage-sites/trincomalee-fort/"},{"name":"포트블레어","size":1,"kind":"전초기지","region":3,"links":["랑군(양곤)","싱가포르"],"geo":[92.74,11.67],"owners":["uk","uk","jp","jp"],"note":"영국령 안다만 제도의 항구. 1942~1945년 일본 군사 점령.","source":"https://southandaman.nic.in/history/"}];
+const LEGACY94={ports:CITIES.length,people:PEOPLE.length,nations:nations.slice()};
+for(const p of PORTS94){if(CITIES.some(c=>c[0]===p.name)||!nations.includes(p.owners[0]))throw Error('port registry mismatch '+p.name);CITIES.push([p.name,p.size,p.owners[0],p.kind]);EXTRA_PORTS.push([p.name,0,p.owners[0],'',p.region,[]]);NEW_GEO93.push(p.geo)}
+for(const p of PORTS94){const i=CITIES.findIndex(c=>c[0]===p.name);for(const n of p.links){const k=CITIES.findIndex(c=>c[0]===n);if(k<0||i===k)throw Error('port link mismatch '+p.name+' / '+n);if(!EDGES.some(e=>e.includes(i)&&e.includes(k)))EDGES.push([i,k])}}
+if(CITIES.length!==200||NEW_GEO93.length!==46)throw Error('Asian port registry size mismatch');
+
 
 // Representative service-year boundaries; unverified records explicitly remain unrestricted.
 const SHIP_DATES={"usIowa":[1943,9999],"usMissouri":[1944,9999],"usFletcher":[1942,9999],"usCleveland":[1942,9999],"usEssex":[1942,9999],"usEnterprise":[1938,9999],"usWahoo":[1942,1944],"usHelena":[1939,1944],"usWashington":[1941,9999],"usNorth Carolina":[1941,9999],"usSouth Dakota":[1942,9999],"jpYamato":[1941,1946],"jpMusashi":[1942,1945],"jpShinano":[1944,1945],"jpTaihō":[1944,1945],"jpShōkaku":[1941,1945],"jpZuikaku":[1941,1945],"jpAgano":[1942,1945],"jpYukikaze":[1940,9999],"deBismarck":[1940,1942],"deTirpitz":[1941,1945],"dePrinz Eugen":[1940,9999],"deGraf Spee":[1936,1940],"ukBelfast":[1939,9999],"ukKing George V":[1940,9999],"ukIllustrious":[1940,9999],"ukVictorious":[1941,9999],"nlDe Ruyter":[1936,1943],"nlJava":[1925,1943],"auSydney":[1935,1942],"auCanberra":[1928,1943],"caHaida":[1943,9999],"caOntario":[1945,9999],"plGrom":[1937,1941],"cnNing Hai":[1932,1938],"cnPing Hai":[1936,1938],"fiIlmarinen":[1933,1942],"noStord":[1943,9999],"noSvenner":[1944,1945],"grAdrias":[1942,9999]};
@@ -818,23 +825,24 @@ updateHome09();}
 function migrate93(d){
  const s=d?.state;if(!s||!Array.isArray(s.cities)||!Array.isArray(s.personData))return d;
  if(s.cities.length===CITIES.length&&s.personData.length===PEOPLE.length)return d;
- if(s.cities.length!==LEGACY93.ports||s.personData.length!==LEGACY93.people||!LEGACY93.nations.includes(s.side))return d;
- const range=Array.from({length:LEGACY93.ports},(_,i)=>i);
+ const legacy=[LEGACY93,LEGACY94].find(v=>s.cities.length===v.ports&&s.personData.length===v.people&&v.nations.includes(s.side));
+ if(!legacy)return d;
+ const n=legacy.ports,range=Array.from({length:n},(_,i)=>i);
+ // Reject references to ports/nations outside the original schema instead of silently activating them.
+ if(s.activePorts9!==undefined&&(!Array.isArray(s.activePorts9)||s.activePorts9.some(i=>!Number.isInteger(i)||i<0||i>=n)))throw Error('이전 저장 항구 범위 오류');
+ if(s.activeNations9!==undefined&&(!Array.isArray(s.activeNations9)||s.activeNations9.some(k=>!legacy.nations.includes(k))))throw Error('이전 저장 참가국 범위 오류');
+ if(s.startOwners01!==undefined&&(!Array.isArray(s.startOwners01)||s.startOwners01.length!==n))throw Error('이전 저장 시작 소속 오류');
+ if(s.economy06&&(!Array.isArray(s.economy06.cities)||s.economy06.cities.length!==n||!s.economy06.foreign))throw Error('이전 저장 경제 구조 오류');
  if(s.activePorts9===undefined)s.activePorts9=range;
- if(s.activeNations9===undefined)s.activeNations9=LEGACY93.nations.slice();
- for(let i=LEGACY93.ports;i<CITIES.length;i++){
-  const p=profiles05[i].initial;s.cities.push({owner:'inactive',commerce:p.commerce,industry:p.industry,port:p.port,governor:null,developed:0})
- }
+ if(s.activeNations9===undefined)s.activeNations9=legacy.nations.slice();
+ for(let i=n;i<CITIES.length;i++){const p=profiles05[i].initial;s.cities.push({owner:'inactive',commerce:p.commerce,industry:p.industry,port:p.port,governor:null,developed:0})}
  while(s.personData.length<PEOPLE.length)s.personData.push({xp:0,loyalty:75,captured:false,rank:0,dead:false,retired:false,station:null});
- if(Array.isArray(s.startOwners01)&&s.startOwners01.length===LEGACY93.ports)s.startOwners01.push(...Array(CITIES.length-LEGACY93.ports).fill('inactive'));
- if(s.economy06&&Array.isArray(s.economy06.cities)&&s.economy06.cities.length===LEGACY93.ports&&s.economy06.foreign){
-  const initial=initial06(s);s.economy06.cities.push(...initial.cities.slice(LEGACY93.ports));
-  for(const k of Object.keys(EXPANSION93))if(!Object.hasOwn(s.economy06.foreign,k))s.economy06.foreign[k]={steel:0,food:0,oil:0,parts:0}
- }
+ if(Array.isArray(s.startOwners01))s.startOwners01.push(...Array(CITIES.length-n).fill('inactive'));
+ if(s.economy06){const initial=initial06(s);s.economy06.cities.push(...initial.cities.slice(n));for(const k of Object.keys(EXPANSION93))if(!Object.hasOwn(s.economy06.foreign,k))s.economy06.foreign[k]={steel:0,food:0,oil:0,parts:0}}
  return d
 }
 const validateBefore93=validate02;validate02=function(d){return validateBefore93(migrate93(d))};
-window.sd93Expansion={legacy:LEGACY93,keys:Object.keys(EXPANSION93),migrate:migrate93};
+window.sd93Expansion={legacy:LEGACY93,previous:LEGACY94,keys:Object.keys(EXPANSION93),migrate:migrate93};
 
 initUI();atlasInit();init8();init9();init01();init02();init03();init04();init05();init06();init07();init08();initHome09();
 
