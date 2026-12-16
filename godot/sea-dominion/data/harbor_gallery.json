@@ -253,5 +253,20 @@
     "bizerte",
     "port",
     3
+  ],
+  "타라와": [
+    "tarawa",
+    "port",
+    2
+  ],
+  "과달카날": [
+    "guadalcanal-reused",
+    "port",
+    3
+  ],
+  "에스피리투산토": [
+    "espiritu-santo-reused",
+    "port",
+    2
   ]
 }
