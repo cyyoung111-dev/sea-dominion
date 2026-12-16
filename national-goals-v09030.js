@@ -116,6 +116,29 @@ function displayRow(x){
  if(x.label==='보유 자금'&&window.sd54Units){target.textContent=sd54Units.shortGold(x.target)+' 이상';now.textContent='현재 '+sd54Units.shortGold(x.value)+' · '+(x.ok?'충족':'미충족')+' · 기준 '+money(x.target)+'금';}
  el.append(label,target,now);return el;
 }
+// Surface existing legal orders for the exact fixed campaign objective, not new orders.
+const nextDesk=document.createElement('aside');nextDesk.id='sd99ObjectiveDesk';nextDesk.hidden=true;$('sd50Rows').after(nextDesk);
+const nextStyle=document.createElement('style');nextStyle.textContent='#sd99ObjectiveDesk{margin-top:9px;padding:9px;border:1px solid #a99666;border-left:4px solid #e2c280;background:linear-gradient(135deg,#254a54,#192f40);overflow-wrap:anywhere}#sd99ObjectiveDesk[hidden]{display:none}#sd99ObjectiveDesk strong,#sd99ObjectiveDesk small{display:block}#sd99ObjectiveDesk strong{color:#f7df9e}#sd99ObjectiveDesk small{line-height:1.5;margin:4px 0;color:#d2e4e9}#sd99ObjectiveDesk button{margin:3px 4px 0 0;max-width:100%;white-space:normal;text-align:left}';document.head.append(nextStyle);
+function objectiveDesk(g){
+ const n=state.national30,rows=g.rows,homeMissing=!!n&&!rows[0]?.ok;
+ const zone=n?.regionTarget?rows[3]:null;
+ nextDesk.hidden=!(g.mode==='national'&&n&&!g.win&&!g.defeat&&(homeMissing||zone&&!zone.ok));
+ nextDesk.replaceChildren();if(nextDesk.hidden)return;
+ const title=document.createElement('strong'),note=document.createElement('small');
+ title.textContent=homeMissing?'우선 목표 · '+name(n.home)+' 회복':'목표 해역 · '+REGIONS[n.region]+' '+zone.value+'/'+zone.target;
+ const orders=homeMissing?(window.sd46Choices?.()||[]):(window.sd37Options?.()||[]).filter(o=>o.kind==='attack'&&theaterOf(o.i)===n.region&&!alliedPort(o.i));
+ const distinct=[...new Map(orders.map(o=>[o.i,o])).keys()].slice(0,2).map(i=>orders.find(o=>o.i===i));
+ note.textContent=distinct.length?'현재 가능한 첫 단계입니다. 확인만 하며 이동·공격은 실행하지 않습니다.':homeMissing?'지금 연결되는 본토 회복 경로가 없어요. 예비함 편성, 항속거리와 보급을 확인하세요.':'지금 목표 해역에 바로 진입할 후보가 없어요. 인접 항구와 외교 관계를 먼저 확인하세요.';
+ const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;return b};
+ nextDesk.append(title,note);
+ for(const o of distinct){const b=button(name(o.i)+' · 제'+o.fleet+'함대 지도 확인',()=>{
+  if(!portOn9(o.i)||!state.fleets.some(f=>f.id===o.fleet))return;state.active=o.fleet;sectionSwitch8('map');choosePort(o.i,true);$('atlas').scrollIntoView({block:'start'});
+ });b.dataset.sd99Port=o.i;nextDesk.append(b)}
+ if(!distinct.length){
+  if(homeMissing)nextDesk.append(button('함대 편성 열기',()=>sectionSwitch8('fleet')));
+  else nextDesk.append(button('작전 지도 열기',()=>{sectionSwitch8('map');$('atlas').scrollIntoView({block:'start'})}));
+ }
+}
 function paintBrief(){
  brief.hidden=!state||building9||home09||!!battle;if(brief.hidden)return;
  if(briefState!==state){briefState=state;expanded=false;first=false}
@@ -125,7 +148,7 @@ function paintBrief(){
  $('sd50Meta').textContent=SIDES[state.side]+' · '+state.startYear+'년 시작 · '+rules().label+' · '+done+'/'+g.rows.length+' 조건 충족'+(g.win?' · 승리':g.defeat?' · 패배':'');
  if(!expanded)return;
  $('sd50Intro').textContent=first?'이번 캠페인의 확정 승리 목표입니다. 목표 수치와 현재 시작 상태를 먼저 확인하십시오.':'현재 캠페인의 승리 목표와 달성 현황입니다.';
- $('sd50Rows').replaceChildren(...g.rows.map(displayRow));
+ $('sd50Rows').replaceChildren(...g.rows.map(displayRow));objectiveDesk(g);
  $('sd50Rule').textContent=(g.mode==='world'?'모든 참가 항구를 자국이 직접 지배해야 합니다. 동맹 항구는 포함되지 않습니다.':'표시된 모든 승리 조건을 동시에 충족해야 합니다. 자국 항구와 자국·동맹 항구는 별도로 계산합니다.')+' 모든 자국 항구를 잃으면 패배합니다.';
  $('sd50Start').textContent=first?'목표 확인 · 작전 시작':'목표 확인 · 게임 계속';
 }
