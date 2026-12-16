@@ -1,0 +1,157 @@
+{
+  "theaters": [
+    {
+      "key": "asia",
+      "title": "서태평양 · 동아시아",
+      "keys": [
+        "jp",
+        "cn",
+        "us",
+        "th"
+      ],
+      "early": "중일전쟁이 이어지고, 미국은 아직 참전하지 않았습니다.",
+      "wartime": "태평양 전쟁과 동아시아 연안의 항구 경쟁이 맞물립니다.",
+      "chart_focus": [
+        113,
+        30,
+        2.5
+      ]
+    },
+    {
+      "key": "pacific",
+      "title": "남태평양 · 오세아니아",
+      "keys": [
+        "au",
+        "nz",
+        "us",
+        "jp"
+      ],
+      "early": "호주·뉴질랜드는 남태평양 항로와 본토 항만을 지킵니다.",
+      "wartime": "뉴기니와 솔로몬 제도 주변의 항구와 보급선이 중요해집니다.",
+      "chart_focus": [
+        145,
+        -14,
+        2.3
+      ]
+    },
+    {
+      "key": "atlantic",
+      "title": "북대서양 · 호송로",
+      "keys": [
+        "uk",
+        "de",
+        "ca",
+        "us",
+        "fr",
+        "nl",
+        "no"
+      ],
+      "early": "북미와 영국 사이의 수송로가 핵심입니다. 유럽 전쟁의 확대에 대비합니다.",
+      "wartime": "유럽과 북미를 잇는 호송로를 지키거나 끊는 것이 관건입니다.",
+      "chart_focus": [
+        -37,
+        45,
+        2.1
+      ]
+    },
+    {
+      "key": "med",
+      "title": "지중해 · 수에즈",
+      "keys": [
+        "it",
+        "uk",
+        "gr",
+        "tr",
+        "fr",
+        "es"
+      ],
+      "early": "지브롤터·몰타·수에즈가 지중해 항로를 잇습니다.",
+      "wartime": "몰타와 동지중해의 보급, 수에즈를 잇는 항로가 중요합니다.",
+      "chart_focus": [
+        18,
+        33,
+        3.4
+      ]
+    },
+    {
+      "key": "north",
+      "title": "발트해 · 북극항로",
+      "keys": [
+        "su",
+        "de",
+        "pl",
+        "fi",
+        "se",
+        "dk",
+        "no"
+      ],
+      "early": "발트해의 해협과 북유럽 항만이 각국의 활동 범위를 좌우합니다.",
+      "wartime": "북극 호송로와 발트해의 군항이 중요해집니다.",
+      "chart_focus": [
+        26,
+        63,
+        2.7
+      ]
+    },
+    {
+      "key": "black",
+      "title": "흑해 · 보스포루스",
+      "keys": [
+        "su",
+        "ro",
+        "tr"
+      ],
+      "early": "흑해 연안 군항은 보스포루스와 다르다넬스 해협을 통해 지중해와 이어집니다.",
+      "wartime": "소련과 루마니아의 흑해 연안 군항이 전선에 놓입니다. 튀르키예 해협의 위치도 중요합니다.",
+      "chart_focus": [
+        34,
+        44,
+        3.4
+      ]
+    },
+    {
+      "key": "indian",
+      "title": "인도양 · 말라카",
+      "keys": [
+        "uk",
+        "au",
+        "nl",
+        "jp",
+        "th",
+        "za"
+      ],
+      "early": "말라카 해협과 인도양 항구는 아시아와 유럽을 잇는 보급망입니다.",
+      "wartime": "싱가포르 함락 이후 인도양 보급과 동남아 접근로의 중요성이 커집니다.",
+      "chart_focus": [
+        76,
+        -2,
+        2.15
+      ]
+    },
+    {
+      "key": "south",
+      "title": "남대서양 · 남미 연안",
+      "keys": [
+        "br",
+        "ar",
+        "cl",
+        "pt",
+        "za",
+        "uk"
+      ],
+      "early": "남미 연안과 희망봉 항로가 이어집니다. 각국의 참전 여부는 다릅니다.",
+      "wartime": "브라질 연안과 희망봉을 잇는 교역로, 항구 방어와 중립 유지가 중요합니다.",
+      "chart_focus": [
+        -33,
+        -24,
+        2.1
+      ]
+    }
+  ],
+  "sources": [
+    "https://history.state.gov/milestones/1937-1945/foreword",
+    "https://www.history.navy.mil/browse-by-topic/wars-conflicts-and-operations/world-war-ii/1942/atlantic/overview.html",
+    "https://www.awm.gov.au/learn/schools/sww/pacific",
+    "https://www.awm.gov.au/articles/blog/hmas-vampire"
+  ]
+}

@@ -23,6 +23,8 @@ var chosen_year: int = 0
 var turn: int = 1
 var start_button: Button
 const WebBrief = preload("res://scripts/ui/web_campaign_brief.gd")
+const CAMPAIGN_THEATERS = preload("res://data/campaign_theaters.json")
+const CampaignPortBrief = preload("res://scripts/ui/campaign_port_brief.gd")
 const DisplayFont = preload("res://assets/ui/sd-heading.otf")
 const BodyFont = preload("res://assets/ui/sd-hangul.otf")
 const TechFont = preload("res://assets/ui/sd-technical.otf")
@@ -44,12 +46,11 @@ var setup_section_buttons: Dictionary = {}
 var setup_settings: Array[Control] = []
 var setup_selection: Label
 var mobile_region: OptionButton
-var setup_advanced: VBoxContainer
-var setup_advanced_toggle: Button
 var time_cards: GridContainer
 var theater_cards: GridContainer
 var nation_cards: GridContainer
-var sector_toggle: Button
+var nation_pages: HFlowContainer
+var nation_page: int = 0
 var sector_context_row: Label
 var browse_sector: String = "asia"
 var setup_theme: Theme
@@ -69,7 +70,8 @@ var faction_body: VBoxContainer
 var faction_panel: VBoxContainer
 var participant_count: Label
 var participant_toggle: CheckButton
-var selected_group: String = "all"
+var selected_group: String = "active"
+var faction_page: int = 0
 var manual_participants: Array = []
 var game_panel: VBoxContainer
 var map_view: Control
@@ -276,31 +278,38 @@ func _build_campaign_controls() -> void:
 	time_cards = GridContainer.new()
 	time_panel.add_child(time_cards)
 	var theater_panel := _paper(setup,Color("#172b37"),true)
-	_display_heading(_label(theater_panel,"권역"),17)
+	_display_heading(_label(theater_panel,"해전 권역"),17)
 	mobile_region = _option(theater_panel,"권역 선택")
 	mobile_region.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mobile_region.custom_minimum_size.y = 44
 	mobile_region.clip_text = true
 	mobile_region.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	for sector in WebBrief.DATA.data["sectors"]:
+	for sector in CAMPAIGN_THEATERS.data["theaters"]:
 		_item(mobile_region,str(sector["title"]),sector["key"])
 	_select_value(mobile_region,browse_sector)
 	mobile_region.item_selected.connect(func(_index): _theater_card(str(_selected(mobile_region,"asia"))))
 	theater_cards = GridContainer.new()
 	theater_panel.add_child(theater_cards)
-	sector_toggle = _button(theater_panel,"권역 상황 보기",_sector_info)
 	sector_context_row = _label(theater_panel)
-	sector_context_row.hide()
+	sector_context_row.add_theme_font_size_override("font_size",13)
+	sector_context_row.add_theme_color_override("font_color",Color("#aec8cc"))
 	var country_panel := _paper(setup,Color("#172b37"),true)
 	_display_heading(_label(country_panel,"플레이 국가"),17)
 
 	start_nation = _option(country_panel,"플레이 국가")
 	_filter_nations()
 	start_nation.item_selected.connect(_country_list_changed)
-	# Country cards carry the flag and select the same underlying value.
+	start_nation.custom_minimum_size.y = 44
+	start_nation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	start_nation.clip_text = true
+	start_nation.get_popup().add_theme_constant_override("icon_max_width",30)
+	start_nation.get_popup().max_size.y = 390
 	start_nation.hide()
 	nation_cards = GridContainer.new()
+	nation_cards.add_theme_constant_override("h_separation",4)
+	nation_cards.add_theme_constant_override("v_separation",4)
 	country_panel.add_child(nation_cards)
+	nation_pages = _row(country_panel)
 	brief_body = _paper(setup,Color("#172b37"),true)
 	faction_panel = _paper(setup,Color("#1a313c"))
 	_display_heading(_label(faction_panel,"캠페인 규모 · 참가국"),18)
@@ -314,18 +323,14 @@ func _build_campaign_controls() -> void:
 	faction_panel.add_child(participant_toggle)
 	participant_count = _label(faction_panel)
 	var filters := _row(faction_panel)
-	for key in ["all","war","ally","neutral","other"]:
-		_button(filters,{"all":"전체","war":"교전","ally":"동맹","neutral":"중립","other":"그 외"}[key],func(): selected_group = key; _preview())
+	for key in ["active","all","war","ally","neutral","other"]:
+		var choice := _button(filters,{"active":"참가","all":"전체","war":"교전","ally":"동맹","neutral":"중립","other":"그 외"}[key],func(): selected_group = key; faction_page = 0; _preview())
+		choice.custom_minimum_size.y = 42
+		choice.add_theme_font_size_override("font_size",14)
 	faction_body = VBoxContainer.new()
 	faction_panel.add_child(faction_body)
 	var modifiers := _paper(setup,Color("#172b37"),true)
-	setup_advanced_toggle = _button(modifiers,"세부 설정",_toggle_setup_advanced)
-	setup_advanced_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	setup_advanced_toggle.custom_minimum_size.y = 44
-	setup_advanced = VBoxContainer.new()
-	modifiers.add_child(setup_advanced)
-	_display_heading(_label(setup_advanced,"난이도 · 승리 조건"),17)
-	var row := _row(setup_advanced)
+	var row := _row(modifiers)
 	start_difficulty = _option(row,"난이도")
 	for key in ["easy","normal","hard","expert"]:
 		_item(start_difficulty,{"easy":"초급","normal":"중급","hard":"상급","expert":"최상급"}[key],key)
@@ -334,7 +339,7 @@ func _build_campaign_controls() -> void:
 	for key in ["national","sea","world","survival"]:
 		_item(start_goal,{"national":"국가별 목표","sea":"해역 패권","world":"세계 제패","survival":"생존"}[key],key)
 	history_choice = CheckButton.new()
-	history_choice.text = "대체역사 정보작전 허용"
+	history_choice.text = "대체역사 정보작전"
 	row.add_child(history_choice)
 	for option in [start_scope,start_goal,start_difficulty]:
 		option.item_selected.connect(func(_index): _preview())
@@ -355,7 +360,12 @@ func _build_campaign_controls() -> void:
 	var map_controls := map_tools
 	_button(map_controls, "확대 +", func(): map_view.change_zoom(1.35))
 	_button(map_controls, "축소 -", func(): map_view.change_zoom(1.0 / 1.35))
-	_button(map_controls, "세계 지도", func(): map_view.reset_view())
+	_button(map_controls, "세계 지도", func(): 
+		map_view.reset_view()
+		if setup.is_visible_in_tree():
+			port_art.hide()
+			port_archive_button.hide()
+			port_info.text = "세계 지도 · 항구를 눌러 정보 확인")
 	_button(map_controls, "본거지", _focus_home)
 	goal_label = _label(panel)
 	map_view.port_selected.connect(_map_port)
@@ -413,17 +423,23 @@ func _build_campaign_controls() -> void:
 	_pick_chart_filter("all")
 	_preview()
 
+func _theater_info() -> Dictionary:
+	for sector in CAMPAIGN_THEATERS.data["theaters"]:
+		if sector["key"] == browse_sector:
+			return sector
+	return CAMPAIGN_THEATERS.data["theaters"][0]
+
 func _filter_nations() -> void:
-	var previous = _selected(start_nation, "jp")
+	var previous: String = str(_selected(start_nation,chosen_side))
 	start_nation.clear()
 	var y: int = _country_preview_year()
-	for sector in WebBrief.DATA.data["sectors"]:
-		for side in sector["keys"]:
-			_item(start_nation, WebBrief.name_for(side,y,side), side)
-			var texture := WebBrief.flag(side,y)
-			if texture != null:
-				start_nation.set_item_icon(start_nation.item_count-1,texture)
-	_select_value(start_nation, previous)
+	for side in _theater_info()["keys"]:
+		_item(start_nation,WebBrief.name_for(side,y,side),side)
+		var texture := WebBrief.flag(side,y)
+		if texture != null:
+			start_nation.set_item_icon(start_nation.item_count-1,texture)
+	if not _select_value(start_nation,previous):
+		start_nation.select(0)
 
 func _preview() -> void:
 	chosen_side = str(_selected(start_nation, "jp"))
@@ -1347,6 +1363,20 @@ func _run_smoke_test() -> void:
 		push_error("Campaign setup must show only settings with Start visible")
 		get_tree().quit(1)
 		return
+	var theater_members: Dictionary = {}
+	for theater in CAMPAIGN_THEATERS.data["theaters"]:
+		for country in theater["keys"]:
+			theater_members[country] = true
+	if theater_members.size() != 27:
+		push_error("Theater chooser lost a playable country")
+		get_tree().quit(1)
+		return
+	_theater_card("pacific")
+	if _selected(start_nation) not in _theater_info()["keys"] or not "au" in _theater_info()["keys"]:
+		push_error("Play country not in the selected theater")
+		get_tree().quit(1)
+		return
+	_theater_card("asia")
 	_country_card("th")
 	_open_setup_section("brief")
 	var siam_context := false
@@ -1771,6 +1801,8 @@ func _responsive_layout() -> void:
 	home_cover.custom_minimum_size.y = 230 if actual.x < actual.y else 318
 	home_actions.columns = 2 if actual.x < actual.y else 4
 	_setup_columns()
+	if setup_frame.is_visible_in_tree():
+		_render_setup_cards()
 	var touch_height: float = 50.0 if actual.x < actual.y else 43.0
 	for row in [quick_panel,navigation]:
 		for control in row.get_children():
@@ -1868,8 +1900,6 @@ func _show_setup() -> void:
 
 func _open_setup_section(section: String) -> void:
 	setup_section = section
-	if section == "settings":
-		_refresh_setup_advanced_label()
 	for key in setup_section_buttons:
 		setup_section_buttons[key].set_pressed_no_signal(key == section)
 	for card in setup_settings:
@@ -1890,30 +1920,14 @@ func _open_setup_section(section: String) -> void:
 		call_deferred("_focus_setup_map")
 	call_deferred("_scroll_top")
 
-func _toggle_setup_advanced() -> void:
-	setup_advanced.visible = not setup_advanced.visible
-	_refresh_setup_advanced_label()
-
-func _refresh_setup_advanced_label() -> void:
-	if setup_advanced_toggle == null:
-		return
-	if setup_advanced.visible:
-		setup_advanced_toggle.text = "세부 설정 접기"
-	else:
-		setup_advanced_toggle.text = "세부 설정 · %s · %s" % [start_difficulty.get_item_text(start_difficulty.selected),start_goal.get_item_text(start_goal.selected)]
-
 func _focus_setup_map() -> void:
 	if setup_section != "map" or not setup.is_visible_in_tree():
 		return
-	var id: int = int(WORLD.data["homes"].get(chosen_side,-1))
-	if id < 0:
-		return
-	if chosen_side in ["jp","cn","th"]:
-		map_view.focus_geography(113.0,30.0,2.5)
-	else:
-		map_view.focus_port(id,2.25)
-	map_view.select_port(id)
-	_show_port(id)
+	var theater: Dictionary = _theater_info()
+	var focus: Array = theater["chart_focus"]
+	map_view.focus_geography(float(focus[0]),float(focus[1]),float(focus[2]))
+	map_view.select_port(-1)
+	port_info.text = str(theater["title"])+" · 항구를 눌러 정보 확인"
 
 func _return_home() -> void:
 	if campaign.battle_active:
@@ -1956,33 +1970,66 @@ func _brief_preview() -> void:
 	if side == "th" and y == 1939:
 		_label(brief_body,"시암은 오늘날 태국입니다. 1939년 1월 시작 시점에는 ‘시암’이라는 국명을 사용했습니다.")
 	_brief_heading(brief_body,"현재 상황")
-	for item in brief.get("context",[]):
-		_label(brief_body,item)
+	var context: Array = brief.get("context",[])
+	var scene: String = str(context[0]) if not context.is_empty() else ""
+	if side == "us" and y == 1940:
+		scene = "유럽에서는 전쟁이 확대됐지만 미국은 아직 참전하지 않았습니다. 태평양 전진기지를 지키면서 대서양 연결도 유지하세요."
+	elif side == "jp" and y == 1939:
+		scene = "중일전쟁이 진행 중입니다. 태평양에서 미국·영국과의 전쟁은 아직 시작되지 않았습니다."
+	if not scene.is_empty():
+		_label(brief_body,scene)
 	_brief_heading(brief_body,"엔딩 조건")
 	var trial := CampaignState.new()
 	trial.ai.difficulty = str(_selected(start_difficulty,"normal"))
 	if trial.start(side,CampaignState.YEARS.find(y),_active_participants(),str(_selected(start_goal,"national"))):
 		_label(brief_body,_display_goal_title(str(trial.outcome.get("title","")),side,y))
 		var units := {"본토 유지":"개 항구","자국 항구":"개","경과 턴":"턴","해역 확보":"개 항구","보유 자금":"백만","본토 상업":"단계","국가 발전 과제":"개"}
+		var goals := GridContainer.new()
+		goals.columns = 2
+		goals.add_theme_constant_override("h_separation",6)
+		goals.add_theme_constant_override("v_separation",4)
+		brief_body.add_child(goals)
 		for condition in trial.outcome.get("conditions",[]):
 			var measure: String = str(condition[0])
-			_label(brief_body,"• %s · %s%s" % [measure,str(condition[2]),units.get(measure,"")])
+			var label := _label(goals,"%s  %s%s" % [measure,str(condition[2]),units.get(measure,"")])
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			label.add_theme_font_size_override("font_size",14)
+		_brief_ports(trial,brief.get("ports",[]),y)
 	else:
 		_label(brief_body,"플레이 국가를 포함해 참가국을 두 나라 이상 선택하세요.")
-	if not brief.get("ports",[]).is_empty():
-		_brief_heading(brief_body,"주요 항구")
-		for port in brief["ports"]:
-			_label(brief_body,"%s · %s" % [port[0],port[1]])
-	var why: String = str(brief.get("why",""))
-	if not why.is_empty():
-		var explanation := _label(brief_body,why)
-		explanation.hide()
-		_button(brief_body,"목표의 배경 더 보기",func(): explanation.visible = not explanation.visible)
-	var flag_note: String = str(brief.get("flag_note",""))
-	if not flag_note.is_empty() and side != "th":
-		var note := _label(brief_body,flag_note)
-		note.hide()
-		_button(brief_body,"군함기 설명",func(): note.visible = not note.visible)
+
+func _brief_ports(trial, references: Array, year: int) -> void:
+	_brief_heading(brief_body,"주요 항구")
+	var groups: Dictionary = CampaignPortBrief.groups(trial,references)
+	var names := {"own":"내 항구","enemy":"적 항구","recapture":"탈환 대상","other":"동맹·기타"}
+	var palette := {"own":Color("#9fe0d1"),"enemy":Color("#ff9d91"),"recapture":Color("#f2c777"),"other":Color("#c0d4df")}
+	for key in ["own","enemy","recapture","other"]:
+		if groups[key].is_empty():
+			if key == "enemy" or key == "recapture":
+				var none := _label(brief_body,"%s · 없음" % names[key])
+				none.add_theme_color_override("font_color",Color("#9fb2bc"))
+				none.add_theme_font_size_override("font_size",13)
+			continue
+		var header := _label(brief_body,names[key])
+		header.add_theme_color_override("font_color",palette[key])
+		header.add_theme_font_size_override("font_size",14)
+		var values: PackedStringArray = []
+		for entry in groups[key]:
+			var port: Dictionary = entry["port"]
+			var owner: String = str(port["owner"])
+			var qualifier: String = str(port["kind"]) if key == "own" else (WebBrief.name_for(owner,year,_nation_name(owner)) if owner != "neutral" else "미소속")
+			if entry["required"]:
+				qualifier += " / 필수"
+			else:
+				if key == "other" and trial.diplomacy.relation(trial.side,owner) == "ally":
+					qualifier += " / 동맹"
+			values.append("%s (%s)" % [port["name"],qualifier])
+		var line := _label(brief_body," · ".join(values))
+		line.add_theme_font_size_override("font_size",14)
+		if key == "recapture":
+			var note := _label(brief_body,"이전에 보유했던 항구. ‘필수’ 표시가 없으면 선택 목표입니다.")
+			note.add_theme_color_override("font_color",Color("#a9c1cd"))
+			note.add_theme_font_size_override("font_size",12)
 
 func _refresh_faction_choices(relations) -> void:
 	for child in faction_body.get_children():
@@ -2007,10 +2054,11 @@ func _refresh_faction_choices(relations) -> void:
 						kind = "other"
 						break
 		groups[kind].append(key)
-	participant_count.text = "%d개 참가 / %d개 전체" % [selected.size(),countries.size()]
+	participant_count.text = "%d개국 참가 · 플레이 국가 포함" % selected.size()
 	participant_toggle.disabled = fixed_world
+	var choices: Array = []
 	for kind in ["war","ally","neutral","other"]:
-		if selected_group != "all" and selected_group != kind:
+		if not selected_group in ["active","all",kind]:
 			continue
 		groups[kind].sort_custom(func(a,b):
 			if selected.has(a) != selected.has(b):
@@ -2019,29 +2067,45 @@ func _refresh_faction_choices(relations) -> void:
 			var bi: int = priority.find(b)
 			return (ai if ai >= 0 else 99) < (bi if bi >= 0 else 99) if ai != bi else countries.find(a) < countries.find(b)
 		)
-		if groups[kind].is_empty():
-			if selected_group == kind:
-				_label(faction_body,"%s 관계에 해당하는 국가가 없습니다." % name_map[kind])
-			continue
-		_brief_heading(faction_body,"%s · %d개" % [name_map[kind],groups[kind].size()])
-		var row := _row(faction_body)
 		for key in groups[kind]:
-			var label: String = WebBrief.name_for(key,y,key)
-			var nation_row := HBoxContainer.new()
-			row.add_child(nation_row)
-			var button := _button(nation_row,label,_view_setup_country.bind(str(key)))
-			button.custom_minimum_size.y = 48
-			button.icon = WebBrief.flag(key,y)
-			button.expand_icon = false
-			button.add_theme_constant_override("icon_max_width",26)
-			button.tooltip_text = label + (" · 참가 중" if selected.has(key) else " · 미참가")
-			if participant_toggle.button_pressed and not fixed_world:
-				var action := _button(nation_row,"참가 중" if selected.has(key) else "참가하기",_toggle_participant.bind(str(key)))
-				action.set_pressed_no_signal(selected.has(key))
-				action.add_theme_color_override("font_color",Color("#f5d08a") if selected.has(key) else Color("#c9d7df"))
-				action.disabled = selected.size() <= 2 and selected.has(key)
-			elif selected.has(key):
-				button.add_theme_color_override("font_color",Color("#f5d08a"))
+			if selected_group != "active" or selected.has(key):
+				choices.append([key,kind])
+	if choices.is_empty():
+		_label(faction_body,"해당하는 국가가 없습니다.")
+		return
+	var per_page := 6
+	var page_count: int = ceili(float(choices.size())/per_page)
+	faction_page = clampi(faction_page,0,page_count-1)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation",5)
+	grid.add_theme_constant_override("v_separation",5)
+	faction_body.add_child(grid)
+	for index in range(faction_page*per_page,mini((faction_page+1)*per_page,choices.size())):
+		var key: String = choices[index][0]
+		var kind: String = choices[index][1]
+		var title: String = WebBrief.name_for(key,y,key)
+		var edit: bool = participant_toggle.button_pressed and not fixed_world
+		var action: Callable = _toggle_participant.bind(key) if edit else _view_setup_country.bind(key)
+		var button := _button(grid,title+"\n"+name_map[kind]+(" · 참가" if selected.has(key) and edit else ""), action)
+		button.custom_minimum_size.y = 46
+		button.clip_text = true
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size",14)
+		button.icon = WebBrief.flag(key,y)
+		button.expand_icon = false
+		button.add_theme_constant_override("icon_max_width",24)
+		button.tooltip_text = title + (" · 참가 중" if selected.has(key) else " · 미참가")
+		if selected.has(key):
+			button.add_theme_color_override("font_color",Color("#f5d08a"))
+		if edit and selected.size() <= 2 and selected.has(key):
+			button.disabled = true
+	if page_count > 1:
+		var pages := _row(faction_body)
+		_button(pages,"이전",func(): faction_page -= 1; _preview()).disabled = faction_page == 0
+		_label(pages,"%d / %d" % [faction_page+1,page_count])
+		_button(pages,"다음",func(): faction_page += 1; _preview()).disabled = faction_page == page_count-1
 
 func _view_setup_country(key: String) -> void:
 	var id: int = int(WORLD.data["homes"].get(key,-1))
@@ -2166,12 +2230,13 @@ func _setup_columns() -> void:
 	for grid in [time_cards,theater_cards]:
 		grid.columns = 3 if width >= 700.0 else 2
 	nation_cards.columns = 4 if width >= 700.0 else 3
-	start_year.visible = width < 700.0
-	time_cards.visible = width >= 700.0
+	start_year.hide()
+	time_cards.show()
+	time_cards.columns = 3
 	mobile_region.visible = width < 700.0
 	theater_cards.visible = width >= 700.0
-	setup_advanced_toggle.visible = width < 700.0
-	setup_advanced.visible = width >= 700.0
+	start_nation.hide()
+	nation_cards.show()
 	map_view.custom_minimum_size.y = 215 if is_setup and width < 700.0 else 325 if is_setup else 290
 
 func _date_card(yi: int) -> void:
@@ -2181,53 +2246,74 @@ func _date_card(yi: int) -> void:
 
 func _theater_card(key: String) -> void:
 	browse_sector = key
-	_render_setup_cards()
+	nation_page = 0
+	_filter_nations()
+	_preview()
 
 func _country_card(key: String) -> void:
 	if _select_value(start_nation,key):
 		_preview()
 
 func _country_list_changed(_unused: int) -> void:
-	var key: String = str(_selected(start_nation,"jp"))
-	for item in WebBrief.DATA.data["sectors"]:
-		if key in item["keys"]:
-			browse_sector = item["key"]
-			break
 	_preview()
-
-func _sector_info() -> void:
-	sector_context_row.visible = not sector_context_row.visible
-	sector_toggle.text = "권역 상황 접기" if sector_context_row.visible else "권역 상황 보기"
 
 func _render_setup_cards() -> void:
 	var y: int = _country_preview_year()
 	var scope: Dictionary = {}
 	_select_value(mobile_region,browse_sector)
-	for item in WebBrief.DATA.data["sectors"]:
+	for item in CAMPAIGN_THEATERS.data["theaters"]:
 		if item["key"] == browse_sector:
 			scope = item
 			break
-	for grid in [time_cards,theater_cards,nation_cards]:
+	var small: bool = get_viewport_rect().size.x < 700.0
+	for grid in [time_cards,theater_cards,nation_cards,nation_pages]:
 		for child in grid.get_children():
 			grid.remove_child(child)
 			child.queue_free()
 	for yi in range(CampaignState.YEARS.size()):
 		var yr: int = CampaignState.YEARS[yi]
 		var date := "%d년 %d월" % [yr,campaign.scenario.month(yr)]
-		var b := _setup_card(time_cards,date+"\n"+campaign.scenario.TITLES[yr],yi == start_year.selected,_date_card.bind(yi))
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	for item in WebBrief.DATA.data["sectors"]:
+		var b := _setup_card(time_cards,date if small else date+"\n"+campaign.scenario.TITLES[yr],yi == start_year.selected,_date_card.bind(yi))
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER if small else HORIZONTAL_ALIGNMENT_LEFT
+		b.tooltip_text = campaign.scenario.TITLES[yr]
+		if small:
+			b.custom_minimum_size.y = 48
+	for item in CAMPAIGN_THEATERS.data["theaters"]:
 		var button := _setup_card(theater_cards,"%s (%d)" % [item["title"],item["keys"].size()],item["key"]==browse_sector,_theater_card.bind(str(item["key"])))
 		button.add_theme_font_size_override("font_size",14)
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	for key in scope.get("keys",[]):
-		var b := _setup_card(nation_cards,WebBrief.name_for(key,y,key),key==str(_selected(start_nation,"jp")),_country_card.bind(str(key)))
+	var keys: Array = scope.get("keys",[])
+	var per_page: int = 6 if small else 8
+	var page_count: int = maxi(1,ceili(float(keys.size())/per_page))
+	nation_page = clampi(nation_page,0,page_count-1)
+	for i in range(nation_page*per_page,mini((nation_page+1)*per_page,keys.size())):
+		var key: String = str(keys[i])
+		var b := _setup_card(nation_cards,WebBrief.name_for(key,y,key),key==str(_selected(start_nation,"jp")),_country_card.bind(key))
 		b.icon = WebBrief.flag(key,y)
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.add_theme_constant_override("icon_max_width",36)
-		b.custom_minimum_size.y = 54
-	sector_context_row.text = str(WebBrief.edition(y).get("regions",{}).get(browse_sector,""))
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT if small else HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER if small else VERTICAL_ALIGNMENT_TOP
+		b.add_theme_constant_override("icon_max_width",21 if small else 32)
+		b.custom_minimum_size.y = 49 if small else 54
+		if small:
+			b.add_theme_font_size_override("font_size",12)
+			var palette := b.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
+			palette.content_margin_left = 4
+			palette.content_margin_right = 4
+			b.add_theme_stylebox_override("normal",palette)
+	nation_pages.visible = page_count > 1
+	if nation_pages.visible:
+		var prev := _button(nation_pages,"이전",func(): nation_page -= 1; _render_setup_cards())
+		prev.disabled = nation_page == 0
+		_label(nation_pages,"%d / %d" % [nation_page+1,page_count])
+		var next := _button(nation_pages,"다음",func(): nation_page += 1; _render_setup_cards())
+		next.disabled = nation_page >= page_count-1
+	var period: String = "wartime" if y >= 1942 else "early"
+	var note: String = str(scope.get(period,""))
+	if y == 1940 and browse_sector == "med":
+		note = "이탈리아가 참전하면서 몰타와 수에즈를 잇는 항로의 중요성이 커졌습니다."
+	elif y in [1940,1941] and browse_sector == "atlantic":
+		note = str(scope["wartime"])
+	sector_context_row.text = note
 
 func _setup_card(grid: GridContainer, caption: String, active: bool, event: Callable) -> Button:
 	var b := _button(grid,caption,event)
