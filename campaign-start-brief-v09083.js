@@ -225,7 +225,7 @@ const css=h('style');css.textContent=`
 #setup8 .sd103Panel ul{padding-inline-start:1.3em;margin:0}
 #setup8 .sd103Panel .sd103Note{color:#cbdcd9;font-size:12px}
 #setup8 .sd103More>summary{min-height:44px;cursor:pointer;align-content:center;color:#f2d7a4}
-#setup8 .sd103Roster>summary{min-height:44px;cursor:pointer;color:#f2d7a4;align-content:center}
+#setup8 .sd103Roster #countryPreview8{grid-template-columns:48px minmax(0,1fr);gap:8px;align-items:start}#setup8 .sd103Roster #countryPreview8>img{width:48px}#setup8 .sd103Roster #countryPreview8>.ship-art,#setup8 .sd103Roster #countryPreview8>#sd84Preview{grid-column:1/-1}#setup8 .sd103Roster #countryPreview8 p{word-break:keep-all;overflow-wrap:anywhere}#setup8 .sd103Roster>summary{min-height:44px;cursor:pointer;color:#f2d7a4;align-content:center}
 #setup8 #sd103CountryTitle{scroll-margin-block-start:10px}
 #setup8 .sd103TitleFlag{display:inline-block;width:25px;height:15px;object-fit:contain;vertical-align:-2px;margin-inline-end:6px;border:1px solid #aeb3a1}
 `;document.head.append(css);

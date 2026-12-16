@@ -80,8 +80,21 @@ for(const key of Object.keys(names)){
  buttons106.set(key,b);groupBtns.append(b);
 }
 scope.onchange=()=>paint();
+const manualBar=html('div','sdParticipantsBar');
+const manualButton=html('button','','참가국 직접 선택');manualButton.type='button';
+const manualCount=html('small','','');manualCount.setAttribute('aria-live','polite');
+const manualHelp=html('small','','지도 보기와 참가 여부는 별도입니다. 자국 포함 최소 2개국.');
+manualBar.append(manualButton,manualCount,manualHelp);
+function useParticipantSelection(next){
+ manualNations01=next; if(next){scope.checked=false;$('size9').value='custom'}
+ updateSetup9();setupPreview8();paint();
+}
+manualButton.onclick=()=>{
+ const side=$('startSide').value;useParticipantSelection(manualNations01?null:[...pickNations9(side,+$('nationCount9').value)]);
+ manualButton.focus();
+};
 groups.setAttribute('aria-live','polite');
-faction.append(factionTitle,scopeLabel,groupBtns,groups);faction.append(html('small','sd106FactionHelp','참가 예정국 → 주요 관련국 → 본토 인근 거점 순. 중립은 동맹·교전이 없는 게임 내 중립국형입니다.'));
+faction.append(factionTitle,manualBar,scopeLabel,groupBtns,groups);faction.append(html('small','sd106FactionHelp','참가 예정국 → 주요 관련국 → 본토 인근 거점 순. 중립은 동맹·교전이 없는 게임 내 중립국형입니다.'));
 const jumpGoals=html('button','sd106Jump','엔딩 조건 보기');jumpGoals.type='button';jumpGoals.onclick=()=>window.sd106Jump?.($('sd103CountryTitle')||$('sd98Overview'));
 const background=html('details','sd106Background');background.append(html('summary','','역사 자료·지도 기준'),intro,modeNote,select,detail);panel.append(title,faction,mapWrap,legend,jumpGoals,background);$('countryPreview8').after(panel);
 // Era labels are presentation only; IDs, sovereignty records and save values remain untouched.
@@ -160,6 +173,12 @@ function paint(){
  faction.dataset.mode=historicalMode()?'historical':'reference';
  factionTitle.textContent=label(side)+' 기준 · '+(historicalMode()?'시작 외교 예고':'역사 참고 (실제 진영 미확정)');
  for(const [k,b] of buttons106){b.textContent=names[k]+' '+counts[k];b.setAttribute('aria-pressed',String(filter===k));b.style.setProperty('--faction-color',colors[k]||'#d5c899')}
+ const editable=Array.isArray(manualNations01);
+ manualButton.textContent=editable?'자동 선정으로 돌아가기':'참가국 직접 선택';
+ manualButton.setAttribute('aria-pressed',String(editable));
+ manualCount.textContent=participating.size+'개국 '+(editable?'선택됨':'자동 선정');
+ // All relation groups remain selectable in manual mode even if the map was filtered earlier.
+ scopeLabel.hidden=editable;
  groups.replaceChildren();
  let displayed=filter==='all'?['ally','war','neutral','other']:[filter];
  for(const k of displayed){
@@ -168,7 +187,17 @@ function paint(){
   const members=html('div','sd106Members');
   if(!n[k].length)members.append(html('span','','없음'));
   for(const v of n[k]){
-   const b=html('button','',label(v));b.type='button';b.dataset.factionNation=v;b.setAttribute('aria-label',label(v)+' 항구 지도에서 보기');b.onclick=()=>window.sd98Map?.focusCountry(v);members.append(b);
+   const b=html('button','',label(v));b.type='button';b.dataset.factionNation=v;b.setAttribute('aria-label',label(v)+' 항구 지도에서 보기');b.onclick=()=>window.sd98Map?.focusCountry(v);
+   if(!editable){members.append(b);continue;}
+   const row=html('div','sdParticipantRow'),pick=html('button','sdParticipantToggle',participating.has(v)?'제외':'참가');
+   pick.type='button';pick.dataset.participantToggle=v;pick.setAttribute('aria-pressed',String(participating.has(v)));
+   pick.setAttribute('aria-label',label(v)+(participating.has(v)?' 참가 제외':' 참가 추가'));
+   pick.disabled=v===side||(participating.size<=2&&participating.has(v));
+   pick.onclick=()=>{
+    const next=[...participating];useParticipantSelection(participating.has(v)?next.filter(x=>x!==v):[...next,v]);
+    groups.querySelector('[data-participant-toggle="'+v+'"]')?.focus();
+   };
+   row.append(b,pick);members.append(row);
   }
   line.append(members);groups.append(line);
  }
@@ -189,7 +218,7 @@ const setupScale106=updateSetup9;updateSetup9=function(...a){const result=setupS
 for(const id of ['startYear','startSide','historyMode','sd16Mode','nationCount9','portCount9','size9','nationSelectMode01','sd92Regional'])$(id)?.addEventListener('change',paint);
 for(const opt of $('startYear').options){const s=scenarios[+opt.value];if(s){const y=opt.value;opt.value=y;opt.textContent=startLabel104(y)+' · '+s[0]}}
 const style=html('style');style.textContent=`
-.sd106Background>summary{min-height:44px;cursor:pointer;align-content:center;color:#f3d59a}.sd106FactionHelp{font-size:11px;color:#cfdfdb}
+.sdParticipantsBar,.sdParticipantRow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.sdParticipantsBar{margin:6px 0}.sdParticipantsBar small:last-child{flex:0 0 100%}.sdParticipantRow button,.sdParticipantsBar button{min-height:44px}.sdParticipantToggle[aria-pressed=true]{border-color:#e1be7d}.sd106Scope[hidden]{display:none!important}.sd106Background>summary{min-height:44px;cursor:pointer;align-content:center;color:#f3d59a}.sd106FactionHelp{font-size:11px;color:#cfdfdb}
 .sd91Brief{margin:8px 0;padding:9px;border:1px solid #b5a078;background:#203c48;color:#f3e6cb;min-width:0}.sd91Title{font-size:16px;color:#f3d59a;margin:0 0 4px}.sd91Intro{font-size:12px;line-height:1.45;margin:4px 0;color:#e3dfcf}.sd91Map{border:1px solid #a69a7d;background:#183848;overflow:hidden}.sd91Map svg{display:block;width:100%;height:auto;max-height:310px}.sd91Legend{display:flex;gap:5px 10px;flex-wrap:wrap;align-items:center;margin:6px 0;font-size:11px}.sd91Legend span{display:flex;gap:4px;align-items:center}.sd91Legend i{width:11px;height:11px;border:1px solid #d6c9ad;border-radius:50%} .sd91Legend small{width:100%;font-size:11px}.sd91Legend small[hidden]{display:none!important}.sd91Brief select{width:100%;min-height:44px;font-size:13px}.sd91Detail{padding:5px;border:1px solid #6e827c;margin-top:4px}.sd91Detail p,.sd91Groups p{font-size:12px;line-height:1.45;margin:3px 0}.sd91Detail a{font-size:11px;color:#efd69f}.sd91Groups p{overflow-wrap:anywhere}
 @media(max-width:620px){.sd91Brief{padding:6px}.sd91Map svg{min-height:110px}.sd91Title{font-size:14px}}
 `;document.head.append(style);
