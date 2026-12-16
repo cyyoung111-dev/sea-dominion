@@ -73,6 +73,19 @@ func _build_campaign_controls() -> void:
 	panel.add_child(map_view)
 	panel.move_child(map_view, 1)
 	var selector := OptionButton.new()
+	var years := OptionButton.new()
+	for year in [1939, 1941, 1943, 1944]:
+		years.add_item(str(year))
+	panel.add_child(years)
+	panel.move_child(years, 1)
+	years.item_selected.connect(func(index: int):
+		map_view.campaign_index = index
+		map_view.queue_redraw()
+	)
+	var goal := Label.new()
+	goal.text = "National objective: " + str(preload("res://data/national_goals.json").data["jp"][0])
+	panel.add_child(goal)
+	panel.move_child(goal, 4)
 	var nations: Dictionary = WorldRegistry.DATA.data["nations"]
 	for side in nations:
 		if side == "neutral":
@@ -85,5 +98,6 @@ func _build_campaign_controls() -> void:
 	panel.move_child(selector, 2)
 	selector.item_selected.connect(func(index: int):
 		map_view.selected_side = str(selector.get_item_metadata(index))
+		goal.text = "National objective: " + str(preload("res://data/national_goals.json").data[map_view.selected_side][0])
 		map_view.queue_redraw()
 	)

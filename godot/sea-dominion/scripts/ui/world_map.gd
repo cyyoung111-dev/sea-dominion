@@ -2,6 +2,7 @@ extends Control
 const WORLD = preload("res://data/world_registry.json")
 const LAND = preload("res://data/world_land.json")
 var selected_side: String = "jp"
+var campaign_index: int = 0
 func _ready() -> void:
 	resized.connect(queue_redraw)
 func project(lon: float, lat: float) -> Vector2:
@@ -12,7 +13,7 @@ func _draw() -> void:
 		var points := PackedVector2Array()
 		for point in polygon:
 			points.append(Vector2(float(point[0]) / 360.0 * size.x, float(point[1]) / 180.0 * size.y))
-		if points.size() >= 3:
+		if points.size() >= 3 and not Geometry2D.triangulate_polygon(points).is_empty():
 			draw_colored_polygon(points, Color("#8b9074"))
 	var ports: Array = WORLD.data["ports"]
 	for edge in WORLD.data["edges"]:
@@ -23,5 +24,8 @@ func _draw() -> void:
 	for port in ports:
 		var geo: Array = port["geo"]
 		var pos := project(geo[0], geo[1])
-		var own: bool = port["owner"] == selected_side
+		var owner: String = str(port["owner"])
+		if port.has("owners"):
+			owner = str(port["owners"][campaign_index])
+		var own: bool = owner == selected_side
 		draw_circle(pos, 4.0 if own else 2.0, Color("#f3cb76") if own else Color("#b7c6c8"))
