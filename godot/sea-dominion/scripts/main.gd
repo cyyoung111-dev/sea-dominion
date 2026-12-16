@@ -11,6 +11,9 @@ var campaign = CampaignState.new()
 var chosen_side: String = "jp"
 var chosen_year: int = 0
 var finance_label: Label
+var save_status: Label
+var map_view: Control
+var saver = preload("res://scripts/save/campaign_save.gd").new()
 var turn: int = 1
 @onready var status: Label = $Center/Panel/Status
 @onready var end_turn: Button = $Center/Panel/EndTurn
@@ -27,7 +30,15 @@ func _advance_turn() -> void:
 			return
 	if not campaign.advance():
 		return
+	_refresh_campaign()
+	if not "--smoke-test" in OS.get_cmdline_user_args():
+		_save_campaign()
+
+func _refresh_campaign() -> void:
 	turn = campaign.turn
+	map_view.selected_side = campaign.side
+	map_view.campaign_index = campaign.YEARS.find(campaign.year)
+	map_view.queue_redraw()
 	finance_label.text = "Treasury: %d | Income: %d | Steel: %d | Food: %d | Oil: %d | Parts: %d" % [campaign.economy.gold, campaign.economy.last_income, campaign.economy.resources["steel"], campaign.economy.resources["food"], campaign.economy.resources["oil"], campaign.economy.resources["parts"]]
 	status.text = "Godot prototype | Turn %d" % turn
 
@@ -96,7 +107,6 @@ func _run_smoke_test() -> void:
 		push_error("Initial fleet or upkeep missing")
 		get_tree().quit(1)
 		return
-	var saver = preload("res://scripts/save/campaign_save.gd").new()
 	var restored = CampaignState.new()
 	var encoded = JSON.parse_string(JSON.stringify(saver.snapshot(campaign)))
 	if not saver.restore(restored, encoded) or restored.turn != campaign.turn or restored.economy.gold != campaign.economy.gold or restored.naval.ships.size() != campaign.naval.ships.size():
@@ -111,7 +121,7 @@ func _build_campaign_controls() -> void:
 	finance_label = Label.new()
 	finance_label.text = "Treasury: 340"
 	panel.add_child(finance_label)
-	var map_view = preload("res://scripts/ui/world_map.gd").new()
+	map_view = preload("res://scripts/ui/world_map.gd").new()
 	map_view.custom_minimum_size = Vector2(780, 310)
 	panel.add_child(map_view)
 	panel.move_child(map_view, 1)
@@ -127,14 +137,14 @@ func _build_campaign_controls() -> void:
 		map_view.queue_redraw()
 	)
 	var goal := Label.new()
-	goal.text = "National objective: " + str(preload("res://data/national_goals.json").data["jp"][0])
+	goal.text = "National objective: " + str(preload("res://data/national_goals.json").data["jp"][1])
 	panel.add_child(goal)
 	panel.move_child(goal, 4)
 	var nations: Dictionary = WorldRegistry.DATA.data["nations"]
 	for side in nations:
 		if side == "neutral":
 			continue
-		selector.add_item(side.to_upper())
+		selector.add_item(str(nations[side]))
 		selector.set_item_metadata(selector.item_count - 1, side)
 		if side == "jp":
 			selector.select(selector.item_count - 1)
@@ -143,6 +153,33 @@ func _build_campaign_controls() -> void:
 	selector.item_selected.connect(func(index: int):
 		chosen_side = str(selector.get_item_metadata(index))
 		map_view.selected_side = chosen_side
-		goal.text = "National objective: " + str(preload("res://data/national_goals.json").data[map_view.selected_side][0])
+		goal.text = "National objective: " + str(preload("res://data/national_goals.json").data[map_view.selected_side][1])
 		map_view.queue_redraw()
 	)
+
+	var save_row := HBoxContainer.new()
+	var save_button := Button.new()
+	save_button.text = "Save"
+	save_button.pressed.connect(_save_campaign)
+	save_row.add_child(save_button)
+	var load_button := Button.new()
+	load_button.text = "Load"
+	load_button.pressed.connect(_load_campaign)
+	save_row.add_child(load_button)
+	save_status = Label.new()
+	save_row.add_child(save_status)
+	panel.add_child(save_row)
+
+func _save_campaign() -> void:
+	save_status.text = "Saved" if saver.save(campaign) else "Save unavailable"
+
+func _load_campaign() -> void:
+	var restored = CampaignState.new()
+	if not saver.load_campaign(restored):
+		save_status.text = "No valid save"
+		return
+	campaign = restored
+	chosen_side = campaign.side
+	chosen_year = campaign.YEARS.find(campaign.year)
+	_refresh_campaign()
+	save_status.text = "Loaded"
