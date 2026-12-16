@@ -96,6 +96,13 @@ func _run_smoke_test() -> void:
 		push_error("Initial fleet or upkeep missing")
 		get_tree().quit(1)
 		return
+	var saver = preload("res://scripts/save/campaign_save.gd").new()
+	var restored = CampaignState.new()
+	var encoded = JSON.parse_string(JSON.stringify(saver.snapshot(campaign)))
+	if not saver.restore(restored, encoded) or restored.turn != campaign.turn or restored.economy.gold != campaign.economy.gold or restored.naval.ships.size() != campaign.naval.ships.size():
+		push_error("Campaign snapshot round trip failed")
+		get_tree().quit(1)
+		return
 	print("SEA_DOMINION_SMOKE_OK")
 	get_tree().quit(0)
 
