@@ -18,6 +18,9 @@ const REL = {"ally":"동맹", "peace":"평화", "war":"전쟁", "truce":"휴전"
 const RES = {"steel":"철강", "food":"식량", "oil":"석유", "parts":"부품"}
 var campaign = CampaignState.new()
 var saver = preload("res://scripts/save/campaign_save.gd").new()
+var playtest_session: bool = false
+var regular_play_controls: Array[Control] = []
+var playtest_entry: Button
 var chosen_side: String = "jp"
 var chosen_year: int = 0
 var turn: int = 1
@@ -45,11 +48,13 @@ var setup_section: String = "settings"
 var setup_section_buttons: Dictionary = {}
 var setup_settings: Array[Control] = []
 var setup_selection: Label
+var setup_title: Label
+var faction_filters: GridContainer
 var mobile_region: OptionButton
 var time_cards: GridContainer
 var theater_cards: GridContainer
 var nation_cards: GridContainer
-var nation_pages: HFlowContainer
+var nation_pages: HBoxContainer
 var nation_page: int = 0
 var sector_context_row: Label
 var browse_sector: String = "asia"
@@ -157,6 +162,7 @@ var history_choice: CheckButton
 @onready var end_turn: Button = $Center/Panel/EndTurn
 
 func _ready() -> void:
+	playtest_session = "--playtest" in OS.get_cmdline_user_args()
 	_setup_theme()
 	_read_type_choice()
 	_build_campaign_controls()
@@ -246,7 +252,8 @@ func _build_campaign_controls() -> void:
 	setup.theme = setup_theme
 	setup.add_theme_constant_override("separation",6)
 	var header := _paper(setup,Color("#243a42"),true)
-	_display_heading(_label(header,"새 캠페인"),21)
+	setup_title = _label(header,"새 캠페인")
+	_display_heading(setup_title,21)
 	setup_selection = _label(header)
 	setup_selection.add_theme_color_override("font_color",Color("#c8d8db"))
 	var section_row := GridContainer.new()
@@ -311,7 +318,8 @@ func _build_campaign_controls() -> void:
 	nation_cards.add_theme_constant_override("h_separation",4)
 	nation_cards.add_theme_constant_override("v_separation",4)
 	country_panel.add_child(nation_cards)
-	nation_pages = _row(country_panel)
+	nation_pages = HBoxContainer.new()
+	country_panel.add_child(nation_pages)
 	brief_body = _paper(setup,Color("#172b37"),true)
 	faction_panel = _paper(setup,Color("#1a313c"))
 	_display_heading(_label(faction_panel,"캠페인 규모 · 참가국"),18)
@@ -324,11 +332,23 @@ func _build_campaign_controls() -> void:
 	participant_toggle.toggled.connect(_toggle_manual_participants)
 	faction_panel.add_child(participant_toggle)
 	participant_count = _label(faction_panel)
-	var filters := _row(faction_panel)
+	faction_filters = GridContainer.new()
+	faction_filters.columns = 3
+	faction_filters.add_theme_constant_override("h_separation",4)
+	faction_filters.add_theme_constant_override("v_separation",4)
+	faction_panel.add_child(faction_filters)
 	for key in ["active","all","war","ally","neutral","other"]:
-		var choice := _button(filters,{"active":"참가","all":"전체","war":"교전","ally":"동맹","neutral":"중립","other":"그 외"}[key],func(): selected_group = key; faction_page = 0; _preview())
-		choice.custom_minimum_size.y = 42
+		var choice := _button(faction_filters,{"active":"참가","all":"전체","war":"교전","ally":"동맹","neutral":"중립","other":"그 외"}[key],func(): selected_group = key; faction_page = 0; _preview())
+		choice.custom_minimum_size.y = 44
+		choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		choice.add_theme_font_size_override("font_size",14)
+		choice.toggle_mode = true
+		faction_chips[key] = choice
+		var ink: Color = RELATION_INKS.get(key,Color("#e4ebee"))
+		for state in ["font_color","font_focus_color","font_hover_color","font_pressed_color","font_hover_pressed_color"]:
+			choice.add_theme_color_override(state,ink)
+		choice.add_theme_stylebox_override("pressed",_command_style(Color("#43535a"),ink))
+		choice.add_theme_stylebox_override("hover_pressed",_command_style(Color("#43535a"),ink))
 	faction_body = VBoxContainer.new()
 	faction_panel.add_child(faction_body)
 	var modifiers := _paper(setup,Color("#172b37"),true)
@@ -349,9 +369,10 @@ func _build_campaign_controls() -> void:
 	_setup_footer()
 	save_controls = _row(panel)
 	var save_row := save_controls
-	_button(save_row, "클라우드", _open_cloud)
-	_button(save_row, "저장", _save_campaign)
-	_button(save_row, "불러오기", _load_campaign)
+	if not playtest_session:
+		regular_play_controls.append(_button(save_row,"클라우드",_open_cloud))
+		regular_play_controls.append(_button(save_row,"저장",_save_campaign))
+		regular_play_controls.append(_button(save_row,"불러오기",_load_campaign))
 	_button(save_row, "메인 화면", _return_home)
 	_button(save_row,"옵션",_font_settings)
 	message = _label(panel)
@@ -505,7 +526,7 @@ func _new_campaign() -> void:
 		return
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "새 캠페인"
-	dialog.dialog_text = "현재 캠페인을 종료하고 선택 화면으로 돌아갑니다.\n다음 캠페인의 자동 저장은 기존 저장을 갱신합니다."
+	dialog.dialog_text = "이 테스트를 종료하고 캠페인을 다시 선택합니다. 기존 저장에는 영향이 없습니다." if playtest_session else "현재 캠페인을 종료하고 선택 화면으로 돌아갑니다.\n다음 캠페인의 자동 저장은 기존 저장을 갱신합니다."
 	add_child(dialog)
 	dialog.confirmed.connect(func():
 		campaign = CampaignState.new()
@@ -568,15 +589,21 @@ func _advance_turn() -> void:
 	action_feedback.text = message.text
 
 func _autosave() -> void:
+	if playtest_session:
+		return
 	if not "--smoke-test" in OS.get_cmdline_user_args() and not campaign.battle_active:
 		if not saver.save(campaign):
 			message.text += " (자동 저장 실패)"
 
 func _save_campaign() -> void:
+	if playtest_session:
+		return
 	message.show()
 	message.text = "저장 완료" if saver.save(campaign) else "현재 저장할 수 없습니다."
 
 func _load_campaign() -> void:
+	if playtest_session:
+		return
 	message.show()
 	if campaign.battle_active:
 		message.text = "전투 중에는 불러올 수 없습니다."
@@ -597,7 +624,7 @@ func _refresh_campaign() -> void:
 	map_view.set_state(campaign.side, campaign.ports, campaign.diplomacy)
 	var date: Array = campaign.current_date()
 	finance_label.text = "%d년 %02d월 | 자금 %s백만 | 세입 %d · 유지비 %d | 철강 %d · 식량 %d · 석유 %d · 부품 %d (100t)" % [date[0], date[1], campaign.economy.gold, campaign.economy.last_income, campaign.economy.last_upkeep, campaign.economy.resources["steel"], campaign.economy.resources["food"], campaign.economy.resources["oil"], campaign.economy.resources["parts"]]
-	status.text = "Godot 시험판 · %d턴" % turn
+	status.text = ("플레이 테스트 · 저장 안 함 · %d턴" if playtest_session else "Godot 시험판 · %d턴") % turn
 	var progress: PackedStringArray = []
 	for item in campaign.outcome.get("conditions", []):
 		progress.append("%s %d/%d" % item)
@@ -706,9 +733,9 @@ func _show_port(id: int) -> void:
 	port_art_caption.visible = not stage.is_empty() and not campaign.side.is_empty()
 	port_art_caption.text = "%s · %s" % [port["name"], "피해 상태" if stage == "피해 상태" else stage + " 시설"]
 	if stage in ["기본","확장"]:
-		if port["name"] in ["라바울","타라와","트루크"]:
+		if port["name"] in ["라바울","타라와","트루크","누메아","포트모르즈비","시드니","포츠머스"]:
 			port_art_caption.text += " · 실물 사진 참고 삽화"
-		elif port["name"] in ["과달카날","에스피리투산토"]:
+		elif port["name"] in ["과달카날","에스피리투산토","플리머스","다윈"]:
 			port_art_caption.text += " · 재활용 배경 삽화"
 
 func _build_fleet_tab(panel: VBoxContainer) -> void:
@@ -1827,6 +1854,8 @@ func _responsive_layout() -> void:
 			control.custom_minimum_size.y = touch_height
 
 func _open_cloud() -> void:
+	if playtest_session:
+		return
 	if campaign.battle_active:
 		message.text = "전투 중에는 클라우드 저장을 사용할 수 없습니다."
 		return
@@ -1875,12 +1904,18 @@ func _build_home(panel: VBoxContainer) -> void:
 	home_actions = GridContainer.new()
 	home_actions.columns = 4
 	home_screen.add_child(home_actions)
-	_home_tile(home_actions,"새 게임","국가·연월·규모", "compass",_show_setup,true)
-	home_continue = _home_tile(home_actions,"기존 게임 이어하기","기기의 저장", "next",_load_campaign)
-	_home_tile(home_actions,"클라우드 이어하기","계정 저장 열기", "log",_open_cloud)
+	if playtest_session:
+		_home_tile(home_actions,"추천 캠페인 테스트","1942년 7월 · 미국", "compass",_show_playtest_setup,true)
+		_home_tile(home_actions,"다른 캠페인 테스트","국가·연월 선택", "flag",_show_setup)
+	else:
+		_home_tile(home_actions,"새 게임","국가·연월·규모", "compass",_show_setup,true)
+		home_continue = _home_tile(home_actions,"기존 게임 이어하기","기기의 저장", "next",_load_campaign)
+		regular_play_controls.append(home_continue)
+		regular_play_controls.append(_home_tile(home_actions,"클라우드 이어하기","계정 저장 열기","log",_open_cloud))
 	_home_tile(home_actions,"해군사관학교","22개 과정·실습", "anchor",_show_academy)
 	var utilities := _row(home_screen)
 	_mark(_button(utilities,"옵션 · 글꼴",_font_settings),"log")
+	playtest_entry = _button(utilities,"저장 없이 플레이 테스트",_toggle_playtest_from_home)
 	home_note = _label(home_screen)
 	_label(home_screen,"1939–1944 · 제2차 세계대전 해군 전략 시뮬레이션")
 	academy = preload("res://scripts/ui/academy.gd").new()
@@ -1894,6 +1929,13 @@ func _home() -> void:
 			child.visible = child == home_screen
 	setup_footer.hide()
 	_setup_columns()
+	for control in regular_play_controls:
+		control.visible = not playtest_session
+	playtest_entry.text = "테스트 끝내기" if playtest_session else "저장 없이 플레이 테스트"
+	if playtest_session:
+		home_note.text = "플레이 테스트 · 저장과 클라우드를 사용하지 않습니다."
+		call_deferred("_scroll_top")
+		return
 	var snapshot: Dictionary = saver.read_snapshot()
 	home_continue.disabled = snapshot.is_empty()
 	home_note.text = "이 기기에 저장된 Godot 캠페인이 없습니다."
@@ -1905,7 +1947,27 @@ func _home() -> void:
 func _scroll_top() -> void:
 	$Center.scroll_vertical = 0
 
+func _toggle_playtest_from_home() -> void:
+	if playtest_session:
+		if home_continue == null:
+			_show_playtest_setup()
+			return
+		playtest_session = false
+		_home()
+		return
+	playtest_session = true
+	for control in regular_play_controls:
+		control.hide()
+	_show_playtest_setup()
+
+func _show_playtest_setup() -> void:
+	_show_setup()
+	_date_card(CampaignState.YEARS.find(1942))
+	_theater_card("pacific")
+	_country_card("us")
+
 func _show_setup() -> void:
+	setup_title.text = "플레이 테스트 · 저장 안 함" if playtest_session else "새 캠페인"
 	if home_screen != null:
 		home_screen.hide()
 	setup_frame.show()
@@ -1950,6 +2012,10 @@ func _focus_setup_map() -> void:
 func _return_home() -> void:
 	if campaign.battle_active:
 		message.text = "전투 종료 후 메인 화면으로 돌아갈 수 있습니다."
+		return
+	if playtest_session:
+		campaign = CampaignState.new()
+		_home()
 		return
 	if not campaign.side.is_empty() and not saver.save(campaign):
 		message.text = "저장하지 못했습니다. 캠페인은 그대로 유지합니다."
@@ -2096,7 +2162,12 @@ func _brief_ports(trial, references: Array, year: int) -> void:
 			note.add_theme_color_override("font_color",Color("#a9c1cd"))
 			note.add_theme_font_size_override("font_size",12)
 
+const RELATION_INKS := {"war":Color("#ffaaa1"),"ally":Color("#91e2be"),"neutral":Color("#f1d28b"),"other":Color("#a9cdf5")}
+var faction_chips: Dictionary = {}
+
 func _refresh_faction_choices(relations) -> void:
+	for key in faction_chips:
+		faction_chips[key].set_pressed_no_signal(key == selected_group)
 	for child in faction_body.get_children():
 		faction_body.remove_child(child)
 		child.queue_free()
@@ -2152,25 +2223,56 @@ func _refresh_faction_choices(relations) -> void:
 		var title: String = WebBrief.name_for(key,y,key)
 		var edit: bool = participant_toggle.button_pressed and not fixed_world
 		var action: Callable = _toggle_participant.bind(key) if edit else _view_setup_country.bind(key)
-		var button := _button(grid,title+"\n"+name_map[kind]+(" · 참가" if selected.has(key) and edit else ""), action)
-		button.custom_minimum_size.y = 46
-		button.clip_text = true
-		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		var relation_label: String = name_map[kind] + (" · 참가" if selected.has(key) and edit else "")
+		var button := _button(grid,"",action)
+		button.custom_minimum_size.y = 50
+		button.clip_contents = true
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size",14)
-		button.icon = WebBrief.flag(key,y)
-		button.expand_icon = false
-		button.add_theme_constant_override("icon_max_width",24)
-		button.tooltip_text = title + (" · 참가 중" if selected.has(key) else " · 미참가")
+		button.tooltip_text = title + " · " + name_map[kind] + (" · 참가 중" if selected.has(key) else " · 미참가")
+		button.accessibility_name = button.tooltip_text
 		if selected.has(key):
-			button.add_theme_color_override("font_color",Color("#f5d08a"))
+			button.add_theme_stylebox_override("normal",_command_style(Color("#293f49"),Color("#b79a68")))
+		var card := HBoxContainer.new()
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(card)
+		card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		card.offset_left = 7
+		card.offset_right = -5
+		var flag := TextureRect.new()
+		flag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		flag.texture = WebBrief.flag(key,y)
+		flag.custom_minimum_size.x = 23
+		flag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		flag.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		card.add_child(flag)
+		var words := VBoxContainer.new()
+		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		words.add_theme_constant_override("separation",0)
+		card.add_child(words)
+		for value in [title,relation_label]:
+			var line := _label(words,value)
+			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			line.autowrap_mode = TextServer.AUTOWRAP_OFF
+			line.clip_text = true
+			line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			line.add_theme_font_size_override("font_size",13)
+			if value == relation_label:
+				line.add_theme_color_override("font_color",RELATION_INKS[kind])
 		if edit and selected.size() <= 2 and selected.has(key):
 			button.disabled = true
 	if page_count > 1:
-		var pages := _row(faction_body)
+		var pages := HBoxContainer.new()
+		faction_body.add_child(pages)
 		_button(pages,"이전",func(): faction_page -= 1; _preview()).disabled = faction_page == 0
-		_label(pages,"%d / %d" % [faction_page+1,page_count])
+		_page_label(pages,faction_page+1,page_count)
 		_button(pages,"다음",func(): faction_page += 1; _preview()).disabled = faction_page == page_count-1
+
+func _page_label(parent: Control, page: int, total: int) -> void:
+	var caption := _label(parent,"%d / %d" % [page,total])
+	caption.autowrap_mode = TextServer.AUTOWRAP_OFF
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 func _view_setup_country(key: String) -> void:
 	var id: int = int(WORLD.data["homes"].get(key,-1))
@@ -2285,6 +2387,7 @@ func _setup_footer() -> void:
 func _setup_columns() -> void:
 	var is_setup: bool = setup_frame.visible and not home_screen.visible
 	var width: float = get_viewport_rect().size.x
+	faction_filters.columns = 6 if width >= 700.0 else 3
 	var narrow_shell: bool = home_screen.visible or academy.visible
 	var padding: float = maxf(7,(width-690)/2.0) if is_setup else (maxf(7,(width-760)/2.0) if narrow_shell else 0.0)
 	$Center.offset_left = padding
@@ -2368,7 +2471,7 @@ func _render_setup_cards() -> void:
 	if nation_pages.visible:
 		var prev := _button(nation_pages,"이전",func(): nation_page -= 1; _render_setup_cards())
 		prev.disabled = nation_page == 0
-		_label(nation_pages,"%d / %d" % [nation_page+1,page_count])
+		_page_label(nation_pages,nation_page+1,page_count)
 		var next := _button(nation_pages,"다음",func(): nation_page += 1; _render_setup_cards())
 		next.disabled = nation_page >= page_count-1
 	var period: String = "wartime" if y >= 1942 else "early"
@@ -2515,7 +2618,7 @@ func _font_settings() -> void:
 		_set_type_choice(choice.selected)
 		var cfg := ConfigFile.new()
 		cfg.set_value("appearance","font",type_choice)
-		copy.text = "글꼴을 저장했습니다." if cfg.save("user://sd-ui.cfg") == OK else "이 화면에만 적용했습니다."
+		copy.text = "글꼴을 저장했습니다." if not playtest_session and cfg.save("user://sd-ui.cfg") == OK else "이 화면에만 적용했습니다."
 	),"next",true)
 	_button(actions,"닫기",veil.queue_free)
 	choice.item_selected.connect(func(i): sample.add_theme_font_override("font",BodyFont if i == 0 else (DisplayFont if i == 1 else TechFont)))
@@ -2532,7 +2635,9 @@ func _update_chart_caption() -> void:
 	var captions := {"all":"전체","own":"자국","war":"교전","ally":"동맹","neutral":"중립","other":"그 외","unclaimed":"미확보"}
 	for key in chart_buttons:
 		var active: bool = map_view.relation_filter == str(key)
-		chart_buttons[key].add_theme_stylebox_override("normal",_command_style(Color("#685137") if active else Color("#233b4a"),Color("#b69c67") if active else Color("#738b91")))
+		chart_buttons[key].add_theme_stylebox_override("normal",_command_style(Color("#43535a") if active else Color("#233b4a"),RELATION_INKS.get(key,Color("#b69c67")) if active else Color("#738b91")))
+		for state in ["font_color","font_focus_color","font_hover_color","font_pressed_color"]:
+			chart_buttons[key].add_theme_color_override(state,RELATION_INKS.get(key,Color("#e4ebee")))
 	var text: String = "보기: " + captions.get(map_view.relation_filter,"전체")
 	if id >= 0 and id < map_view.current_ports.size():
 		var port: Dictionary = map_view.current_ports[id]

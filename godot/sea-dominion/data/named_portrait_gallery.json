@@ -94,5 +94,41 @@
     "civilian": true,
     "reference": "https://commons.wikimedia.org/wiki/File:JohnCurtin.jpg",
     "credit": "Australian Parliamentary Education Office, 1941–1945"
+  },
+  "Chester Nimitz": {
+    "slug": "nimitz",
+    "reference": "https://commons.wikimedia.org/wiki/File:Chester_Nimitz-fleet-admiral.jpg",
+    "credit": "U.S. Navy / NARA, 80-G-K-6651",
+    "civilian": false
+  },
+  "Richmond Kelly Turner": {
+    "slug": "turner",
+    "reference": "https://commons.wikimedia.org/wiki/File:Richmond_K._Turner.jpg",
+    "credit": "U.S. Navy / NHHC 80-G-309643, March 1945; photographer unknown",
+    "civilian": false
+  },
+  "Mineichi Koga": {
+    "slug": "koga",
+    "reference": "https://commons.wikimedia.org/wiki/File:Koga_Mineichi.jpg",
+    "credit": "U.S. Navy archive as credited by Commons, 1943; photographer unspecified",
+    "civilian": false
+  },
+  "Jisaburō Ozawa": {
+    "slug": "ozawa",
+    "reference": "https://commons.wikimedia.org/wiki/File:Jisaburo_Ozawa_1941.jpg",
+    "credit": "Wikimedia Commons historical photograph (1941)",
+    "civilian": false
+  },
+  "Bruce Fraser": {
+    "slug": "fraser",
+    "reference": "https://commons.wikimedia.org/wiki/File:BruceFraser.JPG",
+    "credit": "Royal Navy / Imperial War Museums A 30245 (1945)",
+    "civilian": false
+  },
+  "Bertram Ramsay": {
+    "slug": "ramsay",
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Sir_Bertram_Ramsay_TR2626.jpg",
+    "credit": "British official photographer / IWM TR 2626",
+    "civilian": false
   }
 }

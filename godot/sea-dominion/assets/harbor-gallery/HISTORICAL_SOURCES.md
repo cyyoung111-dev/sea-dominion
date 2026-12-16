@@ -14,3 +14,24 @@ The photos below are available only from each port’s archive detail. The displ
 - **에스피리투산토**: [EspirituSantobases.jpg](https://commons.wikimedia.org/wiki/File:EspirituSantobases.jpg), 미 해군 · 1943년 에스피리투산토 팔리쿨로만 부두. PD-USGov-Military-Navy.
 - **스캐퍼플로**: [The Royal Navy during the Second World War A10306.jpg](https://commons.wikimedia.org/wiki/File:The_Royal_Navy_during_the_Second_World_War_A10306.jpg), 영국 해군 공식 사진 / Imperial War Museums A 10306 · 전시 스캐퍼플로 정박해역. PD-UKGov.
 - **포츠머스**: [Bomb Damage in Gosport and Portsmouth, Hampshire during the Second World War MH155.jpg](https://commons.wikimedia.org/wiki/File:Bomb_Damage_in_Gosport_and_Portsmouth%2C_Hampshire_during_the_Second_World_War_MH155.jpg), 영국 공군 공식 사진 / Imperial War Museums MH 155 · 1940년 포츠머스항. PD-UKGov.
+
+## Second artwork batch
+
+Nouméa, Port Moresby, Garden Island (Sydney) and Portsmouth are interpretive paintings, not colorized records; their expanded scenes add fictional gameplay facilities. Previous Portsmouth and Port Moresby generic art is marked as reused in Plymouth and Darwin. The old Sydney Harbour Bridge art is retained unassigned as a fallback, not reused for another city.
+
+- **누메아**: [View of Nouméa, New Caledonia, in November 1942 (80-G-K-948).jpg](https://commons.wikimedia.org/wiki/File:View_of_Noum%C3%A9a%2C_New_Caledonia%2C_in_November_1942_%2880-G-K-948%29.jpg), 미 해군 NHHC 80-G-K-948 · 1942년 누메아. PD-USGov-Military-Navy.
+- **포트모르즈비**: [A cargo ship being unloaded at the wharf in Port Moresby.jpg](https://commons.wikimedia.org/wiki/File:A_cargo_ship_being_unloaded_at_the_wharf_in_Port_Moresby.jpg), 호주 전쟁기념관 · 1942년 포트모르즈비 부두의 하역 장면. PD-Australia.
+- **시드니**: [Aerial view of Garden Island (4931126816).jpg](https://commons.wikimedia.org/wiki/File:Aerial_view_of_Garden_Island_%284931126816%29.jpg), 뉴사우스웨일스 주립 기록보관소 · 확장 전 시드니 가든아일랜드 조선소 · 썸네일 축소. CC BY 2.0.
+- **포츠머스**: [Bomb Damage in Gosport and Portsmouth, Hampshire during the Second World War MH155.jpg](https://commons.wikimedia.org/wiki/File:Bomb_Damage_in_Gosport_and_Portsmouth%2C_Hampshire_during_the_Second_World_War_MH155.jpg), 영국 공군 공식 사진 / Imperial War Museums MH 155 · 1940년 포츠머스항. PD-UKGov.
+- **usWichita**: [USS Wichita CA-45.jpg](https://commons.wikimedia.org/wiki/File:USS_Wichita_CA-45.jpg), U.S. Navy / NHHC 80-G-21010, 22 Apr 1942. PD-USGov-Military-Navy.
+- **usYorktown (CV-10)**: [USS Yorktown (CV-10) underway, circa in mid-1943 (80-G-K-14379).jpg](https://commons.wikimedia.org/wiki/File:USS_Yorktown_%28CV-10%29_underway%2C_circa_in_mid-1943_%2880-G-K-14379%29.jpg), U.S. Navy / NHHC 80-G-K-14379, 1943; Commons colour adjusted. PD-USGov-Military-Navy.
+- **usWahoo**: [USS Wahoo (SS-238) off the Mare Island Naval Shipyard, California (USA), on 14 July 1943 (19-N-48937).jpg](https://commons.wikimedia.org/wiki/File:USS_Wahoo_%28SS-238%29_off_the_Mare_Island_Naval_Shipyard%2C_California_%28USA%29%2C_on_14_July_1943_%2819-N-48937%29.jpg), U.S. Navy / NARA 19-N-48937. PD-USGov-Military-Navy.
+- **jpTakao**: [IJN cruiser Takao on trial run in 1939.jpg](https://commons.wikimedia.org/wiki/File:IJN_cruiser_Takao_on_trial_run_in_1939.jpg), Unknown photographer / Kure Maritime Museum, 14 Jul 1939. PD-Japan-oldphoto; PD-1996.
+- **auCanberra**: [HMAS Canberra (D33) leaving Wellington, New Zealand, on 22 July 1942 (80-G-13454-A).jpg](https://commons.wikimedia.org/wiki/File:HMAS_Canberra_%28D33%29_leaving_Wellington%2C_New_Zealand%2C_on_22_July_1942_%2880-G-13454-A%29.jpg), U.S. Navy / NHHC 80-G-13454-A, 22 Jul 1942. PD-USGov-Military-Navy.
+- **ukSuffolk**: [HMS Suffolk (55).jpg](https://commons.wikimedia.org/wiki/File:HMS_Suffolk_%2855%29.jpg), Royal Navy official photographer / IWM FL 3942, under tow, 30 Jun 1942. PD-UKGov.
+- **Chester Nimitz**: [Chester Nimitz-fleet-admiral.jpg](https://commons.wikimedia.org/wiki/File:Chester_Nimitz-fleet-admiral.jpg), U.S. Navy / NARA, 80-G-K-6651. PD-USGov-Military-Navy.
+- **Richmond Kelly Turner**: [Richmond K. Turner.jpg](https://commons.wikimedia.org/wiki/File:Richmond_K._Turner.jpg), U.S. Navy / NHHC 80-G-309643, March 1945; photographer unknown. PD-USGov-Military-Navy.
+- **Mineichi Koga**: [Koga Mineichi.jpg](https://commons.wikimedia.org/wiki/File:Koga_Mineichi.jpg), U.S. Navy archive as credited by Commons, 1943; photographer unspecified. PD-Japan-oldphoto.
+- **Jisaburō Ozawa**: [Jisaburo Ozawa 1941.jpg](https://commons.wikimedia.org/wiki/File:Jisaburo_Ozawa_1941.jpg), Wikimedia Commons historical photograph (1941). PD-Japan-oldphoto.
+- **Bruce Fraser**: [BruceFraser.JPG](https://commons.wikimedia.org/wiki/File:BruceFraser.JPG), Royal Navy / Imperial War Museums A 30245 (1945). PD-UKGov.
+- **Bertram Ramsay**: [Admiral Sir Bertram Ramsay TR2626.jpg](https://commons.wikimedia.org/wiki/File:Admiral_Sir_Bertram_Ramsay_TR2626.jpg), British official photographer / IWM TR 2626. PD-UKGov.

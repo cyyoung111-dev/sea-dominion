@@ -158,5 +158,35 @@
     "slug": "shropshire",
     "reference": "https://commons.wikimedia.org/wiki/File:HMAS_Shropshire_%28123797%29.jpg",
     "credit": "호주 전쟁기념관 AWM 123797"
+  },
+  "usWichita": {
+    "slug": "wichita",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Wichita_CA-45.jpg",
+    "credit": "U.S. Navy / NHHC 80-G-21010, 22 Apr 1942"
+  },
+  "usYorktown (CV-10)": {
+    "slug": "yorktown-cv10",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Yorktown_%28CV-10%29_underway%2C_circa_in_mid-1943_%2880-G-K-14379%29.jpg",
+    "credit": "U.S. Navy / NHHC 80-G-K-14379, 1943; Commons colour adjusted"
+  },
+  "usWahoo": {
+    "slug": "wahoo",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Wahoo_%28SS-238%29_off_the_Mare_Island_Naval_Shipyard%2C_California_%28USA%29%2C_on_14_July_1943_%2819-N-48937%29.jpg",
+    "credit": "U.S. Navy / NARA 19-N-48937"
+  },
+  "jpTakao": {
+    "slug": "takao",
+    "reference": "https://commons.wikimedia.org/wiki/File:IJN_cruiser_Takao_on_trial_run_in_1939.jpg",
+    "credit": "Unknown photographer / Kure Maritime Museum, 14 Jul 1939"
+  },
+  "auCanberra": {
+    "slug": "canberra",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMAS_Canberra_%28D33%29_leaving_Wellington%2C_New_Zealand%2C_on_22_July_1942_%2880-G-13454-A%29.jpg",
+    "credit": "U.S. Navy / NHHC 80-G-13454-A, 22 Jul 1942"
+  },
+  "ukSuffolk": {
+    "slug": "suffolk",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Suffolk_%2855%29.jpg",
+    "credit": "Royal Navy official photographer / IWM FL 3942, under tow, 30 Jun 1942"
   }
 }
