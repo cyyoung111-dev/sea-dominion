@@ -154,15 +154,26 @@ func _run() -> void:
 	check(art.ship(crew_game.naval.ROSTER.data["ships"][crew_key]).get_width() == 144,"ship art")
 	for hull in ["CV","BB","CA","DD","SS","AO","CL","FF"]:
 		check(ResourceLoader.exists(art.ship_painting({"abbr":hull})),"recognizable daylight hull illustration "+hull)
-	var harbor_pairs: Dictionary = {"요코스카":["yokosuka","port"],"구레":["kure","industry"],"지브롤터":["gibraltar","port"],"케이프타운":["cape-town","commerce"]}
+	var by_hull: Dictionary = {}
+	for ship_key: String in crew_game.naval.ROSTER.data["ships"]:
+		var spec: Dictionary = crew_game.naval.ROSTER.data["ships"][ship_key]
+		var path: String = art.ship_painting(spec,ship_key)
+		if not path.begins_with("res://assets/fleet-daylight/"):
+			continue
+		by_hull[path] = true
+		check(ResourceLoader.exists(path) and path == art.ship_painting(spec,ship_key),"new stable ship card art "+ship_key)
+	check(by_hull.size() == 8,"all eight new ship illustrations can appear in the actual roster")
+	var harbor_pairs: Dictionary = {"요코스카":["yokosuka","port"],"구레":["kure","industry"],"지브롤터":["gibraltar","port"],"케이프타운":["cape-town","commerce",4],"도버":["dover","port",3],"알렉산드리아":["alexandria","port",4],"시드니":["sydney","industry",4],"홍콩":["hong-kong","commerce",3]}
 	var early_images: Array[PackedByteArray] = []
 	for title: String in harbor_pairs:
 		var profile: Array = harbor_pairs[title]
 		var harbor_view: Dictionary = {"name":title,"kind":"군항","commerce":3,"industry":3,"port":3,"damage":0}
+		var threshold: int = int(profile[2]) if profile.size() > 2 else 4
+		harbor_view[profile[1]] = threshold-1
 		var basic: Image = art.harbor(harbor_view).get_image()
 		check(art.harbor_scene(harbor_view) == profile[0] and art.named_harbor_stage(harbor_view) == "기본" and not early_images.has(basic.get_data()),"distinct baseline art "+title)
 		early_images.append(basic.get_data())
-		harbor_view[profile[1]] = 4
+		harbor_view[profile[1]] = threshold
 		var grown: Image = art.harbor(harbor_view).get_image()
 		check(art.harbor_scene(harbor_view) == profile[0]+"-expanded" and art.named_harbor_stage(harbor_view) == "확장" and basic.get_data() != grown.get_data(),"facility development changes the entire painting "+title)
 		harbor_view["damage"] = 18
@@ -182,6 +193,15 @@ func _run() -> void:
 	check(art.harbor(manila).get_width() == 144,"damaged harbor keeps degraded fallback")
 	check(art.insignia("staff",3).get_width() == 144,"rank art")
 	check(art.portrait("role test",true,0,"","jp").get_image().get_data() != art.portrait("role test",true,0,"","us").get_image().get_data(),"regional period dress assets remain distinct")
+	for dress: String in ["civil","naval"]:
+		for region: String in ["east","west","med","tropic"]:
+			for variant in range(1 if dress == "civil" and region in ["med","tropic"] else 2):
+				check(ResourceLoader.exists("res://assets/portrait-daylight/%s-%s-%d.webp" % [dress,region,variant]),"new role portrait loads")
+	check(art.portrait_painting("빌헬미나",true,"nl").ends_with("civil-royal.webp"),"queen uses the role-appropriate dedicated illustration")
+	var rank_zero: Image = art.portrait("test officer",false,0,"","jp").get_image()
+	var rank_high: Image = art.portrait("test officer",false,3,"","jp").get_image()
+	check(rank_zero.get_region(Rect2i(0,0,rank_zero.get_width(),rank_zero.get_height()-40)).get_data() == rank_high.get_region(Rect2i(0,0,rank_high.get_width(),rank_high.get_height()-40)).get_data() and rank_zero.get_data() != rank_high.get_data(),"promotion keeps face and changes only rank overlay")
+	check(art.portrait("test civilian",true,0,"","jp").get_image().get_data() == art.portrait("test civilian",true,3,"","jp").get_image().get_data(),"civilian never receives a navy rank badge")
 	# Trade reserve, paused contract, timed armistice and chronicle compatibility.
 	var econ_game = Campaign.new()
 	econ_game.start("jp",0,Regional.participants("jp",4,nations))

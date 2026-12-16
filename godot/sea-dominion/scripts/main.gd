@@ -81,6 +81,7 @@ var port_archive_button: Button
 var representative_button: Button
 var representative_info: Label
 var representative_art: TextureRect
+var representative_art_note: Label
 var archive_dialog: AcceptDialog
 var archive_image: TextureRect
 var archive_note: Label
@@ -899,11 +900,17 @@ func _build_government_tab(panel: VBoxContainer) -> void:
 	_button(row,"임명",_appoint.bind(false))
 	_button(row,"해임",_appoint.bind(true))
 	person_art = _art_panel(panel)
+	person_art.custom_minimum_size.y = 172
 	person_art_note = _label(panel)
+	person_art_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row = _row(panel)
 	photo_button = _button(row,"인물 상세 · 기록 사진",_open_person_archive)
 	representative_info = _label(panel)
 	representative_art = _art_panel(panel)
+	representative_art.custom_minimum_size.y = 172
+	representative_art_note = _label(panel)
+	representative_art_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	representative_art_note.hide()
 	representative_button = _button(panel,"국가 대표자 상세 · 기록 사진",_open_representative_archive)
 	representative_button.hide()
 	_build_archive_dialog()
@@ -1413,7 +1420,7 @@ func _art_panel(parent: Control) -> TextureRect:
 func _refresh_ship_art() -> void:
 	var key = _selected(ship_choice, "")
 	var spec: Dictionary = ROSTER.data["ships"].get(key,{})
-	var painting: String = ART.ship_painting(spec)
+	var painting: String = ART.ship_painting(spec,str(key))
 	var painted: bool = not painting.is_empty()
 	ship_art.texture = null
 	if key == "usEnterprise":
@@ -1567,11 +1574,13 @@ func _refresh_person_art() -> void:
 	var known: bool = not row.is_empty()
 	representative_info.visible = known
 	representative_art.visible = known
+	representative_art_note.visible = known
 	representative_button.visible = known and WEB_ARCHIVE.data["representative_photos"].has(str(row[1]))
 	if known:
 		representative_info.text = "국가 대표자 · %s | %s" % [row[1],row[2]]
 		var official: String = row[1]
 		var armed: bool = official in ["장제스","샤를 드골","도조 히데키"]
+		representative_art_note.text = ("제복" if armed else "민간 복장") + " · 역할 삽화"
 		representative_art.texture = ART.portrait(official,not armed,0,_office_mark(campaign.side,str(row[2])),campaign.side)
 
 func _setup_theme() -> void:

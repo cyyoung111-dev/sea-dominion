@@ -34,3 +34,9 @@ Sea Dominion original Godot artwork. The DD/CL plates depict class archetypes ra
 
 ### Named daylight harbor expansion plates
 Yokosuka (naval facilities), Kure (industry), Gibraltar (naval facilities), and Cape Town (commerce) have two original generated game illustrations per location. The developed plate appears when the corresponding existing facility reaches level 4; damage at 18 or higher keeps the existing damaged view. The illustrations are geographic interpretations, not archival photographs, exact historical reconstructions, or new gameplay states. Existing archived photos remain confined to the details dialog.
+
+### Daylight role portraits
+Fifteen original, fictional role illustrations distinguish military uniforms and civilian suits across four regional palettes, including a dedicated queen role painting. A stable key selects the variant so a promotion preserves the face and updates only the existing rank badge. The named Chester Nimitz illustration, representative office marks and detail-only historical photos are preserved. Role paintings are not historical likenesses or records.
+
+### Additional harbor and hull variants
+Dover, Alexandria, Sydney and Hong Kong each have two new daylight development plates, with the threshold one level above their starting facility. Eight new ship paintings add homogeneous-style alternatives across seven hull classes; a stable roster key selects a class illustration, not a historical likeness. The Enterprise named plate and archives are unchanged. Extra portrait palettes are available for Mediterranean and tropical country groups.
