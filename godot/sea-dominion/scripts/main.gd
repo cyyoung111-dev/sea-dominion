@@ -737,6 +737,8 @@ func _show_port(id: int) -> void:
 			port_art_caption.text += " · 실물 사진 참고 삽화"
 		elif port["name"] in ["과달카날","플리머스","다윈","올레순","암본"]:
 			port_art_caption.text += " · 재활용 배경 삽화"
+		elif port["name"] in ["그디니아","타란토","카를스크로나","카디스"]:
+			port_art_caption.text += " · 역사 자료 참고 삽화"
 
 func _build_fleet_tab(panel: VBoxContainer) -> void:
 	var row := _row(panel)
