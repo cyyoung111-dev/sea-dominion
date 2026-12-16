@@ -164,11 +164,15 @@ func _run() -> void:
 		check(ResourceLoader.exists(path) and path == art.ship_painting(spec,ship_key),"new stable ship card art "+ship_key)
 	check(by_hull.size() == 8,"all eight new ship illustrations can appear in the actual roster")
 	var named_hulls: Dictionary = preload("res://data/named_fleet_gallery.json").data
+	var detail_records: Dictionary = preload("res://data/web_entity_archive.json").data["ships"]
 	var named_assets: Array[String] = []
 	var named_digests: Array[String] = []
-	check(named_hulls.size() == 16,"16 named ships receive separate art")
+	check(named_hulls.size() == 24,"24 named ships receive sourced art")
 	for named_key: String in named_hulls:
-		var named_slug: String = named_hulls[named_key]
+		var named_slug: String = named_hulls[named_key]["slug"]
+		check(art.named_ship_has_reference(named_key) and not str(named_hulls[named_key].get("credit","")).is_empty(),"archive provenance recorded "+named_key)
+		var record: Dictionary = detail_records.get(named_key,{})
+		check(not str(record.get("file","")).is_empty() and not str(record.get("license","")).is_empty(),"details-only archival photo "+named_key)
 		var named_path: String = "res://assets/named-fleet-gallery/%s.shipart" % named_slug
 		var image_hash: String = FileAccess.get_sha256(named_path)
 		var named_tex: Texture2D = art.named_ship_illustration(named_key)
@@ -338,7 +342,7 @@ func _run() -> void:
 	var portraits: Dictionary = preload("res://data/historical_portraits.json").data
 	check(portraits.size() == 31 and portraits.has("Chester Nimitz") and portraits.has("Tamon Yamaguchi"),"expanded archive portrait catalog")
 	var archive: Dictionary = preload("res://data/web_entity_archive.json").data
-	check(archive["ships"].size() == 52 and archive["ships"].has("jpShigure") and archive["ships"].has("usEnterprise"),"expanded exact hull photo catalog")
+	check(archive["ships"].size() == 65 and archive["ships"].has("jpShigure") and archive["ships"].has("usEnterprise"),"expanded exact hull photo catalog")
 	check(archive["ports"].size() == 7 and archive["ports"].has("웨이크섬") and archive["ports"].has("진주만"),"expanded exact harbor photo catalog")
 	for person in portraits:
 		check(not str(portraits[person]["file"]).is_empty() and not str(portraits[person]["license"]).is_empty(),"portrait provenance "+person)

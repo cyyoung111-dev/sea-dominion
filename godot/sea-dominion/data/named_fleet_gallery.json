@@ -1,18 +1,122 @@
 {
-  "usIowa": "iowa",
-  "usEssex": "essex",
-  "usFletcher": "fletcher",
-  "usIndianapolis": "indianapolis",
-  "jpYamato": "yamato",
-  "jpShōkaku": "shokaku",
-  "jpShigure": "shigure",
-  "jpNagara": "nagara",
-  "ukWarspite": "warspite",
-  "ukIllustrious": "illustrious",
-  "deBismarck": "bismarck",
-  "frRichelieu": "richelieu",
-  "grAverof": "averof",
-  "noEidsvold": "eidsvold",
-  "thThonburi": "thonburi",
-  "clAlmirante Latorre": "almirante-latorre"
+  "usIowa": {
+    "slug": "iowa",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Iowa_%28BB-61%29_at_a_Pacific_anchorage_c1944.jpg",
+    "credit": "U.S. Navy, 1944"
+  },
+  "usEssex": {
+    "slug": "essex",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Essex_%28CV-9%29_underway_in_the_Atlantic_Ocean%2C_10_May_1943_%2880-G-68099%29.jpg",
+    "credit": "U.S. Navy / NARA 175540036"
+  },
+  "usFletcher": {
+    "slug": "fletcher",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Fletcher_%28DD-445%29_off_New_York%2C_1942.jpg",
+    "credit": "U.S. Navy, 1942"
+  },
+  "usIndianapolis": {
+    "slug": "indianapolis",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Indianapolis_%28CA-35%29_off_San_Francisco_on_1_May_1944_%28NH_83607%29.jpg",
+    "credit": "U.S. Navy / NHHC NH 83607"
+  },
+  "jpYamato": {
+    "slug": "yamato",
+    "reference": "https://commons.wikimedia.org/wiki/File:Yamato_battleship.jpg",
+    "credit": "Historical photograph, 30 Oct 1941; Warship profile 30"
+  },
+  "jpShōkaku": {
+    "slug": "shokaku",
+    "reference": "https://commons.wikimedia.org/wiki/File:Japanese_aircraft_carrier_shokaku_1941.jpg",
+    "credit": "Yamato Museum collection, 23 Aug 1941"
+  },
+  "jpShigure": {
+    "slug": "shigure",
+    "reference": "https://commons.wikimedia.org/wiki/File:IJN_DD_Shigure_in_1939.jpg",
+    "credit": "Wikimedia Commons · 시구레, 1939"
+  },
+  "jpNagara": {
+    "slug": "nagara",
+    "reference": "https://commons.wikimedia.org/wiki/File:Nagara.jpg",
+    "credit": "촬영자 미상 · 사세보 1932년, Wayne Patton 도판 출처"
+  },
+  "ukWarspite": {
+    "slug": "warspite",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Warspite%2C_Indian_Ocean_1942.jpg",
+    "credit": "D. C. Oulds, Royal Navy / IWM A 11787"
+  },
+  "ukIllustrious": {
+    "slug": "illustrious",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Illustrious_%2887%29_at_the_Norfolk_Naval_Shipyard_in_November_1941.jpg",
+    "credit": "U.S. Navy, Norfolk Naval Shipyard, 1941"
+  },
+  "deBismarck": {
+    "slug": "bismarck",
+    "reference": "https://commons.wikimedia.org/wiki/File:Early_Bismarck.jpg",
+    "credit": "NHHC NH 59671, 1940년경"
+  },
+  "frRichelieu": {
+    "slug": "richelieu",
+    "reference": "https://commons.wikimedia.org/wiki/File:French_battleship_Richelieu_underway_in_the_Atlantic_Ocean_on_26_August_1943_%2880-G-78789%29.jpg",
+    "credit": "U.S. Navy / NARA NAID 175540048"
+  },
+  "grAverof": {
+    "slug": "averof",
+    "reference": "https://commons.wikimedia.org/wiki/File:Georgios_Averof_as_guard_ship%2C_Port_Said%2C_23_Feb_1943.jpg",
+    "credit": "E. E. Allen / 영국 해군·IWM A 15181, 1943-02-23"
+  },
+  "noEidsvold": {
+    "slug": "eidsvold",
+    "reference": "https://commons.wikimedia.org/wiki/File:Eidsvold_%281900%29_a.jpg",
+    "credit": "B. Weyer, Taschenbuch der Kriegsflotten, 1905"
+  },
+  "thThonburi": {
+    "slug": "thonburi",
+    "reference": "https://commons.wikimedia.org/wiki/File:HTMS_Thonburi_in_Yokohama.jpg",
+    "credit": "촬영자 미상 · 요코하마, 1938-09-12"
+  },
+  "clAlmirante Latorre": {
+    "slug": "almirante-latorre",
+    "reference": "https://commons.wikimedia.org/wiki/File:Chilean_battleship_Almirante_Latorre.jpg",
+    "credit": "Underwood & Underwood / 미국 의회도서관 cph.3c03269, 1921"
+  },
+  "itZara": {
+    "slug": "zara",
+    "reference": "https://commons.wikimedia.org/wiki/File:Italian_cruiser_Zara_NH_111457.jpg",
+    "credit": "촬영자 미상 / NHHC NH 111457, 촬영일 미상"
+  },
+  "itGorizia": {
+    "slug": "gorizia",
+    "reference": "https://commons.wikimedia.org/wiki/File:Italian_cruiser_Gorizia_fleet_review.jpg",
+    "credit": "촬영자 미상 / NHHC NH 111423, 1938년 추정"
+  },
+  "frBéarn": {
+    "slug": "bearn",
+    "reference": "https://commons.wikimedia.org/wiki/File:French_carrier_B%C3%A9arn_at_anchor_in_the_1940s.jpg",
+    "credit": "U.S. Navy / All Hands 1948년 1월호, 촬영 1940년대"
+  },
+  "auSydney": {
+    "slug": "sydney",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMAS_Sydney_%28AWM_301473%29.jpg",
+    "credit": "Australian War Memorial 301473, 1940년"
+  },
+  "deScharnhorst": {
+    "slug": "scharnhorst",
+    "reference": "https://commons.wikimedia.org/wiki/File:Scharnhorst_in_Harbor.jpg",
+    "credit": "촬영자 미상 / NHHC NH 59670, 1939년"
+  },
+  "brMinas Geraes": {
+    "slug": "minas-geraes",
+    "reference": "https://commons.wikimedia.org/wiki/File:E_Minas_Geraes_1910.jpg",
+    "credit": "브라질 해군 SDM / 1909~1910년경, 스캔 보정본"
+  },
+  "noNorge": {
+    "slug": "norge",
+    "reference": "https://commons.wikimedia.org/wiki/File:EB1911_Ship%2C_Norwegian%2C_Norge.jpg",
+    "credit": "촬영자 미상 / Encyclopædia Britannica, 1911년 간행"
+  },
+  "deAdmiral Hipper": {
+    "slug": "admiral-hipper",
+    "reference": "https://commons.wikimedia.org/wiki/File:German_heavy_cruiser_Admiral_Hipper_at_Blohm_%26_Voss_shipyards_in_1939.jpg",
+    "credit": "U.S. Naval History and Heritage Command NH 81751, 1939년"
+  }
 }
