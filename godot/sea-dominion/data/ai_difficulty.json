@@ -1,0 +1,34 @@
+{
+  "easy": {
+    "actorCap": 3,
+    "threshold": 1.4,
+    "battleAP": 2,
+    "rank": 2,
+    "reserveFactor": 1.3,
+    "description": "신중한 AI · 적은 작전 · 느슨한 후보 선택"
+  },
+  "normal": {
+    "actorCap": 6,
+    "threshold": 0.85,
+    "battleAP": 3,
+    "rank": 1,
+    "reserveFactor": 1,
+    "description": "국가별 기본 성향 · 균형형 AI"
+  },
+  "hard": {
+    "actorCap": 6,
+    "threshold": 0.78,
+    "battleAP": 4,
+    "rank": 0,
+    "reserveFactor": 1,
+    "description": "적극적인 AI · 최적 후보 선택 · 강화된 전투"
+  },
+  "expert": {
+    "actorCap": 7,
+    "threshold": 0.7,
+    "battleAP": 4,
+    "rank": 0,
+    "reserveFactor": 0.85,
+    "description": "가장 적극적인 AI · 높은 작전 빈도 · 강화된 전투"
+  }
+}
