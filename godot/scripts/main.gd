@@ -1,5 +1,6 @@
 extends Control
 
+const Regional = preload("res://scripts/regional_campaign.gd")
 var turn: int = 1
 @onready var status: Label = $Center/Panel/Status
 @onready var end_turn: Button = $Center/Panel/EndTurn
@@ -14,6 +15,21 @@ func _advance_turn() -> void:
 	status.text = "Godot prototype | Turn %d" % turn
 
 func _run_smoke_test() -> void:
+	var profiles: Dictionary = Regional.profiles()
+	if profiles.size() != 27:
+		push_error("Regional profile count mismatch")
+		get_tree().quit(1)
+		return
+	for side in profiles:
+		var selected: Array = Regional.participants(side, 4, profiles.keys())
+		if selected.size() != 4 or selected[0] != side or profiles[side]["anchor_ports"].is_empty():
+			push_error("Invalid regional profile: " + side)
+			get_tree().quit(1)
+			return
+	if Regional.participants("jp", 4, profiles.keys()) != ["jp", "us", "cn", "uk"]:
+		push_error("Japan participant order mismatch")
+		get_tree().quit(1)
+		return
 	if turn != 1 or status.text != "Godot prototype | Turn 1":
 		push_error("Unexpected initial state")
 		get_tree().quit(1)

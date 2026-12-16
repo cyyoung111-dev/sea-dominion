@@ -1,0 +1,497 @@
+{
+  "source_commit": "1a41913342c710995cb80e255acb7723c7ad78a7",
+  "source_file": "regional-campaign-v09075.js",
+  "profiles": {
+    "us": {
+      "theater": "태평양 보급선·전진기지",
+      "related_nations": [
+        "jp",
+        "au",
+        "nz",
+        "cn",
+        "uk",
+        "nl",
+        "ca"
+      ],
+      "anchor_ports": [
+        "진주만",
+        "미드웨이",
+        "마닐라",
+        "웨이크섬",
+        "라바울"
+      ]
+    },
+    "jp": {
+      "theater": "서태평양·동남아 해상 교통",
+      "related_nations": [
+        "us",
+        "cn",
+        "uk",
+        "nl",
+        "au",
+        "th",
+        "nz",
+        "su"
+      ],
+      "anchor_ports": [
+        "요코스카",
+        "마닐라",
+        "사이판",
+        "싱가포르",
+        "바타비아"
+      ]
+    },
+    "uk": {
+      "theater": "북대서양 호송·지중해 통로",
+      "related_nations": [
+        "de",
+        "ca",
+        "fr",
+        "no",
+        "it",
+        "nl",
+        "us",
+        "pl",
+        "au"
+      ],
+      "anchor_ports": [
+        "스캐퍼플로",
+        "포츠머스",
+        "핼리팩스",
+        "지브롤터",
+        "몰타"
+      ]
+    },
+    "de": {
+      "theater": "북해·대서양 접근권",
+      "related_nations": [
+        "uk",
+        "no",
+        "fr",
+        "nl",
+        "pl",
+        "ca",
+        "su",
+        "it"
+      ],
+      "anchor_ports": [
+        "빌헬름스하펜",
+        "킬",
+        "브레스트",
+        "베르겐",
+        "트론헤임"
+      ]
+    },
+    "it": {
+      "theater": "중앙 지중해 항로",
+      "related_nations": [
+        "uk",
+        "gr",
+        "fr",
+        "tr",
+        "es",
+        "de",
+        "ro"
+      ],
+      "anchor_ports": [
+        "타란토",
+        "몰타",
+        "알렉산드리아",
+        "트리폴리",
+        "비제르테"
+      ]
+    },
+    "fr": {
+      "theater": "대서양·서지중해 함대 재건",
+      "related_nations": [
+        "de",
+        "uk",
+        "it",
+        "nl",
+        "ca",
+        "us"
+      ],
+      "anchor_ports": [
+        "브레스트",
+        "로리앙",
+        "툴롱",
+        "카사블랑카",
+        "다카르"
+      ]
+    },
+    "su": {
+      "theater": "발트해·흑해 및 북방 보급",
+      "related_nations": [
+        "de",
+        "fi",
+        "ro",
+        "pl",
+        "no",
+        "uk",
+        "se",
+        "jp"
+      ],
+      "anchor_ports": [
+        "무르만스크",
+        "크론슈타트",
+        "세바스토폴",
+        "노보로시스크",
+        "오데사"
+      ]
+    },
+    "nl": {
+      "theater": "동인도 항로·본토 연결",
+      "related_nations": [
+        "jp",
+        "au",
+        "uk",
+        "us",
+        "de",
+        "th",
+        "nz"
+      ],
+      "anchor_ports": [
+        "덴헬더",
+        "바타비아",
+        "수라바야",
+        "암본",
+        "발릭파판"
+      ]
+    },
+    "au": {
+      "theater": "남태평양·호주 연안 방어",
+      "related_nations": [
+        "jp",
+        "nz",
+        "us",
+        "uk",
+        "nl",
+        "th"
+      ],
+      "anchor_ports": [
+        "시드니",
+        "다윈",
+        "포트모르즈비",
+        "라바울",
+        "프리맨틀"
+      ]
+    },
+    "ca": {
+      "theater": "북대서양 호송망",
+      "related_nations": [
+        "de",
+        "uk",
+        "us",
+        "no",
+        "fr",
+        "nl"
+      ],
+      "anchor_ports": [
+        "핼리팩스",
+        "세인트존",
+        "퀘벡",
+        "뉴욕",
+        "포츠머스"
+      ]
+    },
+    "pl": {
+      "theater": "발트해 본토 방어·망명 함대",
+      "related_nations": [
+        "de",
+        "su",
+        "uk",
+        "no",
+        "se",
+        "fi"
+      ],
+      "anchor_ports": [
+        "그디니아",
+        "헬",
+        "킬",
+        "크론슈타트"
+      ]
+    },
+    "no": {
+      "theater": "노르웨이 연안·북해 호송",
+      "related_nations": [
+        "de",
+        "uk",
+        "se",
+        "su",
+        "nl",
+        "ca"
+      ],
+      "anchor_ports": [
+        "오슬로",
+        "베르겐 외항",
+        "트롬쇠",
+        "스캐퍼플로"
+      ]
+    },
+    "gr": {
+      "theater": "에게해·동지중해 방어",
+      "related_nations": [
+        "it",
+        "uk",
+        "de",
+        "fr",
+        "ro"
+      ],
+      "anchor_ports": [
+        "피레아스",
+        "살라미스",
+        "수다만",
+        "알렉산드리아"
+      ]
+    },
+    "nz": {
+      "theater": "남태평양 해상 방위",
+      "related_nations": [
+        "jp",
+        "au",
+        "us",
+        "uk",
+        "nl"
+      ],
+      "anchor_ports": [
+        "오클랜드",
+        "웰링턴",
+        "리틀턴",
+        "누메아",
+        "라바울"
+      ]
+    },
+    "cn": {
+      "theater": "동아시아 연안 회복",
+      "related_nations": [
+        "jp",
+        "us",
+        "uk",
+        "su",
+        "th",
+        "nl"
+      ],
+      "anchor_ports": [
+        "상하이",
+        "칭다오",
+        "푸저우",
+        "샤먼",
+        "광저우"
+      ]
+    },
+    "fi": {
+      "theater": "핀란드만·발트해 방어",
+      "related_nations": [
+        "su",
+        "de",
+        "se",
+        "no",
+        "pl",
+        "uk"
+      ],
+      "anchor_ports": [
+        "헬싱키",
+        "투르쿠",
+        "한코",
+        "코트카"
+      ]
+    },
+    "ro": {
+      "theater": "흑해·다뉴브 하구 방어",
+      "related_nations": [
+        "su",
+        "de",
+        "it",
+        "gr",
+        "uk"
+      ],
+      "anchor_ports": [
+        "콘스탄차",
+        "술리나",
+        "툴체아",
+        "갈라치"
+      ]
+    },
+    "br": {
+      "theater": "남대서양 호송망",
+      "related_nations": [
+        "de",
+        "us",
+        "uk",
+        "ar",
+        "za",
+        "pt",
+        "fr",
+        "ca"
+      ],
+      "anchor_ports": [
+        "리우데자네이루",
+        "헤시피",
+        "살바도르",
+        "포르탈레자",
+        "다카르"
+      ]
+    },
+    "th": {
+      "theater": "타이만·말라카 항로",
+      "related_nations": [
+        "jp",
+        "uk",
+        "nl",
+        "cn",
+        "au"
+      ],
+      "anchor_ports": [
+        "사타힙",
+        "방콕",
+        "송클라",
+        "푸껫",
+        "싱가포르"
+      ]
+    },
+    "se": {
+      "theater": "발트해 무장 중립",
+      "related_nations": [
+        "de",
+        "fi",
+        "no",
+        "dk",
+        "su",
+        "pl",
+        "uk"
+      ],
+      "anchor_ports": [
+        "카를스크로나",
+        "스톡홀름",
+        "예테보리",
+        "말뫼"
+      ]
+    },
+    "tr": {
+      "theater": "보스포루스·다르다넬스와 흑해",
+      "related_nations": [
+        "su",
+        "gr",
+        "ro",
+        "uk",
+        "it",
+        "de"
+      ],
+      "anchor_ports": [
+        "이스탄불",
+        "괼쥐크",
+        "차나칼레",
+        "이즈미르",
+        "트라브존"
+      ]
+    },
+    "es": {
+      "theater": "지브롤터 접근로·서지중해·대서양",
+      "related_nations": [
+        "pt",
+        "uk",
+        "fr",
+        "it",
+        "de",
+        "ar"
+      ],
+      "anchor_ports": [
+        "카디스",
+        "카르타헤나",
+        "페롤",
+        "비고",
+        "팔마"
+      ]
+    },
+    "pt": {
+      "theater": "대서양·아조레스 항로",
+      "related_nations": [
+        "es",
+        "uk",
+        "de",
+        "fr",
+        "za",
+        "br"
+      ],
+      "anchor_ports": [
+        "리스본",
+        "포르투",
+        "폰타델가다",
+        "푼샬",
+        "루안다"
+      ]
+    },
+    "ar": {
+      "theater": "라플라타강 하구·남대서양",
+      "related_nations": [
+        "br",
+        "cl",
+        "uk",
+        "us",
+        "de",
+        "es"
+      ],
+      "anchor_ports": [
+        "부에노스아이레스",
+        "푸에르토벨그라노",
+        "마르델플라타",
+        "푸에르토마드린",
+        "우수아이아"
+      ]
+    },
+    "za": {
+      "theater": "희망봉·남대서양과 인도양 연결",
+      "related_nations": [
+        "uk",
+        "de",
+        "pt",
+        "au",
+        "br",
+        "fr"
+      ],
+      "anchor_ports": [
+        "사이먼스타운",
+        "케이프타운",
+        "더반",
+        "포트엘리자베스",
+        "이스트런던"
+      ]
+    },
+    "dk": {
+      "theater": "덴마크 해협·발트해",
+      "related_nations": [
+        "de",
+        "no",
+        "se",
+        "uk",
+        "fi",
+        "pl"
+      ],
+      "anchor_ports": [
+        "코펜하겐",
+        "오르후스",
+        "프레데릭스하운",
+        "에스비에르",
+        "올보르"
+      ]
+    },
+    "cl": {
+      "theater": "남태평양·마젤란 해협",
+      "related_nations": [
+        "ar",
+        "us",
+        "uk",
+        "br",
+        "jp",
+        "de"
+      ],
+      "anchor_ports": [
+        "발파라이소",
+        "탈카우아노",
+        "이키케",
+        "안토파가스타",
+        "푼타아레나스"
+      ]
+    }
+  }
+}
