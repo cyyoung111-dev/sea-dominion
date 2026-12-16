@@ -170,11 +170,11 @@ function sync(follow=true){
  for(const b of buttons){const active=b.dataset.sector===current;b.setAttribute('aria-pressed',String(active));b.classList.toggle('selected',active)}
  for(const b of yearButtons){const active=b.dataset.year===year.value;b.setAttribute('aria-pressed',String(active));b.classList.toggle('selected',active)}
  summary.textContent='현재 선택: '+(SIDES[side.value]||side.value).replace(' 해군','')+' · '+year.value+'년 / 이 권역 '+keys.size+'개국';
- window.sd98Map?.paint()
+ window.sd98Map?.paint();window.sd103Brief?.paint(current)
 }
 const oldPreview=setupPreview8;setupPreview8=function(...a){const r=oldPreview(...a);sync();return r};
 for(const id of ['startSide','startYear','goal','historyMode','sd16Mode','nationCount9','size9'])$(id)?.addEventListener('change',()=>sync());
-grid.addEventListener('click',()=>sync());
+grid.addEventListener('click',e=>{sync();if(e.target.closest('[data-country8]'))window.sd103Brief?.reveal()});
 const css=el('style','sd98CampaignStyle');css.textContent=`
 #setup8 #sd98Choice,#setup8 #sd98Overview{display:grid;gap:8px;min-width:0}
 #setup8 #sd98Choice>section,#setup8 #sd98Overview{border:1px solid #9b9c86;background:#203b48;padding:9px}

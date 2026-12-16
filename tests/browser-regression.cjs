@@ -302,6 +302,24 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     await np.locator('#sd98Sectors [data-sector="asia"]').tap();
     assert.deepEqual(await np.locator('#countryGrid8 button:visible').evaluateAll(bs=>bs.map(b=>b.dataset.country8).sort()),['cn','jp','th']);
     await np.locator('#countryGrid8 [data-country8="jp"]').tap();assert.equal(await np.locator('#startSide').inputValue(),'jp');
+    assert.match(await np.locator('#sd103Region').innerText(),/1939년.*동아시아/);
+    const earlyRegion=await np.locator('#sd103Region').innerText();
+    await np.locator('#sd98Years [data-year="1944"]').tap();
+    assert.notEqual(await np.locator('#sd103Region').innerText(),earlyRegion);
+    assert.match(await np.locator('#sd103CountryTitle').innerText(),/일본.*1944년/);
+    assert.match(await np.locator('#sd103Country').innerText(),/요코스카/);
+    const modeBefore=await np.locator('#goal').inputValue();
+    await np.locator('#goal').selectOption('sea');assert.match(await np.locator('#sd103Country').innerText(),/55%/);
+    await np.locator('#goal').selectOption(modeBefore);
+    await np.locator('#sd98Years [data-year="1939"]').tap();
+    const briefingCoverage=await np.evaluate(()=>{
+      const side=$('startSide'),year=$('startYear'),goal=$('goal'),before=[side.value,year.value,goal.value];const entries=new Set(),regions=new Set(),goals=new Set();goal.value='national';
+      try{for(const y of ['1939','1941','1943','1944']){year.value=y;for(const region of sd98Campaign.sectors())for(const k of region.keys){side.value=k;sd103Brief.paint(region.key);const node=$('sd103Country'),expected=sd103Brief.goalText('national',k,+$('portCount9').value,$('difficulty').value);if(node.dataset.country===k&&node.dataset.year===y&&node.textContent.includes(expected.title)&&node.querySelectorAll('li').length>=3){entries.add(k+':'+y);goals.add(expected.title);regions.add($('sd103Region').textContent)}}}}
+      finally{[side.value,year.value,goal.value]=before;setupPreview8()}
+      return {entries:entries.size,regions:regions.size,goals:goals.size};
+    });
+    assert.deepEqual(briefingCoverage,{entries:108,regions:24,goals:27});
+
     const regionalBounds=await np.evaluate(()=>sd98Map.bounds());assert.ok(regionalBounds[2]<180);
     await np.locator('#sd98WorldMap').tap();assert.equal(await np.evaluate(()=>sd98Map.bounds()[2]),360);
     await np.locator('#sd98LocalMap').tap();await np.locator('#sd98MapIn').tap();assert.ok(await np.evaluate(()=>sd98Map.bounds()[2])<regionalBounds[2]);
