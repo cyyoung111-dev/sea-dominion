@@ -277,7 +277,7 @@ static func portrait(key: String, civilian: bool, rank: int = 0, office: String 
 	if image.is_compressed() and image.decompress() != OK:
 		return base
 	image.convert(Image.FORMAT_RGBA8)
-	if key == "Chester Nimitz":
+	if key == "Chester Nimitz" and documented.is_empty():
 		# The existing Web portrait uses the left panel of this two-panel artwork.
 		image = image.get_region(Rect2i(0,0,image.get_width()/2,image.get_height()))
 	var width: int = image.get_width()

@@ -105,7 +105,7 @@
     3
   ],
   "툴롱": [
-    "toulon",
+    "toulon-archive",
     "port",
     4
   ],
@@ -328,5 +328,25 @@
     "cadiz",
     "port",
     4
+  ],
+  "브레스트": [
+    "brest",
+    "port",
+    4
+  ],
+  "노퍽": [
+    "norfolk",
+    "industry",
+    4
+  ],
+  "로리앙": [
+    "lorient",
+    "port",
+    3
+  ],
+  "다카르": [
+    "dakar",
+    "port",
+    3
   ]
 }

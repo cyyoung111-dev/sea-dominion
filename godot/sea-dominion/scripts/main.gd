@@ -734,7 +734,7 @@ func _show_port(id: int) -> void:
 	port_art_caption.visible = not stage.is_empty() and not campaign.side.is_empty()
 	port_art_caption.text = "%s · %s 시설%s" % [port["name"], ART.named_harbor_development(port), " · 피해 상태" if stage == "피해 상태" else ""]
 	if not stage.is_empty():
-		if port["name"] in ["라바울","타라와","트루크","누메아","포트모르즈비","시드니","포츠머스","마닐라","웨이크섬","스캐퍼플로","에스피리투산토"]:
+		if port["name"] in ["라바울","타라와","트루크","누메아","포트모르즈비","시드니","포츠머스","마닐라","웨이크섬","스캐퍼플로","에스피리투산토","브레스트","노퍽","툴롱","로리앙","다카르"]:
 			port_art_caption.text += " · 실물 사진 참고 삽화"
 		elif port["name"] in ["과달카날","플리머스","다윈","올레순","암본"]:
 			port_art_caption.text += " · 재활용 배경 삽화"

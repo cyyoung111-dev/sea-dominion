@@ -490,5 +490,47 @@
     "civilian": true,
     "reference": "https://commons.wikimedia.org/wiki/File:1952_Echoes_-_%E0%B8%99%E0%B8%B2%E0%B8%A2_%E0%B8%84%E0%B8%A7%E0%B8%87_%E0%B8%AD%E0%B8%A0%E0%B8%B1%E0%B8%A2%E0%B8%A7%E0%B8%87%E0%B8%A8%E0%B9%8C.jpg",
     "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "Thomas C. Hart": {
+    "slug": "hart",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:80-G-K-2784_Admiral_Thomas_C_Hart%2C_USN.jpg",
+    "credit": "U.S. Navy / NARA, 80-G-K-2784"
+  },
+  "James Somerville": {
+    "slug": "somerville",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_of_the_Fleet_Sir_James_Somerville.jpg",
+    "credit": "Royal Navy; historical portrait"
+  },
+  "Hector Waller": {
+    "slug": "waller",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Hector_Waller_AWM_005002-13_%28crop%29.jpg",
+    "credit": "Australian War Memorial, 005002/13"
+  },
+  "François Darlan": {
+    "slug": "darlan",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Fran%C3%A7ois_Darlan%2C_1941.jpg",
+    "credit": "1941 archival portrait"
+  },
+  "Henry Harwood": {
+    "slug": "harwood",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Sir_Henry_Harwood_%281942%29.jpg",
+    "credit": "Royal Navy official historical portrait, 1942"
+  },
+  "Richard O’Kane": {
+    "slug": "okane",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Richard_Dick_O%27Kane.jpg",
+    "credit": "U.S. Navy, photographer unknown, 7 February 1943"
+  },
+  "Dudley Morton": {
+    "slug": "morton",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Morton_and_OKane_1943.jpg",
+    "credit": "U.S. Navy / NHHC 80-G-35725; Morton at right, 1943"
   }
 }
