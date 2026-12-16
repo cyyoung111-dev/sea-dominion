@@ -122,34 +122,16 @@ const rows=[
 ];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const catalog=new Map(rows.map(([en,file,credit,license])=>[en,Object.freeze({en,file,credit,license,source:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(file.replaceAll(' ','_')),image:'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(file.replaceAll(' ','_'))+'?width=320'})]));
-const pref='sd83.archivePortraits';
-let show=true;try{show=localStorage.getItem(pref)!=='off'}catch{}
-const oldPortrait=portrait8;
-function markup(p){
- const fallback=oldPortrait(p),v=catalog.get(p.en);
- if(!show||!v)return fallback;
- return '<span class="sd83Portrait" data-sd83-person="'+esc(p.en)+'" title="'+esc(p.name+' · '+v.credit+' · '+v.license+' (사진 로딩 실패 시 창작 삽화)')+'">'+fallback+'<img class="sd83Photo" src="'+esc(v.image)+'" alt="'+esc(p.name+' 실제 기록 사진')+'" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.parentElement.dataset.sd83Ready=\'yes\'" onerror="this.parentElement.dataset.sd83Ready=\'no\';this.remove()"></span>'
-}
-portrait8=markup;
-// Replace the old two-person optional picture renderer. Do not alter the
-// original person IDs, ability values, portraits in saves or game commands.
+// All ordinary portraits use the game's painted art, regardless of earlier photo settings.
 portraitCards02=function(){
  if(tab!=='people'||section8!=='people')return;
  const host=$('peopleView');if(!host)return;
- let toggle=host.querySelector('#photoToggle02');
- if(!toggle){const line=document.createElement('div');line.className='row sd83PortraitOptions';line.innerHTML='<label><input id="photoToggle02" type="checkbox"> 실제 기록 사진 우선 (인터넷 필요)</label><small id="sd83Coverage"></small>';host.prepend(line);toggle=line.querySelector('input')}
- toggle.checked=show;toggle.onchange=()=>{show=toggle.checked;onlinePortraits02=false;try{localStorage.setItem(pref,show?'on':'off')}catch{}const command=$('sd80Command');if(command)delete command.dataset.key;render()};
- const label=host.querySelector('#sd83Coverage');if(label)label.textContent='확인된 기록 사진 '+catalog.size+'명 · 미확보 인물은 기존 삽화';
  for(const card of host.querySelectorAll('.person-card')){
-  const p=PEOPLE.find(x=>x.name===card.querySelector('.person-top b')?.textContent),m=card.querySelector('.monogram');if(!p||!m)continue;const v=catalog.get(p.en);
-  if(show&&v&&!m.querySelector('.sd83Portrait'))m.innerHTML=markup(p);
-  if((!show||!v)&&m.querySelector('.sd83Portrait'))m.innerHTML=oldPortrait(p);
-  if(v&&!card.querySelector('.sd83Source')){const a=document.createElement('a');a.className='sd83Source';a.href=v.source;a.target='_blank';a.rel='noopener noreferrer';a.title=v.credit+' · '+v.license;a.textContent='기록 사진 출처';const credit=document.createElement('small');credit.className='sd83Credit';credit.textContent=v.credit+' · '+v.license;card.append(a,credit)}
+  const p=PEOPLE.find(x=>x.name===card.querySelector('.person-top b')?.textContent),v=p&&catalog.get(p.en);
+  if(v&&!card.querySelector('.sd101Archive'))card.append(sd101Archive.build(v,p.name));
  }
 };
-onlinePortraits02=false;
-const style=document.createElement('style');style.id='sd83PortraitTheme';style.textContent='.sd83Portrait{display:block;position:relative;overflow:hidden;width:100%;height:100%;min-height:0;background:#223846}.sd83Portrait>svg{display:block;width:100%;height:100%}.sd83Portrait>.sd83Photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;image-rendering:auto!important;visibility:hidden;pointer-events:none}.sd83Portrait[data-sd83-ready=yes]>.sd83Photo{visibility:visible}.sd83Portrait[data-sd83-ready=yes]>svg{visibility:hidden} .sd83Credit{display:block;font-size:10px;line-height:1.4;overflow-wrap:anywhere;color:var(--muted)}.sd83Source{font-size:10px;color:#dbc398;display:inline-block;margin-top:3px}.sd83PortraitOptions{align-items:center;flex-wrap:wrap;gap:5px}.sd83PortraitOptions small{font-size:11px;color:var(--muted)}';document.head.append(style);
-window.sd83Portraits={count:catalog.size,entries:()=>Array.from(catalog.values()),get:en=>catalog.get(en)||null,enabled:()=>show};
+window.sd83Portraits={count:catalog.size,entries:()=>Array.from(catalog.values()),get:en=>catalog.get(en)||null,enabled:()=>true};
 })();
 
 /* National leadership and historical command directory. Read-only records,
@@ -167,12 +149,11 @@ const current=(side,d)=>{const row=leader04(side,d);return row?records.find(r=>r
 const el=(tag,cls,content)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(content!==undefined)node.textContent=content;return node};
 const dateText=d=>d?Math.floor(d/100)+'년 '+d%100+'월':'';
 function portrait(r){
- const box=el('div','sd84Frame');box.append(el('span','sd84Initial',r.name),el('small','sd84NoPhoto','기록 사진 미표시'));
- const archived=photos.get(r.name),naval=PEOPLE.find(p=>p.name===r.name),v=archived||(naval&&sd83Portraits.get(naval.en));
- if(v&&sd83Portraits.enabled()){
-  const img=el('img','sd84Photo');img.alt=r.name+' 기록 사진';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
-  img.addEventListener('load',()=>box.dataset.ready='yes');img.addEventListener('error',()=>{img.remove();delete box.dataset.ready});img.src=v.image;box.append(img)
- }
+ const box=el('div','sd84Frame'),naval=PEOPLE.find(p=>p.name===r.name),v=photos.get(r.name)||(naval&&sd83Portraits.get(naval.en));
+ // Illustrated dossier silhouettes are stylized, not reconstructed historical likenesses.
+ const seed=[...r.name].reduce((a,c)=>(Math.imul(a,31)+c.codePointAt(0))>>>0,17);
+ const coats=['#466777','#686d62','#52667b','#6d6158'],skin=['#d5ac87','#d2a185','#c19d7c','#e2bd9a'],u=coats[seed%4],shade=skin[(seed>>>7)%4],t=(seed>>>4)%5;
+ const art=el('div');art.innerHTML='<svg class="sd101LeaderArt" viewBox="0 0 76 100" role="img" aria-label="창작 인물 삽화 · 실제 사진 아님" xmlns="http://www.w3.org/2000/svg"><rect width="76" height="100" fill="#1d3847"/><circle cx="38" cy="35" r="29" fill="#53696a"/><path d="M5 95Q9 76 29 69H47Q66 76 71 95Z" fill="'+u+'"/><path d="M28 67 38 86 48 67 44 94H32Z" fill="#dcc8aa"/><path d="M38 80l4 6-4 10-3-10z" fill="#85574c"/><path d="M30 60H46V73L38 79 30 73Z" fill="#a57f65"/><path d="M24 34Q25 19 38 19Q51 20 53 34L50 '+(53+t)+' 44 62Q39 67 32 62L26 55Z" fill="'+shade+'"/><path d="M24 40Q19 28 26 21Q32 '+(9+t)+' 44 16Q56 21 54 37L47 32 48 25 37 28 28 31Z" fill="#363835"/><path d="M28 40h6m7 0h7M35 54q4 2 8 0" fill="none" stroke="#604d44" stroke-width="1.2"/><path d="M27 75 18 80 31 94m18-19 9 5-13 14" stroke="#b4a687" opacity=".65" fill="none"/><path d="M2 2H74V98H2Z" fill="none" stroke="#c9b482"/></svg>';box.append(art.firstElementChild);
  return {box,v};
 }
 function card(r,d,compact=false){
@@ -183,8 +164,7 @@ function card(r,d,compact=false){
  if(active)info.append(el('small','sd84Dates',r.role));
  else info.append(el('small','sd84Dates',dateText(r.from)+(r.to?' – '+dateText(r.to):' 이후')));
  if(!compact)info.append(el('p','sd84Note',r.note));
- if(v){const link=el('a','sd84Source','사진 출처 · '+v.license);link.href=v.source;link.target='_blank';link.rel='noopener noreferrer';link.title=v.credit;info.append(link);
- info.append(el('small','sd84Credit',v.credit));if(v.licenseUrl){const lic=el('a','sd84Source','라이선스 전문');lic.href=v.licenseUrl;lic.target='_blank';lic.rel='noopener noreferrer';info.append(lic)}}
+ if(v)info.append(sd101Archive.build(v,r.name));
  box.append(frame,info);return box
 }
 let scope='own',kind='all',query='';

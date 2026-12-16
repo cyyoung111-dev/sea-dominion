@@ -26,8 +26,8 @@ function portrait(p){
  const key=p.en||p.name,seed=hash(key),r=rand(seed),u=palette(p.side),wide=61+(seed%11-5),eye=66+((seed>>>4)%7-3),nose=82+((seed>>>8)%6-2),jaw=111+((seed>>>13)%8-4),gray=seed%3===0,glasses=seed%7===0,moustache=seed%6===0;
  const skin=p.side==='jp'?['#67463c','#ae8060','#d3a77d','#f1d0a5']:['#684741','#b17f68','#d7ad8d','#f4d7b2'];
  return art('portrait:'+p.side+':'+key,144,172,'sd26Portrait portrait8 sd47Portrait sd79Portrait',p.name+' · 창작 인물 삽화 (실제 사진 아님)',g=>{
- rect(g,radial(g,46,41,165,[[0,'#a6a99c'],[.48,'#536c70'],[1,'#142b39']]),0,0,144,172);
- for(let y=8;y<172;y+=3)line(g,'#53666b38',0,y,144,y);texture(g,144,172,r,1500,.12);
+ rect(g,radial(g,46,41,165,[[0,'#afb09b'],[.48,'#536d71'],[1,'#102532']]),0,0,144,172);
+ stroke(g,'#cab48865',1.1,v=>v.ellipse(72,57,54,53,0,0,Math.PI*2));texture(g,144,172,r,520,.075);
  // Tailored uniform, shaded neck, faceted lapels and restrained insignia.
  path(g,grad(g,16,104,130,172,[[0,u[2]],[.32,u[1]],[1,u[0]]]),v=>{v.moveTo(-10,174);v.quadraticCurveTo(0,138,22,130);v.lineTo(48,116);v.lineTo(96,116);v.lineTo(126,132);v.quadraticCurveTo(146,143,154,174)});
  path(g,grad(g,49,101,95,137,[[0,skin[0]],[.5,skin[2]],[1,skin[1]]]),v=>{v.moveTo(50,99);v.lineTo(94,99);v.lineTo(96,128);v.lineTo(72,150);v.lineTo(48,128)});
@@ -66,7 +66,7 @@ function portrait(p){
  stroke(g,'#c5a768',2,v=>{v.moveTo(24,47);v.quadraticCurveTo(72,52,120,47)});
  path(g,grad(g,72,48,72,64,[[0,'#4c5355'],[.4,'#161f28'],[1,'#080f18']]),v=>{v.moveTo(20,51);v.quadraticCurveTo(72,58,124,51);v.quadraticCurveTo(110,69,72,61);v.quadraticCurveTo(35,68,20,51)});
  ellipse(g,'#b79c63',72,34,6,7);line(g,'#f0d7a0',72,29,72,39,2);line(g,'#e0c58e',67,35,77,35,1.5);
- texture(g,144,172,r,1100,.09);
+ texture(g,144,172,r,760,.075);
  rect(g,'#c4aa75',0,0,144,2);rect(g,'#65553c',0,170,144,2);rect(g,'#c4aa75',0,0,2,172);rect(g,'#65553c',142,0,2,172);
  })
 }
