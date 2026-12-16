@@ -71,7 +71,7 @@ let selected=String([...byPort.keys()][0]);select.value=selected;select.onchange
 const faction=html('section','sd106Faction');faction.id='sd106Faction';faction.setAttribute('aria-label','세력 관계 미리보기');
 const factionTitle=html('h4','sd106FactionTitle'),scopeLabel=html('label','sd106Scope'),scope=html('input');scope.type='checkbox';scope.checked=false;scope.id='sd106Scope';
 scopeLabel.append(scope,document.createTextNode('참가 예정국만'));const groupBtns=html('div','sd106GroupBtns');groupBtns.setAttribute('role','group');groupBtns.setAttribute('aria-label','지도에서 강조할 세력');
-const names={all:'전체',ally:'동맹',war:'교전',neutral:'중립',other:'그 외',own:'자국'};
+const names={all:'전체',war:'교전',ally:'동맹',neutral:'중립',other:'그 외',own:'자국'};
 let filter='all',previewKey='';
 const buttons106=new Map();
 for(const key of Object.keys(names)){
@@ -180,16 +180,19 @@ function paint(){
  // All relation groups remain selectable in manual mode even if the map was filtered earlier.
  scopeLabel.hidden=editable;
  groups.replaceChildren();
- let displayed=filter==='all'?['ally','war','neutral','other']:[filter];
+ let displayed=filter==='all'?['war','ally','neutral','other']:[filter];
  for(const k of displayed){
   const line=html('div','sd106FactionLine');line.dataset.factionList=k;
   const header=html('b','',names[k]+' '+n[k].length+'국');header.style.color=colors[k];line.append(header);
-  const members=html('div','sd106Members');
+  const members=html('div','sd106Members');members.dataset.editable=String(editable);
   if(!n[k].length)members.append(html('span','','없음'));
   for(const v of n[k]){
-   const b=html('button','',label(v));b.type='button';b.dataset.factionNation=v;b.setAttribute('aria-label',label(v)+' 항구 지도에서 보기');b.onclick=()=>window.sd98Map?.focusCountry(v);
+   const b=html('button','sdFactionNationLabel');b.type='button';b.dataset.factionNation=v;
+   const flag=html('img','sdFactionEnsign');flag.alt='';flag.width=28;flag.height=18;
+   const eraFlag=sdEraEnsign(v,y,scenarioMonth(y));flag.src=eraFlag.src;flag.dataset.ensign=eraFlag.kind;
+   b.append(flag,html('span','',label(v)));b.setAttribute('aria-label',label(v)+' 항구 지도에서 보기');b.onclick=()=>window.sd98Map?.focusCountry(v);
    if(!editable){members.append(b);continue;}
-   const row=html('div','sdParticipantRow'),pick=html('button','sdParticipantToggle',participating.has(v)?'제외':'참가');
+   const row=html('div','sdParticipantRow'),pick=html('button','sdParticipantToggle',v===side?'자국':participating.has(v)?'✓ 참가 중':'참가하기');row.dataset.included=String(participating.has(v));
    pick.type='button';pick.dataset.participantToggle=v;pick.setAttribute('aria-pressed',String(participating.has(v)));
    pick.setAttribute('aria-label',label(v)+(participating.has(v)?' 참가 제외':' 참가 추가'));
    pick.disabled=v===side||(participating.size<=2&&participating.has(v));
@@ -218,7 +221,7 @@ const setupScale106=updateSetup9;updateSetup9=function(...a){const result=setupS
 for(const id of ['startYear','startSide','historyMode','sd16Mode','nationCount9','portCount9','size9','nationSelectMode01','sd92Regional'])$(id)?.addEventListener('change',paint);
 for(const opt of $('startYear').options){const s=scenarios[+opt.value];if(s){const y=opt.value;opt.value=y;opt.textContent=startLabel104(y)+' · '+s[0]}}
 const style=html('style');style.textContent=`
-.sdParticipantsBar,.sdParticipantRow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.sdParticipantsBar{margin:6px 0}.sdParticipantsBar small:last-child{flex:0 0 100%}.sdParticipantRow button,.sdParticipantsBar button{min-height:44px}.sdParticipantToggle[aria-pressed=true]{border-color:#e1be7d}.sd106Scope[hidden]{display:none!important}.sd106Background>summary{min-height:44px;cursor:pointer;align-content:center;color:#f3d59a}.sd106FactionHelp{font-size:11px;color:#cfdfdb}
+.sdFactionNationLabel{display:inline-flex!important;align-items:center;gap:6px;min-width:0}.sdFactionEnsign{object-fit:contain;flex:none;max-width:23px}.sdFactionNationLabel span{word-break:keep-all}.sdParticipantsBar,.sdParticipantRow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.sdParticipantsBar{margin:6px 0}.sdParticipantsBar small:last-child{flex:0 0 100%}.sdParticipantRow button,.sdParticipantsBar button{min-height:44px}.sdParticipantToggle[aria-pressed=true]{border-color:#e1be7d}.sd106Scope[hidden]{display:none!important}.sd106Background>summary{min-height:44px;cursor:pointer;align-content:center;color:#f3d59a}.sd106FactionHelp{font-size:11px;color:#cfdfdb}
 .sd91Brief{margin:8px 0;padding:9px;border:1px solid #b5a078;background:#203c48;color:#f3e6cb;min-width:0}.sd91Title{font-size:16px;color:#f3d59a;margin:0 0 4px}.sd91Intro{font-size:12px;line-height:1.45;margin:4px 0;color:#e3dfcf}.sd91Map{border:1px solid #a69a7d;background:#183848;overflow:hidden}.sd91Map svg{display:block;width:100%;height:auto;max-height:310px}.sd91Legend{display:flex;gap:5px 10px;flex-wrap:wrap;align-items:center;margin:6px 0;font-size:11px}.sd91Legend span{display:flex;gap:4px;align-items:center}.sd91Legend i{width:11px;height:11px;border:1px solid #d6c9ad;border-radius:50%} .sd91Legend small{width:100%;font-size:11px}.sd91Legend small[hidden]{display:none!important}.sd91Brief select{width:100%;min-height:44px;font-size:13px}.sd91Detail{padding:5px;border:1px solid #6e827c;margin-top:4px}.sd91Detail p,.sd91Groups p{font-size:12px;line-height:1.45;margin:3px 0}.sd91Detail a{font-size:11px;color:#efd69f}.sd91Groups p{overflow-wrap:anywhere}
 @media(max-width:620px){.sd91Brief{padding:6px}.sd91Map svg{min-height:110px}.sd91Title{font-size:14px}}
 `;document.head.append(style);
@@ -251,7 +254,7 @@ const countryLabel=side.closest('label');if(countryLabel){countryLabel.firstChil
 third.append(summary,grid);
 const buttons=sectors.map(([key,title,keys])=>{const b=el('button','',title+' ('+keys.filter(k=>nations.includes(k)).length+')');b.type='button';b.dataset.sector=key;b.addEventListener('click',()=>{current=key;sync(false)});sectorBar.append(b);return b});
 const anchor=dialog.querySelector('p.muted');if(anchor){anchor.textContent='시작 연·월 카드와 주 활동 권역을 선택한 뒤 국가·목표·정세를 확인하십시오. 권역은 국가 선택을 돕는 분류입니다.';anchor.after(wizard)}else dialog.prepend(wizard);
-const overview=el('section','sd98Overview');overview.append(el('h3','','04 · 선택 국가 및 엔딩 목표'),$('countryPreview8'));
+const overview=el('section','sd98Overview');overview.append(el('h3','','04 · 플레이 국가 및 엔딩 목표'),$('countryPreview8'));
 const goalLabel=goal.closest('label');if(goalLabel)overview.append(goalLabel);else overview.append(goal);
 const goalPreview=$('sd30Preview');if(goalPreview&&!overview.contains(goalPreview))overview.append(goalPreview);
 wizard.after(overview);
@@ -264,10 +267,10 @@ if(brief){
 }
 if(map){
  const controls=el('div','sd98MapControls');controls.setAttribute('role','group');controls.setAttribute('aria-label','지도 범위');
- const regional=el('button','sd98LocalMap','선택국 주변'),world=el('button','sd98WorldMap','세계 전체'),zoomIn=el('button','sd98MapIn','＋ 확대'),zoomOut=el('button','sd98MapOut','− 축소');
+ const regional=el('button','sd98LocalMap','플레이 국가 주변'),world=el('button','sd98WorldMap','세계 전체'),zoomIn=el('button','sd98MapIn','＋ 확대'),zoomOut=el('button','sd98MapOut','− 축소');
  for(const b of [regional,world,zoomIn,zoomOut]){b.type='button';controls.append(b)}
  mapWrap.after(controls);
- const help=el('p','sd98MapHint','선택국 주변을 확대합니다. 지도에서 역사 항구를 누르면 아래 기록을 확인할 수 있습니다.');controls.after(help);
+ const help=el('p','sd98MapHint','플레이 국가 주변을 확대합니다. 지도에서 역사 항구를 누르면 아래 기록을 확인할 수 있습니다.');controls.after(help);
  const historyPort=brief.querySelector('select[aria-label="시나리오 역사 항구"]');
  const seaRect=map.querySelector('rect'),coast=map.querySelector('path');
  const mapDefs=svgEl('defs'),seaTone=svgEl('linearGradient',{id:'sd98PreviewOcean',x1:0,y1:0,x2:0,y2:1});
@@ -403,4 +406,31 @@ const css=el('style','sd98CampaignStyle');css.textContent=`
 window.sd98Campaign={sectors:()=>sectors.map(([key,title,keys])=>({key,title,keys:[...keys]})),sync};sync();
 })();
 
+})();
+
+(()=>{
+const style=document.createElement('style');
+style.textContent=`
+#setup8 .sd106Members .sdFactionNationLabel{font-size:14px;color:#f3f0df;font-weight:700}
+#setup8 .sd106Members .sdFactionNationLabel span{padding:0;font-size:inherit;line-height:1.25;word-break:keep-all;overflow-wrap:anywhere}
+#setup8 .sdFactionEnsign{width:28px;height:18px;max-width:28px;object-fit:contain;flex:none}
+#setup8 .sd106Members[data-editable=true]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:6px}
+#setup8 .sdParticipantRow{display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:6px;min-width:0;padding:3px;border:1px solid #59757b;border-radius:4px;background:#1c3541}
+#setup8 .sdParticipantRow[data-included=true]{border-color:#7ba592;background:#244439}
+#setup8 .sdParticipantRow .sdFactionNationLabel{justify-content:flex-start;text-align:left;min-height:44px;background:transparent;border-color:transparent}
+#setup8 .sdParticipantToggle{width:100%;white-space:nowrap;font-size:12px}
+#setup8 .sdParticipantToggle[aria-pressed=true]{background:#3b5c4c;border-color:#a2cbb2;color:#f5fff4}
+#setup8 .sd106Faction button:focus-visible{outline:2px solid #f3d185;outline-offset:1px}
+@media(max-width:560px){#setup8 .sd106GroupBtns{grid-template-columns:repeat(3,minmax(0,1fr))}#setup8 .sd106FactionLine{flex-direction:column;align-items:stretch}#setup8 .sd106Members[data-editable=true]{grid-template-columns:1fr}}
+@media (pointer:fine) and (min-width:721px){
+ #setup8 .sd106GroupBtns button,#setup8 .sdParticipantsBar button,#setup8 .sd106Members button,#setup8 .sdParticipantRow .sdFactionNationLabel{min-height:34px;padding-block:3px}
+ #setup8 .sdParticipantsBar{margin-block:4px;gap:4px 8px}
+ #setup8 .sd106Members[data-editable=true]{gap:4px}
+ #setup8 .sdParticipantRow{padding:2px;gap:4px}
+}
+@media (pointer:coarse), (max-width:720px){
+ #setup8 .sdParticipantRow{padding:0 3px;gap:4px}
+ #setup8 .sd106Members[data-editable=true]{gap:4px}
+}
+`;document.head.append(style);
 })();
