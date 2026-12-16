@@ -40,9 +40,10 @@ function programStatus(g=state?.national30){
 }
 window.sd61Program=programStatus;
 window.sd61RecordCivil=i=>{const p=state?.national30?.program61;if(p&&portOn9(i)&&mine(i)&&!p.civil.includes(i))p.civil.push(i)};
+function campaignSpan(portCount){return portCount<=24?12:portCount<=70?18:24}
 function makeGoal(){
  const [kind,title,prefer,growth]=profiles[state.side],ports=activePorts(),initial=ports.filter(mine).length,home=HOMES[state.side],region=ports.some(i=>theaterOf(i)===prefer)?prefer:theaterOf(home),regional=ports.filter(i=>theaterOf(i)===region),initialFriendly=regional.filter(alliedPort).length,available=ports.filter(i=>!alliedPort(i)).length;
- const small=kind==='small'||kind==='neutral',span=ports.length<=24?12:ports.length<=70?18:24;
+ const small=kind==='small'||kind==='neutral',span=campaignSpan(ports.length);
  const homeCity=state.cities[home],neutral=kind==='neutral'&&!state.alliance18&&(state.activeNations9||nations).every(k=>k===state.side||relation(state.side,k)!=='war');
  const t=calibratedTargets({kind,growth,ports:ports.length,initial,available,regional:regional.length,initialFriendly,difficulty:state.difficulty,gold:state.gold,net:small?income()-upkeep02():0,commerce:homeCity.commerce,cap:profiles05[home].cap.commerce});
  const goal={kind,title,region,home,...t,turns:small?span:Math.max(4,Math.floor(span/2)),neutral,...(small?{program61:newProgram(ports)}:{})};const scope=window.sd92Regional?.goalScope(goal);if(scope)goal.scope92=scope;return goal;
@@ -62,8 +63,13 @@ function evaluate(){
 window.sd30Goal=evaluate;
 const freshBase=fresh;fresh=function(...args){if($('goal').value!=='national')return freshBase(...args);const save=persist;persist=()=>true;try{freshBase(...args);state.national30=makeGoal()}finally{persist=save}render();persist()};
 const v=validate02;validate02=function(d){const x=v(d),s=x.state,g=s.national30;if(g!==undefined){const p=profiles[s.side],ports=s.activePorts9||CITIES.map((_,i)=>i),ints=['home','region','own','regionTarget','turns','gold','commerce'];if(s.goal!=='national'||!g||g.kind!==p[0]||g.title!==p[1]||ints.some(k=>!Number.isInteger(g[k])||g[k]<0)||g.home!==HOMES[s.side]||!ports.includes(g.home)||g.region>=REGIONS.length||g.own<1||g.own>ports.length||g.regionTarget>ports.filter(i=>theaterOf(i)===g.region).length||g.turns<1||g.turns>24||g.commerce>5||typeof g.neutral!=='boolean'||g.neutral&&g.kind!=='neutral')throw Error('국가별 목표 저장 오류');if(g.scope92!==undefined){if(!window.sd92Regional)throw Error('작전 해역 목표 모듈 누락');sd92Regional.validate(s,g.scope92)}const a=g.program61;if(a!==undefined){const validPort=i=>Number.isInteger(i)&&ports.includes(i);if(!['small','neutral'].includes(g.kind)||!a||!Number.isInteger(a.target)||a.target<1||a.target>3||!Array.isArray(a.ports)||!a.ports.length||a.ports.length>ports.length||new Set(a.ports.map(p=>p.i)).size!==a.ports.length||a.ports.some(p=>!p||!validPort(p.i)||!['commerce','industry','port'].every(k=>Number.isInteger(p[k])&&p[k]>=1&&p[k]<=5)||!Number.isInteger(p.fort)||p.fort<0||p.fort>3)||!Array.isArray(a.civil)||new Set(a.civil).size!==a.civil.length||a.civil.some(i=>!validPort(i)))throw Error('국가 발전 과제 저장 오류')}}return x};
+// Display-only intake; actual win criteria are still made once on campaign start.
+window.sd30SetupProfile=(side,portCount,difficulty)=>{
+ const p=profiles[side];if(!p)return null;const [kind,title,region]=p,small=kind==='small'||kind==='neutral',span=campaignSpan(portCount);
+ return {kind,title,preferredRegion:REGIONS[region],turns:small?span:Math.max(4,Math.floor(span/2)),program:small?programTarget(difficulty,portCount):0,programLabels:Object.values(programTitles)};
+};
 const preview=document.createElement('div');preview.id='sd30Preview';$('goal').after(preview);
-function setup(){const p=profiles[$('startSide').value];if(!p)return;const k=$('goal').value,n=Number($('portCount9').value)||18,span=n<=24?12:n<=70?18:24;
+function setup(){const p=profiles[$('startSide').value];if(!p)return;const k=$('goal').value,n=Number($('portCount9').value)||18,span=campaignSpan(n);
  const descriptions={world:'참가한 모든 항구를 자국이 직접 지배하면 승리합니다. 동맹 보유 항구는 포함하지 않습니다.',coalition:'자국과 동맹의 해상권 목표 및 본토 유지',sea:'자국과 동맹의 해상권 55% 및 자국 항구 확장',survival:'24턴 생존 및 본토 유지'};
  preview.replaceChildren();const title=document.createElement('b');title.textContent=k==='national'?p[1]+' · '+className[p[0]]:$('goal').selectedOptions[0]?.textContent||'승리 목표';const note=document.createElement('small');note.textContent=k!=='national'?descriptions[k]||'':p[0]==='major'||p[0]==='regional'?'본토 유지 · 최소 '+Math.max(4,Math.floor(span/2))+'턴 · 자국 항구 확장 · '+REGIONS[p[2]]+' 중심 해상권':(p[0]==='neutral'?'중립 유지(비교전 시 시작) · ':'')+'본토 유지 · '+span+'턴 · 항구 보전 · 재정 및 상업 성장 · 국가 발전 과제 선택 달성';preview.append(title,note);
  if(k==='national'){const n=document.createElement('small');n.textContent='정확한 목표 수치는 시작 연도·참가국·항구 규모·초기 동맹 전력·난이도·재정 여력에 맞춰 시작 때 확정됩니다. 기존 저장 목표는 유지됩니다.';preview.append(n)}
