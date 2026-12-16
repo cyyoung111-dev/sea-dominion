@@ -5,3 +5,29 @@ Sea Dominion original Godot artwork. The DD/CL plates depict class archetypes ra
 - Legacy data basis: `c070824486ce104c74e6cf82eca5c712268db500`: `index.html` (`LEAD04`), `chartroom-v09075.js` (exact vessel and harbor records), `historical-portraits-v09075.js` (credited representative portraits). No photographs added to the repository. The Commons URL is used only when the player opens a record in the detail dialog. No photograph attribution is inferred for variants.
 - Harbor staging follows the existing Web review: Pearl Harbor port level 5; monsoon bays commerce 5; northern rocky coast industry 4. Facility count also changes the illustrated quay. Damage 18 or more uses the damaged illustration rather than an intact regional plate.
 - Commission stripes and office marks reproduce the visual conventions of the earlier Web graphics review. These are fictional game insignia, not historical rank insignia, nor official national or royal seals. Roster illustrations and the named Nimitz/Enterprise plates remain the default. Named archive coverage is limited to verified entries; unverified portraits are not substituted.
+
+## Daylight artwork and additional historical records
+
+- 16 built-in ImageGen production illustrations: four fictional uniform/civilian portraits; six hull classes; three paired base and expanded harbor settings. All non-photographic. Nimitz’s named illustration, Enterprise and Wake’s location-specific artwork retain their existing treatment. Existing editorial scale and harbor upgrade rules preserved.
+- Production artwork uses the captured atlas tiles as individual WebP files under `assets/painted-daylight/`. No original photographs bundled. The prompts used a 1940s painterly maritime-strategy style, readable hull silhouettes, and paired harbor views with an unchanged shore and camera.
+- Added records use exact native roster IDs and official archive credits or the source-page attribution. All 17 new thumbnails independently returned an image and decoded on 2026-12-16 (KST). Archive photos still load only on request from details.
+
+| Category | Roster key | Record |
+| --- | --- | --- |
+| people | Tamon Yamaguchi | [Archive page](https://commons.wikimedia.org/wiki/File:TamonYamaguchi.jpg) · PD-Japan-oldphoto |
+| people | Matome Ugaki | [Archive page](https://commons.wikimedia.org/wiki/File:Matome_Ugaki.jpg) · PD-Japan-oldphoto |
+| people | Shigeyoshi Inoue | [Archive page](https://commons.wikimedia.org/wiki/File:Inoue_Shigeyoshi.jpg) · PD-Japan-oldphoto |
+| people | Dudley Pound | [Archive page](https://commons.wikimedia.org/wiki/File:Dpound.jpg) · PD-UKGov |
+| people | Louis Mountbatten | [Archive page](https://commons.wikimedia.org/wiki/File:Admiral_Lord_Louis_Mountbatten%2C_1943._TR1230.jpg) · PD-UKGov; PD-scan |
+| ships | deTirpitz | [Archive page](https://commons.wikimedia.org/wiki/File:Tirpitz1940.jpg) · PD-USGov-Military-Navy |
+| ships | dePrinz Eugen | [Archive page](https://commons.wikimedia.org/wiki/File:Prinz_Eugen_ONI-204-48.JPG) · PD-USGov-Military-Navy |
+| ships | jpYukikaze | [Archive page](https://commons.wikimedia.org/wiki/File:02-Yukikaze.jpg) · PD-Japan-oldphoto |
+| ships | jpShigure | [Archive page](https://commons.wikimedia.org/wiki/File:IJN_DD_Shigure_in_1939.jpg) · PD-Japan-oldphoto |
+| ships | jpIsokaze | [Archive page](https://commons.wikimedia.org/wiki/File:Isokaze_20191944.png) · PD-Japan-oldphoto |
+| ships | auHobart | [Archive page](https://commons.wikimedia.org/wiki/File:HMAS_Hobart.jpg) · Public domain (Commons) |
+| ports | 요코스카 | [Archive page](https://commons.wikimedia.org/wiki/File:View_of_the_Yokosuka_Naval_Base%2C_Japan%2C_circa_in_September_1945.jpg) · PD-USGov-Military-Navy |
+| ports | 구레 | [Archive page](https://commons.wikimedia.org/wiki/File:Kure_Naval_Arsenal_Panorama_in_Japan_October_1945.jpg) · PD-Japan-oldphoto |
+| ports | 웨이크섬 | [Archive page](https://commons.wikimedia.org/wiki/File:Aerial_view_of_Wake_Island_on_3_December_1941.jpg) · PD-USGov-Military-Navy |
+| ports | 미드웨이 | [Archive page](https://commons.wikimedia.org/wiki/File:Aerial_view_of_Midway_Atoll_on_24_November_1941_%2880-G-451086%29.jpg) · PD-USGov-Military-Navy |
+| ports | 홍콩 | [Archive page](https://commons.wikimedia.org/wiki/File:View_looking_toward_Victoria_Harbour%2C_Hong_Kong%2C_on_10_December_1945_%28NH_95746%29.jpg) · PD-USGov-Military-Navy |
+| ports | 마닐라 | [Archive page](https://commons.wikimedia.org/wiki/File:USS_Rigel_%28AR-11%29_at_anchor_in_Manila_Bay%2C_Philippines%2C_in_1945.jpg) · PD-USGov-Military-Navy |
