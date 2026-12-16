@@ -306,20 +306,29 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     const earlyRegion=await np.locator('#sd103Region').innerText();
     await np.locator('#sd98Years [data-year="1944"]').tap();
     assert.notEqual(await np.locator('#sd103Region').innerText(),earlyRegion);
-    assert.match(await np.locator('#sd103CountryTitle').innerText(),/일본.*1944년/);
+    assert.match(await np.locator('#sd103CountryTitle').innerText(),/일본제국.*1944년/);assert.ok(await np.locator('#sd103CountryTitle > .sd103TitleFlag').evaluate(async e=>{await e.decode();return e.src===flagData.jp&&e.complete;}));
+    assert.doesNotMatch(await np.locator('#sd103Country .sd103History .sd103Stamp').innerText(),/년|월/);
+    assert.equal((await np.locator('#countryGrid8 [data-country8="jp"]').innerText()).trim(),'일본제국');const priorBriefMode=await np.locator('#sd16Mode').inputValue(),priorBriefHistory=await np.locator('#historyMode').inputValue();await np.locator('#sd16Mode').selectOption('historic');await np.locator('#historyMode').selectOption('guided');assert.deepEqual(await np.locator('#sd103Country .sd103NowState dt').allTextContents(),['교전','동맹','중립','그 외']);await np.locator('#sd98Years [data-year="1942"]').tap();assert.equal(await np.locator('#sd103Country .sd103Ports [data-port="사이판"] dd').innerText(),'군항');await np.locator('#sd98Years [data-year="1939"]').tap();await np.locator('#sd16Mode').selectOption(priorBriefMode);await np.locator('#historyMode').selectOption(priorBriefHistory);
     assert.match(await np.locator('#sd103Country').innerText(),/요코스카/);
     const modeBefore=await np.locator('#goal').inputValue();
     await np.locator('#goal').selectOption('sea');assert.match(await np.locator('#sd103Country').innerText(),/55%/);
     await np.locator('#goal').selectOption(modeBefore);
     await np.locator('#sd98Years [data-year="1939"]').tap();
     const briefingCoverage=await np.evaluate(()=>{
-      const side=$('startSide'),year=$('startYear'),goal=$('goal'),before=[side.value,year.value,goal.value];const entries=new Set(),regions=new Set(),goals=new Set();goal.value='national';
-      try{for(const y of ['1939','1940','1941','1942','1943','1944']){year.value=y;for(const region of sd98Campaign.sectors())for(const k of region.keys){side.value=k;sd103Brief.paint(region.key);const node=$('sd103Country'),expected=sd103Brief.goalText('national',k,+$('portCount9').value,$('difficulty').value);if(node.dataset.country===k&&node.dataset.year===y&&node.textContent.includes(expected.title)&&node.querySelectorAll('li').length>=3){entries.add(k+':'+y);goals.add(expected.title);regions.add($('sd103Region').textContent)}}}}
+      const side=$('startSide'),year=$('startYear'),goal=$('goal'),before=[side.value,year.value,goal.value];const entries=new Set(),regions=new Set(),goals=new Set(),rationales=new Set();goal.value='national';
+      try{for(const y of ['1939','1940','1941','1942','1943','1944']){year.value=y;for(const region of sd98Campaign.sectors())for(const k of region.keys){side.value=k;sd103Brief.paint(region.key);const node=$('sd103Country'),expected=sd103Brief.goalText('national',k,+$('portCount9').value,$('difficulty').value);if(node.dataset.country===k&&node.dataset.year===y&&node.textContent.includes(expected.title)&&node.querySelectorAll('li').length>=3&&node.querySelector('.sd103Context .sd103NowState')?.textContent){entries.add(k+':'+y);goals.add(expected.title);rationales.add(node.querySelector('.sd103Why p').textContent);regions.add($('sd103Region').textContent)}}}}
       finally{[side.value,year.value,goal.value]=before;setupPreview8()}
-      return {entries:entries.size,regions:regions.size,goals:goals.size};
+      return {entries:entries.size,regions:regions.size,goals:goals.size,rationales:rationales.size};
     });
-    assert.deepEqual(briefingCoverage,{entries:162,regions:36,goals:27});
+    assert.deepEqual(briefingCoverage,{entries:162,regions:36,goals:27,rationales:27});
 
+    assert.equal(await np.locator('#setup8 .sd91Map > svg').count(),1);
+    await np.locator('#sd106MapJump').tap();await np.waitForFunction(()=>document.activeElement.id==='sd106Faction');
+    await np.locator('#sd106Faction [data-faction="war"]').tap();
+    assert.equal(await np.locator('#sd106Faction [data-faction="war"]').getAttribute('aria-pressed'),'true');
+    assert.ok(await np.evaluate(()=>[...$('sd91Brief').querySelectorAll('[data-faction-matched=true]')].every(e=>e.dataset.relation==='war')));
+    await np.locator('#sdHistoricalBriefing > summary').tap();assert.equal(await np.locator('#sdHistoricalBriefing svg').count(),0);
+    await np.locator('#sdHistoricalBriefing > summary').tap();await np.locator('#sd106Faction [data-faction="all"]').tap();await np.locator('#sd98LocalMap').tap();
     const regionalBounds=await np.evaluate(()=>sd98Map.bounds());assert.ok(regionalBounds[2]<180);
     await np.locator('#sd98WorldMap').tap();assert.equal(await np.evaluate(()=>sd98Map.bounds()[2]),360);
     await np.locator('#sd98LocalMap').tap();await np.locator('#sd98MapIn').tap();assert.ok(await np.evaluate(()=>sd98Map.bounds()[2])<regionalBounds[2]);
@@ -330,13 +339,26 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     const visibleHistory=await np.evaluate(()=>{const map=$('sd91Brief').querySelector('svg'),bounds=map.getBoundingClientRect(),m=map.getScreenCTM(),sel=$('sd91Brief').querySelector('select');return [...map.querySelectorAll('[data-sd91-port]')].filter(dot=>+dot.getAttribute('opacity')>=.5&&[...sel.options].some(o=>o.value===dot.dataset.sd91Port)).map(dot=>{const p=map.createSVGPoint();p.x=+dot.getAttribute('cx');p.y=+dot.getAttribute('cy');const q=p.matrixTransform(m);return {id:dot.dataset.sd91Port,x:q.x,y:q.y}}).find(q=>q.x>bounds.left+15&&q.x<bounds.right-15&&q.y>bounds.top+15&&q.y<bounds.bottom-15&&q.id!==sel.value)});
     if(visibleHistory){await np.touchscreen.tap(visibleHistory.x,visibleHistory.y);assert.equal(await historicPort.inputValue(),visibleHistory.id,'tapping a visible historical port opens its record');}
 
-    assert.ok(await np.locator('#sd30Preview').isVisible()&&await np.locator('#sd91Brief .sd91Totals').isVisible());
+    assert.equal(await np.locator('#sd30Preview').isVisible(),false,'duplicate prose does not compete with briefing');
+    assert.ok(await np.locator('#sd103Country ul').isVisible()&&await np.locator('#goal').isVisible()&&await np.locator('#sd91Brief #sd106Faction').isVisible());
+    assert.ok(await np.locator('#sd103Country .sd103Context').isVisible()&&await np.locator('#sd103Country .sd103Why').isVisible());assert.equal(await np.locator('#sd103Region .sd103More').getAttribute('open'),null);assert.equal(await np.locator('#sd103Country .sd103Context').evaluate(e=>e.nextElementSibling.classList.contains('sd103History')),true);
+    assert.deepEqual(await np.locator('#sd106Faction [data-faction-list]').evaluateAll(es=>es.map(e=>e.dataset.factionList)),['ally','war','neutral','other']);
+    assert.equal(await np.locator('#sd106Scope').isChecked(),false);
+    assert.equal(new Set(await np.locator('#sd106Faction [data-faction-nation]').evaluateAll(es=>es.map(e=>e.dataset.factionNation))).size,26);
+    assert.equal(await np.locator('#sd103Country .sd103Context h5').innerText(),'현재 상황');assert.doesNotMatch(await np.locator('#sd103Country .sd103Context').innerText(),/시작 연·월에 따라|출발 여건이 다릅니다/);assert.equal(await np.locator('#sd103Country .sd103Why h5').innerText(),'목표의 배경');assert.deepEqual(await np.locator('#sd103Country .sd103Block h5').allTextContents(),['현재 상황','권역 정세','목표의 배경','엔딩 조건']);assert.ok(await np.locator('#sd103Country .sd103Block h5').evaluateAll(xs=>xs.every(e=>e.nextElementSibling?.classList.contains('sd103BlockBody'))));
     await np.locator('#sd91Brief .sd91Map').screenshot({path:path.join(shotDir,'campaign-regional-map-320x640.png')});
     await np.locator('#startSide').selectOption(initialCampaignChoice.side);await np.locator('#startYear').selectOption(initialCampaignChoice.year);
     assert.equal(await np.evaluate(()=>JSON.stringify(state)),initialCampaignChoice.save,'preview selections must not modify active campaign');
     console.log('CAMPAIGN_SECTOR_MAP_PASS',mapBox.width,mapBox.height);
 
     await np.locator('#sd16Mode').selectOption('alliance');await np.locator('#goal').selectOption('coalition');await np.locator('#reset').tap();
+    const viewState=await np.evaluate(()=>JSON.stringify(snapshot08().state));
+    await np.locator('[data-live-faction="ally"]').tap();
+    assert.equal(await np.locator('[data-live-faction="ally"]').getAttribute('aria-pressed'),'true');
+    assert.ok(await np.evaluate(()=>[...$('atlas').querySelectorAll('[data-port]')].every(e=>Number(e.dataset.port)===selectedCity||sd106Atlas.matches(+e.dataset.port))));
+    await np.locator('[data-live-faction="all"]').tap();
+    assert.equal(await np.evaluate(()=>JSON.stringify(snapshot08().state)),viewState,'changing the map view does not issue an order');
+
     const recommendation=np.locator('#sd37Choices [data-sd37="move"]').first();
     const destination=Number(await recommendation.getAttribute('data-sd37-port'));
     const fleet=Number(await recommendation.getAttribute('data-sd37-fleet'));

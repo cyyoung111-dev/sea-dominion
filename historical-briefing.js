@@ -23,7 +23,7 @@ const historicalYears=[1939,1941,1943,1944];
 const portByIndex=new Map(portRecords.map(row=>[CITIES.findIndex(c=>c[0]===row[0]),row]).filter(([i])=>i>=0));
 function controlAt(i,year){if(scenarioMonth(year)===7)return window.sd91Scenario?.verified(i,year)??null;const row=portByIndex.get(i),col=historicalYears.indexOf(year);return row&&col>=0?row[1][col]:null}
 const referenceOnly=portRecords.filter(row=>CITIES.findIndex(c=>c[0]===row[0])<0&&Array.isArray(row[4]));
-const ownerLabel=k=>({pt:'포르투갈',eg:'이집트',iq:'이라크',vf:'비시 프랑스 행정'})[k]||(SIDES[k]||k).replace(' 해군','');
+const ownerLabel=k=>({pt:'포르투갈',eg:'이집트',iq:'이라크',vf:'비시 프랑스 행정'})[k]||(window.sdPeriodNationName?.(k)|| (SIDES[k]||k).replace(' 해군',''));
 window.sdHistoricalControl=(name,year)=>{if(scenarioMonth(year)===7)return window.sd91Scenario?.verified(CITIES.findIndex(c=>c[0]===name),year)??null;const row=portRecords.find(x=>x[0]===name),col=historicalYears.indexOf(year);return row&&col>=0?row[1][col]:null};
 // Synchronize the existing in-campaign reference layer without touching state.cities.
 // Reference-only overlay. Keep gameplay historyPorts02 unchanged, including newer branches that use it during fresh().
@@ -41,53 +41,38 @@ drawAtlas=function(...args){return withReference(()=>{const result=previousAtlas
 const previousUpdate=updateUI02;
 updateUI02=function(...args){return withReference(()=>previousUpdate(...args))};
 let mapRegion='world',portListOpen=false;
-function renderPortMap(year,side){
- const wrap=document.createElement('section');wrap.id='sdHistoricalPortMap';
- const title=document.createElement('h4');title.textContent='세계 역사 항구도 · '+startLabel104(year);wrap.append(title);
+function renderPortRecords(year,side){
+ const wrap=document.createElement('section');wrap.id='sdHistoricalPortRecords';
+ const title=document.createElement('h4');title.textContent='항구·운하 기록 · '+startLabel104(year);wrap.append(title);
  const desc=document.createElement('p');desc.textContent='선택 항구의 당시 관할 또는 실효 지배를 표시합니다. 국경 및 영유권 지도나 실제 게임 시작 배치는 아닙니다. 역사 참고 전용 항구는 이동·교역·전투 대상이 아닙니다.';wrap.append(desc);
- const label=document.createElement('label');label.textContent='지도 범위 ';const select=document.createElement('select');select.id='sdHistoricalRegion';
+ const label=document.createElement('label');label.textContent='기록 권역 ';const select=document.createElement('select');select.id='sdHistoricalRegion';
  const ranges={world:[0,4,360,166],europe:[165,22,47,38],pacific:[275,42,85,75],india:[220,54,61,38],southchina:[112+180,65,4,5],eastasia:[297,49,15,22],canals:[94,44,127,47]};
  for(const [key,caption] of [['world','세계'],['europe','유럽'],['pacific','아시아·태평양'],['india','인도양'],['southchina','홍콩·마카오'],['eastasia','한반도·대만'],['canals','대서양·지중해 운하']]){const o=document.createElement('option');o.value=key;o.textContent=caption;select.append(o)}select.value=mapRegion;label.append(select);wrap.append(label);
- const map=svgEl('svg',{viewBox:ranges[mapRegion].join(' '),role:'img','aria-label':year+'년 역사 항구 참고 지도',width:'100%',preserveAspectRatio:'xMidYMid meet'});
- map.style.cssText='display:block;max-height:280px;background:#152f40;border:1px solid #687d86;border-radius:3px;margin:6px 0';
- for(const d of LAND)map.append(svgEl('path',{d,fill:'#65756a',stroke:'#a6b2a0','stroke-width':'.15'}));
  const matrix=sd33Matrix(year*100+scenarioMonth(year)),colors={own:'#f3d27f',ally:'#8ecbb4',war:'#ff8d83',peace:'#d7e0e5'};
  colors.neutral='#cbb5df';colors.special='#9cc6f3';
- const labels={own:'선택국',ally:'동맹',war:'교전',peace:'비교전',neutral:'중립국 관할',special:'별도 관할'};
- const legend=document.createElement('p');legend.textContent='● 선택국 / ● 동맹 / ● 교전 / ● 비교전 (게임 역사 연표 기준)';legend.replaceChildren();
- for(const k of Object.keys(colors)){const span=document.createElement('span');span.textContent='● '+labels[k]+'  ';span.style.color=colors[k];legend.append(span)}wrap.append(map,legend);
  const list=document.createElement('div');list.className='sdHistoricalPorts';list.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:6px';
  const [vx,vy,vw,vh]=ranges[mapRegion];
  for(const [row,coords,isReference] of [...Array.from(portByIndex,([i,row])=>[row,GEO[i],false]),...referenceOnly.map(row=>[row,row[4],true])]){const owner=window.sdHistoricalControl(row[0],year);if(!owner||!coords)continue;
  const x=coords[0]+180,y=90-coords[1];if(x<vx||x>vx+vw||y<vy||y>vy+vh)continue;
  const rel=owner===side?'own':['eg','iq','vf'].includes(owner)?'special':owner==='pt'&&!nations.includes('pt')?'neutral':matrix[pair(side,owner)]||'peace',color=colors[rel]||colors.peace;
- const marker=svgEl('circle',{cx:x,cy:y,r:vw/180,fill:color,stroke:'#13232e','stroke-width':vw/900,'data-history-port':row[0],'data-owner':owner,'data-reference-only':String(isReference)});marker.append(svgEl('title',{},row[0]+' · '+ownerLabel(owner)+(isReference?' · 역사 참고':'') ));map.append(marker);if(mapRegion==='southchina')map.append(svgEl('text',{x:x+.04,y:y-.07,'font-size':'.14',fill:'#f4e8d0'},row[0]));
- const item=document.createElement('div');item.dataset.historyName=row[0];item.dataset.owner=owner;item.dataset.referenceOnly=String(isReference);item.style.cssText='padding:7px;border:1px solid var(--line);min-width:0';
+ const item=document.createElement('div');item.dataset.historyName=row[0];item.dataset.historyPort=row[0];item.dataset.owner=owner;item.dataset.referenceOnly=String(isReference);item.style.cssText='padding:7px;border:1px solid var(--line);min-width:0';
  const name=document.createElement('strong');name.textContent=row[0]+' · '+ownerLabel(owner)+(isReference?' · 역사 참고 전용':'');name.style.color=color;
  const note=document.createElement('p');note.textContent=row[2];
  item.append(name,note);for(const [n,key] of row[3].entries()){const a=document.createElement('a');a.textContent='출처 '+(n+1);a.href=portSources[key];a.target='_blank';a.rel='noopener noreferrer';a.style.marginRight='10px';item.append(a)}list.append(item);
- }const listDetails=document.createElement('details');listDetails.open=portListOpen;const listSummary=document.createElement('summary');listSummary.textContent='항구별 역사 자료 ('+list.childElementCount+'곳)';listDetails.append(listSummary,list);listDetails.addEventListener('toggle',()=>{portListOpen=listDetails.open});wrap.append(listDetails);select.onchange=()=>{mapRegion=select.value;wrap.replaceWith(renderPortMap(year,side));$('sdHistoricalRegion').focus()};return wrap;
+ }const listDetails=document.createElement('details');listDetails.open=portListOpen;const listSummary=document.createElement('summary');listSummary.textContent='항구별 역사 자료 ('+list.childElementCount+'곳)';listDetails.append(listSummary,list);listDetails.addEventListener('toggle',()=>{portListOpen=listDetails.open});wrap.append(listDetails);select.onchange=()=>{mapRegion=select.value;wrap.replaceWith(renderPortRecords(year,side));$('sdHistoricalRegion').focus()};return wrap;
 }
 
 const box=document.createElement('details');box.id='sdHistoricalBriefing';box.open=!window.sd91Scenario;
 const summary=document.createElement('summary');summary.textContent=window.sd91Scenario?'추가 역사 항구·운하 자료':'시나리오 역사 브리핑';box.append(summary);
 const body=document.createElement('div');box.append(body);
 const style=document.createElement('style');style.textContent='#sdHistoricalBriefing{padding:10px;border:1px solid var(--line);margin:8px 0;min-width:0;overflow-wrap:anywhere}#sdHistoricalBriefing summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--gold)}#sdHistoricalBriefing p{margin:5px 0;font-size:12px;line-height:1.55}#sdHistoricalBriefing h4{margin:7px 0}#sdHistoricalBriefing a{display:inline-block;padding:8px 0;text-decoration:underline;color:inherit}';document.head.append(style);
-$('scalePreview9').after(box);
+( $('sd91Brief')||$('scalePreview9') ).append(box);
 function paint(){
  const year=+$('startYear').value,side=$('startSide').value,record=years[year];
  body.replaceChildren();if(!record)return;
  const add=(tag,value)=>{const e=document.createElement(tag);e.textContent=value;body.append(e);return e};
- add('h4',startLabel104(year)+' · '+(scenarioMonth(year)===7?sd91Scenario.scenarios[year][0]:record[0]));add('p','시작 시점: '+(scenarioMonth(year)===7?sd91Scenario.scenarios[year][1]:record[1]));add('p','그해 실제 역사: '+record[2]);
- if($('sd16Mode').value==='historic'&&$('historyMode').value!=='free'){
- const matrix=sd33Matrix(year*100+scenarioMonth(year)),selected=pickNations9(side,+$('nationCount9').value).filter(k=>k!==side);
- const groups={ally:[],war:[],peace:[]};
- for(const k of selected){const rel=matrix[pair(side,k)];(groups[rel]||groups.peace).push(SIDES[k]);}
- add('h4','선택 국가의 시작월 외교 관계 (게임 연표)');
- for(const [key,label] of [['ally','동맹'],['war','교전'],['peace','비교전']])add('p',label+' · '+(groups[key].join(', ')||'없음'));
- add('p','현재 참가 예정국만 표시합니다. 비교전은 공식 중립국을 뜻하지 않습니다. 역사 연표를 단순화한 게임 관계입니다.');
- }else add('p','대체역사 또는 경쟁 모드: 실제 역사와 게임 시작 관계는 다를 수 있습니다.');
- body.append(renderPortMap(year,side));
+ add('p','이 시기 이후 실제 역사: '+record[2]);
+ body.append(renderPortRecords(year,side));
  const refs=document.createElement('details'),rs=document.createElement('summary');rs.textContent='참고 자료 및 고증 범위';refs.append(rs);
  for(const [label,url] of sources){const p=document.createElement('p'),a=document.createElement('a');a.textContent=label;a.href=url;a.target='_blank';a.rel='noopener noreferrer';p.append(a);refs.append(p);}
  const note=document.createElement('p');note.textContent='역사 자료는 참고용입니다. 실제 국경 폴리곤 및 사진은 별도 검증·라이선스 확인 이후 적용합니다.';refs.append(note);body.append(refs);
