@@ -268,5 +268,25 @@
     "espiritu-santo-reused",
     "port",
     2
+  ],
+  "플리머스": [
+    "plymouth-reused",
+    "industry",
+    4
+  ],
+  "다윈": [
+    "darwin-reused",
+    "port",
+    3
+  ],
+  "누메아": [
+    "noumea",
+    "port",
+    3
+  ],
+  "시드니": [
+    "sydney",
+    "industry",
+    4
   ]
 }
