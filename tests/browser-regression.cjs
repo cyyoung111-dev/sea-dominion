@@ -322,6 +322,12 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     });
     assert.deepEqual(briefingCoverage,{entries:162,regions:36,goals:27,rationales:27});
 
+    const datedEnsigns=await np.evaluate(()=>{
+      const starts=[1939,1940,1941,1942,1943,1944];
+      const seen=starts.flatMap(y=>nations.map(k=>[k,y,sdPeriodNationName(k,y),sdEraEnsign(k,y).src]));
+      return {coverage:seen.filter(([,,name,src])=>!!name&&src.startsWith('data:image/svg+xml,')).length,spanish:[sdEraEnsign('es',1939,1).kind,sdEraEnsign('es',1939,4).kind],thai:[sdPeriodNationName('th',1939),sdPeriodNationName('th',1942),sdEraEnsign('th',1939).src===sdEraEnsign('th',1942).src],france:sdEraEnsign('fr',1940).src===flagData.fr,italy:sdPeriodNationName('it',1944)};
+    });
+    assert.deepEqual(datedEnsigns,{coverage:162,spanish:['civil-overlap','naval-1938'],thai:['시암','태국',true],france:true,italy:'이탈리아 왕국'});
     assert.equal(await np.locator('#setup8 .sd91Map > svg').count(),1);
     await np.locator('#sd106MapJump').tap();await np.waitForFunction(()=>document.activeElement.id==='sd106Faction');
     await np.locator('#sd106Faction [data-faction="war"]').tap();
