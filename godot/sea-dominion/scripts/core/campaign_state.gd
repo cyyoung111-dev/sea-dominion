@@ -14,6 +14,7 @@ var government = preload("res://scripts/core/government_state.gd").new()
 var tactical = preload("res://scripts/naval/tactical_battle.gd").new()
 var victory = preload("res://scripts/core/victory_state.gd").new()
 var outcome: Dictionary = {}
+var chronicle: Array = []
 var alternate_history: bool = false
 var battle_active: bool = false
 var battle_attacker: int = -1
@@ -43,6 +44,7 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	scenario.owners(ports, year)
 	economy.initialize(ports, side)
 	government.reset()
+	chronicle.clear()
 	diplomacy.initialize(participants)
 	scenario.relations(diplomacy, participants, year)
 	if year == 1939:
@@ -66,12 +68,17 @@ func current_date() -> Array:
 func advance() -> bool:
 	if battle_active or side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
 		return false
+	var before: Dictionary = monthly_snapshot()
 	economy.settle(ports, side, naval.lengths(side))
 	trade.settle(side, ports, economy, diplomacy)
 	ai.advance(self)
 	turn += 1
+	government.expire_armistices(self)
 	naval.recover_crews()
 	naval.finish_orders(turn, ports)
+	chronicle.append({"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep})
+	if chronicle.size() > 12:
+		chronicle.pop_front()
 	outcome = victory.evaluate(self)
 	return true
 
@@ -124,3 +131,6 @@ func finish_battle(retreat: bool = false) -> bool:
 	battle_active = false
 	outcome = victory.evaluate(self)
 	return true
+
+func monthly_snapshot() -> Dictionary:
+	return {"gold":economy.gold,"steel":int(economy.resources["steel"]),"food":int(economy.resources["food"]),"oil":int(economy.resources["oil"]),"parts":int(economy.resources["parts"]),"ports":owned_count(),"ships":naval.lengths(side).size()}

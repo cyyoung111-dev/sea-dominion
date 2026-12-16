@@ -11,7 +11,7 @@ func snapshot(game) -> Dictionary:
 	for side in game.ai.economies:
 		var e = game.ai.economies[side]
 		ai_economies[side] = {"gold": e.gold, "resources": e.resources, "policy": e.policy}
-	return {"schema": SCHEMA, "alternate_history": game.alternate_history, "government": game.government.snapshot(), "side": game.side, "year": game.year, "turn": game.turn, "participants": game.participants, "ports": game.ports, "goal": game.goal, "targets": game.victory.targets, "baseline": game.victory.baseline, "outcome": game.outcome, "economy": {"gold": game.economy.gold, "resources": game.economy.resources, "policy": game.economy.policy, "last_income": game.economy.last_income, "last_upkeep": game.economy.last_upkeep}, "relations": game.diplomacy.relations, "trade": {"routes": game.trade.routes, "foreign": game.trade.foreign, "treasury": game.trade.treasury, "last": game.trade.last}, "naval": {"ships": game.naval.ships, "fleets": game.naval.fleets, "construction": game.naval.construction, "next_id": game.naval.next_id}, "difficulty": game.ai.difficulty, "ai_economies": ai_economies, "combat_reports": game.combat.reports, "ai_actions": game.ai.last_actions}.duplicate(true)
+	return {"schema": SCHEMA, "chronicle": game.chronicle, "alternate_history": game.alternate_history, "government": game.government.snapshot(), "side": game.side, "year": game.year, "turn": game.turn, "participants": game.participants, "ports": game.ports, "goal": game.goal, "targets": game.victory.targets, "baseline": game.victory.baseline, "outcome": game.outcome, "economy": {"gold": game.economy.gold, "resources": game.economy.resources, "policy": game.economy.policy, "last_income": game.economy.last_income, "last_upkeep": game.economy.last_upkeep}, "relations": game.diplomacy.relations, "trade": {"routes": game.trade.routes, "policy": game.trade.policy, "cash_reserve": game.trade.cash_reserve, "foreign": game.trade.foreign, "treasury": game.trade.treasury, "last": game.trade.last}, "naval": {"ships": game.naval.ships, "fleets": game.naval.fleets, "construction": game.naval.construction, "next_id": game.naval.next_id}, "difficulty": game.ai.difficulty, "ai_economies": ai_economies, "combat_reports": game.combat.reports, "ai_actions": game.ai.last_actions}.duplicate(true)
 
 func save(game) -> bool:
 	if game.side.is_empty() or game.battle_active:
@@ -118,11 +118,38 @@ func _valid_snapshot(data) -> bool:
 		if not order is Dictionary or not ROSTER.data["ships"].has(order.get("key","")) or assigned.has(order.get("key","")) or not data["participants"].has(order.get("side","")) or int(order.get("port",-1)) < 0 or int(order["port"]) >= data["ports"].size() or not order.has("ready"):
 			return false
 		assigned.append(order["key"])
+	var records = data.get("chronicle",[])
+	if not records is Array or records.size() > 12:
+		return false
+	var previous := 0
+	for record in records:
+		if not record is Dictionary or not record.get("before") is Dictionary or not record.get("after") is Dictionary:
+			return false
+		var t: int = int(record.get("turn",0))
+		if t < 2 or t > int(data["turn"]) or (previous > 0 and t != previous + 1):
+			return false
+		previous = t
+		for state in [record["before"],record["after"]]:
+			for field in ["gold","steel","food","oil","parts","ports","ships"]:
+				if not (state.get(field) is int or state.get(field) is float):
+					return false
+		if not (record.get("income") is int or record.get("income") is float) or not (record.get("upkeep") is int or record.get("upkeep") is float):
+			return false
+	var gov = data.get("government",{})
+	if not gov is Dictionary or not gov.get("armistices",{}) is Dictionary:
+		return false
+	for peer in gov.get("armistices",{}):
+		if peer == data["side"] or not data["participants"].has(peer) or not (gov["armistices"][peer] is int or gov["armistices"][peer] is float) or int(gov["armistices"][peer]) <= int(data["turn"]):
+			return false
 	var trade: Dictionary = data["trade"]
+	if not trade.get("policy","balanced") in ["balanced","stockpile","liquidity"] or not (trade.get("cash_reserve",0) is int or trade.get("cash_reserve",0) is float) or int(trade.get("cash_reserve",0)) < 0 or int(trade.get("cash_reserve",0)) > 99999:
+		return false
 	if not trade.get("routes") is Array or not trade.get("foreign") is Dictionary or not trade.get("treasury") is Dictionary:
 		return false
 	for route in trade["routes"]:
 		if not route is Dictionary or not trade["foreign"].has(route.get("partner","")) or not trade["treasury"].has(route.get("partner","")) or not trade["foreign"][route["partner"]].has(route.get("resource","")) or not route.get("direction","") in ["buy","sell"] or int(route.get("quantity",0)) <= 0:
+			return false
+		if not route.get("paused",false) is bool:
 			return false
 		for key in ["origin","destination"]:
 			if int(route.get(key,-1)) < 0 or int(route[key]) >= data["ports"].size():
@@ -148,6 +175,7 @@ func restore(game, data: Dictionary) -> bool:
 	if not game.start(str(data["side"]), year_index, data["participants"], str(data["goal"].get("mode","national"))):
 		return false
 	game.turn = int(data["turn"])
+	game.chronicle = data.get("chronicle",[]).duplicate(true)
 	game.alternate_history = bool(data.get("alternate_history", false))
 	game.ports = data["ports"].duplicate(true)
 	game.goal = data["goal"].duplicate(true)
@@ -164,6 +192,8 @@ func restore(game, data: Dictionary) -> bool:
 	game.economy.last_upkeep = int(data["economy"].get("last_upkeep",0))
 	game.diplomacy.relations = data["relations"].duplicate(true)
 	game.trade.routes = data["trade"]["routes"].duplicate(true)
+	game.trade.policy = str(data["trade"].get("policy","balanced"))
+	game.trade.cash_reserve = int(data["trade"].get("cash_reserve",0))
 	for route in game.trade.routes:
 		route["origin"] = int(route["origin"])
 		route["destination"] = int(route["destination"])

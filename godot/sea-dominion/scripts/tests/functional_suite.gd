@@ -138,6 +138,49 @@ func _run() -> void:
 	check(art.ship(crew_game.naval.ROSTER.data["ships"][crew_key]).get_width() == 144,"ship art")
 	check(art.harbor(crew_game.ports[crew_fleet["port"]]).get_width() == 144,"harbor art")
 	check(art.insignia("staff",3).get_width() == 144,"rank art")
+	# Trade reserve, paused contract, timed armistice and chronicle compatibility.
+	var econ_game = Campaign.new()
+	econ_game.start("jp",0,Regional.participants("jp",4,nations))
+	var peer: String = "us"
+	var own_home: int = int(econ_game.goal["home"])
+	var peer_home: int = int(econ_game.WORLD.data["homes"][peer])
+	econ_game.diplomacy.change("jp",peer,"peace")
+	check(econ_game.trade.add_route("jp",peer,"oil",20,"buy",own_home,peer_home,econ_game.ports,econ_game.diplomacy),"reserve route")
+	econ_game.economy.gold = 100
+	econ_game.economy.resources["oil"] = 80
+	econ_game.trade.cash_reserve = 80
+	econ_game.trade.settle("jp",econ_game.ports,econ_game.economy,econ_game.diplomacy)
+	check(econ_game.economy.gold == 80 and econ_game.economy.resources["oil"] == 85,"cash reserve limits imports")
+	check(econ_game.trade.toggle_route(0),"pause contract")
+	econ_game.economy.gold = 400
+	econ_game.trade.settle("jp",econ_game.ports,econ_game.economy,econ_game.diplomacy)
+	check(econ_game.trade.last[0]["status"] == "paused" and econ_game.economy.gold == 400,"paused contract no transaction")
+	check(econ_game.trade.toggle_route(0),"resume contract")
+	econ_game.trade.settle("jp",econ_game.ports,econ_game.economy,econ_game.diplomacy)
+	check(econ_game.economy.resources["oil"] == 100,"import cap")
+	check(econ_game.trade.add_route("jp",peer,"oil",100,"sell",own_home,peer_home,econ_game.ports,econ_game.diplomacy),"sale route")
+	econ_game.trade.toggle_route(0)
+	econ_game.trade.policy = "stockpile"
+	econ_game.trade.settle("jp",econ_game.ports,econ_game.economy,econ_game.diplomacy)
+	check(econ_game.trade.last[1]["status"] == "reserve" and econ_game.economy.resources["oil"] == 100,"export floor")
+	econ_game.ports[own_home]["damage"] = 50
+	check(econ_game.government.invest(econ_game,own_home,"repair") and econ_game.ports[own_home]["damage"] == 25,"port facility repair")
+	check(not econ_game.government.invest(econ_game,own_home,"repair"),"port repair turn limit")
+	econ_game.diplomacy.change("jp",peer,"war")
+	check(econ_game.government.negotiate(econ_game,peer,"truce") and econ_game.government.armistices[peer] == 7,"six-turn armistice")
+	check(not econ_game.government.negotiate(econ_game,peer,"extend"),"no early armistice renewal")
+	check(econ_game.advance() and econ_game.chronicle.size() == 1 and econ_game.chronicle[0]["turn"] == 2,"monthly chronicle")
+	var econ_restored = Campaign.new()
+	check(saver.restore(econ_restored,JSON.parse_string(JSON.stringify(saver.snapshot(econ_game)))) and econ_restored.trade.policy == "stockpile" and econ_restored.trade.cash_reserve == 80 and econ_restored.trade.routes[0]["paused"] and econ_restored.chronicle.size() == 1 and int(econ_restored.government.armistices[peer]) == 7,"economic and truce persistence")
+	econ_restored.turn = 4
+	econ_restored.economy.gold = 200
+	check(econ_restored.government.negotiate(econ_restored,peer,"extend") and econ_restored.government.armistices[peer] == 10,"renewal within three turns")
+	econ_restored.turn = 10
+	econ_restored.government.expire_armistices(econ_restored)
+	check(econ_restored.diplomacy.relation("jp",peer) == "war" and not econ_restored.government.armistices.has(peer),"timed truce expires")
+	var invalid_policy: Dictionary = saver.snapshot(econ_game)
+	invalid_policy["trade"]["policy"] = "unknown"
+	check(not saver.restore(Campaign.new(),invalid_policy),"invalid trade policy rejected")
 	game.turn = 13
 	check(game.current_date() == [1940,1],"turn date rollover")
 	saver.save_path = "user://sea_dominion_functional_%d.json" % Time.get_ticks_usec()

@@ -59,6 +59,8 @@ var trade_destination: OptionButton
 var trade_resource: OptionButton
 var trade_direction: OptionButton
 var trade_route: OptionButton
+var trade_policy: OptionButton
+var trade_reserve: SpinBox
 var trade_quantity: SpinBox
 var battle_panel: VBoxContainer
 var battle_grid: GridContainer
@@ -465,7 +467,7 @@ func _fleet_command(command: String) -> void:
 func _build_economy_tab(panel: VBoxContainer) -> void:
 	var row := _row(panel)
 	port_choice = _option(row, "개발 항구")
-	for entry in [["commerce","상업"],["industry","산업"],["port","항만"],["defense","방어"],["civil","민생"]]:
+	for entry in [["commerce","상업"],["industry","산업"],["port","항만"],["defense","방어"],["civil","민생"],["repair","시설 복구"]]:
 		_button(row, entry[1], _invest.bind(entry[0]))
 	row = _row(panel)
 	policy_choice = _option(row, "경제 정책")
@@ -492,7 +494,17 @@ func _build_economy_tab(panel: VBoxContainer) -> void:
 	_button(row,"교역로 개설",_trade_add)
 	row = _row(panel)
 	trade_route = _option(row,"기존 교역로")
+	_button(row,"교역 일시 중지/재개",_trade_pause)
 	_button(row,"교역로 폐쇄",_trade_remove)
+	row = _row(panel)
+	trade_policy = _option(row,"교역 비축 정책")
+	for key in ["balanced","stockpile","liquidity"]:
+		_item(trade_policy,{"balanced":"균형 비축","stockpile":"장기 비축","liquidity":"재정 안정"}[key],key)
+	_label(row,"예비 자금 (백만)")
+	trade_reserve = SpinBox.new()
+	trade_reserve.max_value = 99999
+	row.add_child(trade_reserve)
+	_button(row,"비축 정책 적용",_apply_trade_policy)
 	trade_info = _label(panel)
 
 func _refresh_economy() -> void:
@@ -501,7 +513,10 @@ func _refresh_economy() -> void:
 	port_choice.clear()
 	trade_origin.clear()
 	trade_partner.clear()
+	var prior_route = _selected(trade_route,-1)
 	trade_route.clear()
+	_select_value(trade_policy,campaign.trade.policy)
+	trade_reserve.value = campaign.trade.cash_reserve
 	for port in campaign.ports:
 		if port["owner"] == campaign.side:
 			_item(port_choice,port["name"],int(port["id"]))
@@ -517,12 +532,18 @@ func _refresh_economy() -> void:
 	for i in range(campaign.trade.routes.size()):
 		var route: Dictionary = campaign.trade.routes[i]
 		var summary: String = "%s %s %s %d" % [_nation_name(route["partner"]),RES[route["resource"]],"매입" if route["direction"]=="buy" else "판매",route["quantity"]]
+		if route.get("paused",false):
+			summary += " [중지]"
 		_item(trade_route,summary,i)
 		var result: Dictionary = campaign.trade.last[i] if i < campaign.trade.last.size() else {}
 		lines.append(summary + (" | %s %s" % [result.get("status",""),result.get("amount",0)] if not result.is_empty() else ""))
-	trade_info.text = "교역로 %d/4
-%s" % [campaign.trade.routes.size(),"
-".join(lines)]
+	_select_value(trade_route,prior_route)
+	var budget: Dictionary = campaign.trade.projection()
+	var limits: PackedStringArray = []
+	for key in RES:
+		var range_values: Array = campaign.trade.limits(key)
+		limits.append("%s %d/%d" % [RES[key],range_values[1],range_values[0]])
+	trade_info.text = "교역로 %d/4 | 계약 상한: 매입 %d · 판매 %d백만 (예상 실제 거래량 아님)\n비축 하한/목표: %s\n%s" % [campaign.trade.routes.size(),budget["buy"],budget["sell"]," · ".join(limits),"\n".join(lines)]
 
 func _trade_ports() -> void:
 	trade_destination.clear()
@@ -534,6 +555,16 @@ func _trade_ports() -> void:
 func _trade_add() -> void:
 	if _action_allowed():
 		_finish_command(campaign.trade.add_route(campaign.side,str(_selected(trade_partner,"")),str(_selected(trade_resource,"")),int(trade_quantity.value),str(_selected(trade_direction,"")),int(_selected(trade_origin,-1)),int(_selected(trade_destination,-1)),campaign.ports,campaign.diplomacy),"교역로 개설")
+
+func _trade_pause() -> void:
+	if _action_allowed():
+		_finish_command(campaign.trade.toggle_route(int(_selected(trade_route,-1))),"교역 중지/재개")
+
+func _apply_trade_policy() -> void:
+	if _action_allowed():
+		campaign.trade.policy = str(_selected(trade_policy,"balanced"))
+		campaign.trade.cash_reserve = int(trade_reserve.value)
+		_finish_command(true,"비축 정책 적용")
 
 func _trade_remove() -> void:
 	var i: int = int(_selected(trade_route,-1))
@@ -555,8 +586,8 @@ func _build_government_tab(panel: VBoxContainer) -> void:
 	var row := _row(panel)
 	partner_choice = _option(row,"상대국")
 	command_choice = _option(row,"외교·정보 작전")
-	for command in ["treaty","recon","counterintelligence","break_alliance","provoke","coup","war","peace","ally","truce","neutral"]:
-		_item(command_choice,{"treaty":"통상협정","recon":"정찰","counterintelligence":"방첩","break_alliance":"동맹 이간 80금·35%","provoke":"분쟁 유도 100금·30%","coup":"가상 정부 위기 120금·25%","war":"선전포고","peace":"평화","ally":"동맹","truce":"휴전","neutral":"중립"}[command],command)
+	for command in ["treaty","recon","counterintelligence","break_alliance","provoke","coup","war","peace","ally","truce","extend","neutral"]:
+		_item(command_choice,{"treaty":"통상협정","recon":"정찰","counterintelligence":"방첩","break_alliance":"동맹 이간 80금·35%","provoke":"분쟁 유도 100금·30%","coup":"가상 정부 위기 120금·25%","war":"선전포고","peace":"평화","ally":"동맹","truce":"휴전 (6턴)","extend":"휴전 갱신 (45금)","neutral":"중립"}[command],command)
 	intel_other = _option(row,"제3국 (이간·분쟁)")
 	_button(row,"실행",_government_command)
 	row = _row(panel)
@@ -577,6 +608,8 @@ func _refresh_government() -> void:
 	for partner in campaign.participants:
 		if partner != campaign.side:
 			var relation: String = REL.get(campaign.diplomacy.relation(campaign.side,partner),"미확인")
+			if campaign.government.armistices.has(partner):
+				relation += " (%d턴 남음)" % maxi(0,int(campaign.government.armistices[partner])-campaign.turn)
 			_item(intel_other,_nation_name(partner),partner)
 			_item(partner_choice,"%s · %s" % [_nation_name(partner),relation],partner)
 			relations.append("%s: %s" % [_nation_name(partner),relation])
@@ -717,6 +750,13 @@ func _close_battle() -> void:
 
 func _refresh_logs() -> void:
 	var lines: PackedStringArray = []
+	if not campaign.chronicle.is_empty():
+		lines.append("최근 월별 정산 (최대 12턴)")
+		for record in campaign.chronicle:
+			var a: Dictionary = record["after"]
+			var b: Dictionary = record["before"]
+			lines.append("%d턴 | 세입 %d · 유지비 %d | 자금 %+d · 철강 %+d · 식량 %+d · 석유 %+d · 부품 %+d · 항구 %+d · 함정 %+d" % [record["turn"],record["income"],record["upkeep"],a["gold"]-b["gold"],a["steel"]-b["steel"],a["food"]-b["food"],a["oil"]-b["oil"],a["parts"]-b["parts"],a["ports"]-b["ports"],a["ships"]-b["ships"]])
+		lines.append("작전 기록")
 	for order in campaign.naval.construction:
 		lines.append("건조 중: %s · %s · %d턴 완료" % [ROSTER.data["ships"][order["key"]]["name"],_port_name(order["port"]),order["ready"]])
 	for report in campaign.combat.reports.slice(-12):

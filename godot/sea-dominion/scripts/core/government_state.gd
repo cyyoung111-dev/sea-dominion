@@ -5,6 +5,7 @@ var staff: Dictionary = {}
 var intelligence: Array = []
 var used: Dictionary = {}
 var cabinet: Dictionary = {}
+var armistices: Dictionary = {}
 
 func reset() -> void:
 	treaties.clear()
@@ -13,6 +14,7 @@ func reset() -> void:
 	intelligence.clear()
 	used.clear()
 	cabinet.clear()
+	armistices.clear()
 
 func invest(game, port_id: int, kind: String) -> bool:
 	if game.battle_active or port_id < 0 or port_id >= game.ports.size() or used.get(str(port_id), 0) == game.turn:
@@ -29,6 +31,12 @@ func invest(game, port_id: int, kind: String) -> bool:
 			return false
 		game.economy.gold -= 60 * (fort + 1)
 		port["fort"] = fort + 1
+	elif kind == "repair":
+		if int(port["damage"]) <= 0 or game.economy.gold < 35 or int(game.economy.resources["parts"]) < 5:
+			return false
+		game.economy.gold -= 35
+		game.economy.consume("parts",5)
+		port["damage"] = maxi(0,int(port["damage"])-25)
 	elif kind == "civil":
 		if game.economy.gold < 50:
 			return false
@@ -104,7 +112,7 @@ func intelligence_operation(game, partner: String, kind: String, other: String =
 	return true
 
 func snapshot() -> Dictionary:
-	return {"treaties": treaties, "civil": civil, "staff": staff, "intelligence": intelligence, "used": used, "cabinet": cabinet}.duplicate(true)
+	return {"treaties": treaties, "civil": civil, "staff": staff, "intelligence": intelligence, "used": used, "cabinet": cabinet, "armistices": armistices}.duplicate(true)
 
 func restore(data: Dictionary) -> void:
 	treaties = data.get("treaties", []).duplicate(true)
@@ -113,11 +121,20 @@ func restore(data: Dictionary) -> void:
 	intelligence = data.get("intelligence", []).duplicate(true)
 	used = data.get("used", {}).duplicate(true)
 	cabinet = data.get("cabinet", {}).duplicate(true)
+	armistices = data.get("armistices", {}).duplicate(true)
 
 func negotiate(game, partner: String, relation: String) -> bool:
 	if game.battle_active or partner == game.side or not game.participants.has(partner) or used.get("diplomacy", 0) == game.turn:
 		return false
 	var current: String = game.diplomacy.relation(game.side, partner)
+	if relation == "extend":
+		var remaining: int = int(armistices.get(partner,0)) - game.turn
+		if current != "truce" or remaining < 1 or remaining > 3 or game.economy.gold < 45:
+			return false
+		game.economy.gold -= 45
+		armistices[partner] = game.turn + 6
+		used["diplomacy"] = game.turn
+		return true
 	if current == relation or not relation in ["war", "peace", "ally", "truce", "neutral"]:
 		return false
 	if relation == "ally" and not current in ["peace", "truce"]:
@@ -129,4 +146,17 @@ func negotiate(game, partner: String, relation: String) -> bool:
 		return false
 	game.economy.gold -= cost
 	used["diplomacy"] = game.turn
+	if relation == "truce":
+		armistices[partner] = game.turn + 6
+	else:
+		armistices.erase(partner)
 	return true
+
+# Only armistices negotiated in Godot are timed; older saves are not assigned invented dates.
+func expire_armistices(game) -> void:
+	for partner in armistices.keys():
+		if game.diplomacy.relation(game.side,partner) != "truce":
+			armistices.erase(partner)
+		elif int(armistices[partner]) <= game.turn:
+			game.diplomacy.change(game.side,partner,"war")
+			armistices.erase(partner)
