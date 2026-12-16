@@ -200,7 +200,7 @@ func _run() -> void:
 		check(ResourceLoader.exists("res://assets/menu-daylight/%s.webp" % plate),"campaign menu painting exported "+plate)
 	var gallery: Dictionary = preload("res://data/harbor_gallery.json").data
 	var registry: Array = preload("res://data/world_registry.json").data["ports"]
-	check(gallery.size() == 48,"48 geographic harbor pairs")
+	check(gallery.size() == 51,"51 geographic harbor pairs")
 	for gallery_name: String in gallery:
 		var match_index: int = registry.find_custom(func(entry): return entry["name"] == gallery_name)
 		check(match_index >= 0,"gallery harbor in canonical registry "+gallery_name)
@@ -216,7 +216,18 @@ func _run() -> void:
 		check(art.named_harbor_stage(gallery_port) == "확장" and advanced.get_width() >= 400 and early.get_data() != advanced.get_data(),"gallery upgrade uses new art "+gallery_name)
 		gallery_port["damage"] = 18
 		check(art.harbor(gallery_port).get_width() == 144 and art.named_harbor_stage(gallery_port) == "피해 상태","damage takes priority "+gallery_name)
-	check(art.gallery_cache.size() <= 12,"gallery memory bounded after opening 32 plates")
+	var pearl := {"name":"진주만","kind":"본토 군항","port":4,"damage":0}
+	var pearl_early: Image = art.harbor(pearl).get_image()
+	pearl["port"] = 5
+	check(art.harbor_scene(pearl) == "oahu-expanded" and pearl_early.get_data() != art.harbor(pearl).get_image().get_data(),"Pearl Harbor keeps original expansion rule and distinct artwork")
+	for pair: Array in [["kure","maizuru"],["yokosuka","ominato"],["malta","bizerte"]]:
+		for suffix: String in ["","-expanded"]:
+			var old_dir: String = "res://assets/harbor-gallery/" if pair[0] == "malta" else "res://assets/painted-daylight/port-"
+			var old_ext: String = ".portart" if pair[0] == "malta" else ".webp"
+			var from_file: String = old_dir + pair[0] + suffix + old_ext
+			var to_file: String = "res://assets/harbor-gallery/" + pair[1] + suffix + ".portart"
+			check(FileAccess.file_exists(from_file) and FileAccess.file_exists(to_file) and FileAccess.get_sha256(from_file) != FileAccess.get_sha256(to_file),"repurposed harbor has distinct artwork " + pair[1] + suffix)
+	check(art.gallery_cache.size() <= 12,"gallery memory remains bounded")
 	var wake := {"name":"웨이크섬","kind":"전초기지","damage":0}
 	var wake_source: Image = preload("res://assets/harbor/wake.webp").get_image()
 	check(art.harbor_scene(wake) == "wake" and art.harbor(wake).get_image().get_pixel(60,30).is_equal_approx(wake_source.get_pixel(60,30)),"Wake retains exact location-specific painting")
@@ -359,7 +370,7 @@ func _run() -> void:
 	check(portraits.size() == 31 and portraits.has("Chester Nimitz") and portraits.has("Tamon Yamaguchi"),"expanded archive portrait catalog")
 	var archive: Dictionary = preload("res://data/web_entity_archive.json").data
 	check(archive["ships"].size() == 65 and archive["ships"].has("jpShigure") and archive["ships"].has("usEnterprise"),"expanded exact hull photo catalog")
-	check(archive["ports"].size() == 7 and archive["ports"].has("웨이크섬") and archive["ports"].has("진주만"),"expanded exact harbor photo catalog")
+	check(archive["ports"].size() == 8 and archive["ports"].has("몰타") and not archive["ports"].has("비제르테") and archive["ports"].has("웨이크섬") and archive["ports"].has("진주만"),"expanded exact harbor photo catalog")
 	for person in portraits:
 		check(not str(portraits[person]["file"]).is_empty() and not str(portraits[person]["license"]).is_empty(),"portrait provenance "+person)
 	var oil_port: Dictionary = {"name":"Test","kind":"유전","port":2,"industry":2,"commerce":2,"damage":0}

@@ -61,3 +61,10 @@ Every ship in the 16-card named set was redrawn with explicit genuine archival p
 
 ### Source-referenced individual portraits
 Twelve uniformed officers and four civilian representatives use their own original painted portraits, matched to the archival photograph listed in named_portrait_gallery.json. The source photos remain in the existing detail dialog only; Churchill uses the closer 1940 Cecil Beaton / IWM MH 26392 portrait in details. Promotions keep the underlying face and update the existing rank stripes; civilian clothing never receives military stripes. Office insignia overlay, statutory title and save format are unchanged.
+
+### Historic photographic references for harbor paintings (winter 2026)
+- Pearl Harbor (진주만): [U.S. Navy aerial view, c. 1940](https://commons.wikimedia.org/wiki/File:Pearl_Harbor_aerial_view_c1940.jpg), branching shore and low Ford Island.
+- Yokosuka (요코스카): [U.S. Navy photograph, c. September 1945](https://commons.wikimedia.org/wiki/File:View_of_the_Yokosuka_Naval_Base,_Japan,_circa_in_September_1945.jpg), working headland and harbor silhouettes.
+- Kure (구레): [Asahi Shimbun panorama, 1 October 1945](https://commons.wikimedia.org/wiki/File:Kure_Naval_Arsenal_Panorama_in_Japan_October_1945.jpg), mountain profile, shoreline and yard footprint only; this does not reproduce postwar damage.
+- Malta (몰타): [Giorgio Sommer, Grand Harbour and Valletta](https://commons.wikimedia.org/wiki/File:Giorgio_Sommer,_Grand_Harbour_and_Valletta.jpg), historical shoreline, curved limestone quay and bastions; [IWM A 7268](https://commons.wikimedia.org/wiki/File:HMS_Jaguar_entering_Grand_Harbour_Malta_WWII_IWM_A_7268.jpg) informs wartime-era marine traffic. No source photo is bundled. Facility expansion is game illustration, not a claim about an exact historical construction date.
+- Existing fictional port art informed new layouts for Maizuru (previous Kure style), Ōminato (previous Yokosuka style) and Bizerte (previous Malta style, without Valletta's buildings). These three are adaptations, not documentary reconstructions or relabeling identical images.

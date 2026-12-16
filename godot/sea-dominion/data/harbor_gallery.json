@@ -238,5 +238,20 @@
     "wellington",
     "commerce",
     3
+  ],
+  "마이즈루": [
+    "maizuru",
+    "industry",
+    3
+  ],
+  "오미나토": [
+    "ominato",
+    "port",
+    3
+  ],
+  "비제르테": [
+    "bizerte",
+    "port",
+    3
   ]
 }
