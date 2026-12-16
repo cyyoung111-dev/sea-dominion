@@ -74,6 +74,24 @@ func _run_smoke_test() -> void:
 		push_error("Turn button did not update UI")
 		get_tree().quit(1)
 		return
+	var home: int = int(WorldRegistry.DATA.data["homes"]["jp"])
+	var foreign_home: int = int(WorldRegistry.DATA.data["homes"]["us"])
+	if not campaign.trade.add_route("jp", "us", "oil", 2, "buy", home, foreign_home, campaign.ports, campaign.diplomacy):
+		push_error("Trade route setup failed")
+		get_tree().quit(1)
+		return
+	var before: int = campaign.economy.resources["oil"]
+	campaign.trade.settle("jp", campaign.ports, campaign.economy, campaign.diplomacy)
+	if campaign.economy.resources["oil"] != before + 2:
+		push_error("Trade settlement failed")
+		get_tree().quit(1)
+		return
+	campaign.diplomacy.change("jp", "us", "war")
+	campaign.trade.settle("jp", campaign.ports, campaign.economy, campaign.diplomacy)
+	if campaign.trade.last[0]["status"] != "blocked":
+		push_error("Wartime trade restriction failed")
+		get_tree().quit(1)
+		return
 	print("SEA_DOMINION_SMOKE_OK")
 	get_tree().quit(0)
 
