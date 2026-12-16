@@ -41,10 +41,10 @@ var setup_footer: PanelContainer
 var time_cards: GridContainer
 var theater_cards: GridContainer
 var nation_cards: GridContainer
-var sector_stamp: Label
+var sector_toggle: Button
 var sector_context_row: Label
-var country_stamp: Label
 var browse_sector: String = "asia"
+var setup_theme: Theme
 var dossier_art: TextureRect
 var dossier_header: Control
 var setup: VBoxContainer
@@ -214,12 +214,14 @@ func _build_campaign_controls() -> void:
 	panel.add_child(setup_frame)
 	setup = VBoxContainer.new()
 	setup_frame.add_child(setup)
-	setup.add_theme_constant_override("separation",8)
-	var header := _paper(setup,Color("#243a42"))
-	_display_heading(_label(header,"새 캠페인"),25)
-	_label(header,"시작 연월과 권역을 고른 뒤 플레이 국가의 정세와 목표를 확인하세요.")
-	var time_panel := _paper(setup)
-	_display_heading(_label(time_panel,"01 · 캠페인 시작 시점"),21)
+	setup_theme = theme.duplicate() as Theme
+	setup_theme.default_font_size = 16
+	setup.theme = setup_theme
+	setup.add_theme_constant_override("separation",6)
+	var header := _paper(setup,Color("#243a42"),true)
+	_display_heading(_label(header,"새 캠페인"),21)
+	var time_panel := _paper(setup,Color("#172b37"),true)
+	_display_heading(_label(time_panel,"01 · 캠페인 시작 시점"),17)
 	start_year = OptionButton.new()
 	time_panel.add_child(start_year)
 	start_year.hide()
@@ -228,29 +230,27 @@ func _build_campaign_controls() -> void:
 		_item(start_year,"%d년 %02d월" % [y,campaign.scenario.month(y)],yi)
 	time_cards = GridContainer.new()
 	time_panel.add_child(time_cards)
-	var theater_panel := _paper(setup)
-	_display_heading(_label(theater_panel,"02 · 권역 선택"),21)
+	var theater_panel := _paper(setup,Color("#172b37"),true)
+	_display_heading(_label(theater_panel,"02 · 권역 선택"),17)
 	theater_cards = GridContainer.new()
 	theater_panel.add_child(theater_cards)
-	sector_stamp = _label(theater_panel)
-	_button(theater_panel,"권역 상황 보기",_sector_info)
+	sector_toggle = _button(theater_panel,"권역 상황 보기",_sector_info)
 	sector_context_row = _label(theater_panel)
 	sector_context_row.hide()
-	var country_panel := _paper(setup)
-	_display_heading(_label(country_panel,"03 · 플레이 국가"),21)
-	_label(country_panel,"전체 국가 목록 (직접 선택)")
+	var country_panel := _paper(setup,Color("#172b37"),true)
+	_display_heading(_label(country_panel,"03 · 플레이 국가"),17)
+
 	start_nation = _option(country_panel,"플레이 국가")
 	_filter_nations()
 	start_nation.item_selected.connect(_country_list_changed)
-	country_stamp = _label(country_panel)
 	nation_cards = GridContainer.new()
 	country_panel.add_child(nation_cards)
 	var top := _row(setup)
 	_mark(_button(top,"참가국 설정",func(): $Center.ensure_control_visible(faction_panel)),"flag")
 	_mark(_button(top,"지도 보기",func(): $Center.ensure_control_visible(map_view)),"compass")
-	brief_body = _paper(setup)
+	brief_body = _paper(setup,Color("#172b37"),true)
 	faction_panel = _paper(setup,Color("#1a313c"))
-	_display_heading(_label(faction_panel,"캠페인 규모 · 참가국"),22)
+	_display_heading(_label(faction_panel,"캠페인 규모 · 참가국"),18)
 	var scope_options := _row(faction_panel)
 	start_scope = _option(scope_options,"참가국 수")
 	for count in [4,8,12,27]:
@@ -265,8 +265,8 @@ func _build_campaign_controls() -> void:
 		_button(filters,{"all":"전체","war":"교전","ally":"동맹","neutral":"중립","other":"그 외"}[key],func(): selected_group = key; _preview())
 	faction_body = VBoxContainer.new()
 	faction_panel.add_child(faction_body)
-	var modifiers := _paper(setup)
-	_display_heading(_label(modifiers,"난이도 · 승리 조건"),21)
+	var modifiers := _paper(setup,Color("#172b37"),true)
+	_display_heading(_label(modifiers,"난이도 · 승리 조건"),17)
 	var row := _row(modifiers)
 	start_difficulty = _option(row,"난이도")
 	for key in ["easy","normal","hard","expert"]:
@@ -1584,6 +1584,7 @@ func _show_setup() -> void:
 		item.show()
 	$Center/Panel/Title.hide()
 	status.hide()
+	goal_label.hide()
 	setup_footer.show()
 	_setup_columns()
 	_brief_preview()
@@ -1604,7 +1605,7 @@ func _country_preview_year() -> int:
 
 func _brief_heading(owner: Control, caption: String) -> void:
 	var label := _label(owner,caption)
-	_display_heading(label,20)
+	_display_heading(label,17)
 
 func _brief_preview() -> void:
 	if brief_body == null:
@@ -1615,11 +1616,6 @@ func _brief_preview() -> void:
 	var y: int = _country_preview_year()
 	var side: String = str(_selected(start_nation,"jp"))
 	var brief: Dictionary = WebBrief.country(side,y)
-	var region: Dictionary = {}
-	for item in WebBrief.DATA.data["sectors"]:
-		if side in item["keys"]:
-			region = item
-			break
 	var badge := _row(brief_body)
 	var flag := TextureRect.new()
 	flag.custom_minimum_size = Vector2(48,31)
@@ -1629,13 +1625,10 @@ func _brief_preview() -> void:
 	badge.add_child(flag)
 	var name_label := _label(badge,str(brief.get("title",_nation_name(side))))
 	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_display_heading(name_label,28)
+	_display_heading(name_label,23)
 	_brief_heading(brief_body,"현재 상황")
 	for item in brief.get("context",[]):
 		_label(brief_body,item)
-	if not region.is_empty():
-		_brief_heading(brief_body,"권역 정세 · "+str(region["title"]))
-		_label(brief_body,WebBrief.edition(y).get("regions",{}).get(region["key"],""))
 	if not str(brief.get("why","")).is_empty():
 		_brief_heading(brief_body,"목표의 배경")
 		_label(brief_body,brief["why"])
@@ -1748,7 +1741,7 @@ func _year_changed(_unused: int) -> void:
 	_preview()
 
 
-func _paper(parent: Control, color: Color = Color("#172b37")) -> VBoxContainer:
+func _paper(parent: Control, color: Color = Color("#172b37"), compact: bool = false) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
@@ -1757,12 +1750,12 @@ func _paper(parent: Control, color: Color = Color("#172b37")) -> VBoxContainer:
 	style.set_corner_radius_all(8)
 	style.content_margin_left = 13
 	style.content_margin_right = 13
-	style.content_margin_top = 9
-	style.content_margin_bottom = 9
+	style.content_margin_top = 6 if compact else 9
+	style.content_margin_bottom = 6 if compact else 9
 	panel.add_theme_stylebox_override("panel",style)
 	parent.add_child(panel)
 	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation",7)
+	stack.add_theme_constant_override("separation",5 if compact else 7)
 	panel.add_child(stack)
 	return stack
 
@@ -1862,10 +1855,8 @@ func _country_list_changed(_unused: int) -> void:
 	_preview()
 
 func _sector_info() -> void:
-	if sector_context_row.visible:
-		sector_context_row.hide()
-	else:
-		sector_context_row.show()
+	sector_context_row.visible = not sector_context_row.visible
+	sector_toggle.text = "권역 상황 접기" if sector_context_row.visible else "권역 상황 보기"
 
 func _render_setup_cards() -> void:
 	var y: int = _country_preview_year()
@@ -1885,25 +1876,24 @@ func _render_setup_cards() -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	for item in WebBrief.DATA.data["sectors"]:
 		var button := _setup_card(theater_cards,"%s (%d)" % [item["title"],item["keys"].size()],item["key"]==browse_sector,_theater_card.bind(str(item["key"])))
-		button.add_theme_font_size_override("font_size",13)
+		button.add_theme_font_size_override("font_size",14)
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for key in scope.get("keys",[]):
 		var b := _setup_card(nation_cards,WebBrief.name_for(key,y,key),key==str(_selected(start_nation,"jp")),_country_card.bind(str(key)))
 		b.icon = WebBrief.flag(key,y)
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.add_theme_constant_override("icon_max_width",36)
-		b.custom_minimum_size.y = 60
-	sector_stamp.text = "%d년 %d월 · %s" % [y,campaign.scenario.month(y),str(scope.get("title",""))]
+		b.custom_minimum_size.y = 54
 	sector_context_row.text = str(WebBrief.edition(y).get("regions",{}).get(browse_sector,""))
-	country_stamp.text = "현재 선택: %s · 이 권역 %d개국" % [WebBrief.name_for(str(_selected(start_nation,"jp")),y,""),scope.get("keys",[]).size()]
 
 func _setup_card(grid: GridContainer, caption: String, active: bool, event: Callable) -> Button:
 	var b := _button(grid,caption,event)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	b.clip_text = true
-	b.custom_minimum_size = Vector2(0,43)
-	b.add_theme_font_size_override("font_size",15)
+	b.custom_minimum_size = Vector2(0,50 if get_viewport_rect().size.x <= 360 else 44)
+	b.add_theme_font_size_override("font_size",14)
 	b.add_theme_stylebox_override("normal",_command_style(Color("#6b5436") if active else Color("#2d4843"),Color("#d3b57d") if active else Color("#758277")))
 	return b
 
@@ -1990,6 +1980,8 @@ func _read_type_choice() -> void:
 func _set_type_choice(value: int) -> void:
 	type_choice = clampi(value,0,2)
 	theme.default_font = TechFont if type_choice == 2 else BodyFont
+	if setup_theme != null:
+		setup_theme.default_font = theme.default_font
 	var technical: Font = TechFont
 	technical.fallbacks = [BodyFont]
 	var serif: Font = DisplayFont
