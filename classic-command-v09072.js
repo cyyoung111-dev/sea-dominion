@@ -8,20 +8,29 @@ let terrainData=null;
 function terrainTexture(){
  if(terrainData)return terrainData;
  const c=document.createElement('canvas');c.width=720;c.height=360;const g=c.getContext('2d'),im=g.createImageData(c.width,c.height),rand=rng(71314);
- // Textured illustrative relief, clipped to actual Natural Earth coastlines. Not elevation data.
- const ridges=[[105,39,9,35],[109,99,7,41],[192,47,14,6],[218,70,9,12],[258,60,27,11],[271,49,17,8],[321,65,5,15],[330,121,8,14],[199,109,10,17]];
- const bumps=Array.from({length:64},()=>[rand()*360,rand()*180,2+rand()*10,2+rand()*9,rand()*.3]);
- const noise=(x,y)=>Math.sin(x*.37+y*.17)*.25+Math.sin(x*.89-y*.53)*.14+Math.sin(x*1.8+y*.65)*.08;
- const elevation=(x,y)=>{
-   let e=.18+noise(x,y);for(const [a,b,rx,ry] of ridges){const d=((x-a)/rx)**2+((y-b)/ry)**2;if(d<9)e+=Math.exp(-d*1.1)*(.8+.2*Math.sin(y*1.4+x*.45))}
-   for(const [a,b,rx,ry,v] of bumps){const d=((x-a)/rx)**2+((y-b)/ry)**2;if(d<6)e+=Math.exp(-d)*v}return e
- };
+ // Original illustrative cartography; this is not elevation or navigation data.
+ const wrap=(x,n)=>(x%n+n)%n,smooth=t=>t*t*(3-2*t),mix=(a,b,t)=>a+(b-a)*t;
+ const grids=[12,36,120].map(w=>({w,h:w/2,field:Float32Array.from({length:w*(w/2+1)},()=>rand())}));
+ function sample({w,h,field},x,y){
+   const px=wrap(x,360)/360*w,py=Math.max(0,Math.min(h-.001,y/180*h)),i=Math.floor(px),j=Math.floor(py),u=smooth(px-i),v=smooth(py-j),next=(i+1)%w;
+   return mix(mix(field[j*w+i],field[j*w+next],u),mix(field[(j+1)*w+i],field[(j+1)*w+next],u),v);
+ }
+ const ridges=[[103,43,9,25],[110,111,5,27],[175,44,12,5],[245,62,22,7],[249,54,12,8],[321,63,5,13],[332,115,7,13],[200,120,9,15]];
+ const e=new Float32Array(c.width*c.height);
  for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
-   const a=x/2,b=y/2,h=elevation(a,b),shade=(h-elevation(a-1,b-1))*48,grain=(rand()-.5)*16,desert=Math.max(0,1-Math.abs(b-65)/22)*Math.max(0,1-Math.abs(a-200)/65);
-   const high=Math.max(0,h-.45),snow=Math.max(0,h-.98)*38,off=(y*c.width+x)*4;
-   im.data[off]=Math.max(0,Math.min(255,102+desert*47+high*80+shade+grain+snow));
-   im.data[off+1]=Math.max(0,Math.min(255,113+desert*19+high*36+shade+grain+snow));
-   im.data[off+2]=Math.max(0,Math.min(255,70+desert*10+high*49+shade+grain+snow));im.data[off+3]=255
+   const a=x/2,b=y/2,n0=sample(grids[0],a,b),n1=sample(grids[1],a,b),n2=sample(grids[2],a,b);
+   let height=.14+.23*n0+.13*n1+.055*n2;
+   for(const [cx,cy,rx,ry] of ridges){const d=(Math.min(Math.abs(a-cx),360-Math.abs(a-cx))/rx)**2+((b-cy)/ry)**2;if(d<5)height+=Math.exp(-d)*(0.46+.19*n1+.12*n2)}
+   e[y*c.width+x]=height;
+ }
+ const forest=[80,118,95],plain=[177,164,115],stone=[133,124,111],ice=[222,225,210];
+ for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
+   const i=y*c.width+x,b=y/2,a=x/2,h=e[i],weather=sample(grids[0],a+27,b+8);
+   const desert=Math.max(0,Math.min(1,.82-Math.abs(b-59)/24+(weather-.5)*.8)),polar=Math.max(0,(Math.abs(b-90)-55)/26);
+   const rock=Math.max(0,Math.min(1,(h-.48)*2.1)),frost=Math.min(1,polar*.88+Math.max(0,h-.75)*1.65);
+   const upstream=e[Math.max(0,y-2)*c.width+(x+c.width-2)%c.width],shade=Math.max(-34,Math.min(37,(h-upstream)*375)),grain=(rand()-.5)*5;
+   for(let channel=0;channel<3;channel++)im.data[i*4+channel]=mix(mix(mix(forest[channel],plain[channel],desert),stone[channel],rock),ice[channel],frost)+shade+grain;
+   im.data[i*4+3]=255;
  }
  g.putImageData(im,0,0);terrainData=c.toDataURL('image/png');return terrainData
 }
@@ -50,6 +59,16 @@ drawAtlas=function(...args){
  const pattern=svg('pattern',{id:'sd80Relief',width:360,height:180,patternUnits:'userSpaceOnUse'});
  pattern.append(svg('image',{href:terrainTexture(),width:360,height:180,'image-rendering':'pixelated'}));defs.append(pattern);
  const sea=defs.querySelector('#seaShade');if(sea){const stops=sea.querySelectorAll('stop');stops[0]?.setAttribute('stop-color','#426e83');stops[1]?.setAttribute('stop-color','#244f69')}
+ // The shore halo is derived from the displayed coast path, never from depth data.
+ const groups=new Map();
+ for(const land of a.querySelectorAll('path[data-atlas-land]')){const p=land.parentNode;if(!groups.has(p))groups.set(p,[]);groups.get(p).push(land.getAttribute('d'))}
+ for(const [group,coasts] of groups){
+  const d=coasts.join(' '),size=Math.max(.075,Math.min(.48,vw/360*.48));
+  const shelf=svg('g',{'data-sd100-shelf':'','aria-hidden':'true','pointer-events':'none'});
+  for(const [width,ink,alpha] of [[size*5,'#74aeb0',.12],[size*2.5,'#8ab6a8',.19],[size*1.1,'#a0c4a6',.28]])shelf.append(path(d,'none',{stroke:ink,'stroke-width':width,'stroke-opacity':alpha,'stroke-linejoin':'round'}));
+  group.prepend(shelf);
+  for(const line of group.querySelectorAll('path[stroke="#c8d5c3"]'))line.setAttribute('stroke-opacity',vw>160?'.12':'.05');
+ }
  // Original map geometry, routes, labels and interaction remain intact.
  for(const land of a.querySelectorAll('path[data-atlas-land]')){
   land.setAttribute('fill','url(#sd80Relief)');land.setAttribute('stroke','#b8b793');land.setAttribute('stroke-width',.28*u)
