@@ -1,14 +1,14 @@
 extends Control
 signal port_selected(id: int)
 const WORLD = preload("res://data/world_registry.json")
-const LAND = preload("res://data/world_land.json")
-const RELIEF = preload("res://assets/chart/legacy-relief.png")
+const DAYLIGHT_ATLAS = preload("res://assets/chart/daylight-atlas.webp")
 const CampaignGoals = preload("res://data/national_goals.json")
 const CHART_FONT = preload("res://assets/ui/sd-hangul.otf")
 const CHART_COMPASS = preload("res://assets/interface/compass.svg")
 var relation_filter: String = "all"
+var setup_preview := false
+var preview_participants: Array = []
 var chart_font: Font = CHART_FONT
-var polygons: Array[PackedVector2Array] = []
 var selected_side: String = "jp"
 var current_ports: Array = WORLD.data["ports"]
 var diplomacy
@@ -27,16 +27,7 @@ var route_ports: Array = []
 
 func _ready() -> void:
 	clip_contents = true
-	for polygon in LAND.data:
-		var normalized := PackedVector2Array()
-		for point in polygon:
-			normalized.append(Vector2(float(point[0])/360.0,float(point[1])/180.0))
-		if normalized.size() >= 3:
-			var check := PackedVector2Array()
-			for point in normalized:
-				check.append(point * Vector2(720,360))
-			if not Geometry2D.triangulate_polygon(check).is_empty():
-				polygons.append(normalized)
+
 	resized.connect(func(): _clamp_pan(); queue_redraw())
 
 func set_state(side: String, ports: Array, relations = null) -> void:
@@ -73,14 +64,27 @@ func focus_port(id: int, scale: float = 2.5) -> void:
 	_clamp_pan()
 	queue_redraw()
 
+func focus_geography(lon: float, lat: float, scale: float) -> void:
+	zoom = clampf(scale,1.0,4.0)
+	pan = Vector2.ZERO
+	pan = size / 2.0 - project(lon,lat)
+	_clamp_pan()
+	queue_redraw()
+
+func _chart_rect() -> Rect2:
+	var width := minf(size.x,size.y * 2.0)
+	var chart_size := Vector2(width,width * 0.5)
+	return Rect2((size-chart_size) * 0.5,chart_size)
+
 func project(lon: float, lat: float) -> Vector2:
-	return _transform(Vector2((lon + 180.0) / 360.0 * size.x, (90.0 - lat) / 180.0 * size.y))
+	var chart := _chart_rect()
+	return _transform(chart.position + Vector2((lon + 180.0) / 360.0, (90.0 - lat) / 180.0) * chart.size)
 
 func _transform(point: Vector2) -> Vector2:
 	return (point - size / 2.0) * zoom + size / 2.0 + pan
 
 func _clamp_pan() -> void:
-	var limit := size * (zoom - 1.0) / 2.0
+	var limit := ((_chart_rect().size * zoom - size) * 0.5).max(Vector2.ZERO)
 	if zoom > 1.2:
 		limit.x += size.x * 0.34 # leave ocean room at the edge so coastal focus stays readable.
 	pan = pan.clamp(-limit, limit)
@@ -140,6 +144,8 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 			return
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and event.pressed:
+			if setup_preview and not event.ctrl_pressed:
+				return # Ordinary wheel keeps scrolling the setup page.
 			_zoom_at(1.25 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 0.8,event.position)
 			accept_event()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
@@ -176,7 +182,16 @@ func set_relation_filter(value: String) -> void:
 	queue_redraw()
 
 func _passes(port: Dictionary) -> bool:
-	return relation_filter == "all" or int(port["id"]) == selected_port or relation_kind(str(port["owner"])) == relation_filter
+	var id: int = int(port["id"])
+	if id == selected_port:
+		return true
+	var owner: String = str(port["owner"])
+	if relation_filter != "all" and relation_kind(owner) != relation_filter:
+		return false
+	# At world scale, show one core port per nation instead of a dense cluster.
+	if setup_preview and zoom <= 1.35:
+		return int(WORLD.data["homes"].get(owner,-1)) == id
+	return true
 
 func _pick(position: Vector2) -> void:
 	var distance: float = 18.0
@@ -195,32 +210,25 @@ func _pick(position: Vector2) -> void:
 		queue_redraw()
 
 func _draw() -> void:
-	# Preserve the Web chart's blue water/relief contrast without changing map geometry or hit targets.
-	for i in range(40):
-		var ratio: float = float(i)/39.0
-		var base: Color = Color("#2b5667").lerp(Color("#112b42"),ratio)
-		draw_rect(Rect2(0,size.y*i/40.0,size.x,ceilf(size.y/40.0)),base)
-	for lon in range(-150, 180, 30):
-		draw_line(project(lon,-90),project(lon,90),Color(0.53,0.70,0.69,0.16),0.7)
+	draw_rect(Rect2(Vector2.ZERO,size),Color("#17374a"))
+	var frame := _chart_rect()
+	draw_texture_rect(DAYLIGHT_ATLAS,Rect2(_transform(frame.position),frame.size * zoom),false)
+	for lon in range(-150,180,30):
+		draw_line(project(lon,-88),project(lon,88),Color(0.77,0.89,0.86,0.14),0.6)
 	for lat in range(-60,90,30):
-		draw_line(project(-180,lat),project(180,lat),Color(0.53,0.70,0.69,0.16),0.7)
-	for uv in polygons:
-		var points := PackedVector2Array()
-		for point in uv:
-			points.append(_transform(point * size))
-		draw_colored_polygon(points,Color("#657963"))
-		draw_polygon(points,PackedColorArray([Color(0.8,0.83,0.75,0.48)]),uv,RELIEF)
-		var boundary := points.duplicate()
-		boundary.append(points[0])
-		draw_polyline(boundary,Color("#aeaa84"),0.8,true)
-	if zoom <= 1.65:
-		for sea in [[-147.0,27.0,"북태평양"],[-102.0,-30.0,"남태평양"],[-46.0,20.0,"대서양"],[80.0,-23.0,"인도양"]]:
-			var at := project(sea[0],sea[1])
-			draw_string(chart_font,at,sea[2],HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color(0.68,0.81,0.81,0.57))
+		draw_line(project(-179,lat),project(179,lat),Color(0.77,0.89,0.86,0.14),0.6)
+	if zoom <= 1.45:
+		for sea in [[-150.0,25.0,"태평양"],[-47.0,21.0,"대서양"],[72.0,-22.0,"인도양"]]:
+			draw_string(chart_font,project(sea[0],sea[1]),sea[2],HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#c4e1da"))
+	if zoom > 1.45:
+		for region in [[101.0,51.0,"아시아 본토"],[114.0,9.0,"남중국해"],[145.0,29.0,"북서태평양"]]:
+			var position := project(region[0],region[1])
+			draw_string_outline(chart_font,position,region[2],HORIZONTAL_ALIGNMENT_LEFT,-1,12,3,Color("#234551"))
+			draw_string(chart_font,position,region[2],HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#e3eee2"))
 	for edge in WORLD.data["edges"]:
 		var a: Array = current_ports[int(edge[0])]["geo"]
 		var b: Array = current_ports[int(edge[1])]["geo"]
-		if zoom > 1.25 and _passes(current_ports[int(edge[0])]) and _passes(current_ports[int(edge[1])]) and absf(float(a[0]) - float(b[0])) < 180:
+		if not setup_preview and zoom > 1.25 and _passes(current_ports[int(edge[0])]) and _passes(current_ports[int(edge[1])]) and absf(float(a[0]) - float(b[0])) < 180:
 			draw_dashed_line(project(a[0], a[1]), project(b[0], b[1]), Color(0.55,0.70,0.68,0.39), 0.85, 4.0)
 	if active_fleet_port >= 0 and active_fleet_port < current_ports.size():
 		var origin: Array = current_ports[active_fleet_port]["geo"]
@@ -237,6 +245,9 @@ func _draw() -> void:
 		var own: bool = owner == selected_side
 		var relation: String = relation_kind(owner)
 		var color: Color = Color("#f3cb76") if own else (Color("#fa8178") if relation == "war" else (Color("#7cd1ad") if relation == "ally" else (Color("#dfc58a") if relation == "neutral" else Color("#b7c6c8"))))
+		if setup_preview and not preview_participants.has(owner) and int(port["id"]) != selected_port:
+			color = color.lerp(Color("#8da5a6"),0.60)
+			color.a = 0.54
 		var level: int = int(port.get("port", 0))
 		draw_circle(pos, 5.0 if own else 3.0, Color("#162b35"))
 		if own:
