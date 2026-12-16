@@ -1,0 +1,146 @@
+extends VBoxContainer
+
+signal back_to_home
+const LESSONS = preload("res://data/web_academy.json")
+const PRACTICE_CELLS = [8,9,15]
+var topics: OptionButton
+var title: Label
+var explanation: Label
+var progress: Label
+var back: Button
+var next: Button
+var practice: VBoxContainer
+var drill_status: Label
+var board: GridContainer
+var cells: Array[Button] = []
+var known := {}
+var shots := {}
+var drill_mode := "sonar"
+var drill_turn := 1
+var actions := 3
+var course := 0
+
+func _ready() -> void:
+	add_theme_constant_override("separation",10)
+	title = _text("")
+	title.add_theme_font_size_override("font_size",26)
+	title.add_theme_color_override("font_color",Color("#f3d393"))
+	progress = _text("")
+	topics = OptionButton.new()
+	topics.custom_minimum_size.y = 48
+	topics.fit_to_longest_item = false
+	topics.clip_text = true
+	add_child(topics)
+	for topic in LESSONS.data["lessons"]:
+		topics.add_item(topic[0])
+	topics.item_selected.connect(_select_course)
+	explanation = _text("")
+	explanation.add_theme_constant_override("line_spacing",6)
+	practice = VBoxContainer.new()
+	add_child(practice)
+	drill_status = Label.new()
+	drill_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	practice.add_child(drill_status)
+	board = GridContainer.new()
+	board.columns = 6
+	practice.add_child(board)
+	for i in range(36):
+		var button := _button(board,"?",_fire.bind(i))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size = Vector2(37,40)
+		cells.append(button)
+	var instruments := HFlowContainer.new()
+	practice.add_child(instruments)
+	_button(instruments,"소나",_mode.bind("sonar"))
+	_button(instruments,"주포",_mode.bind("shell"))
+	_button(instruments,"다음 연습 턴",_drill_next)
+	_button(instruments,"다시 실습",_reset_drill)
+	var nav := HFlowContainer.new()
+	add_child(nav)
+	back = _button(nav,"이전",func(): _select_course(course-1))
+	next = _button(nav,"다음",func(): _select_course(course+1))
+	_button(nav,"메인 화면",func(): back_to_home.emit())
+	_select_course(0)
+
+func _text(value: String) -> Label:
+	var l := Label.new()
+	l.text = value
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(l)
+	return l
+
+func _button(parent: Control, caption: String, go: Callable) -> Button:
+	var b := Button.new()
+	b.text = caption
+	b.custom_minimum_size.y = 45
+	b.pressed.connect(go)
+	parent.add_child(b)
+	return b
+
+func _select_course(index: int) -> void:
+	var lessons: Array = LESSONS.data["lessons"]
+	if index >= lessons.size():
+		back_to_home.emit()
+		return
+	course = clampi(index,0,lessons.size()-1)
+	var row: Array = lessons[course]
+	topics.select(course)
+	title.text = row[0]
+	explanation.text = row[1]
+	progress.text = "해군사관학교 · %d / %d" % [course+1,lessons.size()]
+	back.disabled = course == 0
+	next.text = "훈련 완료" if course == lessons.size()-1 else "다음"
+	practice.visible = row[2] == "practice"
+	_draw_drill()
+
+func _mode(selected: String) -> void:
+	drill_mode = selected
+	_draw_drill()
+
+func _reset_drill() -> void:
+	known.clear()
+	shots.clear()
+	drill_mode = "sonar"
+	drill_turn = 1
+	actions = 3
+	_draw_drill()
+
+func _drill_next() -> void:
+	if _remaining() > 0:
+		drill_turn += 1
+		actions = 3
+	_draw_drill()
+
+func _remaining() -> int:
+	var left: int = 0
+	for idx in PRACTICE_CELLS:
+		if not shots.has(idx):
+			left += 1
+	return left
+
+func _fire(i: int) -> void:
+	if actions <= 0 or _remaining() == 0:
+		return
+	if drill_mode == "sonar":
+		if known.has(i):
+			return
+		var contacts: int = 0
+		for j in PRACTICE_CELLS:
+			if not shots.has(j) and absi(j%6-i%6) <= 1 and absi(j/6-i/6) <= 1:
+				contacts += 1
+		known[i] = contacts
+	else:
+		if shots.has(i):
+			return
+		shots[i] = i in PRACTICE_CELLS
+	actions -= 1
+	_draw_drill()
+
+func _draw_drill() -> void:
+	var remaining: int = _remaining()
+	drill_status.text = "%s · 남은 표적 %d/3 · %d턴 · 행동력 %d/3%s" % ["소나" if drill_mode == "sonar" else "주포",remaining,drill_turn,actions," · 훈련 승리" if remaining == 0 else ""]
+	for i in range(cells.size()):
+		var b := cells[i]
+		b.text = ("■" if shots[i] else "×") if shots.has(i) else str(known.get(i,"?"))
+		b.disabled = remaining == 0 or actions == 0 or (shots.has(i) if drill_mode == "shell" else known.has(i))
+		b.tooltip_text = "%s%d" % [char(65 + i%6),i/6 + 1]
