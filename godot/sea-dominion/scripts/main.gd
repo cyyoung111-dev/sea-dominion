@@ -92,6 +92,10 @@ func _run_smoke_test() -> void:
 		push_error("Wartime trade restriction failed")
 		get_tree().quit(1)
 		return
+	if campaign.naval.lengths("jp").is_empty() or campaign.economy.last_upkeep <= 0:
+		push_error("Initial fleet or upkeep missing")
+		get_tree().quit(1)
+		return
 	print("SEA_DOMINION_SMOKE_OK")
 	get_tree().quit(0)
 
