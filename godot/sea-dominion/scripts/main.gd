@@ -12,6 +12,10 @@ var chosen_side: String = "jp"
 var chosen_year: int = 0
 var finance_label: Label
 var save_status: Label
+var port_choice: OptionButton
+var partner_choice: OptionButton
+var person_choice: OptionButton
+var command_choice: OptionButton
 var battle_panel: VBoxContainer
 var battle_grid: GridContainer
 var battle_status: Label
@@ -46,6 +50,7 @@ func _refresh_campaign() -> void:
 	map_view.campaign_index = campaign.YEARS.find(campaign.year)
 	map_view.queue_redraw()
 	_refresh_fleet_choices()
+	_refresh_government_choices()
 	finance_label.text = "Treasury: %d | Income: %d | Steel: %d | Food: %d | Oil: %d | Parts: %d" % [campaign.economy.gold, campaign.economy.last_income, campaign.economy.resources["steel"], campaign.economy.resources["food"], campaign.economy.resources["oil"], campaign.economy.resources["parts"]]
 	status.text = "Godot prototype | Turn %d" % turn
 
@@ -177,6 +182,7 @@ func _build_campaign_controls() -> void:
 	save_row.add_child(save_status)
 	panel.add_child(save_row)
 	_build_battle_controls(panel)
+	_build_government_controls(panel)
 
 func _save_campaign() -> void:
 	save_status.text = "Saved" if saver.save(campaign) else "Save unavailable"
@@ -293,3 +299,61 @@ func _close_battle() -> void:
 	end_turn.disabled = false
 	_refresh_campaign()
 	_save_campaign()
+
+func _build_government_controls(panel: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	port_choice = OptionButton.new()
+	partner_choice = OptionButton.new()
+	person_choice = OptionButton.new()
+	command_choice = OptionButton.new()
+	for command in ["commerce", "industry", "port", "defense", "civil", "treaty", "promote", "recon", "counterintelligence", "war", "peace", "ally", "truce", "neutral"]:
+		command_choice.add_item(command)
+	for control in [port_choice, partner_choice, person_choice, command_choice]:
+		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(control)
+	var execute := Button.new()
+	execute.text = "Execute"
+	execute.pressed.connect(_government_command)
+	row.add_child(execute)
+	panel.add_child(row)
+
+func _refresh_government_choices() -> void:
+	if port_choice == null:
+		return
+	port_choice.clear()
+	partner_choice.clear()
+	person_choice.clear()
+	for port in campaign.ports:
+		if port["owner"] == campaign.side:
+			port_choice.add_item(str(port["name"]))
+			port_choice.set_item_metadata(port_choice.item_count - 1, int(port["id"]))
+	for partner in campaign.participants:
+		if partner != campaign.side:
+			partner_choice.add_item(str(partner))
+	for person in preload("res://data/naval_roster.json").data["people"]:
+		if person["side"] == campaign.side:
+			person_choice.add_item(str(person["name"]))
+			person_choice.set_item_metadata(person_choice.item_count - 1, person["en"])
+
+func _government_command() -> void:
+	if campaign.side.is_empty() or campaign.battle_active:
+		return
+	var command: String = command_choice.get_item_text(command_choice.selected)
+	var partner: String = partner_choice.get_item_text(partner_choice.selected) if partner_choice.selected >= 0 else ""
+	var ok: bool = false
+	if command in ["commerce", "industry", "port", "defense", "civil"] and port_choice.selected >= 0:
+		ok = campaign.government.invest(campaign, int(port_choice.get_selected_metadata()), command)
+	elif command == "promote" and person_choice.selected >= 0:
+		ok = campaign.government.promote(campaign, str(person_choice.get_selected_metadata()))
+	elif command == "treaty":
+		ok = campaign.government.treaty(campaign, partner)
+	elif command in ["recon", "counterintelligence"]:
+		ok = campaign.government.intelligence_operation(campaign, partner, command)
+	elif command in ["war", "peace", "ally", "truce", "neutral"]:
+		ok = campaign.government.negotiate(campaign, partner, command)
+	if ok:
+		campaign.outcome = campaign.victory.evaluate(campaign)
+		_refresh_campaign()
+		_save_campaign()
+	else:
+		save_status.text = "Command unavailable"

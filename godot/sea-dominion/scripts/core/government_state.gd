@@ -48,8 +48,13 @@ func treaty(game, partner: String) -> bool:
 	return true
 
 func promote(game, person: String) -> bool:
-	var roster: Dictionary = preload("res://data/naval_roster.json").data["people"]
-	if game.battle_active or not roster.has(person) or roster[person].get("side", "") != game.side or game.economy.gold < 80 or int(staff.get(person, 0)) >= 3:
+	var roster: Array = preload("res://data/naval_roster.json").data["people"]
+	var eligible: bool = false
+	for entry in roster:
+		if entry["en"] == person and entry["side"] == game.side:
+			eligible = true
+			break
+	if game.battle_active or not eligible or game.economy.gold < 80 or int(staff.get(person, 0)) >= 3:
 		return false
 	game.economy.gold -= 80
 	staff[person] = int(staff.get(person, 0)) + 1
@@ -78,3 +83,20 @@ func restore(data: Dictionary) -> void:
 	staff = data.get("staff", {}).duplicate(true)
 	intelligence = data.get("intelligence", []).duplicate(true)
 	used = data.get("used", {}).duplicate(true)
+
+func negotiate(game, partner: String, relation: String) -> bool:
+	if game.battle_active or partner == game.side or not game.participants.has(partner) or used.get("diplomacy", 0) == game.turn:
+		return false
+	var current: String = game.diplomacy.relation(game.side, partner)
+	if current == relation or not relation in ["war", "peace", "ally", "truce", "neutral"]:
+		return false
+	if relation == "ally" and not current in ["peace", "truce"]:
+		return false
+	if relation == "truce" and current != "war":
+		return false
+	var cost: int = 0 if relation == "war" else 40
+	if game.economy.gold < cost or not game.diplomacy.change(game.side, partner, relation):
+		return false
+	game.economy.gold -= cost
+	used["diplomacy"] = game.turn
+	return true
