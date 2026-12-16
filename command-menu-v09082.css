@@ -1,0 +1,110 @@
+/* Naval command enamel and chart brass. Decoration only: existing controls and state remain authoritative. */
+body.sd26-retro {
+  --desk-brass:#d8b876;
+  --desk-ink:#fff0cb;
+  --desk-muted:#d3dfdf;
+  --desk-blue:#182c3a;
+  --desk-teal:#26464b;
+}
+body.sd26-retro #home09 .home-menu09 {
+  gap:clamp(6px,1vw,12px);
+}
+body.sd26-retro #home09 .home-menu09 > .home-tile09 {
+  position:relative; isolation:isolate; min-width:0;
+  display:grid; grid-template-columns:36px minmax(0,1fr);
+  grid-template-rows:auto auto; align-content:center; align-items:center;
+  gap:2px 8px; padding:8px 10px; text-align:left;
+  background:linear-gradient(150deg,#2b5054,#162b38 73%)!important;
+  border:1px solid #91aaa4; border-radius:5px; color:var(--desk-ink);
+  box-shadow:inset 0 0 0 2px #101f28,inset 0 0 0 3px #8ca99d35,0 2px 4px #0005;
+}
+body.sd26-retro #home09 .home-menu09 > .home-tile09.primary {
+  background:linear-gradient(146deg,#765e39,#493825 75%)!important;
+  border-color:#e1bd7d;
+}
+body.sd26-retro #home09 .home-tile09 > strong { font-size:clamp(13px,2.6vw,16px); font-weight:750; text-wrap:balance; }
+body.sd26-retro #home09 .home-tile09 > small { color:var(--desk-muted); line-height:1.32; font-size:11px; }
+body.sd26-retro #home09 .home-tile09.primary > small { color:#fff0cf; }
+body.sd26-retro #home09 .home-menu09 > .home-tile09::before {
+  content:""; grid-row:1 / span 2; width:32px; height:32px;
+  background:var(--desk-brass); mask:var(--desk-icon) center/contain no-repeat;
+}
+#homeNew09 { --desk-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='black' stroke-width='1.5'%3E%3Ccircle cx='16' cy='16' r='13'/%3E%3Cpath d='M16 2v4m0 20v4M2 16h4m20 0h4m-7-7-4 10-10 4 4-10z'/%3E%3C/g%3E%3C/svg%3E"); }
+#homeContinue09 { --desk-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M7 4h19v23H8c-4 0-4-5 0-5h18M7 4v18m5-12h9m-9 5h9m-3 2v8l3-2 2 2v-8' fill='none' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E"); }
+#homeCloud09 { --desk-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M6 22a6 6 0 0 1 1-12 8 8 0 0 1 15 1 6 6 0 0 1 2 11h-3m-5-9v14m-5-5 5 5 5-5' fill='none' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E"); }
+#homeTutorial09 { --desk-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='black' stroke-width='1.5'%3E%3Ccircle cx='16' cy='6' r='3'/%3E%3Cpath d='M16 9v20M10 13h12M5 20l1 5 10 4 10-4 1-5m-22 0 4 1m18-1-4 1'/%3E%3C/g%3E%3C/svg%3E"); }
+body.sd26-retro #home09 .home-extra09 > button {
+  min-height:44px; border:1px solid #6e8a8f; color:#edf2e9;
+  background:linear-gradient(#283f4b,#1a2d3b);
+}
+body.sd26-retro #nav8:not(.hidden) {
+  border-color:#b0a174; background:linear-gradient(#172b3a,#0e202c);
+}
+body.sd26-retro #nav8 > button,
+body.sd26-retro #nav8 .more08 > summary,
+body.sd26-retro #nav8 .more-list08 > button {
+  position:relative; border:1px solid #648183; border-radius:4px; color:#e9f0e6;
+  background:linear-gradient(#2b4850,#18313f);
+  box-shadow:inset 0 1px #c3d1b928,inset 0 -1px #0a171f;
+}
+body.sd26-retro #nav8 button.nav-current,
+body.sd26-retro #nav8 .more08:has(.nav-current) > summary {
+  color:#fff3cf; border-color:#e3c68b; background:linear-gradient(#684e31,#453625);
+  box-shadow:inset 0 2px #ffdc96,inset 0 -2px #201511;
+}
+body.sd26-retro #nav8 button.nav-current::after,
+body.sd26-retro #nav8 .more08:has(.nav-current) > summary::after {
+  content:""; position:absolute; inset:auto 27% 1px; height:2px; background:#ffe3a4; pointer-events:none;
+}
+body.sd26-retro #nav8 #endTurn:not(.nav-current) {
+  border-color:#aab989;color:#f3f4d2; background:linear-gradient(#4a5940,#2c3f32);
+}
+body.sd26-retro #nav8 .sd27Icon { color:#e3c68b; }
+body.sd26-retro #nav8 .nav-current .sd27Icon { color:#fff3cf; }
+body.sd26-retro #nav8 .more-list08 {
+  background:#152c39; border-color:#9a986f; box-shadow:0 4px 8px #0008;
+}
+body.sd26-retro :is([data-tab07],[data-eco-tab]) {
+  color:#e8ede3; border:1px solid #72878a;
+  background:linear-gradient(#294650,#1c3341);
+}
+body.sd26-retro :is([data-tab07],[data-eco-tab]):is(.on,.active,.selected,[aria-selected="true"]) {
+  color:#fff1cc; border-color:#dbc18c; background:#553f2b;
+  box-shadow:inset 0 -3px #e8c988;
+}
+body.sd26-retro #nav8 :is(button,summary):focus-visible,
+body.sd26-retro #home09 button:focus-visible,
+body.sd26-retro :is([data-tab07],[data-eco-tab]):focus-visible {
+  outline:2px solid #fce2a8; outline-offset:1px;
+}
+@media(max-width:760px) {
+  body.sd26-retro #home09 .home-menu09 > .home-tile09 { grid-template-columns:25px minmax(0,1fr); padding:6px; gap:2px 5px; }
+  body.sd26-retro #home09 .home-menu09 > .home-tile09::before { width:23px;height:23px; }
+}
+@media(max-width:360px) {
+  body.sd26-retro #home09 .home-tile09 > strong { font-size:13px; }
+  body.sd26-retro #home09 .home-tile09 > small { font-size:10px; }
+}
+@media(max-width:950px) {
+  body.sd26-retro #nav8:not(.hidden) > button,
+  body.sd26-retro #nav8:not(.hidden) > details > summary { min-height:44px!important; }
+}
+/* Home already carries legacy pixel decoration; this new icon owns the first column. */
+body.sd26-retro #home09 .home-menu09 > .home-tile09 > .sd28Icon { display:none; }
+body.sd26-retro #home09 .home-menu09 > .home-tile09::before { grid-column:1; }
+body.sd26-retro #home09 .home-menu09 > .home-tile09 > strong { grid-column:2; grid-row:1; }
+body.sd26-retro #home09 .home-menu09 > .home-tile09 > small { grid-column:2; grid-row:2; }
+body.sd26-retro #nav8.nav8 button.nav-current,
+body.sd26-retro #nav8.nav8 .more08:has(.nav-current) > summary {
+  color:#fff5d9; border-color:#e3c68b; background:linear-gradient(#684e31,#453625);
+  box-shadow:inset 0 2px #ffdc96,inset 0 -2px #201511;
+}
+body.sd26-retro #nav8 .more-list08 .sd89MenuGroup {
+  display:flex; align-items:center; gap:7px; color:#f2dda9;
+  margin:2px 0 0; padding:5px 6px; border:0;
+  background:linear-gradient(90deg,#344b4c,#1c3440);
+}
+body.sd26-retro #nav8 .more-list08 .sd89MenuGroup::before {
+  content:""; display:inline-block; width:6px; height:6px;
+  flex:none; background:#ddb97a; transform:rotate(45deg);
+}

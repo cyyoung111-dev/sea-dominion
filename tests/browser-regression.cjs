@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '..');
 const server = http.createServer((req,res)=>{
   const file = path.resolve(root, '.' + new URL(req.url,'http://localhost').pathname.replace(/\/$/,'/index.html'));
   if(!file.startsWith(root + path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404).end();return}
-  res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8');
+  res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8');
   fs.createReadStream(file).pipe(res);
 });
 const shotDir=path.join(root,'test-screenshots');fs.mkdirSync(shotDir,{recursive:true});
@@ -52,6 +52,10 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
         return k.scrollWidth<=k.clientWidth+1&&k.getBoundingClientRect().bottom<=h.getBoundingClientRect().top;
       }),'hero labels overlap or overflow');
       assert.equal(await p.locator('#nav8').isVisible(),false,'home must not expose campaign navigation');
+      assert.ok(await p.locator('#homeNew09').evaluate(e=>getComputedStyle(e,'::before').maskImage.startsWith('url(')),'main menu command icon is styled');
+      assert.ok(await p.locator('#homeNew09 > small').evaluate(e=>e.getBoundingClientRect().width>=90),'menu caption must not collapse into the icon column');
+      if(width<=390)assert.ok(await p.locator('#homeTutorial09').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight),'four primary menu actions are visible in short portrait');
+
       if(width>height&&mobile)assert.ok((await p.locator('#homeNew09').boundingBox()).y<height-44,'landscape primary action is below the fold');
       const visual=await p.evaluate(async()=>{
         const decode=async s=>{const temp=document.createElement('div');temp.innerHTML=s;const svg=temp.firstElementChild,href=svg.querySelector('image').getAttribute('href'),image=new Image();image.src=href;await image.decode();const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;const g=c.getContext('2d');g.drawImage(image,0,0);const a=g.getImageData(0,0,c.width,c.height).data,colors=new Set();for(let i=0;i<a.length;i+=4)colors.add([a[i],a[i+1],a[i+2]].join(','));return {w:c.width,h:c.height,colors:colors.size,href}};
@@ -80,6 +84,10 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
       await p.locator('#sd16Mode').selectOption('alliance');
       await p.locator('#goal').selectOption('coalition');
       await p.locator('#reset').click();
+      const navMap=p.locator('#nav8 #mapTab8');assert.equal(await navMap.getAttribute('aria-current'),'page');
+      assert.equal(await navMap.evaluate(e=>getComputedStyle(e,'::after').height),'2px','active tab retains an underline independent of color');
+      if(mobile)assert.ok(await navMap.evaluate(e=>e.getBoundingClientRect().height>=44),'primary touch navigation target must be at least 44px high');
+
       await p.locator('#sd37Council').waitFor({state:'visible'});assert.ok(await p.locator('#sd42More').isVisible());assert.equal(await p.locator('#sd42More').evaluate(e=>e.open),false);assert.equal(await p.locator('#sd23Guide').isVisible(),false);await p.locator('#sd42More > summary').click();await p.locator('#sd23Guide').waitFor({state:'visible'});
       assert.ok(await p.locator('#sd26Diplomacy').isVisible());assert.ok(await p.locator('#sd37Council').isVisible());
       assert.ok(await p.evaluate(()=>!!($('sd37Council').compareDocumentPosition($('mapWork8'))&Node.DOCUMENT_POSITION_FOLLOWING)),'council must precede the map');
