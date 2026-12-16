@@ -67,6 +67,8 @@ const HARBOR_GALLERY = preload("res://data/harbor_gallery.json")
 const GALLERY_DIR = "res://assets/harbor-gallery/"
 const NAMED_FLEET = preload("res://data/named_fleet_gallery.json")
 const NAMED_FLEET_DIR = "res://assets/named-fleet-gallery/"
+const NAMED_PORTRAITS = preload("res://data/named_portrait_gallery.json")
+const NAMED_PORTRAIT_DIR = "res://assets/named-portrait-gallery/"
 const DAYLIGHT_HULL = ["CV","BB","CA","DD","SS","AO"]
 
 const FLEET_VARIANTS = ["BB","CL","DD","FF","SS","AO"]
@@ -220,6 +222,13 @@ static func _read_compact_texture(path: String) -> Texture2D:
 		return null
 	return ImageTexture.create_from_image(image)
 
+static func documented_portrait_path(key: String, civilian: bool) -> String:
+	var entry: Dictionary = NAMED_PORTRAITS.data.get(key,{})
+	if entry.is_empty() or bool(entry.get("civilian",false)) != civilian:
+		return ""
+	var path: String = NAMED_PORTRAIT_DIR + str(entry["slug"]) + ".personart"
+	return path if FileAccess.file_exists(path) else ""
+
 static func portrait_painting(key: String, civilian: bool, side: String = "") -> String:
 	if key == "Chester Nimitz":
 		return "res://assets/nimitz-panel.webp"
@@ -239,11 +248,14 @@ static func portrait_painting(key: String, civilian: bool, side: String = "") ->
 
 static func portrait(key: String, civilian: bool, rank: int = 0, office: String = "", side: String = "") -> Texture2D:
 	rank = clampi(rank,0,3)
-	var asset := portrait_painting(key,civilian,side)
+	var documented := documented_portrait_path(key,civilian)
+	var asset := documented if not documented.is_empty() else portrait_painting(key,civilian,side)
 	var cache_key := "%s:%s:%s" % [asset,rank,office]
 	if portrait_cache.has(cache_key):
 		return portrait_cache[cache_key]
-	var base := load(asset) as Texture2D
+	var base := _read_compact_texture(documented) if not documented.is_empty() else load(asset) as Texture2D
+	if base == null:
+		base = load(portrait_painting(key,civilian,side)) as Texture2D
 	var image := base.get_image()
 	if image.is_compressed() and image.decompress() != OK:
 		return base
