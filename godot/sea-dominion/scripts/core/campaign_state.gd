@@ -21,7 +21,7 @@ func start(nation: String, year_index: int, active: Array) -> bool:
 	for port in ports:
 		if port.has("owners"):
 			port["owner"] = port["owners"][year_index]
-	economy.initialize(ports)
+	economy.initialize(ports, side)
 	var profile: Array = GOALS.data[side]
 	goal = {"kind": profile[0], "title": profile[1], "region": profile[2], "growth": profile[3], "home": int(WORLD.data["homes"][side])}
 	return true

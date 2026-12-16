@@ -1,0 +1,164 @@
+{
+  "us": [
+    "산업 물류",
+    "industry",
+    "steel",
+    0.1
+  ],
+  "jp": [
+    "조선 군수",
+    "industry",
+    "parts",
+    0.2
+  ],
+  "uk": [
+    "호송 상업",
+    "trade",
+    "escort",
+    0.05
+  ],
+  "de": [
+    "중공업",
+    "industry",
+    "steel",
+    0.2
+  ],
+  "it": [
+    "지역 상업",
+    "trade",
+    "peace",
+    0.03
+  ],
+  "fr": [
+    "조선 재건",
+    "industry",
+    "parts",
+    0.15
+  ],
+  "su": [
+    "중공업",
+    "industry",
+    "steel",
+    0.15
+  ],
+  "nl": [
+    "중계 교역",
+    "trade",
+    "peace",
+    0.04
+  ],
+  "au": [
+    "농산물 공급",
+    "security",
+    "food",
+    0.15
+  ],
+  "ca": [
+    "호송 교역",
+    "trade",
+    "escort",
+    0.05
+  ],
+  "cn": [
+    "민생 재건",
+    "security",
+    "food",
+    0.15
+  ],
+  "br": [
+    "지역 교역",
+    "trade",
+    "peace",
+    0.03
+  ],
+  "pl": [
+    "지역 자립",
+    "security",
+    "food",
+    0.2
+  ],
+  "no": [
+    "호송 상업",
+    "trade",
+    "escort",
+    0.05
+  ],
+  "gr": [
+    "지역 자립",
+    "security",
+    "food",
+    0.2
+  ],
+  "nz": [
+    "식량 공급",
+    "security",
+    "food",
+    0.2
+  ],
+  "fi": [
+    "지역 자립",
+    "security",
+    "food",
+    0.2
+  ],
+  "ro": [
+    "정유 산업",
+    "industry",
+    "oil",
+    0.15
+  ],
+  "th": [
+    "식량 공급",
+    "security",
+    "food",
+    0.2
+  ],
+  "se": [
+    "중립 교역",
+    "trade",
+    "peace",
+    0.04
+  ],
+  "tr": [
+    "해협 교역",
+    "trade",
+    "peace",
+    0.04
+  ],
+  "es": [
+    "연안 교역",
+    "trade",
+    "peace",
+    0.04
+  ],
+  "pt": [
+    "대서양 교역",
+    "trade",
+    "peace",
+    0.04
+  ],
+  "ar": [
+    "농산물 교역",
+    "security",
+    "food",
+    0.15
+  ],
+  "za": [
+    "호송 교역",
+    "trade",
+    "escort",
+    0.05
+  ],
+  "dk": [
+    "연안 방위",
+    "security",
+    "food",
+    0.15
+  ],
+  "cl": [
+    "태평양 교역",
+    "trade",
+    "peace",
+    0.04
+  ]
+}

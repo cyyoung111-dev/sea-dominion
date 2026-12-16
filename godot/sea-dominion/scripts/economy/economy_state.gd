@@ -1,11 +1,15 @@
 extends RefCounted
+const SPECIALIZATIONS = preload("res://data/economic_specializations.json")
+var nation: String = ""
 var gold: int = 340
 var resources: Dictionary = {"steel": 90, "food": 100, "oil": 45, "parts": 60}
 var policy: String = "balanced"
 var last_income: int = 0
 var last_upkeep: int = 0
 
-func initialize(ports: Array) -> void:
+func initialize(ports: Array, side: String) -> void:
+	nation = side
+	policy = "balanced"
 	gold = 340
 	resources = {"steel": 90, "food": 100, "oil": 45, "parts": 60}
 	for port in ports:
@@ -27,6 +31,12 @@ func production(port: Dictionary) -> Dictionary:
 	if policy == "industry":
 		r["steel"] = floori(r["steel"] * 1.2)
 		r["parts"] = floori(r["parts"] * 1.2)
+	var profile: Array = SPECIALIZATIONS.data[nation]
+	var resource: String = profile[2]
+	if policy == profile[1] and policy != "trade" and int(r.get(resource, 0)) >= 4 and int(port["damage"]) < 40:
+		var eligible: bool = (resource == "food" and food_site and int(port["order"]) >= 70 and int(port["morale"]) >= 60) or (resource == "parts" and kind == "조선소") or (resource == "oil" and kind == "유전")
+		if eligible:
+			r[resource] += maxi(1, floori(r[resource] * float(profile[3])))
 	return r
 
 func settle(ports: Array, side: String, fleet_lengths: Array) -> void:
@@ -45,3 +55,20 @@ func settle(ports: Array, side: String, fleet_lengths: Array) -> void:
 		total += float(length) * 0.55
 	last_upkeep = ceili(total)
 	gold += last_income - last_upkeep
+
+func develop(port: Dictionary, field: String) -> bool:
+	if port["owner"] != nation or not field in ["commerce", "industry", "port"]:
+		return false
+	var level: int = int(port[field])
+	var cost: int = 40 * level
+	if level >= 5 or gold < cost:
+		return false
+	gold -= cost
+	port[field] = level + 1
+	return true
+
+func consume(resource: String, amount: int) -> bool:
+	if not resources.has(resource) or amount < 0 or int(resources[resource]) < amount:
+		return false
+	resources[resource] -= amount
+	return true
