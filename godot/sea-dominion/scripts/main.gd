@@ -1245,6 +1245,7 @@ func _refresh_person_art() -> void:
 func _setup_theme() -> void:
 	var ui := Theme.new()
 	ui.default_font = preload("res://assets/ui/sd-hangul.otf")
+	ThemeDB.fallback_font = ui.default_font
 	ui.default_font_size = 18
 	for control in ["Button", "OptionButton"]:
 		for state in ["normal", "hover", "pressed", "disabled"]:
