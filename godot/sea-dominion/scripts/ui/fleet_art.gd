@@ -20,15 +20,34 @@ static func ship(spec: Dictionary) -> Texture2D:
 		_rect(image,x,29,width,6,"#756f59")
 		_rect(image,x+7,30,width-14,1,"#ddcf9e")
 		_rect(image,x+width-27,20,12,10,"#9ca39a")
+		for offset in range(12,width-30,15):
+			_rect(image,x+offset,25,7,2,"#b8c5bd")
+			_rect(image,x+offset+2,23,2,6,"#b8c5bd")
 	elif kind == "SS":
+		_rect(image,x+6,32,width-12,9,"#4e6267")
 		_rect(image,x+width/2-8,27,16,8,"#82918a")
+		_rect(image,x+width/2,22,2,5,"#b1b9ad")
+	elif kind == "AO":
+		for off in range(10,width-27,15):
+			_rect(image,x+off,28,12,7,"#818e82")
+			_rect(image,x+off+2,26,8,2,"#c0b9a0")
+		_rect(image,x+width-24,18,13,17,"#aeb5a3")
+		_rect(image,x+width-18,13,4,8,"#625d50")
 	else:
-		_rect(image,x+width/2-15,25,30,10,"#8d9a97")
-		_rect(image,x+width/2-5,17,8,9,"#c1bda5")
-		_rect(image,x+width/2+7,21,5,10,"#bdad8f")
-		for off in [12,width-22]:
-			_rect(image,x+off,30,10,5,"#a7ad9e")
-			_rect(image,x+off-6,31,7,2,"#c3bfa9")
+		var heavy: bool = kind in ["BB","CA"]
+		var tower: int = 18 if heavy else 12
+		var center: int = x + width/2
+		_rect(image,center-15,35-tower,30,tower,"#8d9a97")
+		_rect(image,center-6,28-tower,9,9,"#c1bda5")
+		_rect(image,center-2,20-tower,1,9,"#d3c9a9")
+		_rect(image,center+8,22,5,12,"#bdad8f")
+		if kind in ["BB","CA","CL"]:
+			_rect(image,center+15,21,4,12,"#bdad8f")
+		var turrets: Array = [10,22,width-22,width-34] if kind == "BB" else ([10,22,width-22] if kind == "CA" else [12,width-22])
+		for off in turrets:
+			var y: int = 26 if off in [22,width-34] else 30
+			_rect(image,x+off,y,10,5,"#a7ad9e")
+			_rect(image,x+off-6 if off < width/2 else x+off+9,y+1,7,2,"#c3bfa9")
 	_rect(image,0,49,144,1,"#66868a")
 	return ImageTexture.create_from_image(image)
 
@@ -44,8 +63,15 @@ static func harbor(port: Dictionary) -> Texture2D:
 		_rect(image,x+4,27,3,5,"#293e43")
 		_rect(image,x+10,27,3,5,"#293e43")
 		_rect(image,x+7,41,5,15,"#a19b83")
+	# Industry adds shipyard cranes; commercial development adds warehouse roofs.
+	for i in range(clampi(int(port.get("industry",1)),1,5)):
+		var x: int = 12+i*26
+		_rect(image,x,12,2,21,"#bc9d69")
+		_rect(image,x,12,12,2,"#bc9d69")
+		_rect(image,x+10,14,1,8,"#bc9d69")
 	if int(port.get("damage",0)) >= 40:
 		_rect(image,66,16,12,4,"#a26b53")
+		_rect(image,70,10,8,5,"#6f6459")
 	return ImageTexture.create_from_image(image)
 
 static func insignia(key: String, rank: int) -> Texture2D:

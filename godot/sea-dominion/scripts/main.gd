@@ -51,6 +51,7 @@ var enemy_choice: OptionButton
 var port_choice: OptionButton
 var partner_choice: OptionButton
 var person_choice: OptionButton
+var staff_role: OptionButton
 var command_choice: OptionButton
 var policy_choice: OptionButton
 var trade_partner: OptionButton
@@ -454,10 +455,10 @@ func _fleet_command(command: String) -> void:
 	var key: String = str(_selected(ship_choice,""))
 	var ok := false
 	match command:
-		"rest", "train": ok = campaign.naval.crew_command(id,command,campaign.side,campaign.turn,campaign.ports,campaign.economy)
+		"rest", "train": ok = campaign.naval.crew_command(id,command,campaign.side,campaign.turn,campaign.ports,campaign.economy,campaign.government.bonus(campaign,"operations"))
 		"move": ok = campaign.naval.move(id,dst,campaign.side,campaign.turn,campaign.ports,campaign.diplomacy,campaign.economy)
 		"capture": ok = campaign.capture_port(id,dst)
-		"supply": ok = campaign.naval.resupply(id,campaign.side,campaign.ports,campaign.economy)
+		"supply": ok = campaign.naval.resupply(id,campaign.side,campaign.ports,campaign.economy,campaign.government.bonus(campaign,"logistics"))
 		"repair": ok = campaign.naval.repair(id,key,campaign.side,campaign.ports,campaign.economy)
 		"split": ok = campaign.naval.split_fleet(id,key,campaign.side)
 		"transfer": ok = campaign.naval.transfer_ship(id,int(_selected(transfer_choice,-1)),key,campaign.side)
@@ -587,12 +588,18 @@ func _build_government_tab(panel: VBoxContainer) -> void:
 	partner_choice = _option(row,"상대국")
 	command_choice = _option(row,"외교·정보 작전")
 	for command in ["treaty","recon","counterintelligence","break_alliance","provoke","coup","war","peace","ally","truce","extend","neutral"]:
-		_item(command_choice,{"treaty":"통상협정","recon":"정찰","counterintelligence":"방첩","break_alliance":"동맹 이간 80금·35%","provoke":"분쟁 유도 100금·30%","coup":"가상 정부 위기 120금·25%","war":"선전포고","peace":"평화","ally":"동맹","truce":"휴전 (6턴)","extend":"휴전 갱신 (45금)","neutral":"중립"}[command],command)
+		_item(command_choice,{"treaty":"통상협정","recon":"정찰","counterintelligence":"방첩","break_alliance":"동맹 이간 80금·기본 35%","provoke":"분쟁 유도 100금·기본 30%","coup":"가상 정부 위기 120금·기본 25%","war":"선전포고","peace":"평화","ally":"동맹","truce":"휴전 (6턴)","extend":"휴전 갱신 (45금)","neutral":"중립"}[command],command)
 	intel_other = _option(row,"제3국 (이간·분쟁)")
 	_button(row,"실행",_government_command)
 	row = _row(panel)
 	person_choice = _option(row,"참모")
 	_button(row,"승진",_promote)
+	row = _row(panel)
+	staff_role = _option(row,"참모 보직")
+	for role in ["operations","logistics","intelligence"]:
+		_item(staff_role,{"operations":"작전 · 교육","logistics":"군수 · 보급","intelligence":"정보 · 작전 확률"}[role],role)
+	_button(row,"임명",_appoint.bind(false))
+	_button(row,"해임",_appoint.bind(true))
 	person_art = _art_panel(panel)
 	person_art_note = _label(panel)
 	person_choice.item_selected.connect(func(_i): _refresh_person_art())
@@ -615,12 +622,20 @@ func _refresh_government() -> void:
 			relations.append("%s: %s" % [_nation_name(partner),relation])
 	_select_value(partner_choice,prev)
 	for person in ROSTER.data["people"]:
-		if person["side"] == campaign.side:
+		if not campaign.government.person_entry(person["en"],campaign.side,campaign.current_date()[0]).is_empty():
 			_item(person_choice,"%s (승진 %d/3)" % [person["name"],campaign.government.staff.get(person["en"],0)],person["en"])
 	_select_value(person_choice,selected_person)
 	_refresh_person_art()
 	government_info.text = ("대체역사 정보작전 허용" if campaign.alternate_history else "역사 모드: 가상 진영 변경 제한") + "\n외교 관계: %s
 통상협정 %d건 · 정보 보고 %d건" % [" | ".join(relations),campaign.government.treaties.size(),campaign.government.intelligence.size()]
+	for role in ["operations","logistics","intelligence"]:
+		var name: String = campaign.government.appointments.get(role,"")
+		var entry: Dictionary = campaign.government.person_entry(name,campaign.side,campaign.current_date()[0])
+		government_info.text += "\n%s: %s (+%d)" % [{"operations":"작전","logistics":"군수","intelligence":"정보"}[role],entry.get("name", "미임명·비활성"),campaign.government.bonus(campaign,role)]
+
+func _appoint(remove: bool) -> void:
+	if _action_allowed():
+		_finish_command(campaign.government.assign(campaign,"" if remove else str(_selected(person_choice,"")),str(_selected(staff_role,""))),"참모 해임" if remove else "참모 임명")
 
 func _government_command() -> void:
 	if not _action_allowed():

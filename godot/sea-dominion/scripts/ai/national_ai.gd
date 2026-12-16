@@ -1,6 +1,7 @@
 extends RefCounted
 const LEVELS = preload("res://data/ai_difficulty.json")
 const WORLD = preload("res://data/world_registry.json")
+const ROSTER = preload("res://data/naval_roster.json")
 const ECONOMY = preload("res://scripts/economy/economy_state.gd")
 var economies: Dictionary = {}
 var difficulty: String = "normal"
@@ -29,6 +30,23 @@ func advance(game) -> void:
 			if fleet["supply"] < 50 and game.naval.resupply(fleet["id"], side, game.ports, economy):
 				acted += 1
 				last_actions.append({"side": side, "action": "resupply", "fleet": fleet["id"]})
+				continue
+			var crew: Dictionary = game.naval.crew_summary(fleet)
+			if (crew["fatigue"] >= 45 or crew["morale"] < 55) and game.naval.crew_command(fleet["id"],"rest",side,game.turn,game.ports,economy):
+				acted += 1
+				last_actions.append({"side":side,"action":"rest","fleet":fleet["id"]})
+				continue
+			var damaged: String = ""
+			var lowest: float = 0.8
+			for key in fleet["ships"]:
+				var ship: Dictionary = game.naval.ships[key]
+				var health: float = float(ship["hp"])/maxf(1,float(ship["max_hp"]))
+				if health > 0 and health < lowest:
+					lowest = health
+					damaged = key
+			if not damaged.is_empty() and game.naval.repair(fleet["id"],damaged,side,game.ports,economy):
+				acted += 1
+				last_actions.append({"side":side,"action":"repair","fleet":fleet["id"],"ship":damaged})
 				continue
 			var own_strength: float = game.combat.strength(fleet, game.naval.ships)
 			if own_strength <= 0:
@@ -74,6 +92,26 @@ func advance(game) -> void:
 			if best_port >= 0 and game.naval.move(fleet["id"], best_port, side, game.turn, game.ports, game.diplomacy, economy):
 				acted += 1
 				last_actions.append({"side": side, "action": "move", "port": best_port})
+
+		if acted < int(policy["actorCap"]) and game.turn % 3 == 0:
+			_reinforce(game,side,economy)
+
+func _reinforce(game, side: String, economy) -> void:
+	# A single active order, paid with the AI nation's own budget.
+	for order in game.naval.construction:
+		if order["side"] == side:
+			return
+	var living: int = 0
+	for ship in game.naval.ships.values():
+		if ship["side"] == side and ship["hp"] > 0:
+			living += 1
+	if living >= 5 or economy.gold < 100:
+		return
+	var home: int = int(WORLD.data["homes"][side])
+	for key in ROSTER.data["ships"]:
+		if game.naval.order_ship(key,side,home,game.current_date()[0],game.turn,game.ports,economy):
+			last_actions.append({"side":side,"action":"build","ship":key,"port":home})
+			return
 
 func adjacent_ports(origin: int) -> Array:
 	var result: Array = []

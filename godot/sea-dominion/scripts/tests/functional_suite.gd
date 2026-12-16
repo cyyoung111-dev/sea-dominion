@@ -181,6 +181,43 @@ func _run() -> void:
 	var invalid_policy: Dictionary = saver.snapshot(econ_game)
 	invalid_policy["trade"]["policy"] = "unknown"
 	check(not saver.restore(Campaign.new(),invalid_policy),"invalid trade policy rejected")
+	# Staff appointments: role effects, nationality, one change per turn, and save.
+	var staff_game = Campaign.new()
+	staff_game.start("us",0,Regional.participants("us",4,nations))
+	staff_game.economy.gold = 500
+	check(staff_game.government.assign(staff_game,"Chester Nimitz","logistics"),"appoint own admiral")
+	check(staff_game.government.bonus(staff_game,"logistics") > 0,"logistics bonus")
+	check(not staff_game.government.assign(staff_game,"Chester Nimitz","operations"),"appointment once per turn")
+	check(staff_game.government.promote(staff_game,"Chester Nimitz"),"promotion")
+	staff_game.turn += 1
+	check(not staff_game.government.assign(staff_game,"Isoroku Yamamoto","operations"),"foreign staff excluded")
+	check(staff_game.government.assign(staff_game,"Chester Nimitz","operations") and not staff_game.government.appointments.has("logistics"),"staff cannot hold two roles")
+	var staff_saved: Dictionary = saver.snapshot(staff_game)
+	var staff_restored = Campaign.new()
+	check(saver.restore(staff_restored,JSON.parse_string(JSON.stringify(staff_saved))) and staff_restored.government.bonus(staff_restored,"operations") == staff_game.government.bonus(staff_game,"operations"),"staff restore")
+	staff_saved["government"]["appointments"]["logistics"] = "Chester Nimitz"
+	check(not saver.restore(Campaign.new(),staff_saved),"duplicate staff rejected")
+	check(staff_game.government.person_entry("Isoroku Yamamoto","jp",1945).is_empty(),"historical staff availability")
+	# AI maintenance uses only the AI budget, not the player economy.
+	var ai_game = Campaign.new()
+	ai_game.start("jp",0,Regional.participants("jp",4,nations))
+	var ai_fleet: Dictionary = {}
+	for f in ai_game.naval.fleets:
+		if f["side"] != "jp":
+			ai_fleet = f
+			break
+	var ai_key: String = ai_fleet["ships"][0]
+	var ai_ship: Dictionary = ai_game.naval.ships[ai_key]
+	ai_ship["hp"] = int(ai_ship["max_hp"])/2
+	var hp: int = ai_ship["hp"]
+	var player_gold: int = ai_game.economy.gold
+	ai_game.ai.advance(ai_game)
+	check(ai_ship["hp"] > hp and ai_game.economy.gold == player_gold,"AI repairs using own economy")
+	ai_game.turn += 1
+	for k in ai_fleet["ships"]:
+		ai_game.naval.ships[k]["fatigue"] = 80
+	ai_game.ai.advance(ai_game)
+	check(ai_ship["fatigue"] < 80,"AI crew rest")
 	game.turn = 13
 	check(game.current_date() == [1940,1],"turn date rollover")
 	saver.save_path = "user://sea_dominion_functional_%d.json" % Time.get_ticks_usec()

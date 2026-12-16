@@ -138,6 +138,21 @@ func _valid_snapshot(data) -> bool:
 	var gov = data.get("government",{})
 	if not gov is Dictionary or not gov.get("armistices",{}) is Dictionary:
 		return false
+	if not gov.get("appointments",{}) is Dictionary:
+		return false
+	var appointed: Array = []
+	for role in gov.get("appointments",{}):
+		var person = gov["appointments"][role]
+		if not role in ["operations","logistics","intelligence"] or not person is String or appointed.has(person):
+			return false
+		var exists: bool = false
+		for entry in preload("res://data/naval_roster.json").data["people"]:
+			if entry["en"] == person and entry["side"] == data["side"]:
+				exists = true
+				break
+		if not exists:
+			return false
+		appointed.append(person)
 	for peer in gov.get("armistices",{}):
 		if peer == data["side"] or not data["participants"].has(peer) or not (gov["armistices"][peer] is int or gov["armistices"][peer] is float) or int(gov["armistices"][peer]) <= int(data["turn"]):
 			return false

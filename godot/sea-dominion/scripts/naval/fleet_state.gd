@@ -98,13 +98,13 @@ func move(id: int, destination: int, side: String, turn: int, ports: Array, dipl
 	crew_activity(fleet, 15, 0)
 	return true
 
-func resupply(id: int, side: String, ports: Array, economy) -> bool:
+func resupply(id: int, side: String, ports: Array, economy, bonus: int = 0) -> bool:
 	var fleet := find_fleet(id)
 	if fleet.is_empty() or fleet["side"] != side or ports[fleet["port"]]["owner"] != side or fleet["supply"] >= 100:
 		return false
 	if not economy.consume("parts", 2):
 		return false
-	fleet["supply"] = mini(100, int(fleet["supply"]) + 30)
+	fleet["supply"] = mini(100, int(fleet["supply"]) + 30 + clampi(bonus,0,8))
 	return true
 
 var construction: Array = []
@@ -197,7 +197,7 @@ func crew_summary(fleet: Dictionary) -> Dictionary:
 		totals[field] = roundi(float(totals[field]) / maxi(1, totals["count"]))
 	return totals
 
-func crew_command(id: int, kind: String, side: String, turn: int, ports: Array, economy) -> bool:
+func crew_command(id: int, kind: String, side: String, turn: int, ports: Array, economy, bonus: int = 0) -> bool:
 	var fleet := find_fleet(id)
 	if not kind in ["rest","train"] or fleet.is_empty() or fleet["side"] != side or int(fleet["used"]) == turn:
 		return false
@@ -219,7 +219,7 @@ func crew_command(id: int, kind: String, side: String, turn: int, ports: Array, 
 		var ship: Dictionary = ships[key]
 		ship["trained"] = turn
 		if kind == "train":
-			ship["xp"] = mini(100,int(ship.get("xp",20))+10)
+			ship["xp"] = mini(100,int(ship.get("xp",20))+10+clampi(bonus,0,8))
 			ship["fatigue"] = mini(100,int(ship.get("fatigue",0))+10)
 		else:
 			ship["fatigue"] = maxi(0,int(ship.get("fatigue",0))-35)

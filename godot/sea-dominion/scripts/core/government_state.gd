@@ -1,6 +1,9 @@
 extends RefCounted
 var treaties: Array = []
 var civil: Array = []
+const ROSTER = preload("res://data/naval_roster.json")
+const ROLES = {"operations":"command", "logistics":"logistics", "intelligence":"intel"}
+var appointments: Dictionary = {}
 var staff: Dictionary = {}
 var intelligence: Array = []
 var used: Dictionary = {}
@@ -11,6 +14,7 @@ func reset() -> void:
 	treaties.clear()
 	civil.clear()
 	staff.clear()
+	appointments.clear()
 	intelligence.clear()
 	used.clear()
 	cabinet.clear()
@@ -57,13 +61,45 @@ func treaty(game, partner: String) -> bool:
 	treaties.append(partner)
 	return true
 
+# Historical availability uses the source roster's exclusive end year.
+static func person_entry(person: String, side: String, year: int) -> Dictionary:
+	for entry in ROSTER.data["people"]:
+		if entry["en"] != person or entry["side"] != side:
+			continue
+		var born: int = int(ROSTER.data["birth_years"].get(person, 0))
+		var dates: Array = ROSTER.data["person_dates"].get(person,[born,9999])
+		if year >= maxi(int(dates[0]), born + 18) and year < int(dates[1]):
+			return entry
+	return {}
+
+func assign(game, person: String, role: String) -> bool:
+	if game.battle_active or not ROLES.has(role) or used.get("appointment",0) == game.turn:
+		return false
+	if person.is_empty():
+		if not appointments.has(role):
+			return false
+		appointments.erase(role)
+	else:
+		if person_entry(person,game.side,game.current_date()[0]).is_empty() or appointments.get(role,"") == person:
+			return false
+		for existing in appointments.keys():
+			if appointments[existing] == person:
+				appointments.erase(existing)
+		appointments[role] = person
+	used["appointment"] = game.turn
+	return true
+
+func bonus(game, role: String) -> int:
+	if not ROLES.has(role):
+		return 0
+	var person: String = appointments.get(role,"")
+	var entry: Dictionary = person_entry(person,game.side,game.current_date()[0])
+	if entry.is_empty():
+		return 0
+	return clampi(int(entry.get(ROLES[role],0))/20 + int(staff.get(person,0)),0,8)
+
 func promote(game, person: String) -> bool:
-	var roster: Array = preload("res://data/naval_roster.json").data["people"]
-	var eligible: bool = false
-	for entry in roster:
-		if entry["en"] == person and entry["side"] == game.side:
-			eligible = true
-			break
+	var eligible: bool = not person_entry(person,game.side,game.current_date()[0]).is_empty()
 	if game.battle_active or not eligible or game.economy.gold < 80 or int(staff.get(person, 0)) >= 3:
 		return false
 	game.economy.gold -= 80
@@ -97,6 +133,8 @@ func intelligence_operation(game, partner: String, kind: String, other: String =
 	if covert:
 		var chance: int = int({"break_alliance": 35, "provoke": 30, "coup": 25}[kind])
 		chance += int({"easy": 5,"normal":0,"hard":-5,"expert":-10}.get(game.ai.difficulty,0))
+		chance += bonus(game,"intelligence")
+		report["chance"] = chance
 		report["success"] = randi_range(1,100) <= chance
 		if report["success"]:
 			if kind == "coup":
@@ -112,12 +150,13 @@ func intelligence_operation(game, partner: String, kind: String, other: String =
 	return true
 
 func snapshot() -> Dictionary:
-	return {"treaties": treaties, "civil": civil, "staff": staff, "intelligence": intelligence, "used": used, "cabinet": cabinet, "armistices": armistices}.duplicate(true)
+	return {"treaties": treaties, "civil": civil, "staff": staff, "appointments": appointments, "intelligence": intelligence, "used": used, "cabinet": cabinet, "armistices": armistices}.duplicate(true)
 
 func restore(data: Dictionary) -> void:
 	treaties = data.get("treaties", []).duplicate(true)
 	civil = data.get("civil", []).duplicate(true)
 	staff = data.get("staff", {}).duplicate(true)
+	appointments = data.get("appointments", {}).duplicate(true)
 	intelligence = data.get("intelligence", []).duplicate(true)
 	used = data.get("used", {}).duplicate(true)
 	cabinet = data.get("cabinet", {}).duplicate(true)
