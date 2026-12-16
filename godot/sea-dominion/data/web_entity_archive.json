@@ -230,12 +230,72 @@
       "file": "German Battleship Bismarck in the Grimstadfjord.jpg",
       "credit": "UK Government reconnaissance photograph, 1941",
       "license": "Public domain"
+    },
+    "deTirpitz": {
+      "file": "Tirpitz1940.jpg",
+      "credit": "U.S. NHHC NH 86214 · 빌헬름스하펜 의장 중 · 1940-02-02",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "dePrinz Eugen": {
+      "file": "Prinz Eugen ONI-204-48.JPG",
+      "credit": "U.S. Navy · Office of Naval Intelligence 204-48",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "jpYukikaze": {
+      "file": "02-Yukikaze.jpg",
+      "credit": "Japanese-Warship.com · 사세보 · 1940-01-27 · 촬영자 미상",
+      "license": "PD-Japan-oldphoto"
+    },
+    "jpShigure": {
+      "file": "IJN DD Shigure in 1939.jpg",
+      "credit": "Wikimedia Commons · 시구레, 1939",
+      "license": "PD-Japan-oldphoto"
+    },
+    "jpIsokaze": {
+      "file": "Isokaze 20191944.png",
+      "credit": "시라이시 도베이 / 일본 해군 사진 자료 · 1944-10-20",
+      "license": "PD-Japan-oldphoto"
+    },
+    "auHobart": {
+      "file": "HMAS Hobart.jpg",
+      "credit": "Wikimedia Commons · HMAS Hobart · 1942-08-07",
+      "license": "Public domain (Commons)"
     }
   },
   "ports": {
     "진주만": {
       "file": "Pearl Harbor aerial view c1940.jpg",
       "credit": "U.S. Navy, circa 1940",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "요코스카": {
+      "file": "View of the Yokosuka Naval Base, Japan, circa in September 1945.jpg",
+      "credit": "U.S. Navy / USS San Juan 순항기록 · 1945년 9월경",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "구레": {
+      "file": "Kure Naval Arsenal Panorama in Japan October 1945.jpg",
+      "credit": "아사히신문 · 구레 해군공창 · 1945-10-01",
+      "license": "PD-Japan-oldphoto"
+    },
+    "웨이크섬": {
+      "file": "Aerial view of Wake Island on 3 December 1941.jpg",
+      "credit": "U.S. Navy · 웨이크 환초 항공 모자이크 · 1941-12-03",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "미드웨이": {
+      "file": "Aerial view of Midway Atoll on 24 November 1941 (80-G-451086).jpg",
+      "credit": "U.S. Navy / NHHC 80-G-451086 · 1941-11-24",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "홍콩": {
+      "file": "View looking toward Victoria Harbour, Hong Kong, on 10 December 1945 (NH 95746).jpg",
+      "credit": "U.S. NHHC NH 95746 · 빅토리아항 · 1945-12-10",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "마닐라": {
+      "file": "USS Rigel (AR-11) at anchor in Manila Bay, Philippines, in 1945.jpg",
+      "credit": "Jeff Gates, U.S. Navy · 마닐라만 정박선 USS Rigel · 1945년 가을",
       "license": "PD-USGov-Military-Navy"
     }
   },

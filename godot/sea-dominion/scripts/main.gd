@@ -617,7 +617,8 @@ func _show_port(id: int) -> void:
 	port_archive_button.visible = WEB_ARCHIVE.data["ports"].has(str(port["name"]))
 	port_art.texture = ART.harbor(port)
 	port_art.show()
-	port_info.text = "%s | %s | %s%s" % [port["name"], _nation_name(port["owner"]), port["kind"], " | 상업 %s · 산업 %s · 군항 %s · 치안 %s" % [port.get("commerce",0),port.get("industry",0),port.get("port",0),port.get("order",0)] if not campaign.side.is_empty() else ""]
+	var designation: String = port["kind"] if str(port["owner"]) == campaign.side else "%s | %s" % [_nation_name(port["owner"]),port["kind"]]
+	port_info.text = "%s | %s%s" % [port["name"], designation, " | 상업 %s · 산업 %s · 군항 %s · 치안 %s" % [port.get("commerce",0),port.get("industry",0),port.get("port",0),port.get("order",0)] if not campaign.side.is_empty() else ""]
 
 func _build_fleet_tab(panel: VBoxContainer) -> void:
 	var row := _row(panel)
@@ -1402,17 +1403,13 @@ func _art_panel(parent: Control) -> TextureRect:
 func _refresh_ship_art() -> void:
 	var key = _selected(ship_choice, "")
 	var spec: Dictionary = ROSTER.data["ships"].get(key,{})
-	var hull: String = str(spec.get("abbr",""))
-	var painted := hull in ["DD", "CL", "BB", "CA", "CV", "SS", "AO", "FF"]
+	var painting: String = ART.ship_painting(spec)
+	var painted: bool = not painting.is_empty()
 	ship_art.texture = null
 	if key == "usEnterprise":
 		ship_art.texture = preload("res://assets/enterprise-cv6.webp")
-	elif hull == "DD":
-		ship_art.texture = preload("res://assets/roster/destroyer.webp")
-	elif hull == "CL":
-		ship_art.texture = preload("res://assets/roster/light-cruiser.webp")
 	elif painted:
-		ship_art.texture = load("res://assets/web_parity/%s.jpg" % hull.to_lower()) as Texture2D
+		ship_art.texture = load(painting) as Texture2D
 	elif not spec.is_empty():
 		ship_art.texture = ART.ship(spec)
 	ship_art.visible = ship_art.texture != null
@@ -1553,7 +1550,7 @@ func _refresh_person_art() -> void:
 	var civilian: bool = key in ["Franklin D. Roosevelt","Franklin Roosevelt","Winston Churchill","Cordell Hull","Anthony Eden","William Lyon Mackenzie King","John Curtin","Joseph Stalin","Vyacheslav Molotov","Shigeru Yoshida","Fumimaro Konoe","Wang Jingwei"]
 	var rank: int = clampi(int(campaign.government.staff.get(key,0)),0,3)
 	photo_button.visible = PORTRAITS.data.has(key)
-	person_art.texture = null if key.is_empty() else ART.portrait(key,civilian,rank)
+	person_art.texture = null if key.is_empty() else ART.portrait(key,civilian,rank,"",campaign.side)
 	person_art_note.text = "" if key.is_empty() else ("민간 복장 삽화" if civilian else "제복 삽화 · "+ART.RANK_NAMES[rank]) + " · 실제 사진 아님"
 	person_art.visible = person_art.texture != null
 	var row := _representative()
@@ -1565,7 +1562,7 @@ func _refresh_person_art() -> void:
 		representative_info.text = "국가 대표자 · %s | %s" % [row[1],row[2]]
 		var official: String = row[1]
 		var armed: bool = official in ["장제스","샤를 드골","도조 히데키"]
-		representative_art.texture = ART.portrait(official,not armed,0,_office_mark(campaign.side,str(row[2])))
+		representative_art.texture = ART.portrait(official,not armed,0,_office_mark(campaign.side,str(row[2])),campaign.side)
 
 func _setup_theme() -> void:
 	var ui := Theme.new()

@@ -152,20 +152,23 @@ func _run() -> void:
 	check(crew_game.tactical.round_number == 2 and crew_game.tactical.points == 3,"posture first round only")
 	var art = preload("res://scripts/ui/fleet_art.gd")
 	check(art.ship(crew_game.naval.ROSTER.data["ships"][crew_key]).get_width() == 144,"ship art")
+	for hull in ["CV","BB","CA","DD","SS","AO","CL","FF"]:
+		check(ResourceLoader.exists(art.ship_painting({"abbr":hull})),"recognizable daylight hull illustration "+hull)
 	var wake := {"name":"웨이크섬","kind":"전초기지","damage":0}
 	var wake_source: Image = preload("res://assets/harbor/wake.webp").get_image()
 	check(art.harbor_scene(wake) == "wake" and art.harbor(wake).get_image().get_pixel(60,30).is_equal_approx(wake_source.get_pixel(60,30)),"Wake retains exact location-specific painting")
 	var manila: Dictionary = {"name":"마닐라","kind":"무역항","commerce":4,"damage":0}
-	var manila_source: Image = preload("res://assets/harbor/monsoon.webp").get_image()
+	var manila_source: Image = preload("res://assets/painted-daylight/port-monsoon.webp").get_image()
 	var manila_before: Image = art.harbor(manila).get_image()
 	check(art.harbor_scene(manila) == "monsoon" and manila_before.get_pixel(60,30).is_equal_approx(manila_source.get_pixel(60,30)),"Manila starts on the exact basic source painting")
 	manila["commerce"] = 5
-	var expanded_source: Image = preload("res://assets/harbor/monsoon-expanded.webp").get_image()
+	var expanded_source: Image = preload("res://assets/painted-daylight/port-monsoon-expanded.webp").get_image()
 	var manila_after: Image = art.harbor(manila).get_image()
 	check(art.harbor_scene(manila) == "monsoon-expanded" and manila_before.get_data() != manila_after.get_data() and manila_after.get_pixel(60,30).is_equal_approx(expanded_source.get_pixel(60,30)),"Manila upgrade switches to exact developed source artwork")
 	manila["damage"] = 70
 	check(art.harbor(manila).get_width() == 144,"damaged harbor keeps degraded fallback")
 	check(art.insignia("staff",3).get_width() == 144,"rank art")
+	check(art.portrait("role test",true,0,"","jp").get_image().get_data() != art.portrait("role test",true,0,"","us").get_image().get_data(),"regional period dress assets remain distinct")
 	# Trade reserve, paused contract, timed armistice and chronicle compatibility.
 	var econ_game = Campaign.new()
 	econ_game.start("jp",0,Regional.participants("jp",4,nations))
@@ -265,7 +268,10 @@ func _run() -> void:
 		routes_game.naval.ships[k]["hp"] = 0
 	check(not routes_game.naval.move(own_fleet["id"],1,"jp",1,routes_game.ports,routes_game.diplomacy,routes_game.economy),"sunk fleet cannot move")
 	var portraits: Dictionary = preload("res://data/historical_portraits.json").data
-	check(portraits.size() == 26,"archive portrait catalog")
+	check(portraits.size() == 31 and portraits.has("Chester Nimitz") and portraits.has("Tamon Yamaguchi"),"expanded archive portrait catalog")
+	var archive: Dictionary = preload("res://data/web_entity_archive.json").data
+	check(archive["ships"].size() == 52 and archive["ships"].has("jpShigure") and archive["ships"].has("usEnterprise"),"expanded exact hull photo catalog")
+	check(archive["ports"].size() == 7 and archive["ports"].has("웨이크섬") and archive["ports"].has("진주만"),"expanded exact harbor photo catalog")
 	for person in portraits:
 		check(not str(portraits[person]["file"]).is_empty() and not str(portraits[person]["license"]).is_empty(),"portrait provenance "+person)
 	var oil_port: Dictionary = {"name":"Test","kind":"유전","port":2,"industry":2,"commerce":2,"damage":0}

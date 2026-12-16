@@ -51,6 +51,25 @@ static func ship(spec: Dictionary) -> Texture2D:
 	_rect(image,0,49,144,1,"#66868a")
 	return ImageTexture.create_from_image(image)
 
+const DAYLIGHT_DIR = "res://assets/painted-daylight/"
+const DAYLIGHT_PORT = ["oahu","oahu-expanded","monsoon","monsoon-expanded","north","north-expanded"]
+const DAYLIGHT_HULL = ["CV","BB","CA","DD","SS","AO"]
+
+static func ship_painting(spec: Dictionary) -> String:
+	var hull: String = str(spec.get("abbr",""))
+	if hull in DAYLIGHT_HULL:
+		return DAYLIGHT_DIR+"ship-"+hull.to_lower()+".webp"
+	if hull == "CL":
+		return "res://assets/roster/light-cruiser.webp"
+	if hull == "FF":
+		return "res://assets/web_parity/ff.jpg"
+	return ""
+
+static func harbor_painting(scene: String) -> String:
+	if scene in DAYLIGHT_PORT:
+		return DAYLIGHT_DIR+"port-"+scene+".webp"
+	return "res://assets/harbor/"+scene+".webp"
+
 static var harbor_cache: Dictionary = {}
 static var portrait_cache: Dictionary = {}
 const RANK_NAMES = ["장교","함장","준장","제독"]
@@ -89,7 +108,7 @@ static func harbor(port: Dictionary) -> Texture2D:
 	if plate.is_empty():
 		harbor_cache[key] = _harbor_diagram(port)
 		return harbor_cache[key]
-	var art := load("res://assets/harbor/%s.webp" % plate) as Texture2D
+	var art := load(harbor_painting(plate)) as Texture2D
 	var image: Image = art.get_image()
 	if image.is_compressed() and image.decompress() != OK:
 		return art
@@ -114,9 +133,10 @@ static func harbor(port: Dictionary) -> Texture2D:
 	harbor_cache[key] = ImageTexture.create_from_image(image)
 	return harbor_cache[key]
 
-static func portrait(key: String, civilian: bool, rank: int = 0, office: String = "") -> Texture2D:
+static func portrait(key: String, civilian: bool, rank: int = 0, office: String = "", side: String = "") -> Texture2D:
 	rank = clampi(rank,0,3)
-	var asset: String = "res://assets/nimitz-panel.webp" if key == "Chester Nimitz" else ("res://assets/roster/civilian.webp" if civilian else "res://assets/roster/staff-officer.webp")
+	var variant: String = "0" if side in ["jp","cn","th"] else "1"
+	var asset: String = "res://assets/nimitz-panel.webp" if key == "Chester Nimitz" else (DAYLIGHT_DIR+("civilian-" if civilian else "officer-")+variant+".webp")
 	var cache_key := "%s:%s:%s" % [asset,rank,office]
 	if portrait_cache.has(cache_key):
 		return portrait_cache[cache_key]
