@@ -7,6 +7,7 @@ var next_id: int = 1
 
 func initialize(nations: Array, year: int) -> void:
 	fleets.clear()
+	construction.clear()
 	ships.clear()
 	next_id = 1
 	for nation in nations:
@@ -64,4 +65,52 @@ func resupply(id: int, side: String, ports: Array, economy) -> bool:
 	if not economy.consume("parts", 2):
 		return false
 	fleet["supply"] = mini(100, int(fleet["supply"]) + 30)
+	return true
+
+var construction: Array = []
+
+func order_ship(key: String, side: String, port_id: int, year: int, turn: int, ports: Array, economy) -> bool:
+	if not ROSTER.data["ships"].has(key) or ships.has(key) or port_id < 0 or port_id >= ports.size():
+		return false
+	var spec: Dictionary = ROSTER.data["ships"][key]
+	var dates: Array = ROSTER.data["ship_dates"].get(key, [1939, 9999])
+	if spec["side"] != side or year < int(dates[0]) or year > int(dates[1]) or ports[port_id]["owner"] != side or int(ports[port_id]["industry"]) < int(spec["req"]):
+		return false
+	for order in construction:
+		if order["key"] == key:
+			return false
+	var cost: int = int(spec["cost"])
+	var steel: int = int(spec["len"]) * 5
+	if economy.gold < cost or int(economy.resources["steel"]) < steel:
+		return false
+	economy.gold -= cost
+	economy.consume("steel", steel)
+	construction.append({"key": key, "side": side, "port": port_id, "ready": turn + int(spec["len"])})
+	return true
+
+func finish_orders(turn: int, ports: Array) -> void:
+	for i in range(construction.size() - 1, -1, -1):
+		var order: Dictionary = construction[i]
+		if ports[order["port"]]["owner"] != order["side"]:
+			construction.remove_at(i)
+			continue
+		if turn < order["ready"]:
+			continue
+		var key: String = order["key"]
+		var hp: int = int(ROSTER.data["ships"][key]["len"]) * 100
+		ships[key] = {"side": order["side"], "hp": hp, "max_hp": hp}
+		fleets.append({"id": next_id, "side": order["side"], "port": order["port"], "supply": 100, "used": 0, "ships": [key]})
+		next_id += 1
+		construction.remove_at(i)
+
+func repair(id: int, key: String, side: String, ports: Array, economy) -> bool:
+	var fleet := find_fleet(id)
+	if fleet.is_empty() or fleet["side"] != side or not fleet["ships"].has(key) or ports[fleet["port"]]["owner"] != side:
+		return false
+	var ship: Dictionary = ships[key]
+	if ship["hp"] <= 0 or ship["hp"] >= ship["max_hp"] or economy.gold < 10 or int(economy.resources["parts"]) < 2:
+		return false
+	economy.gold -= 10
+	economy.consume("parts", 2)
+	ship["hp"] = mini(int(ship["max_hp"]), int(ship["hp"]) + 50)
 	return true

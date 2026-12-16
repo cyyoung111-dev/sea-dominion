@@ -38,6 +38,7 @@ func advance() -> bool:
 	economy.settle(ports, side, naval.lengths(side))
 	trade.settle(side, ports, economy, diplomacy)
 	turn += 1
+	naval.finish_orders(turn, ports)
 	return true
 
 func owned_count() -> int:
