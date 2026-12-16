@@ -1,0 +1,80 @@
+extends RefCounted
+var treaties: Array = []
+var civil: Array = []
+var staff: Dictionary = {}
+var intelligence: Array = []
+var used: Dictionary = {}
+
+func reset() -> void:
+	treaties.clear()
+	civil.clear()
+	staff.clear()
+	intelligence.clear()
+	used.clear()
+
+func invest(game, port_id: int, kind: String) -> bool:
+	if game.battle_active or port_id < 0 or port_id >= game.ports.size() or used.get(str(port_id), 0) == game.turn:
+		return false
+	var port: Dictionary = game.ports[port_id]
+	if port["owner"] != game.side:
+		return false
+	if kind in ["commerce", "industry", "port"]:
+		if not game.economy.develop(port, kind):
+			return false
+	elif kind == "defense":
+		var fort: int = int(port.get("fort", 0))
+		if fort >= 3 or game.economy.gold < 60 * (fort + 1):
+			return false
+		game.economy.gold -= 60 * (fort + 1)
+		port["fort"] = fort + 1
+	elif kind == "civil":
+		if game.economy.gold < 50:
+			return false
+		game.economy.gold -= 50
+		port["order"] = mini(100, int(port["order"]) + 10)
+		port["morale"] = mini(100, int(port["morale"]) + 5)
+		if not civil.has(port_id):
+			civil.append(port_id)
+	else:
+		return false
+	used[str(port_id)] = game.turn
+	return true
+
+func treaty(game, partner: String) -> bool:
+	if game.battle_active or partner == game.side or not game.participants.has(partner) or not game.diplomacy.relation(game.side, partner) in ["peace", "ally", "truce"] or treaties.has(partner) or game.economy.gold < 30:
+		return false
+	game.economy.gold -= 30
+	treaties.append(partner)
+	return true
+
+func promote(game, person: String) -> bool:
+	var roster: Dictionary = preload("res://data/naval_roster.json").data["people"]
+	if game.battle_active or not roster.has(person) or roster[person].get("side", "") != game.side or game.economy.gold < 80 or int(staff.get(person, 0)) >= 3:
+		return false
+	game.economy.gold -= 80
+	staff[person] = int(staff.get(person, 0)) + 1
+	return true
+
+func intelligence_operation(game, partner: String, kind: String) -> bool:
+	if game.battle_active or partner == game.side or not game.participants.has(partner) or not kind in ["recon", "counterintelligence"] or game.economy.gold < 25 or used.get("intel", 0) == game.turn:
+		return false
+	game.economy.gold -= 25
+	used["intel"] = game.turn
+	var report: Dictionary = {"turn": game.turn, "target": partner, "kind": kind}
+	if kind == "recon":
+		report["fleet_count"] = 0
+		for fleet in game.naval.fleets:
+			if fleet["side"] == partner:
+				report["fleet_count"] += 1
+	intelligence.append(report)
+	return true
+
+func snapshot() -> Dictionary:
+	return {"treaties": treaties, "civil": civil, "staff": staff, "intelligence": intelligence, "used": used}.duplicate(true)
+
+func restore(data: Dictionary) -> void:
+	treaties = data.get("treaties", []).duplicate(true)
+	civil = data.get("civil", []).duplicate(true)
+	staff = data.get("staff", {}).duplicate(true)
+	intelligence = data.get("intelligence", []).duplicate(true)
+	used = data.get("used", {}).duplicate(true)

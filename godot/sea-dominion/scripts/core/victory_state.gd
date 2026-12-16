@@ -47,7 +47,18 @@ func evaluate(game) -> Dictionary:
 		var port: Dictionary = game.ports[int(old["id"])]
 		if port["owner"] == game.side and (port["commerce"] > old["commerce"] or port["industry"] > old["industry"] or port["port"] > old["port"]):
 			developed = true
-	var program: int = int(developed)
+	var defense: bool = false
+	var civil: bool = false
+	for old in baseline:
+		var port: Dictionary = game.ports[int(old["id"])]
+		if port["owner"] == game.side:
+			defense = defense or int(port.get("fort", 0)) > int(old.get("fort", 0))
+			civil = civil or game.government.civil.has(int(port["id"]))
+	var trade: bool = false
+	for partner in game.government.treaties:
+		if game.diplomacy.relation(game.side, partner) in ["peace", "ally", "truce"]:
+			trade = true
+	var program: int = int(developed) + int(defense) + int(civil) + int(trade) + int(not game.government.staff.is_empty())
 	rows = [["본토 유지", int(game.ports[g["home"]]["owner"] == game.side), 1], ["자국 항구", game.owned_count(), targets["own"]], ["경과 턴", game.turn - 1, targets["turns"]]]
 	for row in [["해역 확보", friendly, targets["region"]], ["보유 자금", game.economy.gold, targets["gold"]], ["본토 상업", game.ports[g["home"]]["commerce"], targets["commerce"]], ["국가 발전 과제", program, targets["program"]]]:
 		if row[2] > 0:

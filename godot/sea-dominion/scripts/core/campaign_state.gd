@@ -8,6 +8,7 @@ var turn: int = 1
 var ports: Array = []
 var participants: Array = []
 var goal: Dictionary = {}
+var government = preload("res://scripts/core/government_state.gd").new()
 var tactical = preload("res://scripts/naval/tactical_battle.gd").new()
 var victory = preload("res://scripts/core/victory_state.gd").new()
 var outcome: Dictionary = {}
@@ -34,6 +35,7 @@ func start(nation: String, year_index: int, active: Array) -> bool:
 		if port.has("owners"):
 			port["owner"] = port["owners"][year_index]
 	economy.initialize(ports, side)
+	government.reset()
 	diplomacy.initialize(participants)
 	trade.initialize(participants)
 	naval.initialize(participants, year)

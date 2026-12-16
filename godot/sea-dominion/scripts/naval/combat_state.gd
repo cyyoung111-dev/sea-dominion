@@ -58,7 +58,7 @@ func capture(fleet_id: int, destination: int, side: String, turn: int, ports: Ar
 	for defender in naval.fleets:
 		if defender["port"] == destination and defender["side"] != side and strength(defender, naval.ships) > 0:
 			return false
-	if strength(fleet, naval.ships) < float(port["size"]) * 2.0 or not economy.consume("oil", 3):
+	if strength(fleet, naval.ships) < float(port["size"]) * 2.0 + float(port.get("fort", 0)) * 2.0 or not economy.consume("oil", 3):
 		return false
 	port["owner"] = side
 	port["damage"] = mini(100, int(port["damage"]) + 15)
