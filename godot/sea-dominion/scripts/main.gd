@@ -25,6 +25,7 @@ var chosen_side: String = "jp"
 var chosen_year: int = 0
 var turn: int = 1
 var start_button: Button
+const Representative = preload("res://scripts/ui/national_representative.gd")
 const WebBrief = preload("res://scripts/ui/web_campaign_brief.gd")
 const CAMPAIGN_THEATERS = preload("res://data/campaign_theaters.json")
 const CampaignPortBrief = preload("res://scripts/ui/campaign_port_brief.gd")
@@ -1716,22 +1717,7 @@ func _representative() -> Array:
 	return _representative_at(campaign.side, int(now[0])*100+int(now[1]))
 
 func _representative_at(side: String, date_code: int) -> Array:
-	var active: Array = []
-	for row in WEB_ARCHIVE.data["leaders"].get(side,[]):
-		if date_code >= int(row[0]):
-			active = row
-	return active
-
-func _office_mark(side: String, role: String) -> String:
-	for term in ["국왕","여왕","천황","황제"]:
-		if term in role and not ("총리" in role or "섭정" in role):
-			return "royal"
-	if "대통령" in role or "총통" in role or "국가원수" in role:
-		return "state-us" if side == "us" else "state"
-	for term in ["총리","수반","주석","의장","섭정"]:
-		if term in role:
-			return "government"
-	return ""
+	return Representative.at_date(side, date_code)
 
 func _open_representative_archive() -> void:
 	var row := _representative()
@@ -1812,9 +1798,10 @@ func _refresh_person_art() -> void:
 	if known:
 		representative_info.text = "국가 대표자 · %s | %s" % [row[1],row[2]]
 		var official: String = row[1]
-		var armed: bool = official in ["장제스","샤를 드골","도조 히데키"]
-		representative_art_note.text = ("제복" if armed else "민간 복장") + (" · 실물 사진 참고 삽화" if not ART.documented_portrait_path(official,not armed).is_empty() else " · 역할 삽화")
-		representative_art.texture = ART.portrait(official,not armed,0,_office_mark(campaign.side,str(row[2])),campaign.side)
+		var representative_civilian := Representative.civilian(official)
+		var representative_key := Representative.portrait_key(official)
+		representative_art_note.text = Representative.dress_label(official) + (" · 실물 기록 참고 삽화" if not ART.documented_portrait_path(representative_key,representative_civilian).is_empty() else " · 역할 삽화")
+		representative_art.texture = ART.portrait(representative_key,representative_civilian,0,Representative.office_mark(campaign.side,str(row[2])),campaign.side,false)
 
 func _setup_theme() -> void:
 	var ui := Theme.new()
