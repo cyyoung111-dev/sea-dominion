@@ -1,0 +1,3859 @@
+{
+  "source_commit": "1a41913342c710995cb80e255acb7723c7ad78a7",
+  "source_file": "index.html",
+  "regions": [
+    "태평양",
+    "대서양",
+    "지중해",
+    "인도양",
+    "발트해·흑해"
+  ],
+  "ports": [
+    {
+      "id": 0,
+      "name": "요코스카",
+      "size": 3,
+      "owner": "jp",
+      "kind": "본토 군항",
+      "region": 0,
+      "geo": [
+        139.67,
+        35.28
+      ]
+    },
+    {
+      "id": 1,
+      "name": "구레",
+      "size": 3,
+      "owner": "jp",
+      "kind": "조선소",
+      "region": 0,
+      "geo": [
+        132.56,
+        34.24
+      ]
+    },
+    {
+      "id": 2,
+      "name": "오키나와",
+      "size": 2,
+      "owner": "jp",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        127.68,
+        26.21
+      ]
+    },
+    {
+      "id": 3,
+      "name": "사이판",
+      "size": 2,
+      "owner": "jp",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        145.73,
+        15.18
+      ]
+    },
+    {
+      "id": 4,
+      "name": "웨이크섬",
+      "size": 1,
+      "owner": "neutral",
+      "kind": "전초기지",
+      "region": 0,
+      "geo": [
+        166.62,
+        19.29
+      ]
+    },
+    {
+      "id": 5,
+      "name": "미드웨이",
+      "size": 1,
+      "owner": "us",
+      "kind": "전초기지",
+      "region": 0,
+      "geo": [
+        -177.37,
+        28.21
+      ]
+    },
+    {
+      "id": 6,
+      "name": "진주만",
+      "size": 3,
+      "owner": "us",
+      "kind": "본토 군항",
+      "region": 0,
+      "geo": [
+        -157.95,
+        21.35
+      ]
+    },
+    {
+      "id": 7,
+      "name": "샌디에이고",
+      "size": 3,
+      "owner": "us",
+      "kind": "조선소",
+      "region": 0,
+      "geo": [
+        -117.17,
+        32.71
+      ]
+    },
+    {
+      "id": 8,
+      "name": "마닐라",
+      "size": 3,
+      "owner": "jp",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        120.97,
+        14.59
+      ]
+    },
+    {
+      "id": 9,
+      "name": "팔라우",
+      "size": 1,
+      "owner": "jp",
+      "kind": "전초기지",
+      "region": 0,
+      "geo": [
+        134.47,
+        7.34
+      ]
+    },
+    {
+      "id": 10,
+      "name": "트루크",
+      "size": 3,
+      "owner": "jp",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        151.85,
+        7.45
+      ]
+    },
+    {
+      "id": 11,
+      "name": "콰잘레인",
+      "size": 2,
+      "owner": "jp",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        167.73,
+        8.72
+      ]
+    },
+    {
+      "id": 12,
+      "name": "마킨",
+      "size": 1,
+      "owner": "neutral",
+      "kind": "전초기지",
+      "region": 0,
+      "geo": [
+        172.8,
+        3.17
+      ]
+    },
+    {
+      "id": 13,
+      "name": "타라와",
+      "size": 1,
+      "owner": "neutral",
+      "kind": "전초기지",
+      "region": 0,
+      "geo": [
+        173,
+        1.43
+      ]
+    },
+    {
+      "id": 14,
+      "name": "라바울",
+      "size": 2,
+      "owner": "jp",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        152.17,
+        -4.2
+      ]
+    },
+    {
+      "id": 15,
+      "name": "과달카날",
+      "size": 2,
+      "owner": "us",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        160.02,
+        -9.43
+      ]
+    },
+    {
+      "id": 16,
+      "name": "에스피리투산토",
+      "size": 1,
+      "owner": "us",
+      "kind": "전초기지",
+      "region": 0,
+      "geo": [
+        167.17,
+        -15.52
+      ]
+    },
+    {
+      "id": 17,
+      "name": "누메아",
+      "size": 2,
+      "owner": "us",
+      "kind": "연합군 거점",
+      "region": 0,
+      "geo": [
+        166.45,
+        -22.27
+      ]
+    },
+    {
+      "id": 18,
+      "name": "발릭파판",
+      "size": 2,
+      "owner": "jp",
+      "kind": "유전",
+      "region": 0,
+      "geo": [
+        116.83,
+        -1.27
+      ]
+    },
+    {
+      "id": 19,
+      "name": "포트모르즈비",
+      "size": 2,
+      "owner": "us",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        147.15,
+        -9.47
+      ]
+    },
+    {
+      "id": 20,
+      "name": "스캐퍼플로",
+      "size": 3,
+      "owner": "uk",
+      "kind": "본토 군항",
+      "region": 1,
+      "geo": [
+        -3.06,
+        58.91
+      ]
+    },
+    {
+      "id": 21,
+      "name": "포츠머스",
+      "size": 3,
+      "owner": "uk",
+      "kind": "조선소",
+      "region": 1,
+      "geo": [
+        -1.1,
+        50.8
+      ]
+    },
+    {
+      "id": 22,
+      "name": "빌헬름스하펜",
+      "size": 3,
+      "owner": "de",
+      "kind": "본토 군항",
+      "region": 1,
+      "geo": [
+        8.12,
+        53.52
+      ]
+    },
+    {
+      "id": 23,
+      "name": "킬",
+      "size": 3,
+      "owner": "de",
+      "kind": "조선소",
+      "region": 1,
+      "geo": [
+        10.14,
+        54.33
+      ]
+    },
+    {
+      "id": 24,
+      "name": "베르겐",
+      "size": 2,
+      "owner": "de",
+      "kind": "군항",
+      "region": 1,
+      "geo": [
+        5.32,
+        60.39
+      ]
+    },
+    {
+      "id": 25,
+      "name": "트론헤임",
+      "size": 2,
+      "owner": "de",
+      "kind": "군항",
+      "region": 1,
+      "geo": [
+        10.39,
+        63.43
+      ]
+    },
+    {
+      "id": 26,
+      "name": "브레스트",
+      "size": 3,
+      "owner": "fr",
+      "kind": "군항",
+      "region": 1,
+      "geo": [
+        -4.49,
+        48.39
+      ]
+    },
+    {
+      "id": 27,
+      "name": "로리앙",
+      "size": 2,
+      "owner": "fr",
+      "kind": "군항",
+      "region": 1,
+      "geo": [
+        -3.37,
+        47.75
+      ]
+    },
+    {
+      "id": 28,
+      "name": "리스본",
+      "size": 1,
+      "owner": "pt",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        -9.14,
+        38.71
+      ]
+    },
+    {
+      "id": 29,
+      "name": "뉴욕",
+      "size": 3,
+      "owner": "us",
+      "kind": "조선소",
+      "region": 1,
+      "geo": [
+        -74.01,
+        40.71
+      ]
+    },
+    {
+      "id": 30,
+      "name": "핼리팩스",
+      "size": 2,
+      "owner": "ca",
+      "kind": "군항",
+      "region": 1,
+      "geo": [
+        -63.57,
+        44.65
+      ]
+    },
+    {
+      "id": 31,
+      "name": "아조레스",
+      "size": 1,
+      "owner": "neutral",
+      "kind": "전초기지",
+      "region": 1,
+      "geo": [
+        -28.63,
+        38.53
+      ]
+    },
+    {
+      "id": 32,
+      "name": "지브롤터",
+      "size": 2,
+      "owner": "uk",
+      "kind": "해협",
+      "region": 2,
+      "geo": [
+        -5.35,
+        36.14
+      ]
+    },
+    {
+      "id": 33,
+      "name": "몰타",
+      "size": 2,
+      "owner": "uk",
+      "kind": "군항",
+      "region": 2,
+      "geo": [
+        14.51,
+        35.89
+      ]
+    },
+    {
+      "id": 34,
+      "name": "알렉산드리아",
+      "size": 3,
+      "owner": "uk",
+      "kind": "군항",
+      "region": 2,
+      "geo": [
+        29.9,
+        31.2
+      ]
+    },
+    {
+      "id": 35,
+      "name": "툴롱",
+      "size": 3,
+      "owner": "fr",
+      "kind": "본토 군항",
+      "region": 2,
+      "geo": [
+        5.93,
+        43.12
+      ]
+    },
+    {
+      "id": 36,
+      "name": "마르세유",
+      "size": 2,
+      "owner": "fr",
+      "kind": "무역항",
+      "region": 2,
+      "geo": [
+        5.37,
+        43.3
+      ]
+    },
+    {
+      "id": 37,
+      "name": "제노바",
+      "size": 3,
+      "owner": "it",
+      "kind": "조선소",
+      "region": 2,
+      "geo": [
+        8.93,
+        44.41
+      ]
+    },
+    {
+      "id": 38,
+      "name": "타란토",
+      "size": 3,
+      "owner": "it",
+      "kind": "본토 군항",
+      "region": 2,
+      "geo": [
+        17.23,
+        40.47
+      ]
+    },
+    {
+      "id": 39,
+      "name": "나폴리",
+      "size": 2,
+      "owner": "it",
+      "kind": "군항",
+      "region": 2,
+      "geo": [
+        14.27,
+        40.84
+      ]
+    },
+    {
+      "id": 40,
+      "name": "트리폴리",
+      "size": 2,
+      "owner": "it",
+      "kind": "군항",
+      "region": 2,
+      "geo": [
+        13.19,
+        32.89
+      ]
+    },
+    {
+      "id": 41,
+      "name": "비제르테",
+      "size": 2,
+      "owner": "fr",
+      "kind": "군항",
+      "region": 2,
+      "geo": [
+        9.87,
+        37.27
+      ]
+    },
+    {
+      "id": 42,
+      "name": "아덴",
+      "size": 2,
+      "owner": "uk",
+      "kind": "해협",
+      "region": 3,
+      "geo": [
+        45.03,
+        12.79
+      ]
+    },
+    {
+      "id": 43,
+      "name": "봄베이",
+      "size": 3,
+      "owner": "uk",
+      "kind": "무역항",
+      "region": 3,
+      "geo": [
+        72.84,
+        18.95
+      ]
+    },
+    {
+      "id": 44,
+      "name": "콜롬보",
+      "size": 2,
+      "owner": "uk",
+      "kind": "군항",
+      "region": 3,
+      "geo": [
+        79.85,
+        6.93
+      ]
+    },
+    {
+      "id": 45,
+      "name": "싱가포르",
+      "size": 3,
+      "owner": "jp",
+      "kind": "군항",
+      "region": 3,
+      "geo": [
+        103.84,
+        1.29
+      ]
+    },
+    {
+      "id": 46,
+      "name": "바타비아",
+      "size": 2,
+      "owner": "jp",
+      "kind": "무역항",
+      "region": 3,
+      "geo": [
+        106.84,
+        -6.12
+      ]
+    },
+    {
+      "id": 47,
+      "name": "프리맨틀",
+      "size": 2,
+      "owner": "au",
+      "kind": "연합군 거점",
+      "region": 3,
+      "geo": [
+        115.74,
+        -32.05
+      ]
+    },
+    {
+      "id": 48,
+      "name": "디에고수아레스",
+      "size": 2,
+      "owner": "fr",
+      "kind": "군항",
+      "region": 3,
+      "geo": [
+        49.29,
+        -12.28
+      ]
+    },
+    {
+      "id": 49,
+      "name": "케이프타운",
+      "size": 2,
+      "owner": "za",
+      "kind": "무역항",
+      "region": 3,
+      "geo": [
+        18.42,
+        -33.91
+      ]
+    },
+    {
+      "id": 50,
+      "name": "무르만스크",
+      "size": 3,
+      "owner": "su",
+      "kind": "본토 군항",
+      "region": 1,
+      "geo": [
+        33.08,
+        68.97
+      ]
+    },
+    {
+      "id": 51,
+      "name": "아르한겔스크",
+      "size": 2,
+      "owner": "su",
+      "kind": "군항",
+      "region": 1,
+      "geo": [
+        40.53,
+        64.55
+      ]
+    },
+    {
+      "id": 52,
+      "name": "크론슈타트",
+      "size": 3,
+      "owner": "su",
+      "kind": "군항",
+      "region": 4,
+      "geo": [
+        29.77,
+        59.99
+      ]
+    },
+    {
+      "id": 53,
+      "name": "세바스토폴",
+      "size": 3,
+      "owner": "su",
+      "kind": "군항",
+      "region": 4,
+      "geo": [
+        33.52,
+        44.6
+      ]
+    },
+    {
+      "id": 54,
+      "name": "블라디보스토크",
+      "size": 3,
+      "owner": "su",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        131.89,
+        43.12
+      ]
+    },
+    {
+      "id": 55,
+      "name": "노보로시스크",
+      "size": 2,
+      "owner": "su",
+      "kind": "군항",
+      "region": 4,
+      "geo": [
+        37.77,
+        44.72
+      ]
+    },
+    {
+      "id": 56,
+      "name": "덴헬더",
+      "size": 3,
+      "owner": "nl",
+      "kind": "본토 군항",
+      "region": 1,
+      "geo": [
+        4.76,
+        52.96
+      ]
+    },
+    {
+      "id": 57,
+      "name": "수라바야",
+      "size": 2,
+      "owner": "nl",
+      "kind": "군항",
+      "region": 3,
+      "geo": [
+        112.74,
+        -7.21
+      ]
+    },
+    {
+      "id": 58,
+      "name": "암본",
+      "size": 1,
+      "owner": "nl",
+      "kind": "전초기지",
+      "region": 3,
+      "geo": [
+        128.18,
+        -3.7
+      ]
+    },
+    {
+      "id": 59,
+      "name": "시드니",
+      "size": 3,
+      "owner": "au",
+      "kind": "본토 군항",
+      "region": 0,
+      "geo": [
+        151.21,
+        -33.86
+      ]
+    },
+    {
+      "id": 60,
+      "name": "다윈",
+      "size": 2,
+      "owner": "au",
+      "kind": "군항",
+      "region": 3,
+      "geo": [
+        130.84,
+        -12.46
+      ]
+    },
+    {
+      "id": 61,
+      "name": "브리즈번",
+      "size": 2,
+      "owner": "au",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        153.03,
+        -27.47
+      ]
+    },
+    {
+      "id": 62,
+      "name": "멜버른",
+      "size": 2,
+      "owner": "au",
+      "kind": "조선소",
+      "region": 0,
+      "geo": [
+        144.94,
+        -37.82
+      ]
+    },
+    {
+      "id": 63,
+      "name": "에스콰이몰트",
+      "size": 3,
+      "owner": "ca",
+      "kind": "조선소",
+      "region": 0,
+      "geo": [
+        -123.42,
+        48.43
+      ]
+    },
+    {
+      "id": 64,
+      "name": "세인트존",
+      "size": 2,
+      "owner": "ca",
+      "kind": "군항",
+      "region": 1,
+      "geo": [
+        -66.06,
+        45.27
+      ]
+    },
+    {
+      "id": 65,
+      "name": "퀘벡",
+      "size": 2,
+      "owner": "ca",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        -71.2,
+        46.81
+      ]
+    },
+    {
+      "id": 66,
+      "name": "그디니아",
+      "size": 2,
+      "owner": "pl",
+      "kind": "본토 군항",
+      "region": 4,
+      "geo": [
+        18.54,
+        54.52
+      ]
+    },
+    {
+      "id": 67,
+      "name": "헬",
+      "size": 1,
+      "owner": "pl",
+      "kind": "전초기지",
+      "region": 4,
+      "geo": [
+        18.8,
+        54.61
+      ]
+    },
+    {
+      "id": 68,
+      "name": "오슬로",
+      "size": 3,
+      "owner": "no",
+      "kind": "본토 군항",
+      "region": 1,
+      "geo": [
+        10.75,
+        59.91
+      ]
+    },
+    {
+      "id": 69,
+      "name": "베르겐 외항",
+      "size": 2,
+      "owner": "no",
+      "kind": "군항",
+      "region": 1,
+      "geo": [
+        5.2,
+        60.4
+      ]
+    },
+    {
+      "id": 70,
+      "name": "크리스티안산",
+      "size": 1,
+      "owner": "no",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        8,
+        58.15
+      ]
+    },
+    {
+      "id": 71,
+      "name": "스타방에르",
+      "size": 1,
+      "owner": "no",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        5.73,
+        58.97
+      ]
+    },
+    {
+      "id": 72,
+      "name": "올레순",
+      "size": 1,
+      "owner": "no",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        6.15,
+        62.47
+      ]
+    },
+    {
+      "id": 73,
+      "name": "보되",
+      "size": 1,
+      "owner": "no",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        14.38,
+        67.28
+      ]
+    },
+    {
+      "id": 74,
+      "name": "트롬쇠",
+      "size": 1,
+      "owner": "no",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        18.96,
+        69.65
+      ]
+    },
+    {
+      "id": 75,
+      "name": "피레아스",
+      "size": 3,
+      "owner": "gr",
+      "kind": "본토 군항",
+      "region": 2,
+      "geo": [
+        23.64,
+        37.94
+      ]
+    },
+    {
+      "id": 76,
+      "name": "살라미스",
+      "size": 2,
+      "owner": "gr",
+      "kind": "군항",
+      "region": 2,
+      "geo": [
+        23.5,
+        37.96
+      ]
+    },
+    {
+      "id": 77,
+      "name": "수다만",
+      "size": 1,
+      "owner": "gr",
+      "kind": "무역항",
+      "region": 2,
+      "geo": [
+        24.13,
+        35.49
+      ]
+    },
+    {
+      "id": 78,
+      "name": "테살로니키",
+      "size": 1,
+      "owner": "gr",
+      "kind": "무역항",
+      "region": 2,
+      "geo": [
+        22.94,
+        40.64
+      ]
+    },
+    {
+      "id": 79,
+      "name": "파트라",
+      "size": 1,
+      "owner": "gr",
+      "kind": "무역항",
+      "region": 2,
+      "geo": [
+        21.73,
+        38.25
+      ]
+    },
+    {
+      "id": 80,
+      "name": "볼로스",
+      "size": 1,
+      "owner": "gr",
+      "kind": "무역항",
+      "region": 2,
+      "geo": [
+        22.95,
+        39.36
+      ]
+    },
+    {
+      "id": 81,
+      "name": "칼라마타",
+      "size": 1,
+      "owner": "gr",
+      "kind": "무역항",
+      "region": 2,
+      "geo": [
+        22.11,
+        37.03
+      ]
+    },
+    {
+      "id": 82,
+      "name": "오클랜드",
+      "size": 3,
+      "owner": "nz",
+      "kind": "본토 군항",
+      "region": 0,
+      "geo": [
+        174.77,
+        -36.84
+      ]
+    },
+    {
+      "id": 83,
+      "name": "웰링턴",
+      "size": 2,
+      "owner": "nz",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        174.78,
+        -41.29
+      ]
+    },
+    {
+      "id": 84,
+      "name": "리틀턴",
+      "size": 1,
+      "owner": "nz",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        172.72,
+        -43.61
+      ]
+    },
+    {
+      "id": 85,
+      "name": "더니든",
+      "size": 1,
+      "owner": "nz",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        170.51,
+        -45.88
+      ]
+    },
+    {
+      "id": 86,
+      "name": "네이피어",
+      "size": 1,
+      "owner": "nz",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        176.91,
+        -39.49
+      ]
+    },
+    {
+      "id": 87,
+      "name": "타우랑가",
+      "size": 1,
+      "owner": "nz",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        176.17,
+        -37.69
+      ]
+    },
+    {
+      "id": 88,
+      "name": "상하이",
+      "size": 3,
+      "owner": "cn",
+      "kind": "본토 군항",
+      "region": 0,
+      "geo": [
+        121.49,
+        31.23
+      ]
+    },
+    {
+      "id": 89,
+      "name": "칭다오",
+      "size": 2,
+      "owner": "cn",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        120.38,
+        36.07
+      ]
+    },
+    {
+      "id": 90,
+      "name": "푸저우",
+      "size": 1,
+      "owner": "cn",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        119.3,
+        26.08
+      ]
+    },
+    {
+      "id": 91,
+      "name": "샤먼",
+      "size": 1,
+      "owner": "cn",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        118.08,
+        24.48
+      ]
+    },
+    {
+      "id": 92,
+      "name": "광저우",
+      "size": 1,
+      "owner": "cn",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        113.27,
+        23.13
+      ]
+    },
+    {
+      "id": 93,
+      "name": "닝보",
+      "size": 1,
+      "owner": "cn",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        121.55,
+        29.87
+      ]
+    },
+    {
+      "id": 94,
+      "name": "난퉁",
+      "size": 1,
+      "owner": "cn",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        120.89,
+        32.02
+      ]
+    },
+    {
+      "id": 95,
+      "name": "옌타이",
+      "size": 1,
+      "owner": "cn",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        121.39,
+        37.54
+      ]
+    },
+    {
+      "id": 96,
+      "name": "헬싱키",
+      "size": 3,
+      "owner": "fi",
+      "kind": "본토 군항",
+      "region": 4,
+      "geo": [
+        24.95,
+        60.17
+      ]
+    },
+    {
+      "id": 97,
+      "name": "투르쿠",
+      "size": 2,
+      "owner": "fi",
+      "kind": "군항",
+      "region": 4,
+      "geo": [
+        22.25,
+        60.45
+      ]
+    },
+    {
+      "id": 98,
+      "name": "한코",
+      "size": 1,
+      "owner": "fi",
+      "kind": "무역항",
+      "region": 4,
+      "geo": [
+        22.96,
+        59.83
+      ]
+    },
+    {
+      "id": 99,
+      "name": "코트카",
+      "size": 1,
+      "owner": "fi",
+      "kind": "무역항",
+      "region": 4,
+      "geo": [
+        26.94,
+        60.47
+      ]
+    },
+    {
+      "id": 100,
+      "name": "바사",
+      "size": 1,
+      "owner": "fi",
+      "kind": "무역항",
+      "region": 4,
+      "geo": [
+        21.62,
+        63.1
+      ]
+    },
+    {
+      "id": 101,
+      "name": "라오마",
+      "size": 1,
+      "owner": "fi",
+      "kind": "무역항",
+      "region": 4,
+      "geo": [
+        21.51,
+        61.13
+      ]
+    },
+    {
+      "id": 102,
+      "name": "콘스탄차",
+      "size": 3,
+      "owner": "ro",
+      "kind": "본토 군항",
+      "region": 4,
+      "geo": [
+        28.66,
+        44.17
+      ]
+    },
+    {
+      "id": 103,
+      "name": "망갈리아",
+      "size": 2,
+      "owner": "ro",
+      "kind": "군항",
+      "region": 4,
+      "geo": [
+        28.58,
+        43.81
+      ]
+    },
+    {
+      "id": 104,
+      "name": "술리나",
+      "size": 1,
+      "owner": "ro",
+      "kind": "무역항",
+      "region": 4,
+      "geo": [
+        29.65,
+        45.16
+      ]
+    },
+    {
+      "id": 105,
+      "name": "툴체아",
+      "size": 1,
+      "owner": "ro",
+      "kind": "무역항",
+      "region": 4,
+      "geo": [
+        28.8,
+        45.18
+      ]
+    },
+    {
+      "id": 106,
+      "name": "갈라치",
+      "size": 1,
+      "owner": "ro",
+      "kind": "무역항",
+      "region": 4,
+      "geo": [
+        28.04,
+        45.43
+      ]
+    },
+    {
+      "id": 107,
+      "name": "브라일라",
+      "size": 1,
+      "owner": "ro",
+      "kind": "무역항",
+      "region": 4,
+      "geo": [
+        27.97,
+        45.27
+      ]
+    },
+    {
+      "id": 108,
+      "name": "리우데자네이루",
+      "size": 3,
+      "owner": "br",
+      "kind": "본토 군항",
+      "region": 1,
+      "geo": [
+        -43.17,
+        -22.9
+      ]
+    },
+    {
+      "id": 109,
+      "name": "헤시피",
+      "size": 2,
+      "owner": "br",
+      "kind": "군항",
+      "region": 1,
+      "geo": [
+        -34.88,
+        -8.05
+      ]
+    },
+    {
+      "id": 110,
+      "name": "살바도르",
+      "size": 1,
+      "owner": "br",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        -38.5,
+        -12.97
+      ]
+    },
+    {
+      "id": 111,
+      "name": "나탈",
+      "size": 1,
+      "owner": "br",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        -35.2,
+        -5.79
+      ]
+    },
+    {
+      "id": 112,
+      "name": "포르탈레자",
+      "size": 1,
+      "owner": "br",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        -38.5,
+        -3.73
+      ]
+    },
+    {
+      "id": 113,
+      "name": "산투스",
+      "size": 1,
+      "owner": "br",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        -46.33,
+        -23.96
+      ]
+    },
+    {
+      "id": 114,
+      "name": "벨렝",
+      "size": 1,
+      "owner": "br",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        -48.5,
+        -1.45
+      ]
+    },
+    {
+      "id": 115,
+      "name": "사타힙",
+      "size": 3,
+      "owner": "th",
+      "kind": "본토 군항",
+      "region": 3,
+      "geo": [
+        100.89,
+        12.67
+      ]
+    },
+    {
+      "id": 116,
+      "name": "방콕",
+      "size": 2,
+      "owner": "th",
+      "kind": "군항",
+      "region": 3,
+      "geo": [
+        100.5,
+        13.72
+      ]
+    },
+    {
+      "id": 117,
+      "name": "송클라",
+      "size": 1,
+      "owner": "th",
+      "kind": "무역항",
+      "region": 3,
+      "geo": [
+        100.59,
+        7.2
+      ]
+    },
+    {
+      "id": 118,
+      "name": "푸껫",
+      "size": 1,
+      "owner": "th",
+      "kind": "무역항",
+      "region": 3,
+      "geo": [
+        98.4,
+        7.88
+      ]
+    },
+    {
+      "id": 119,
+      "name": "뜨랏",
+      "size": 1,
+      "owner": "th",
+      "kind": "무역항",
+      "region": 3,
+      "geo": [
+        102.52,
+        12.24
+      ]
+    },
+    {
+      "id": 120,
+      "name": "쁘라쭈압키리칸",
+      "size": 1,
+      "owner": "th",
+      "kind": "무역항",
+      "region": 3,
+      "geo": [
+        99.8,
+        11.81
+      ]
+    },
+    {
+      "id": 121,
+      "name": "카를스크로나",
+      "size": 3,
+      "owner": "se",
+      "kind": "본토 군항",
+      "region": 4,
+      "geo": [
+        15.59,
+        56.16
+      ]
+    },
+    {
+      "id": 122,
+      "name": "스톡홀름",
+      "size": 2,
+      "owner": "se",
+      "kind": "군항",
+      "region": 4,
+      "geo": [
+        18.07,
+        59.33
+      ]
+    },
+    {
+      "id": 123,
+      "name": "예테보리",
+      "size": 1,
+      "owner": "se",
+      "kind": "무역항",
+      "region": 4,
+      "geo": [
+        11.97,
+        57.7
+      ]
+    },
+    {
+      "id": 124,
+      "name": "말뫼",
+      "size": 1,
+      "owner": "se",
+      "kind": "무역항",
+      "region": 4,
+      "geo": [
+        13,
+        55.61
+      ]
+    },
+    {
+      "id": 125,
+      "name": "비스뷔",
+      "size": 1,
+      "owner": "se",
+      "kind": "무역항",
+      "region": 4,
+      "geo": [
+        18.29,
+        57.64
+      ]
+    },
+    {
+      "id": 126,
+      "name": "룰레오",
+      "size": 1,
+      "owner": "se",
+      "kind": "무역항",
+      "region": 4,
+      "geo": [
+        22.15,
+        65.58
+      ]
+    },
+    {
+      "id": 127,
+      "name": "샌프란시스코",
+      "size": 3,
+      "owner": "us",
+      "kind": "조선소",
+      "region": 0,
+      "geo": [
+        -122.42,
+        37.8
+      ]
+    },
+    {
+      "id": 128,
+      "name": "시애틀",
+      "size": 2,
+      "owner": "us",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        -122.34,
+        47.6
+      ]
+    },
+    {
+      "id": 129,
+      "name": "로스앤젤레스",
+      "size": 2,
+      "owner": "us",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        -118.26,
+        33.73
+      ]
+    },
+    {
+      "id": 130,
+      "name": "보스턴",
+      "size": 3,
+      "owner": "us",
+      "kind": "조선소",
+      "region": 1,
+      "geo": [
+        -71.05,
+        42.35
+      ]
+    },
+    {
+      "id": 131,
+      "name": "노퍽",
+      "size": 3,
+      "owner": "us",
+      "kind": "조선소",
+      "region": 1,
+      "geo": [
+        -76.29,
+        36.95
+      ]
+    },
+    {
+      "id": 132,
+      "name": "찰스턴",
+      "size": 2,
+      "owner": "us",
+      "kind": "군항",
+      "region": 1,
+      "geo": [
+        -79.93,
+        32.79
+      ]
+    },
+    {
+      "id": 133,
+      "name": "사세보",
+      "size": 3,
+      "owner": "jp",
+      "kind": "조선소",
+      "region": 0,
+      "geo": [
+        129.72,
+        33.16
+      ]
+    },
+    {
+      "id": 134,
+      "name": "마이즈루",
+      "size": 2,
+      "owner": "jp",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        135.38,
+        35.48
+      ]
+    },
+    {
+      "id": 135,
+      "name": "하코다테",
+      "size": 2,
+      "owner": "jp",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        140.73,
+        41.77
+      ]
+    },
+    {
+      "id": 136,
+      "name": "오미나토",
+      "size": 2,
+      "owner": "jp",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        141.13,
+        41.26
+      ]
+    },
+    {
+      "id": 137,
+      "name": "리버풀",
+      "size": 3,
+      "owner": "uk",
+      "kind": "조선소",
+      "region": 1,
+      "geo": [
+        -3,
+        53.41
+      ]
+    },
+    {
+      "id": 138,
+      "name": "플리머스",
+      "size": 3,
+      "owner": "uk",
+      "kind": "조선소",
+      "region": 1,
+      "geo": [
+        -4.15,
+        50.37
+      ]
+    },
+    {
+      "id": 139,
+      "name": "로사이스",
+      "size": 2,
+      "owner": "uk",
+      "kind": "군항",
+      "region": 1,
+      "geo": [
+        -3.45,
+        56.02
+      ]
+    },
+    {
+      "id": 140,
+      "name": "도버",
+      "size": 2,
+      "owner": "uk",
+      "kind": "군항",
+      "region": 1,
+      "geo": [
+        1.32,
+        51.12
+      ]
+    },
+    {
+      "id": 141,
+      "name": "함부르크",
+      "size": 3,
+      "owner": "de",
+      "kind": "조선소",
+      "region": 1,
+      "geo": [
+        9.99,
+        53.54
+      ]
+    },
+    {
+      "id": 142,
+      "name": "브레머하펜",
+      "size": 2,
+      "owner": "de",
+      "kind": "군항",
+      "region": 1,
+      "geo": [
+        8.58,
+        53.55
+      ]
+    },
+    {
+      "id": 143,
+      "name": "슈테틴",
+      "size": 2,
+      "owner": "de",
+      "kind": "군항",
+      "region": 4,
+      "geo": [
+        14.56,
+        53.43
+      ]
+    },
+    {
+      "id": 144,
+      "name": "라스페치아",
+      "size": 3,
+      "owner": "it",
+      "kind": "조선소",
+      "region": 2,
+      "geo": [
+        9.83,
+        44.1
+      ]
+    },
+    {
+      "id": 145,
+      "name": "팔레르모",
+      "size": 2,
+      "owner": "it",
+      "kind": "군항",
+      "region": 2,
+      "geo": [
+        13.36,
+        38.12
+      ]
+    },
+    {
+      "id": 146,
+      "name": "메시나",
+      "size": 2,
+      "owner": "it",
+      "kind": "군항",
+      "region": 2,
+      "geo": [
+        15.56,
+        38.19
+      ]
+    },
+    {
+      "id": 147,
+      "name": "카사블랑카",
+      "size": 2,
+      "owner": "fr",
+      "kind": "군항",
+      "region": 1,
+      "geo": [
+        -7.61,
+        33.6
+      ]
+    },
+    {
+      "id": 148,
+      "name": "다카르",
+      "size": 2,
+      "owner": "fr",
+      "kind": "군항",
+      "region": 1,
+      "geo": [
+        -17.44,
+        14.69
+      ]
+    },
+    {
+      "id": 149,
+      "name": "알제",
+      "size": 2,
+      "owner": "fr",
+      "kind": "군항",
+      "region": 2,
+      "geo": [
+        3.06,
+        36.77
+      ]
+    },
+    {
+      "id": 150,
+      "name": "오데사",
+      "size": 2,
+      "owner": "su",
+      "kind": "군항",
+      "region": 4,
+      "geo": [
+        30.73,
+        46.48
+      ]
+    },
+    {
+      "id": 151,
+      "name": "로테르담",
+      "size": 3,
+      "owner": "nl",
+      "kind": "조선소",
+      "region": 1,
+      "geo": [
+        4.48,
+        51.92
+      ]
+    },
+    {
+      "id": 152,
+      "name": "퍼스",
+      "size": 2,
+      "owner": "au",
+      "kind": "군항",
+      "region": 3,
+      "geo": [
+        115.86,
+        -31.95
+      ]
+    },
+    {
+      "id": 153,
+      "name": "밴쿠버",
+      "size": 2,
+      "owner": "ca",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        -123.11,
+        49.29
+      ]
+    },
+    {
+      "id": 154,
+      "name": "이스탄불",
+      "size": 3,
+      "owner": "tr",
+      "kind": "본토 군항",
+      "region": 4,
+      "geo": [
+        28.98,
+        41.01
+      ]
+    },
+    {
+      "id": 155,
+      "name": "괼쥐크",
+      "size": 2,
+      "owner": "tr",
+      "kind": "군항",
+      "region": 4,
+      "geo": [
+        29.82,
+        40.72
+      ]
+    },
+    {
+      "id": 156,
+      "name": "차나칼레",
+      "size": 1,
+      "owner": "tr",
+      "kind": "무역항",
+      "region": 2,
+      "geo": [
+        26.41,
+        40.15
+      ]
+    },
+    {
+      "id": 157,
+      "name": "이즈미르",
+      "size": 1,
+      "owner": "tr",
+      "kind": "무역항",
+      "region": 2,
+      "geo": [
+        27.14,
+        38.42
+      ]
+    },
+    {
+      "id": 158,
+      "name": "트라브존",
+      "size": 1,
+      "owner": "tr",
+      "kind": "무역항",
+      "region": 4,
+      "geo": [
+        39.72,
+        41.01
+      ]
+    },
+    {
+      "id": 159,
+      "name": "카디스",
+      "size": 3,
+      "owner": "es",
+      "kind": "본토 군항",
+      "region": 1,
+      "geo": [
+        -6.29,
+        36.53
+      ]
+    },
+    {
+      "id": 160,
+      "name": "카르타헤나",
+      "size": 2,
+      "owner": "es",
+      "kind": "군항",
+      "region": 2,
+      "geo": [
+        -0.98,
+        37.6
+      ]
+    },
+    {
+      "id": 161,
+      "name": "페롤",
+      "size": 1,
+      "owner": "es",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        -8.23,
+        43.48
+      ]
+    },
+    {
+      "id": 162,
+      "name": "비고",
+      "size": 1,
+      "owner": "es",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        -8.72,
+        42.24
+      ]
+    },
+    {
+      "id": 163,
+      "name": "팔마",
+      "size": 1,
+      "owner": "es",
+      "kind": "무역항",
+      "region": 2,
+      "geo": [
+        2.65,
+        39.57
+      ]
+    },
+    {
+      "id": 164,
+      "name": "포르투",
+      "size": 2,
+      "owner": "pt",
+      "kind": "군항",
+      "region": 1,
+      "geo": [
+        -8.61,
+        41.15
+      ]
+    },
+    {
+      "id": 165,
+      "name": "폰타델가다",
+      "size": 1,
+      "owner": "pt",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        -25.67,
+        37.74
+      ]
+    },
+    {
+      "id": 166,
+      "name": "푼샬",
+      "size": 1,
+      "owner": "pt",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        -16.91,
+        32.65
+      ]
+    },
+    {
+      "id": 167,
+      "name": "루안다",
+      "size": 1,
+      "owner": "pt",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        13.23,
+        -8.84
+      ]
+    },
+    {
+      "id": 168,
+      "name": "부에노스아이레스",
+      "size": 3,
+      "owner": "ar",
+      "kind": "본토 군항",
+      "region": 1,
+      "geo": [
+        -58.38,
+        -34.6
+      ]
+    },
+    {
+      "id": 169,
+      "name": "푸에르토벨그라노",
+      "size": 2,
+      "owner": "ar",
+      "kind": "군항",
+      "region": 1,
+      "geo": [
+        -62.1,
+        -38.89
+      ]
+    },
+    {
+      "id": 170,
+      "name": "마르델플라타",
+      "size": 1,
+      "owner": "ar",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        -57.54,
+        -38
+      ]
+    },
+    {
+      "id": 171,
+      "name": "푸에르토마드린",
+      "size": 1,
+      "owner": "ar",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        -65.04,
+        -42.77
+      ]
+    },
+    {
+      "id": 172,
+      "name": "우수아이아",
+      "size": 1,
+      "owner": "ar",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        -68.3,
+        -54.8
+      ]
+    },
+    {
+      "id": 173,
+      "name": "사이먼스타운",
+      "size": 3,
+      "owner": "za",
+      "kind": "본토 군항",
+      "region": 1,
+      "geo": [
+        18.44,
+        -34.19
+      ]
+    },
+    {
+      "id": 174,
+      "name": "더반",
+      "size": 1,
+      "owner": "za",
+      "kind": "무역항",
+      "region": 3,
+      "geo": [
+        31.02,
+        -29.86
+      ]
+    },
+    {
+      "id": 175,
+      "name": "포트엘리자베스",
+      "size": 1,
+      "owner": "za",
+      "kind": "무역항",
+      "region": 3,
+      "geo": [
+        25.6,
+        -33.96
+      ]
+    },
+    {
+      "id": 176,
+      "name": "이스트런던",
+      "size": 1,
+      "owner": "za",
+      "kind": "무역항",
+      "region": 3,
+      "geo": [
+        27.91,
+        -33.02
+      ]
+    },
+    {
+      "id": 177,
+      "name": "코펜하겐",
+      "size": 3,
+      "owner": "dk",
+      "kind": "본토 군항",
+      "region": 4,
+      "geo": [
+        12.57,
+        55.68
+      ]
+    },
+    {
+      "id": 178,
+      "name": "오르후스",
+      "size": 2,
+      "owner": "dk",
+      "kind": "군항",
+      "region": 4,
+      "geo": [
+        10.21,
+        56.16
+      ]
+    },
+    {
+      "id": 179,
+      "name": "프레데릭스하운",
+      "size": 1,
+      "owner": "dk",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        10.54,
+        57.44
+      ]
+    },
+    {
+      "id": 180,
+      "name": "에스비에르",
+      "size": 1,
+      "owner": "dk",
+      "kind": "무역항",
+      "region": 1,
+      "geo": [
+        8.45,
+        55.48
+      ]
+    },
+    {
+      "id": 181,
+      "name": "올보르",
+      "size": 1,
+      "owner": "dk",
+      "kind": "무역항",
+      "region": 4,
+      "geo": [
+        9.92,
+        57.05
+      ]
+    },
+    {
+      "id": 182,
+      "name": "발파라이소",
+      "size": 3,
+      "owner": "cl",
+      "kind": "본토 군항",
+      "region": 0,
+      "geo": [
+        -71.62,
+        -33.05
+      ]
+    },
+    {
+      "id": 183,
+      "name": "탈카우아노",
+      "size": 2,
+      "owner": "cl",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        -73.12,
+        -36.72
+      ]
+    },
+    {
+      "id": 184,
+      "name": "이키케",
+      "size": 1,
+      "owner": "cl",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        -70.15,
+        -20.22
+      ]
+    },
+    {
+      "id": 185,
+      "name": "안토파가스타",
+      "size": 1,
+      "owner": "cl",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        -70.4,
+        -23.65
+      ]
+    },
+    {
+      "id": 186,
+      "name": "푼타아레나스",
+      "size": 1,
+      "owner": "cl",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        -70.91,
+        -53.16
+      ]
+    },
+    {
+      "id": 187,
+      "name": "홍콩",
+      "size": 2,
+      "owner": "uk",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        114.16,
+        22.29
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "jp",
+        "jp"
+      ],
+      "note": "영국 식민지의 항구. 1941년 12월 일본 점령.",
+      "source": "https://www.grs.gov.hk/ws/online/80VWR/en/sec1/index.html"
+    },
+    {
+      "id": 188,
+      "name": "마카오",
+      "size": 1,
+      "owner": "pt",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        113.54,
+        22.19
+      ],
+      "owners": [
+        "pt",
+        "pt",
+        "pt",
+        "pt"
+      ],
+      "note": "포르투갈 관할. 일본의 압력에도 전쟁 중 공식 점령되지 않은 중립 항구. 교역·난민·외교 거점.",
+      "source": "https://www.cambridge.org/core/books/abs/neutrality-and-collaboration-in-south-china/last-lone-island/F137872583BBED1807D7273EB3A69192"
+    },
+    {
+      "id": 189,
+      "name": "카라치",
+      "size": 2,
+      "owner": "uk",
+      "kind": "군항",
+      "region": 3,
+      "geo": [
+        66.99,
+        24.81
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "uk",
+        "uk"
+      ],
+      "note": "영국령 인도 당시 항구. 왕립 인도 해군 거점 (현재 파키스탄).",
+      "source": "https://indiannavy.gov.in/sites/default/files/Under%20_Two_Ensigns_The_Indian_Navy_1945-1950.pdf#page=50"
+    },
+    {
+      "id": 190,
+      "name": "캘커타",
+      "size": 3,
+      "owner": "uk",
+      "kind": "무역항",
+      "region": 3,
+      "geo": [
+        88.32,
+        22.54
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "uk",
+        "uk"
+      ],
+      "note": "영국령 인도. 벵골만 교역·해군 거점 (현재 콜카타).",
+      "source": "https://indiannavy.gov.in/content/genesis-indian-navy?language=en"
+    },
+    {
+      "id": 191,
+      "name": "마드라스",
+      "size": 2,
+      "owner": "uk",
+      "kind": "무역항",
+      "region": 3,
+      "geo": [
+        80.29,
+        13.1
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "uk",
+        "uk"
+      ],
+      "note": "영국령 인도의 동부 무역항 (현재 첸나이).",
+      "source": "https://www.chennaiport.gov.in/profile-history"
+    },
+    {
+      "id": 192,
+      "name": "코친",
+      "size": 1,
+      "owner": "uk",
+      "kind": "군항",
+      "region": 3,
+      "geo": [
+        76.26,
+        9.96
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "uk",
+        "uk"
+      ],
+      "note": "1936년 인도 정부가 항만 행정을 인수. 코친 번왕국과 관할이 얽힌 항구 (현재 코치).",
+      "source": "https://cochinport.gov.in/historytimeline/ZW4~ZIp34I8-"
+    },
+    {
+      "id": 193,
+      "name": "비사카파트남",
+      "size": 2,
+      "owner": "uk",
+      "kind": "조선소",
+      "region": 3,
+      "geo": [
+        83.29,
+        17.69
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "uk",
+        "uk"
+      ],
+      "note": "1933년 개항한 영국령 인도의 항구. 1941년 조선 기업 설립.",
+      "source": "https://teluguhistory.org/en/places/visakhapatnam/"
+    },
+    {
+      "id": 194,
+      "name": "진해",
+      "size": 2,
+      "owner": "jp",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        128.66,
+        35.15
+      ],
+      "owners": [
+        "jp",
+        "jp",
+        "jp",
+        "jp"
+      ],
+      "note": "일제강점기 조선의 일본 해군 군항 및 사령부 소재지. 식민지 지배를 표시하며 일본의 정당한 영유권을 의미하지 않는다.",
+      "source": "https://archive.much.go.kr/data/01/folderView.do?jobdirSeq=1013"
+    },
+    {
+      "id": 195,
+      "name": "부산",
+      "size": 2,
+      "owner": "jp",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        129.04,
+        35.1
+      ],
+      "owners": [
+        "jp",
+        "jp",
+        "jp",
+        "jp"
+      ],
+      "note": "일제강점기 조선의 주요 항만과 대륙 연결 교통 거점. 식민지 지배를 표시하며 일본의 정당한 영유권을 의미하지 않는다.",
+      "source": "https://www.busan.go.kr/historyoccu"
+    },
+    {
+      "id": 196,
+      "name": "다카오(가오슝)",
+      "size": 2,
+      "owner": "jp",
+      "kind": "군항",
+      "region": 0,
+      "geo": [
+        120.28,
+        22.61
+      ],
+      "owners": [
+        "jp",
+        "jp",
+        "jp",
+        "jp"
+      ],
+      "note": "일본 식민지 통치하 대만의 주요 해군 기지 및 항만.",
+      "source": "https://www.govinfo.gov/content/pkg/GOVPUB-N27-931f8e10a666c59829c4d0bad0d8db8c/html/GOVPUB-N27-931f8e10a666c59829c4d0bad0d8db8c.htm"
+    },
+    {
+      "id": 197,
+      "name": "랑군(양곤)",
+      "size": 2,
+      "owner": "uk",
+      "kind": "무역항",
+      "region": 3,
+      "geo": [
+        96.16,
+        16.77
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "jp",
+        "jp"
+      ],
+      "note": "영국령 버마의 주요 항구; 1942년 일본 점령. 1943년 일본 영향하의 버마국 성립 이후에도 일본의 군사적 지배를 표시.",
+      "source": "https://www.nam.ac.uk/explore/battle-imphal"
+    },
+    {
+      "id": 198,
+      "name": "트링코말리",
+      "size": 2,
+      "owner": "uk",
+      "kind": "군항",
+      "region": 3,
+      "geo": [
+        81.23,
+        8.57
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "uk",
+        "uk"
+      ],
+      "note": "영국령 실론(현재 스리랑카)의 주요 연합국 군항. 영국 동양함대의 거점.",
+      "source": "https://ccf.gov.lk/heritage-sites/trincomalee-fort/"
+    },
+    {
+      "id": 199,
+      "name": "포트블레어",
+      "size": 1,
+      "owner": "uk",
+      "kind": "전초기지",
+      "region": 3,
+      "geo": [
+        92.74,
+        11.67
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "jp",
+        "jp"
+      ],
+      "note": "영국령 안다만 제도의 항구. 1942~1945년 일본 군사 점령.",
+      "source": "https://southandaman.nic.in/history/"
+    },
+    {
+      "id": 200,
+      "name": "바스라",
+      "size": 2,
+      "owner": "neutral",
+      "kind": "무역항",
+      "region": 3,
+      "geo": [
+        47.81,
+        30.51
+      ],
+      "owners": [
+        "neutral",
+        "neutral",
+        "uk",
+        "uk"
+      ],
+      "note": "이라크 주권 유지. 1941년 하반기부터 연합군 페르시아만 보급 거점으로 확대. 영국 통제 표시는 1943/1944년 군수 운영을 위한 게임 추상화이며 영토나 주권을 뜻하지 않음.",
+      "source": "https://www.usace.army.mil/Media/Fact-Sheets/Fact-Sheets-View/Article/4465518/064-engineer-construction-in-the-persian-gulf-provided-a-key-lifeline-during-wo/"
+    },
+    {
+      "id": 201,
+      "name": "사이공",
+      "size": 2,
+      "owner": "fr",
+      "kind": "무역항",
+      "region": 0,
+      "geo": [
+        106.71,
+        10.77
+      ],
+      "owners": [
+        "fr",
+        "neutral",
+        "jp",
+        "jp"
+      ],
+      "note": "프랑스령 인도차이나. 1941년 1월 비시 행정을 중립 게임 세력으로 표현. 1941년 7월 이후 일본군 기지 이용 확대, 1943/1944년 일본의 작전 이용을 게임 통제로 표현. 프랑스 행정은 1945년 3월까지 존속.",
+      "source": "https://history.state.gov/historicaldocuments/frus1941v05/d270"
+    }
+  ],
+  "edges": [
+    [
+      0,
+      1
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      0,
+      3
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      2,
+      8
+    ],
+    [
+      3,
+      4
+    ],
+    [
+      3,
+      9
+    ],
+    [
+      3,
+      10
+    ],
+    [
+      4,
+      5
+    ],
+    [
+      4,
+      11
+    ],
+    [
+      5,
+      6
+    ],
+    [
+      6,
+      7
+    ],
+    [
+      6,
+      12
+    ],
+    [
+      6,
+      16
+    ],
+    [
+      8,
+      9
+    ],
+    [
+      8,
+      18
+    ],
+    [
+      9,
+      10
+    ],
+    [
+      9,
+      14
+    ],
+    [
+      9,
+      18
+    ],
+    [
+      10,
+      11
+    ],
+    [
+      10,
+      14
+    ],
+    [
+      11,
+      12
+    ],
+    [
+      11,
+      13
+    ],
+    [
+      12,
+      13
+    ],
+    [
+      12,
+      16
+    ],
+    [
+      13,
+      15
+    ],
+    [
+      13,
+      16
+    ],
+    [
+      14,
+      15
+    ],
+    [
+      14,
+      19
+    ],
+    [
+      15,
+      16
+    ],
+    [
+      15,
+      19
+    ],
+    [
+      16,
+      17
+    ],
+    [
+      17,
+      19
+    ],
+    [
+      18,
+      19
+    ],
+    [
+      20,
+      21
+    ],
+    [
+      20,
+      24
+    ],
+    [
+      20,
+      25
+    ],
+    [
+      21,
+      22
+    ],
+    [
+      21,
+      26
+    ],
+    [
+      22,
+      23
+    ],
+    [
+      22,
+      24
+    ],
+    [
+      24,
+      25
+    ],
+    [
+      26,
+      27
+    ],
+    [
+      27,
+      28
+    ],
+    [
+      28,
+      31
+    ],
+    [
+      29,
+      30
+    ],
+    [
+      29,
+      31
+    ],
+    [
+      30,
+      31
+    ],
+    [
+      31,
+      32
+    ],
+    [
+      28,
+      32
+    ],
+    [
+      32,
+      33
+    ],
+    [
+      32,
+      41
+    ],
+    [
+      33,
+      34
+    ],
+    [
+      33,
+      38
+    ],
+    [
+      33,
+      40
+    ],
+    [
+      34,
+      40
+    ],
+    [
+      35,
+      36
+    ],
+    [
+      35,
+      37
+    ],
+    [
+      36,
+      41
+    ],
+    [
+      37,
+      38
+    ],
+    [
+      37,
+      39
+    ],
+    [
+      38,
+      39
+    ],
+    [
+      39,
+      40
+    ],
+    [
+      40,
+      41
+    ],
+    [
+      34,
+      42
+    ],
+    [
+      42,
+      43
+    ],
+    [
+      42,
+      48
+    ],
+    [
+      43,
+      44
+    ],
+    [
+      44,
+      45
+    ],
+    [
+      44,
+      48
+    ],
+    [
+      45,
+      46
+    ],
+    [
+      45,
+      8
+    ],
+    [
+      46,
+      18
+    ],
+    [
+      46,
+      47
+    ],
+    [
+      47,
+      19
+    ],
+    [
+      48,
+      49
+    ],
+    [
+      49,
+      31
+    ],
+    [
+      29,
+      7
+    ],
+    [
+      50,
+      25
+    ],
+    [
+      50,
+      20
+    ],
+    [
+      51,
+      50
+    ],
+    [
+      52,
+      23
+    ],
+    [
+      53,
+      34
+    ],
+    [
+      54,
+      0
+    ],
+    [
+      55,
+      53
+    ],
+    [
+      56,
+      21
+    ],
+    [
+      56,
+      22
+    ],
+    [
+      57,
+      46
+    ],
+    [
+      57,
+      47
+    ],
+    [
+      58,
+      57
+    ],
+    [
+      58,
+      18
+    ],
+    [
+      59,
+      19
+    ],
+    [
+      59,
+      47
+    ],
+    [
+      60,
+      58
+    ],
+    [
+      60,
+      19
+    ],
+    [
+      60,
+      47
+    ],
+    [
+      61,
+      59
+    ],
+    [
+      61,
+      19
+    ],
+    [
+      62,
+      59
+    ],
+    [
+      62,
+      47
+    ],
+    [
+      63,
+      7
+    ],
+    [
+      64,
+      30
+    ],
+    [
+      64,
+      29
+    ],
+    [
+      65,
+      64
+    ],
+    [
+      65,
+      30
+    ],
+    [
+      66,
+      23
+    ],
+    [
+      66,
+      52
+    ],
+    [
+      67,
+      66
+    ],
+    [
+      67,
+      52
+    ],
+    [
+      23,
+      68
+    ],
+    [
+      68,
+      69
+    ],
+    [
+      69,
+      70
+    ],
+    [
+      70,
+      71
+    ],
+    [
+      71,
+      72
+    ],
+    [
+      72,
+      73
+    ],
+    [
+      73,
+      74
+    ],
+    [
+      74,
+      68
+    ],
+    [
+      34,
+      75
+    ],
+    [
+      75,
+      76
+    ],
+    [
+      76,
+      77
+    ],
+    [
+      77,
+      78
+    ],
+    [
+      78,
+      79
+    ],
+    [
+      79,
+      80
+    ],
+    [
+      80,
+      81
+    ],
+    [
+      81,
+      75
+    ],
+    [
+      61,
+      82
+    ],
+    [
+      82,
+      83
+    ],
+    [
+      83,
+      84
+    ],
+    [
+      84,
+      85
+    ],
+    [
+      85,
+      86
+    ],
+    [
+      86,
+      87
+    ],
+    [
+      87,
+      82
+    ],
+    [
+      54,
+      88
+    ],
+    [
+      88,
+      89
+    ],
+    [
+      89,
+      90
+    ],
+    [
+      90,
+      91
+    ],
+    [
+      91,
+      92
+    ],
+    [
+      92,
+      93
+    ],
+    [
+      93,
+      94
+    ],
+    [
+      94,
+      95
+    ],
+    [
+      95,
+      88
+    ],
+    [
+      52,
+      96
+    ],
+    [
+      96,
+      97
+    ],
+    [
+      97,
+      98
+    ],
+    [
+      98,
+      99
+    ],
+    [
+      99,
+      100
+    ],
+    [
+      100,
+      101
+    ],
+    [
+      101,
+      96
+    ],
+    [
+      53,
+      102
+    ],
+    [
+      102,
+      103
+    ],
+    [
+      103,
+      104
+    ],
+    [
+      104,
+      105
+    ],
+    [
+      105,
+      106
+    ],
+    [
+      106,
+      107
+    ],
+    [
+      107,
+      102
+    ],
+    [
+      31,
+      108
+    ],
+    [
+      108,
+      109
+    ],
+    [
+      109,
+      110
+    ],
+    [
+      110,
+      111
+    ],
+    [
+      111,
+      112
+    ],
+    [
+      112,
+      113
+    ],
+    [
+      113,
+      114
+    ],
+    [
+      114,
+      108
+    ],
+    [
+      45,
+      115
+    ],
+    [
+      115,
+      116
+    ],
+    [
+      116,
+      117
+    ],
+    [
+      117,
+      118
+    ],
+    [
+      118,
+      119
+    ],
+    [
+      119,
+      120
+    ],
+    [
+      120,
+      115
+    ],
+    [
+      23,
+      121
+    ],
+    [
+      121,
+      122
+    ],
+    [
+      122,
+      123
+    ],
+    [
+      123,
+      124
+    ],
+    [
+      124,
+      125
+    ],
+    [
+      125,
+      126
+    ],
+    [
+      126,
+      121
+    ],
+    [
+      127,
+      7
+    ],
+    [
+      127,
+      6
+    ],
+    [
+      128,
+      63
+    ],
+    [
+      128,
+      6
+    ],
+    [
+      129,
+      7
+    ],
+    [
+      129,
+      6
+    ],
+    [
+      130,
+      29
+    ],
+    [
+      130,
+      6
+    ],
+    [
+      131,
+      29
+    ],
+    [
+      131,
+      6
+    ],
+    [
+      132,
+      29
+    ],
+    [
+      132,
+      6
+    ],
+    [
+      133,
+      1
+    ],
+    [
+      133,
+      0
+    ],
+    [
+      134,
+      0
+    ],
+    [
+      134,
+      0
+    ],
+    [
+      135,
+      54
+    ],
+    [
+      135,
+      0
+    ],
+    [
+      136,
+      0
+    ],
+    [
+      136,
+      0
+    ],
+    [
+      137,
+      21
+    ],
+    [
+      137,
+      20
+    ],
+    [
+      138,
+      21
+    ],
+    [
+      138,
+      20
+    ],
+    [
+      139,
+      20
+    ],
+    [
+      139,
+      20
+    ],
+    [
+      140,
+      21
+    ],
+    [
+      140,
+      20
+    ],
+    [
+      141,
+      22
+    ],
+    [
+      141,
+      22
+    ],
+    [
+      142,
+      22
+    ],
+    [
+      142,
+      22
+    ],
+    [
+      143,
+      23
+    ],
+    [
+      143,
+      22
+    ],
+    [
+      144,
+      37
+    ],
+    [
+      144,
+      38
+    ],
+    [
+      145,
+      39
+    ],
+    [
+      145,
+      38
+    ],
+    [
+      146,
+      38
+    ],
+    [
+      146,
+      38
+    ],
+    [
+      147,
+      32
+    ],
+    [
+      147,
+      35
+    ],
+    [
+      148,
+      31
+    ],
+    [
+      148,
+      35
+    ],
+    [
+      149,
+      41
+    ],
+    [
+      149,
+      35
+    ],
+    [
+      150,
+      53
+    ],
+    [
+      150,
+      50
+    ],
+    [
+      151,
+      56
+    ],
+    [
+      151,
+      56
+    ],
+    [
+      152,
+      47
+    ],
+    [
+      152,
+      59
+    ],
+    [
+      153,
+      63
+    ],
+    [
+      153,
+      30
+    ],
+    [
+      53,
+      154
+    ],
+    [
+      154,
+      155
+    ],
+    [
+      155,
+      156
+    ],
+    [
+      156,
+      157
+    ],
+    [
+      157,
+      158
+    ],
+    [
+      158,
+      154
+    ],
+    [
+      32,
+      159
+    ],
+    [
+      159,
+      160
+    ],
+    [
+      160,
+      161
+    ],
+    [
+      161,
+      162
+    ],
+    [
+      162,
+      163
+    ],
+    [
+      163,
+      159
+    ],
+    [
+      28,
+      164
+    ],
+    [
+      164,
+      165
+    ],
+    [
+      165,
+      166
+    ],
+    [
+      166,
+      167
+    ],
+    [
+      167,
+      28
+    ],
+    [
+      108,
+      168
+    ],
+    [
+      168,
+      169
+    ],
+    [
+      169,
+      170
+    ],
+    [
+      170,
+      171
+    ],
+    [
+      171,
+      172
+    ],
+    [
+      172,
+      168
+    ],
+    [
+      49,
+      173
+    ],
+    [
+      173,
+      49
+    ],
+    [
+      49,
+      174
+    ],
+    [
+      174,
+      175
+    ],
+    [
+      175,
+      176
+    ],
+    [
+      176,
+      173
+    ],
+    [
+      23,
+      177
+    ],
+    [
+      177,
+      178
+    ],
+    [
+      178,
+      179
+    ],
+    [
+      179,
+      180
+    ],
+    [
+      180,
+      181
+    ],
+    [
+      181,
+      177
+    ],
+    [
+      7,
+      182
+    ],
+    [
+      182,
+      183
+    ],
+    [
+      183,
+      184
+    ],
+    [
+      184,
+      185
+    ],
+    [
+      185,
+      186
+    ],
+    [
+      186,
+      182
+    ],
+    [
+      187,
+      92
+    ],
+    [
+      187,
+      8
+    ],
+    [
+      188,
+      187
+    ],
+    [
+      188,
+      92
+    ],
+    [
+      189,
+      43
+    ],
+    [
+      189,
+      42
+    ],
+    [
+      190,
+      191
+    ],
+    [
+      190,
+      197
+    ],
+    [
+      191,
+      43
+    ],
+    [
+      191,
+      44
+    ],
+    [
+      192,
+      43
+    ],
+    [
+      192,
+      44
+    ],
+    [
+      193,
+      191
+    ],
+    [
+      193,
+      190
+    ],
+    [
+      194,
+      1
+    ],
+    [
+      194,
+      195
+    ],
+    [
+      195,
+      135
+    ],
+    [
+      195,
+      89
+    ],
+    [
+      196,
+      187
+    ],
+    [
+      196,
+      8
+    ],
+    [
+      197,
+      45
+    ],
+    [
+      198,
+      44
+    ],
+    [
+      198,
+      191
+    ],
+    [
+      199,
+      197
+    ],
+    [
+      199,
+      45
+    ],
+    [
+      200,
+      42
+    ],
+    [
+      200,
+      189
+    ],
+    [
+      201,
+      45
+    ],
+    [
+      201,
+      187
+    ],
+    [
+      201,
+      115
+    ]
+  ],
+  "homes": {
+    "us": 6,
+    "jp": 0,
+    "uk": 20,
+    "de": 22,
+    "it": 38,
+    "fr": 35,
+    "su": 50,
+    "nl": 56,
+    "au": 59,
+    "ca": 30,
+    "pl": 66,
+    "no": 68,
+    "gr": 75,
+    "nz": 82,
+    "cn": 88,
+    "fi": 96,
+    "ro": 102,
+    "br": 108,
+    "th": 115,
+    "se": 121,
+    "tr": 154,
+    "es": 159,
+    "pt": 28,
+    "ar": 168,
+    "za": 173,
+    "dk": 177,
+    "cl": 182
+  },
+  "fronts": {
+    "us": 5,
+    "jp": 3,
+    "uk": 21,
+    "de": 24,
+    "it": 39,
+    "fr": 36,
+    "su": 51,
+    "nl": 57,
+    "au": 61,
+    "ca": 64,
+    "pl": 67,
+    "no": 69,
+    "gr": 76,
+    "nz": 83,
+    "cn": 89,
+    "fi": 97,
+    "ro": 103,
+    "br": 109,
+    "th": 116,
+    "se": 122,
+    "tr": 155,
+    "es": 160,
+    "pt": 164,
+    "ar": 169,
+    "za": 49,
+    "dk": 178,
+    "cl": 183
+  },
+  "nations": {
+    "us": "미국 해군",
+    "jp": "일본 해군",
+    "uk": "영국 해군",
+    "de": "독일 해군",
+    "it": "이탈리아 해군",
+    "fr": "프랑스 해군",
+    "su": "소련 해군",
+    "nl": "네덜란드 해군",
+    "au": "호주 해군",
+    "ca": "캐나다 해군",
+    "pl": "폴란드 해군",
+    "neutral": "미확보",
+    "no": "노르웨이 해군",
+    "gr": "그리스 해군",
+    "nz": "뉴질랜드 해군",
+    "cn": "중화민국 해군",
+    "fi": "핀란드 해군",
+    "ro": "루마니아 해군",
+    "br": "브라질 해군",
+    "th": "태국 해군",
+    "se": "스웨덴 해군",
+    "tr": "튀르키예 해군",
+    "es": "스페인 해군",
+    "pt": "포르투갈 해군",
+    "ar": "아르헨티나 해군",
+    "za": "남아프리카 연방 해군",
+    "dk": "덴마크 해군",
+    "cl": "칠레 해군"
+  }
+}
