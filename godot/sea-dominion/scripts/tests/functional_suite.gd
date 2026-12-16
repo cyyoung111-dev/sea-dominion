@@ -154,6 +154,19 @@ func _run() -> void:
 	check(art.ship(crew_game.naval.ROSTER.data["ships"][crew_key]).get_width() == 144,"ship art")
 	for hull in ["CV","BB","CA","DD","SS","AO","CL","FF"]:
 		check(ResourceLoader.exists(art.ship_painting({"abbr":hull})),"recognizable daylight hull illustration "+hull)
+	var harbor_pairs: Dictionary = {"요코스카":["yokosuka","port"],"구레":["kure","industry"],"지브롤터":["gibraltar","port"],"케이프타운":["cape-town","commerce"]}
+	var early_images: Array[PackedByteArray] = []
+	for title: String in harbor_pairs:
+		var profile: Array = harbor_pairs[title]
+		var harbor_view: Dictionary = {"name":title,"kind":"군항","commerce":3,"industry":3,"port":3,"damage":0}
+		var basic: Image = art.harbor(harbor_view).get_image()
+		check(art.harbor_scene(harbor_view) == profile[0] and art.named_harbor_stage(harbor_view) == "기본" and not early_images.has(basic.get_data()),"distinct baseline art "+title)
+		early_images.append(basic.get_data())
+		harbor_view[profile[1]] = 4
+		var grown: Image = art.harbor(harbor_view).get_image()
+		check(art.harbor_scene(harbor_view) == profile[0]+"-expanded" and art.named_harbor_stage(harbor_view) == "확장" and basic.get_data() != grown.get_data(),"facility development changes the entire painting "+title)
+		harbor_view["damage"] = 18
+		check(art.harbor_scene(harbor_view).is_empty() and art.harbor(harbor_view).get_width() == 144,"damaged view takes priority "+title)
 	var wake := {"name":"웨이크섬","kind":"전초기지","damage":0}
 	var wake_source: Image = preload("res://assets/harbor/wake.webp").get_image()
 	check(art.harbor_scene(wake) == "wake" and art.harbor(wake).get_image().get_pixel(60,30).is_equal_approx(wake_source.get_pixel(60,30)),"Wake retains exact location-specific painting")

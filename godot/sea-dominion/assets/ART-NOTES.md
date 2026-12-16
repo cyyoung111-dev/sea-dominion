@@ -31,3 +31,6 @@ Sea Dominion original Godot artwork. The DD/CL plates depict class archetypes ra
 | ports | 미드웨이 | [Archive page](https://commons.wikimedia.org/wiki/File:Aerial_view_of_Midway_Atoll_on_24_November_1941_%2880-G-451086%29.jpg) · PD-USGov-Military-Navy |
 | ports | 홍콩 | [Archive page](https://commons.wikimedia.org/wiki/File:View_looking_toward_Victoria_Harbour%2C_Hong_Kong%2C_on_10_December_1945_%28NH_95746%29.jpg) · PD-USGov-Military-Navy |
 | ports | 마닐라 | [Archive page](https://commons.wikimedia.org/wiki/File:USS_Rigel_%28AR-11%29_at_anchor_in_Manila_Bay%2C_Philippines%2C_in_1945.jpg) · PD-USGov-Military-Navy |
+
+### Named daylight harbor expansion plates
+Yokosuka (naval facilities), Kure (industry), Gibraltar (naval facilities), and Cape Town (commerce) have two original generated game illustrations per location. The developed plate appears when the corresponding existing facility reaches level 4; damage at 18 or higher keeps the existing damaged view. The illustrations are geographic interpretations, not archival photographs, exact historical reconstructions, or new gameplay states. Existing archived photos remain confined to the details dialog.
