@@ -1,0 +1,1019 @@
+{
+  "source_commit": "1a41913342c710995cb80e255acb7723c7ad78a7",
+  "source_file": "index.html",
+  "historical_ports": [
+    {
+      "name": "홍콩",
+      "size": 2,
+      "kind": "무역항",
+      "region": 0,
+      "links": [
+        "광저우",
+        "마닐라"
+      ],
+      "geo": [
+        114.16,
+        22.29
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "jp",
+        "jp"
+      ],
+      "note": "영국 식민지의 항구. 1941년 12월 일본 점령.",
+      "source": "https://www.grs.gov.hk/ws/online/80VWR/en/sec1/index.html"
+    },
+    {
+      "name": "마카오",
+      "size": 1,
+      "kind": "무역항",
+      "region": 0,
+      "links": [
+        "홍콩",
+        "광저우"
+      ],
+      "geo": [
+        113.54,
+        22.19
+      ],
+      "owners": [
+        "pt",
+        "pt",
+        "pt",
+        "pt"
+      ],
+      "note": "포르투갈 관할. 일본의 압력에도 전쟁 중 공식 점령되지 않은 중립 항구. 교역·난민·외교 거점.",
+      "source": "https://www.cambridge.org/core/books/abs/neutrality-and-collaboration-in-south-china/last-lone-island/F137872583BBED1807D7273EB3A69192"
+    },
+    {
+      "name": "카라치",
+      "size": 2,
+      "kind": "군항",
+      "region": 3,
+      "links": [
+        "봄베이",
+        "아덴"
+      ],
+      "geo": [
+        66.99,
+        24.81
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "uk",
+        "uk"
+      ],
+      "note": "영국령 인도 당시 항구. 왕립 인도 해군 거점 (현재 파키스탄).",
+      "source": "https://indiannavy.gov.in/sites/default/files/Under%20_Two_Ensigns_The_Indian_Navy_1945-1950.pdf#page=50"
+    },
+    {
+      "name": "캘커타",
+      "size": 3,
+      "kind": "무역항",
+      "region": 3,
+      "links": [
+        "마드라스",
+        "랑군(양곤)"
+      ],
+      "geo": [
+        88.32,
+        22.54
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "uk",
+        "uk"
+      ],
+      "note": "영국령 인도. 벵골만 교역·해군 거점 (현재 콜카타).",
+      "source": "https://indiannavy.gov.in/content/genesis-indian-navy?language=en"
+    },
+    {
+      "name": "마드라스",
+      "size": 2,
+      "kind": "무역항",
+      "region": 3,
+      "links": [
+        "봄베이",
+        "콜롬보"
+      ],
+      "geo": [
+        80.29,
+        13.1
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "uk",
+        "uk"
+      ],
+      "note": "영국령 인도의 동부 무역항 (현재 첸나이).",
+      "source": "https://www.chennaiport.gov.in/profile-history"
+    },
+    {
+      "name": "코친",
+      "size": 1,
+      "kind": "군항",
+      "region": 3,
+      "links": [
+        "봄베이",
+        "콜롬보"
+      ],
+      "geo": [
+        76.26,
+        9.96
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "uk",
+        "uk"
+      ],
+      "note": "1936년 인도 정부가 항만 행정을 인수. 코친 번왕국과 관할이 얽힌 항구 (현재 코치).",
+      "source": "https://cochinport.gov.in/historytimeline/ZW4~ZIp34I8-"
+    },
+    {
+      "name": "비사카파트남",
+      "size": 2,
+      "kind": "조선소",
+      "region": 3,
+      "links": [
+        "마드라스",
+        "캘커타"
+      ],
+      "geo": [
+        83.29,
+        17.69
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "uk",
+        "uk"
+      ],
+      "note": "1933년 개항한 영국령 인도의 항구. 1941년 조선 기업 설립.",
+      "source": "https://teluguhistory.org/en/places/visakhapatnam/"
+    },
+    {
+      "name": "진해",
+      "size": 2,
+      "kind": "군항",
+      "region": 0,
+      "links": [
+        "구레",
+        "부산"
+      ],
+      "geo": [
+        128.66,
+        35.15
+      ],
+      "owners": [
+        "jp",
+        "jp",
+        "jp",
+        "jp"
+      ],
+      "note": "일제강점기 조선의 일본 해군 군항 및 사령부 소재지. 식민지 지배를 표시하며 일본의 정당한 영유권을 의미하지 않는다.",
+      "source": "https://archive.much.go.kr/data/01/folderView.do?jobdirSeq=1013"
+    },
+    {
+      "name": "부산",
+      "size": 2,
+      "kind": "무역항",
+      "region": 0,
+      "links": [
+        "진해",
+        "하코다테",
+        "칭다오"
+      ],
+      "geo": [
+        129.04,
+        35.1
+      ],
+      "owners": [
+        "jp",
+        "jp",
+        "jp",
+        "jp"
+      ],
+      "note": "일제강점기 조선의 주요 항만과 대륙 연결 교통 거점. 식민지 지배를 표시하며 일본의 정당한 영유권을 의미하지 않는다.",
+      "source": "https://www.busan.go.kr/historyoccu"
+    },
+    {
+      "name": "다카오(가오슝)",
+      "size": 2,
+      "kind": "군항",
+      "region": 0,
+      "links": [
+        "홍콩",
+        "마닐라"
+      ],
+      "geo": [
+        120.28,
+        22.61
+      ],
+      "owners": [
+        "jp",
+        "jp",
+        "jp",
+        "jp"
+      ],
+      "note": "일본 식민지 통치하 대만의 주요 해군 기지 및 항만.",
+      "source": "https://www.govinfo.gov/content/pkg/GOVPUB-N27-931f8e10a666c59829c4d0bad0d8db8c/html/GOVPUB-N27-931f8e10a666c59829c4d0bad0d8db8c.htm"
+    },
+    {
+      "name": "랑군(양곤)",
+      "size": 2,
+      "kind": "무역항",
+      "region": 3,
+      "links": [
+        "캘커타",
+        "싱가포르"
+      ],
+      "geo": [
+        96.16,
+        16.77
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "jp",
+        "jp"
+      ],
+      "note": "영국령 버마의 주요 항구; 1942년 일본 점령. 1943년 일본 영향하의 버마국 성립 이후에도 일본의 군사적 지배를 표시.",
+      "source": "https://www.nam.ac.uk/explore/battle-imphal"
+    },
+    {
+      "name": "트링코말리",
+      "size": 2,
+      "kind": "군항",
+      "region": 3,
+      "links": [
+        "콜롬보",
+        "마드라스"
+      ],
+      "geo": [
+        81.23,
+        8.57
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "uk",
+        "uk"
+      ],
+      "note": "영국령 실론(현재 스리랑카)의 주요 연합국 군항. 영국 동양함대의 거점.",
+      "source": "https://ccf.gov.lk/heritage-sites/trincomalee-fort/"
+    },
+    {
+      "name": "포트블레어",
+      "size": 1,
+      "kind": "전초기지",
+      "region": 3,
+      "links": [
+        "랑군(양곤)",
+        "싱가포르"
+      ],
+      "geo": [
+        92.74,
+        11.67
+      ],
+      "owners": [
+        "uk",
+        "uk",
+        "jp",
+        "jp"
+      ],
+      "note": "영국령 안다만 제도의 항구. 1942~1945년 일본 군사 점령.",
+      "source": "https://southandaman.nic.in/history/"
+    },
+    {
+      "name": "바스라",
+      "size": 2,
+      "kind": "무역항",
+      "region": 3,
+      "links": [
+        "아덴",
+        "카라치"
+      ],
+      "geo": [
+        47.81,
+        30.51
+      ],
+      "owners": [
+        "neutral",
+        "neutral",
+        "uk",
+        "uk"
+      ],
+      "note": "이라크 주권 유지. 1941년 하반기부터 연합군 페르시아만 보급 거점으로 확대. 영국 통제 표시는 1943/1944년 군수 운영을 위한 게임 추상화이며 영토나 주권을 뜻하지 않음.",
+      "source": "https://www.usace.army.mil/Media/Fact-Sheets/Fact-Sheets-View/Article/4465518/064-engineer-construction-in-the-persian-gulf-provided-a-key-lifeline-during-wo/"
+    },
+    {
+      "name": "사이공",
+      "size": 2,
+      "kind": "무역항",
+      "region": 0,
+      "links": [
+        "싱가포르",
+        "홍콩",
+        "사타힙"
+      ],
+      "geo": [
+        106.71,
+        10.77
+      ],
+      "owners": [
+        "fr",
+        "neutral",
+        "jp",
+        "jp"
+      ],
+      "note": "프랑스령 인도차이나. 1941년 1월 비시 행정을 중립 게임 세력으로 표현. 1941년 7월 이후 일본군 기지 이용 확대, 1943/1944년 일본의 작전 이용을 게임 통제로 표현. 프랑스 행정은 1945년 3월까지 존속.",
+      "source": "https://history.state.gov/historicaldocuments/frus1941v05/d270"
+    }
+  ],
+  "expansion_nations": {
+    "no": {
+      "name": "노르웨이",
+      "trait": "호송 전문",
+      "region": 1,
+      "link_port_id": 23,
+      "ports": [
+        "오슬로",
+        "베르겐 외항",
+        "크리스티안산",
+        "스타방에르",
+        "올레순",
+        "보되",
+        "트롬쇠"
+      ],
+      "ships": [
+        [
+          "Sleipner",
+          "DD"
+        ],
+        [
+          "Æger",
+          "DD"
+        ],
+        [
+          "Gyller",
+          "DD"
+        ],
+        [
+          "Odin",
+          "DD"
+        ],
+        [
+          "Draug",
+          "DD"
+        ],
+        [
+          "Svenner",
+          "DD"
+        ],
+        [
+          "Stord",
+          "DD"
+        ],
+        [
+          "Uredd",
+          "SS"
+        ],
+        [
+          "Ula",
+          "SS"
+        ],
+        [
+          "Eidsvold",
+          "CA"
+        ],
+        [
+          "Norge",
+          "CA"
+        ]
+      ],
+      "people": [
+        [
+          "Henry Diesen",
+          "normal"
+        ],
+        [
+          "Elias Corneliussen",
+          "economy"
+        ],
+        [
+          "Thore Horve",
+          "gunnery"
+        ],
+        [
+          "Odd Isaachsen Willoch",
+          "normal"
+        ]
+      ]
+    },
+    "gr": {
+      "name": "그리스",
+      "trait": "연안 방어",
+      "region": 2,
+      "link_port_id": 34,
+      "ports": [
+        "피레아스",
+        "살라미스",
+        "수다만",
+        "테살로니키",
+        "파트라",
+        "볼로스",
+        "칼라마타"
+      ],
+      "ships": [
+        [
+          "Vasilefs Georgios",
+          "DD"
+        ],
+        [
+          "Vasilissa Olga",
+          "DD"
+        ],
+        [
+          "Hydra",
+          "DD"
+        ],
+        [
+          "Spetsai",
+          "DD"
+        ],
+        [
+          "Psara",
+          "DD"
+        ],
+        [
+          "Kountouriotis",
+          "DD"
+        ],
+        [
+          "Adrias",
+          "DD"
+        ],
+        [
+          "Katsonis",
+          "SS"
+        ],
+        [
+          "Papanikolis",
+          "SS"
+        ],
+        [
+          "Averof",
+          "CA"
+        ]
+      ],
+      "people": [
+        [
+          "Alexandros Sakellariou",
+          "economy"
+        ],
+        [
+          "Epameinondas Kavvadias",
+          "normal"
+        ],
+        [
+          "Ioannis Toumbas",
+          "tempo"
+        ],
+        [
+          "Dimitrios Ikonomou",
+          "normal"
+        ],
+        [
+          "Vasileios Laskos",
+          "sub"
+        ],
+        [
+          "Miltos Iatridis",
+          "sub"
+        ]
+      ]
+    },
+    "nz": {
+      "name": "뉴질랜드",
+      "trait": "연합 호위",
+      "region": 0,
+      "link_port_id": 61,
+      "ports": [
+        "오클랜드",
+        "웰링턴",
+        "리틀턴",
+        "더니든",
+        "네이피어",
+        "타우랑가"
+      ],
+      "ships": [
+        [
+          "Leander",
+          "CL"
+        ],
+        [
+          "Achilles",
+          "CL"
+        ],
+        [
+          "Gambia",
+          "CL"
+        ],
+        [
+          "Monowai",
+          "AO"
+        ],
+        [
+          "Kiwi",
+          "FE"
+        ],
+        [
+          "Moa",
+          "FE"
+        ],
+        [
+          "Tui",
+          "FE"
+        ]
+      ],
+      "people": [
+        [
+          "Peter Phipps",
+          "tempo"
+        ],
+        [
+          "Edward Parry",
+          "gunnery"
+        ],
+        [
+          "Gordon Bridson",
+          "tempo"
+        ],
+        [
+          "Graham Fallowfield",
+          "normal"
+        ],
+        [
+          "John Hilliard",
+          "normal"
+        ]
+      ]
+    },
+    "cn": {
+      "name": "중화민국",
+      "trait": "연안 재건",
+      "region": 0,
+      "link_port_id": 54,
+      "ports": [
+        "상하이",
+        "칭다오",
+        "푸저우",
+        "샤먼",
+        "광저우",
+        "닝보",
+        "난퉁",
+        "옌타이"
+      ],
+      "ships": [
+        [
+          "Ning Hai",
+          "CL"
+        ],
+        [
+          "Ping Hai",
+          "CL"
+        ],
+        [
+          "Yat Sen",
+          "FE"
+        ],
+        [
+          "Hai Yung",
+          "CL"
+        ],
+        [
+          "Hai Chou",
+          "CL"
+        ],
+        [
+          "Hai Chen",
+          "CL"
+        ],
+        [
+          "Yung Sui",
+          "FE"
+        ],
+        [
+          "Ying Jui",
+          "CL"
+        ],
+        [
+          "Chao Ho",
+          "CL"
+        ]
+      ],
+      "people": [
+        [
+          "Chen Shaokuan",
+          "economy"
+        ],
+        [
+          "Chen Ce",
+          "tempo"
+        ],
+        [
+          "Gui Yongqing",
+          "normal"
+        ],
+        [
+          "Lin Zun",
+          "normal"
+        ],
+        [
+          "Fang Ying",
+          "normal"
+        ],
+        [
+          "Zeng Yiding",
+          "gunnery"
+        ]
+      ]
+    },
+    "fi": {
+      "name": "핀란드",
+      "trait": "연안 기동",
+      "region": 4,
+      "link_port_id": 52,
+      "ports": [
+        "헬싱키",
+        "투르쿠",
+        "한코",
+        "코트카",
+        "바사",
+        "라오마"
+      ],
+      "ships": [
+        [
+          "Väinämöinen",
+          "CA"
+        ],
+        [
+          "Ilmarinen",
+          "CA"
+        ],
+        [
+          "Vetehinen",
+          "SS"
+        ],
+        [
+          "Vesihiisi",
+          "SS"
+        ],
+        [
+          "Iku-Turso",
+          "SS"
+        ],
+        [
+          "Vesikko",
+          "SS"
+        ],
+        [
+          "Saukko",
+          "SS"
+        ],
+        [
+          "Ruotsinsalmi",
+          "FE"
+        ],
+        [
+          "Riilahti",
+          "FE"
+        ]
+      ],
+      "people": [
+        [
+          "Väinö Valve",
+          "economy"
+        ],
+        [
+          "Eero Rahola",
+          "normal"
+        ],
+        [
+          "Antti A. K. Salminen",
+          "sub"
+        ],
+        [
+          "Kaarlo Kijanen",
+          "sub"
+        ]
+      ]
+    },
+    "ro": {
+      "name": "루마니아",
+      "trait": "흑해 호위",
+      "region": 4,
+      "link_port_id": 53,
+      "ports": [
+        "콘스탄차",
+        "망갈리아",
+        "술리나",
+        "툴체아",
+        "갈라치",
+        "브라일라"
+      ],
+      "ships": [
+        [
+          "Regele Ferdinand",
+          "DD"
+        ],
+        [
+          "Regina Maria",
+          "DD"
+        ],
+        [
+          "Mărăști",
+          "DD"
+        ],
+        [
+          "Mărășești",
+          "DD"
+        ],
+        [
+          "Delfinul",
+          "SS"
+        ],
+        [
+          "Rechinul",
+          "SS"
+        ],
+        [
+          "Marsuinul",
+          "SS"
+        ],
+        [
+          "Amiral Murgescu",
+          "FE"
+        ],
+        [
+          "Năluca",
+          "FE"
+        ]
+      ],
+      "people": [
+        [
+          "Horia Macellariu",
+          "gunnery"
+        ],
+        [
+          "Nicolae Păiș",
+          "economy"
+        ],
+        [
+          "Ioan Bălănescu",
+          "normal"
+        ],
+        [
+          "Constantin Costăchescu",
+          "sub"
+        ]
+      ]
+    },
+    "br": {
+      "name": "브라질",
+      "trait": "대서양 호송",
+      "region": 1,
+      "link_port_id": 31,
+      "ports": [
+        "리우데자네이루",
+        "헤시피",
+        "살바도르",
+        "나탈",
+        "포르탈레자",
+        "산투스",
+        "벨렝"
+      ],
+      "ships": [
+        [
+          "Minas Geraes",
+          "BB"
+        ],
+        [
+          "São Paulo",
+          "BB"
+        ],
+        [
+          "Bahia",
+          "CL"
+        ],
+        [
+          "Rio Grande do Sul",
+          "CL"
+        ],
+        [
+          "Marcílio Dias",
+          "DD"
+        ],
+        [
+          "Mariz e Barros",
+          "DD"
+        ],
+        [
+          "Greenhalgh",
+          "DD"
+        ],
+        [
+          "Carioca",
+          "FE"
+        ],
+        [
+          "Cabedelo",
+          "FE"
+        ],
+        [
+          "Tupi",
+          "SS"
+        ]
+      ],
+      "people": [
+        [
+          "Jorge Dodsworth Martins",
+          "economy"
+        ],
+        [
+          "Alfredo Carlos Soares Dutra",
+          "normal"
+        ],
+        [
+          "Silvio de Noronha",
+          "normal"
+        ],
+        [
+          "Ary dos Santos Rangel",
+          "supply"
+        ]
+      ]
+    },
+    "th": {
+      "name": "태국",
+      "trait": "저비용 연안 함대",
+      "region": 3,
+      "link_port_id": 45,
+      "ports": [
+        "사타힙",
+        "방콕",
+        "송클라",
+        "푸껫",
+        "뜨랏",
+        "쁘라쭈압키리칸"
+      ],
+      "ships": [
+        [
+          "Thonburi",
+          "CA"
+        ],
+        [
+          "Sri Ayudhya",
+          "CA"
+        ],
+        [
+          "Trad",
+          "DD"
+        ],
+        [
+          "Phuket",
+          "DD"
+        ],
+        [
+          "Patani",
+          "DD"
+        ],
+        [
+          "Phraya Phiphit",
+          "FE"
+        ],
+        [
+          "Matchanu",
+          "SS"
+        ],
+        [
+          "Wirun",
+          "SS"
+        ],
+        [
+          "Sinsamut",
+          "SS"
+        ],
+        [
+          "Phlai Chumphon",
+          "SS"
+        ]
+      ],
+      "people": [
+        [
+          "Luang Sinthusongkhramchai",
+          "economy"
+        ],
+        [
+          "Luang Phrom Viraphan",
+          "gunnery"
+        ],
+        [
+          "Sangad Chaloryu",
+          "normal"
+        ]
+      ]
+    },
+    "se": {
+      "name": "스웨덴",
+      "trait": "중립 무장",
+      "region": 4,
+      "link_port_id": 23,
+      "ports": [
+        "카를스크로나",
+        "스톡홀름",
+        "예테보리",
+        "말뫼",
+        "비스뷔",
+        "룰레오"
+      ],
+      "ships": [
+        [
+          "Sverige",
+          "CA"
+        ],
+        [
+          "Drottning Victoria",
+          "CA"
+        ],
+        [
+          "Gustaf V",
+          "CA"
+        ],
+        [
+          "Gotland",
+          "CL"
+        ],
+        [
+          "Ehrensköld",
+          "DD"
+        ],
+        [
+          "Nordenskjöld",
+          "DD"
+        ],
+        [
+          "Göteborg",
+          "DD"
+        ],
+        [
+          "Stockholm",
+          "DD"
+        ],
+        [
+          "Malmö",
+          "DD"
+        ],
+        [
+          "Draken",
+          "SS"
+        ],
+        [
+          "Gripen",
+          "SS"
+        ],
+        [
+          "Ulven",
+          "SS"
+        ]
+      ],
+      "people": [
+        [
+          "Charles de Champs",
+          "economy"
+        ],
+        [
+          "Fabian Tamm",
+          "normal"
+        ],
+        [
+          "Helge Strömbäck",
+          "normal"
+        ],
+        [
+          "Erik af Klint",
+          "tempo"
+        ],
+        [
+          "Gunnar Hagberg",
+          "normal"
+        ]
+      ]
+    }
+  }
+}

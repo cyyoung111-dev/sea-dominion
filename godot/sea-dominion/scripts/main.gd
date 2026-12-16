@@ -1,6 +1,7 @@
 extends Control
 
 const Regional = preload("res://scripts/regional_campaign.gd")
+const HistoricalExpansion = preload("res://scripts/historical_expansion.gd")
 var turn: int = 1
 @onready var status: Label = $Center/Panel/Status
 @onready var end_turn: Button = $Center/Panel/EndTurn
@@ -15,6 +16,10 @@ func _advance_turn() -> void:
 	status.text = "Godot prototype | Turn %d" % turn
 
 func _run_smoke_test() -> void:
+	if not HistoricalExpansion.validate():
+		push_error("Historical expansion data invalid")
+		get_tree().quit(1)
+		return
 	var profiles: Dictionary = Regional.profiles()
 	if profiles.size() != 27:
 		push_error("Regional profile count mismatch")
