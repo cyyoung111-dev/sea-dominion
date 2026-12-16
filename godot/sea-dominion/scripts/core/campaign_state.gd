@@ -44,7 +44,7 @@ func start(nation: String, year_index: int, active: Array) -> bool:
 	elif year == 1944:
 		economy.gold = 480
 	trade.initialize(participants)
-	naval.initialize(participants, year)
+	naval.initialize(participants, year, side, ports)
 	combat.reports.clear()
 	ai.initialize(participants, side, ports)
 	var profile: Array = GOALS.data[side]

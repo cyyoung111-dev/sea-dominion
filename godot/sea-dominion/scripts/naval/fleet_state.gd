@@ -5,25 +5,64 @@ var fleets: Array = []
 var ships: Dictionary = {}
 var next_id: int = 1
 
-func initialize(nations: Array, year: int) -> void:
+func initialize(nations: Array, year: int, player: String, ports: Array) -> void:
 	fleets.clear()
 	construction.clear()
 	ships.clear()
 	next_id = 1
 	for nation in nations:
-		var fleet: Dictionary = {"id": next_id, "side": nation, "port": int(WORLD.data["homes"][nation]), "supply": 100, "used": 0, "ships": []}
-		next_id += 1
+		var light: Array = []
+		var medium: Array = []
+		var big: Array = []
+		var support: Array = []
 		for key in ROSTER.data["ships"]:
 			var spec: Dictionary = ROSTER.data["ships"][key]
 			var dates: Array = ROSTER.data["ship_dates"].get(key, [1939, 9999])
 			if spec["side"] != nation or year < int(dates[0]) or year > int(dates[1]):
 				continue
-			ships[key] = {"side": nation, "hp": int(spec["len"]) * 100, "max_hp": int(spec["len"]) * 100}
-			fleet["ships"].append(key)
-			if fleet["ships"].size() >= 6:
-				break
-		if not fleet["ships"].is_empty():
-			fleets.append(fleet)
+			if spec["abbr"] == "AO":
+				support.append(key)
+			elif int(spec["len"]) == 2:
+				light.append(key)
+			elif int(spec["len"]) == 3:
+				medium.append(key)
+			elif int(spec["len"]) >= 4:
+				big.append(key)
+		var home: int = int(WORLD.data["homes"][nation])
+		if nation == player:
+			var front: int = int(WORLD.data["fronts"][nation])
+			if ports[front]["owner"] != nation:
+				front = home
+			_add_starting_fleet(nation, front, [_take([light]), _take([medium,light]), _take([light])])
+			_add_starting_fleet(nation, home, [_take([big,medium,light]), _take([light]), _take([support,light])])
+		else:
+			for port in ports:
+				if port["owner"] != nation:
+					continue
+				var keys: Array = [_take([light])]
+				if int(port["size"]) >= 2:
+					keys.append(_take([medium]))
+				if int(port["size"]) >= 3:
+					keys.append(_take([big]))
+				_add_starting_fleet(nation, int(port["id"]), keys)
+
+func _take(groups: Array) -> String:
+	for group in groups:
+		if not group.is_empty():
+			return str(group.pop_front())
+	return ""
+
+func _add_starting_fleet(nation: String, port_id: int, keys: Array) -> void:
+	var fleet: Dictionary = {"id": next_id, "side": nation, "port": port_id, "supply": 100, "used": 0, "ships": []}
+	for key in keys:
+		if key.is_empty() or ships.has(key):
+			continue
+		var hp: int = int(ROSTER.data["ships"][key]["len"]) * 100
+		ships[key] = {"side": nation, "hp": hp, "max_hp": hp}
+		fleet["ships"].append(key)
+	if not fleet["ships"].is_empty():
+		fleets.append(fleet)
+		next_id += 1
 
 func lengths(side: String) -> Array:
 	var result: Array = []
