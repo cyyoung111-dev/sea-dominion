@@ -68,3 +68,15 @@ Twelve uniformed officers and four civilian representatives use their own origin
 - Kure (구레): [Asahi Shimbun panorama, 1 October 1945](https://commons.wikimedia.org/wiki/File:Kure_Naval_Arsenal_Panorama_in_Japan_October_1945.jpg), mountain profile, shoreline and yard footprint only; this does not reproduce postwar damage.
 - Malta (몰타): [Giorgio Sommer, Grand Harbour and Valletta](https://commons.wikimedia.org/wiki/File:Giorgio_Sommer,_Grand_Harbour_and_Valletta.jpg), historical shoreline, curved limestone quay and bastions; [IWM A 7268](https://commons.wikimedia.org/wiki/File:HMS_Jaguar_entering_Grand_Harbour_Malta_WWII_IWM_A_7268.jpg) informs wartime-era marine traffic. No source photo is bundled. Facility expansion is game illustration, not a claim about an exact historical construction date.
 - Existing fictional port art informed new layouts for Maizuru (previous Kure style), Ōminato (previous Yokosuka style) and Bizerte (previous Malta style, without Valletta's buildings). These three are adaptations, not documentary reconstructions or relabeling identical images.
+
+
+### Additional ship portraits from archival photographs
+Card images are painted only. Archival photographs are requested only in the individual vessel detail screen.
+- 다이호: [촬영자 미상 · Commons 일본 구사진](https://commons.wikimedia.org/wiki/File:Japanese_aircraft_carrier_Taihou.jpg) · PD-Japan-oldphoto
+- 마라트: [Imperial War Museums MH 7](https://commons.wikimedia.org/wiki/File:Soviet_battleship_Marat_at_Spithead_Fleet_Review_1937_IWM_MH_7.jpg) · PD-UKGov
+- 하구로: [일본 해군 구사진 · 1941-11-03 · 전경 하구로](https://commons.wikimedia.org/wiki/File:HQj1rdNGKSFt4JVAp3OHvG.png) · PD-Japan-oldphoto
+- 진쓰: [일본 해군 구사진 · 1939-11-13](https://commons.wikimedia.org/wiki/File:IJN_cruiser_Jintsu_on_trial_run_in_1939.jpg) · PD-Japan-oldphoto
+- USS 니컬러스: [미 해군 NH 49969](https://commons.wikimedia.org/wiki/File:USS_Nicholas_%28DD-449%29_running_trials_in_May_1942_%28NH_49969%29.jpg) · PD-USGov-Military-Navy
+- USS 머핸: [미 국립문서기록관리청 19-N-29528](https://commons.wikimedia.org/wiki/File:USS_Mahan_%28DD-364%29_-_19-N-29528.jpg) · PD-USGov-Military-Navy
+- HMAS 퍼스: [호주 전쟁기념관 C230856 · 1942](https://commons.wikimedia.org/wiki/File:Perth_in_February_1942.jpg) · PD-Australia
+- HMAS 슈롭셔: [호주 전쟁기념관 AWM 123797](https://commons.wikimedia.org/wiki/File:HMAS_Shropshire_%28123797%29.jpg) · PD-Australia
