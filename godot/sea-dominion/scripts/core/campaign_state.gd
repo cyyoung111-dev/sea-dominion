@@ -11,6 +11,9 @@ var goal: Dictionary = {}
 var tactical = preload("res://scripts/naval/tactical_battle.gd").new()
 var victory = preload("res://scripts/core/victory_state.gd").new()
 var outcome: Dictionary = {}
+var battle_active: bool = false
+var battle_attacker: int = -1
+var battle_defender: int = -1
 var ai = preload("res://scripts/ai/national_ai.gd").new()
 var combat = preload("res://scripts/naval/combat_state.gd").new()
 var naval = preload("res://scripts/naval/fleet_state.gd").new()
@@ -21,6 +24,7 @@ var economy = preload("res://scripts/economy/economy_state.gd").new()
 func start(nation: String, year_index: int, active: Array) -> bool:
 	if not GOALS.data.has(nation) or year_index < 0 or year_index >= YEARS.size() or not active.has(nation):
 		return false
+	battle_active = false
 	side = nation
 	year = YEARS[year_index]
 	turn = 1
@@ -42,7 +46,7 @@ func start(nation: String, year_index: int, active: Array) -> bool:
 	return true
 
 func advance() -> bool:
-	if side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
+	if battle_active or side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
 		return false
 	economy.settle(ports, side, naval.lengths(side))
 	trade.settle(side, ports, economy, diplomacy)
@@ -64,5 +68,38 @@ func capture_port(fleet_id: int, destination: int) -> bool:
 		return false
 	if not combat.capture(fleet_id, destination, side, turn, ports, naval, diplomacy, economy):
 		return false
+	outcome = victory.evaluate(self)
+	return true
+
+func begin_battle(attacker_id: int, defender_id: int, obstacles: Array = []) -> bool:
+	if battle_active or side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
+		return false
+	var a: Dictionary = naval.find_fleet(attacker_id)
+	var b: Dictionary = naval.find_fleet(defender_id)
+	if a.is_empty() or b.is_empty() or a["side"] != side or a["used"] == turn or a["supply"] < 10 or diplomacy.relation(side, b["side"]) != "war":
+		return false
+	var nearby: bool = a["port"] == b["port"]
+	for edge in WORLD.data["edges"]:
+		if (edge[0] == a["port"] and edge[1] == b["port"]) or (edge[1] == a["port"] and edge[0] == b["port"]):
+			nearby = true
+	if not nearby or combat.strength(a, naval.ships) <= 0 or combat.strength(b, naval.ships) <= 0:
+		return false
+	if not tactical.setup(a, b, naval.ships, obstacles) or not economy.consume("oil", 2):
+		return false
+	battle_active = true
+	battle_attacker = attacker_id
+	battle_defender = defender_id
+	a["used"] = turn
+	a["supply"] -= 10
+	b["supply"] = maxi(0, int(b["supply"]) - 5)
+	return true
+
+func finish_battle(retreat: bool = false) -> bool:
+	if not battle_active or (not retreat and tactical.winner().is_empty()):
+		return false
+	for key in tactical.units:
+		naval.ships[key]["hp"] = tactical.units[key]["hp"]
+	combat.reports.append({"turn": turn, "action": "tactical", "attacker": battle_attacker, "defender": battle_defender, "winner": tactical.sides[1] if retreat else tactical.winner(), "retreat": retreat})
+	battle_active = false
 	outcome = victory.evaluate(self)
 	return true

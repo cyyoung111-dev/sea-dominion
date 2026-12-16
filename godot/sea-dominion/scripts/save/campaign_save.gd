@@ -10,7 +10,7 @@ func snapshot(game) -> Dictionary:
 	return {"schema": SCHEMA, "side": game.side, "year": game.year, "turn": game.turn, "participants": game.participants, "ports": game.ports, "goal": game.goal, "targets": game.victory.targets, "baseline": game.victory.baseline, "outcome": game.outcome, "economy": {"gold": game.economy.gold, "resources": game.economy.resources, "policy": game.economy.policy}, "relations": game.diplomacy.relations, "trade": {"routes": game.trade.routes, "foreign": game.trade.foreign, "treasury": game.trade.treasury}, "naval": {"ships": game.naval.ships, "fleets": game.naval.fleets, "construction": game.naval.construction, "next_id": game.naval.next_id}, "difficulty": game.ai.difficulty, "ai_economies": ai_economies, "combat_reports": game.combat.reports}.duplicate(true)
 
 func save(game) -> bool:
-	if game.side.is_empty():
+	if game.side.is_empty() or game.battle_active:
 		return false
 	var file := FileAccess.open(PATH + ".tmp", FileAccess.WRITE)
 	if file == null:

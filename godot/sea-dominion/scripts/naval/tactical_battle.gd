@@ -77,3 +77,39 @@ func winner() -> String:
 		if unit["hp"] > 0 and not alive.has(unit["side"]):
 			alive.append(unit["side"])
 	return str(alive[0]) if alive.size() == 1 else ""
+
+func ai_phase(action_points: int = 3) -> void:
+	if sides.size() != 2 or active_side != sides[1]:
+		return
+	for step in range(points):
+		if not winner().is_empty():
+			break
+		var acted: bool = false
+		for key in units:
+			if units[key]["side"] != active_side or units[key]["hp"] <= 0:
+				continue
+			var targets: Array = []
+			for enemy in units:
+				if units[enemy]["side"] != active_side and units[enemy]["hp"] > 0:
+					targets.append(enemy)
+			targets.sort_custom(func(a, b): return distance(units[key]["cell"], units[a]["cell"]) < distance(units[key]["cell"], units[b]["cell"]))
+			for enemy in targets:
+				if fire(key, enemy):
+					acted = true
+					break
+			if acted:
+				break
+			if targets.is_empty():
+				continue
+			var origin: Vector2i = units[key]["cell"]
+			var destination: Vector2i = units[targets[0]]["cell"]
+			for offset in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				var next: Vector2i = origin + offset
+				if distance(next, destination) < distance(origin, destination) and move_unit(key, next):
+					acted = true
+					break
+			if acted:
+				break
+		if not acted:
+			break
+	end_phase(action_points)
