@@ -76,3 +76,15 @@ The new game paintings are interpretations, not historical reproductions. Cádiz
 - **Thomas Kinkaid**: [Thomas C. Kinkaid.jpg](https://commons.wikimedia.org/wiki/File:Thomas_C._Kinkaid.jpg), U.S. Navy / NARA, 80-G-K-2749 (1945). PD-USGov-Military-Navy.
 - **Matome Ugaki**: [Matome Ugaki.jpg](https://commons.wikimedia.org/wiki/File:Matome_Ugaki.jpg), Wikimedia Commons · 1946년 이전 · 촬영자 미상. PD-Japan-oldphoto.
 - **Shigeyoshi Inoue**: [Inoue Shigeyoshi.jpg](https://commons.wikimedia.org/wiki/File:Inoue_Shigeyoshi.jpg), Wikimedia Commons · 이노우에 시게요시 제복 초상. PD-Japan-oldphoto.
+
+## Further individual ship artwork
+
+These are painted interpretations of the original archive compositions, not historical photographs. The original photographs are unchanged and appear only in details.
+- **usNew Orleans**: [USS New Orleans (CA-32) underway in Puget Sound on 30 July 1943 (NH 94847).jpg](https://commons.wikimedia.org/wiki/File:USS_New_Orleans_%28CA-32%29_underway_in_Puget_Sound_on_30_July_1943_%28NH_94847%29.jpg), U.S. Navy / NHHC NH 94847, 30 Jul 1943. PD-USGov-Military-Navy.
+- **usMontpelier**: [USS Montpelier (CL-57) underway on 11 June 1944 (NH 98085).jpg](https://commons.wikimedia.org/wiki/File:USS_Montpelier_%28CL-57%29_underway_on_11_June_1944_%28NH_98085%29.jpg), U.S. Navy / NHHC NH 98085. PD-USGov-Military-Navy.
+- **usHonolulu**: [USS Honolulu (CL-48) underway at sea on 9 February 1939 (NH 53562).jpg](https://commons.wikimedia.org/wiki/File:USS_Honolulu_%28CL-48%29_underway_at_sea_on_9_February_1939_%28NH_53562%29.jpg), U.S. Navy / NHHC NH 53562. PD-USGov-Military-Navy.
+- **usMinneapolis**: [USS Minneapolis (CA-36) underway on 9 November 1943 (80-G-276720).jpg](https://commons.wikimedia.org/wiki/File:USS_Minneapolis_%28CA-36%29_underway_on_9_November_1943_%2880-G-276720%29.jpg), U.S. Navy / NARA 80-G-276720. PD-USGov-Military-Navy.
+- **jpNagato**: [Japanese battleship Nagato.jpg](https://commons.wikimedia.org/wiki/File:Japanese_battleship_Nagato.jpg), Imperial Japanese Navy / Maru Special No. 29. PD-Japan-oldphoto; PD-1996.
+- **usSouth Dakota**: [USS South Dakota in Puget Sound NARA BS 70906.jpg](https://commons.wikimedia.org/wiki/File:USS_South_Dakota_in_Puget_Sound_NARA_BS_70906.jpg), U.S. Navy / NARA BS 70906, 1944. PD-USGov-Military-Navy.
+- **usGato**: [19-N-49790 - The Gato (SS-212).jpg](https://commons.wikimedia.org/wiki/File:19-N-49790_-_The_Gato_%28SS-212%29.jpg), U.S. Navy / NARA 19-N-49790. PD-USGov-Military-Navy.
+- **jpMusashi**: [Musashi battleship in 1942.jpg](https://commons.wikimedia.org/wiki/File:Musashi_battleship_in_1942.jpg), Unknown photographer, August 1942 / WW2DB. PD-Japan-oldphoto; PD-1996.

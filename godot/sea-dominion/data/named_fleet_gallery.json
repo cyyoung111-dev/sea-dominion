@@ -248,5 +248,45 @@
     "slug": "belfast",
     "reference": "https://commons.wikimedia.org/wiki/File:HMS_Belfast_during_the_Second_World_War_A25665.jpg",
     "credit": "Royal Navy official photographer / IWM A25665"
+  },
+  "usNew Orleans": {
+    "slug": "new-orleans",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_New_Orleans_%28CA-32%29_underway_in_Puget_Sound_on_30_July_1943_%28NH_94847%29.jpg",
+    "credit": "U.S. Navy / NHHC NH 94847, 30 Jul 1943"
+  },
+  "usMontpelier": {
+    "slug": "montpelier",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Montpelier_%28CL-57%29_underway_on_11_June_1944_%28NH_98085%29.jpg",
+    "credit": "U.S. Navy / NHHC NH 98085"
+  },
+  "usHonolulu": {
+    "slug": "honolulu",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Honolulu_%28CL-48%29_underway_at_sea_on_9_February_1939_%28NH_53562%29.jpg",
+    "credit": "U.S. Navy / NHHC NH 53562"
+  },
+  "usMinneapolis": {
+    "slug": "minneapolis",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Minneapolis_%28CA-36%29_underway_on_9_November_1943_%2880-G-276720%29.jpg",
+    "credit": "U.S. Navy / NARA 80-G-276720"
+  },
+  "jpNagato": {
+    "slug": "nagato",
+    "reference": "https://commons.wikimedia.org/wiki/File:Japanese_battleship_Nagato.jpg",
+    "credit": "Imperial Japanese Navy / Maru Special No. 29"
+  },
+  "usSouth Dakota": {
+    "slug": "south-dakota",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_South_Dakota_in_Puget_Sound_NARA_BS_70906.jpg",
+    "credit": "U.S. Navy / NARA BS 70906, 1944"
+  },
+  "usGato": {
+    "slug": "gato",
+    "reference": "https://commons.wikimedia.org/wiki/File:19-N-49790_-_The_Gato_%28SS-212%29.jpg",
+    "credit": "U.S. Navy / NARA 19-N-49790"
+  },
+  "jpMusashi": {
+    "slug": "musashi",
+    "reference": "https://commons.wikimedia.org/wiki/File:Musashi_battleship_in_1942.jpg",
+    "credit": "Unknown photographer, August 1942 / WW2DB"
   }
 }
