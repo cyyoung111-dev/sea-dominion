@@ -11,6 +11,7 @@ var turn: int = 1
 @onready var end_turn: Button = $Center/Panel/EndTurn
 
 func _ready() -> void:
+	_build_campaign_controls()
 	end_turn.pressed.connect(_advance_turn)
 	if "--smoke-test" in OS.get_cmdline_user_args():
 		_run_smoke_test()
@@ -64,3 +65,25 @@ func _run_smoke_test() -> void:
 		return
 	print("SEA_DOMINION_SMOKE_OK")
 	get_tree().quit(0)
+
+func _build_campaign_controls() -> void:
+	var panel: VBoxContainer = $Center/Panel
+	var map_view = preload("res://scripts/ui/world_map.gd").new()
+	map_view.custom_minimum_size = Vector2(780, 310)
+	panel.add_child(map_view)
+	panel.move_child(map_view, 1)
+	var selector := OptionButton.new()
+	var nations: Dictionary = WorldRegistry.DATA.data["nations"]
+	for side in nations:
+		if side == "neutral":
+			continue
+		selector.add_item(side.to_upper())
+		selector.set_item_metadata(selector.item_count - 1, side)
+		if side == "jp":
+			selector.select(selector.item_count - 1)
+	panel.add_child(selector)
+	panel.move_child(selector, 2)
+	selector.item_selected.connect(func(index: int):
+		map_view.selected_side = str(selector.get_item_metadata(index))
+		map_view.queue_redraw()
+	)
