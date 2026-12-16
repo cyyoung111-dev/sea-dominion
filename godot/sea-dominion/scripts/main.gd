@@ -1490,7 +1490,7 @@ func _refresh_ship_art() -> void:
 		ship_art_note.text = ""
 	else:
 		var kind: String = str(spec.get("kind",""))
-		var style: String = "함정별 창작 삽화" if named != null else ("실함 기반 삽화" if key == "usEnterprise" else ("함종별 창작 삽화" if not painting.is_empty() else "함종 도해"))
+		var style: String = ("실물 사진 참고 삽화" if ART.named_ship_has_reference(key) else "함정별 창작 삽화") if named != null else ("실함 기반 삽화" if key == "usEnterprise" else ("함종별 창작 삽화" if not painting.is_empty() else "함종 도해"))
 		ship_art_note.text = "%s · %s · %s" % [spec.get("name",""),kind,style]
 
 func _portrait_url(key: String, thumbnail: bool) -> String:

@@ -193,8 +193,13 @@ static func _gallery_texture(scene: String) -> Texture2D:
 	gallery_cache[scene] = texture
 	return texture
 
+static func named_ship_has_reference(key: String) -> bool:
+	var profile: Variant = NAMED_FLEET.data.get(key,{})
+	return profile is Dictionary and str(profile.get("reference","")).begins_with("https://commons.wikimedia.org/wiki/File:")
+
 static func named_ship_illustration(key: String) -> Texture2D:
-	var slug: String = str(NAMED_FLEET.data.get(key,""))
+	var profile: Variant = NAMED_FLEET.data.get(key,"")
+	var slug: String = str(profile.get("slug","")) if profile is Dictionary else str(profile)
 	if slug.is_empty():
 		return null
 	if ship_gallery_cache.has(slug):

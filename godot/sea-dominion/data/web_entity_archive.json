@@ -260,6 +260,71 @@
       "file": "HMAS Hobart.jpg",
       "credit": "Wikimedia Commons · HMAS Hobart · 1942-08-07",
       "license": "Public domain (Commons)"
+    },
+    "jpNagara": {
+      "file": "Nagara.jpg",
+      "credit": "촬영자 미상 · 사세보 1932년, Wayne Patton 도판 출처",
+      "license": "Commons 공개 자료 (PD mark; 일본 구 사진 규정)"
+    },
+    "noEidsvold": {
+      "file": "Eidsvold (1900) a.jpg",
+      "credit": "B. Weyer, Taschenbuch der Kriegsflotten, 1905",
+      "license": "PD-old-70; PD-1923"
+    },
+    "thThonburi": {
+      "file": "HTMS Thonburi in Yokohama.jpg",
+      "credit": "촬영자 미상 · 요코하마, 1938-09-12",
+      "license": "PD-Japan-oldphoto; PD-1996"
+    },
+    "clAlmirante Latorre": {
+      "file": "Chilean battleship Almirante Latorre.jpg",
+      "credit": "Underwood & Underwood / 미국 의회도서관 cph.3c03269, 1921",
+      "license": "PD-1923"
+    },
+    "itZara": {
+      "file": "Italian cruiser Zara NH 111457.jpg",
+      "credit": "촬영자 미상 / NHHC NH 111457, 촬영일 미상",
+      "license": "PD-Italy (Commons)"
+    },
+    "itGorizia": {
+      "file": "Italian cruiser Gorizia fleet review.jpg",
+      "credit": "촬영자 미상 / NHHC NH 111423, 1938년 추정",
+      "license": "PD-Italy; Commons public domain mark"
+    },
+    "frBéarn": {
+      "file": "French carrier Béarn at anchor in the 1940s.jpg",
+      "credit": "U.S. Navy / All Hands 1948년 1월호, 촬영 1940년대",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "auSydney": {
+      "file": "HMAS Sydney (AWM 301473).jpg",
+      "credit": "Australian War Memorial 301473, 1940년",
+      "license": "PD-Australia"
+    },
+    "deScharnhorst": {
+      "file": "Scharnhorst in Harbor.jpg",
+      "credit": "촬영자 미상 / NHHC NH 59670, 1939년",
+      "license": "Public domain (Commons)"
+    },
+    "brMinas Geraes": {
+      "file": "E Minas Geraes 1910.jpg",
+      "credit": "브라질 해군 SDM / 1909~1910년경, 스캔 보정본",
+      "license": "PD-Brazil; PD-1923"
+    },
+    "noNorge": {
+      "file": "EB1911 Ship, Norwegian, Norge.jpg",
+      "credit": "촬영자 미상 / Encyclopædia Britannica, 1911년 간행",
+      "license": "PD-1923"
+    },
+    "deAdmiral Hipper": {
+      "file": "German heavy cruiser Admiral Hipper at Blohm & Voss shipyards in 1939.jpg",
+      "credit": "U.S. Naval History and Heritage Command NH 81751, 1939년",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "grAverof": {
+      "file": "Georgios Averof as guard ship, Port Said, 23 Feb 1943.jpg",
+      "credit": "E. E. Allen / 영국 해군·IWM A 15181, 1943-02-23",
+      "license": "PD-UKGov"
     }
   },
   "ports": {
