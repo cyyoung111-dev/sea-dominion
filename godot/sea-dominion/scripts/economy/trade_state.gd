@@ -18,6 +18,9 @@ func add_route(side: String, partner: String, resource: String, quantity: int, d
 		return false
 	if ports[origin]["owner"] != side or ports[destination]["owner"] != partner or not diplomacy.relation(side, partner) in ["ally", "peace", "truce"]:
 		return false
+	for route in routes:
+		if route["partner"] == partner and route["resource"] == resource and route["direction"] == direction and route["origin"] == origin and route["destination"] == destination:
+			return false
 	routes.append({"partner": partner, "resource": resource, "quantity": quantity, "direction": direction, "origin": origin, "destination": destination})
 	return true
 func settle(side: String, ports: Array, economy, diplomacy) -> void:

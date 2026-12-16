@@ -24,9 +24,14 @@ var diplomacy = preload("res://scripts/diplomacy/diplomacy_state.gd").new()
 var trade = preload("res://scripts/economy/trade_state.gd").new()
 var economy = preload("res://scripts/economy/economy_state.gd").new()
 
-func start(nation: String, year_index: int, active: Array) -> bool:
-	if not GOALS.data.has(nation) or year_index < 0 or year_index >= YEARS.size() or not active.has(nation):
+func start(nation: String, year_index: int, active: Array, goal_mode: String = "national") -> bool:
+	if not GOALS.data.has(nation) or year_index < 0 or year_index >= YEARS.size() or not active.has(nation) or not goal_mode in ["national","sea","world","survival"]:
 		return false
+	if active.size() < 2:
+		return false
+	for participant in active:
+		if not GOALS.data.has(participant) or active.count(participant) != 1:
+			return false
 	battle_active = false
 	side = nation
 	year = YEARS[year_index]
@@ -48,10 +53,14 @@ func start(nation: String, year_index: int, active: Array) -> bool:
 	combat.reports.clear()
 	ai.initialize(participants, side, ports)
 	var profile: Array = GOALS.data[side]
-	goal = {"kind": profile[0], "title": profile[1], "region": profile[2], "growth": profile[3], "home": int(WORLD.data["homes"][side])}
+	goal = {"kind": profile[0], "title": profile[1], "region": profile[2], "growth": profile[3], "home": int(WORLD.data["homes"][side]), "mode": goal_mode}
 	victory.initialize(self)
 	outcome = victory.evaluate(self)
 	return true
+
+func current_date() -> Array:
+	var elapsed: int = start_month - 1 + turn - 1
+	return [year + floori(elapsed / 12.0), elapsed % 12 + 1]
 
 func advance() -> bool:
 	if battle_active or side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
@@ -72,7 +81,7 @@ func owned_count() -> int:
 	return count
 
 func capture_port(fleet_id: int, destination: int) -> bool:
-	if side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
+	if battle_active or side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
 		return false
 	if not combat.capture(fleet_id, destination, side, turn, ports, naval, diplomacy, economy):
 		return false

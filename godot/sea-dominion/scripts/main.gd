@@ -7,24 +7,58 @@ const BasePorts = preload("res://scripts/base_ports.gd")
 const WorldRegistry = preload("res://scripts/world_registry.gd")
 const NavalRoster = preload("res://scripts/naval_roster.gd")
 const CampaignState = preload("res://scripts/core/campaign_state.gd")
+const WORLD = preload("res://data/world_registry.json")
+const ROSTER = preload("res://data/naval_roster.json")
+const GOALS = preload("res://data/national_goals.json")
+const REL = {"ally":"동맹", "peace":"평화", "war":"전쟁", "truce":"휴전", "neutral":"중립", "self":"자국"}
+const RES = {"steel":"철강", "food":"식량", "oil":"석유", "parts":"부품"}
 var campaign = CampaignState.new()
+var saver = preload("res://scripts/save/campaign_save.gd").new()
 var chosen_side: String = "jp"
 var chosen_year: int = 0
+var turn: int = 1
+var start_button: Button
+var setup: VBoxContainer
+var game_panel: VBoxContainer
+var map_view: Control
 var finance_label: Label
-var save_status: Label
+var goal_label: Label
+var port_info: Label
+var message: Label
+var fleet_info: Label
+var trade_info: Label
+var government_info: Label
+var logs: Label
+var start_year: OptionButton
+var start_nation: OptionButton
+var start_difficulty: OptionButton
+var start_scope: OptionButton
+var start_goal: OptionButton
+var fleet_choice: OptionButton
+var destination_choice: OptionButton
+var ship_choice: OptionButton
+var transfer_choice: OptionButton
+var build_port: OptionButton
+var build_ship: OptionButton
+var enemy_choice: OptionButton
 var port_choice: OptionButton
 var partner_choice: OptionButton
 var person_choice: OptionButton
 var command_choice: OptionButton
+var policy_choice: OptionButton
+var trade_partner: OptionButton
+var trade_origin: OptionButton
+var trade_destination: OptionButton
+var trade_resource: OptionButton
+var trade_direction: OptionButton
+var trade_route: OptionButton
+var trade_quantity: SpinBox
 var battle_panel: VBoxContainer
 var battle_grid: GridContainer
 var battle_status: Label
 var selected_unit: String = ""
-var attacker_choice: OptionButton
-var defender_choice: OptionButton
-var map_view: Control
-var saver = preload("res://scripts/save/campaign_save.gd").new()
-var turn: int = 1
+var selected_port: int = -1
+var tabs: TabContainer
 @onready var status: Label = $Center/Panel/Status
 @onready var end_turn: Button = $Center/Panel/EndTurn
 
@@ -34,25 +68,646 @@ func _ready() -> void:
 	if "--smoke-test" in OS.get_cmdline_user_args():
 		_run_smoke_test()
 
-func _advance_turn() -> void:
-	if campaign.side.is_empty():
-		if not campaign.start(chosen_side, chosen_year, Regional.participants(chosen_side, 4, Regional.profiles().keys())):
+func _nation_name(side: String) -> String:
+	return str(WORLD.data["nations"].get(side, side))
+
+func _port_name(id: int) -> String:
+	return str(WORLD.data["ports"][id]["name"]) if id >= 0 and id < WORLD.data["ports"].size() else "—"
+
+func _label(parent: Control, value: String = "") -> Label:
+	var label := Label.new()
+	label.text = value
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(label)
+	return label
+
+func _row(parent: Control) -> HFlowContainer:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 5)
+	parent.add_child(row)
+	return row
+
+func _option(parent: Control, tooltip: String) -> OptionButton:
+	var option := OptionButton.new()
+	option.custom_minimum_size = Vector2(145, 38)
+	option.clip_text = true
+	option.tooltip_text = tooltip
+	parent.add_child(option)
+	return option
+
+func _item(option: OptionButton, label: String, value) -> void:
+	option.add_item(label)
+	option.set_item_metadata(option.item_count - 1, value)
+
+func _selected(option: OptionButton, fallback = null):
+	return option.get_selected_metadata() if option.selected >= 0 else fallback
+
+func _select_value(option: OptionButton, value) -> void:
+	for i in range(option.item_count):
+		if option.get_item_metadata(i) == value:
+			option.select(i)
 			return
-	if not campaign.advance():
+
+func _button(parent: Control, label: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = label
+	button.custom_minimum_size.y = 40
+	button.pressed.connect(action)
+	parent.add_child(button)
+	return button
+
+func _tab(title: String) -> VBoxContainer:
+	var panel := VBoxContainer.new()
+	panel.name = title
+	panel.add_theme_constant_override("separation", 8)
+	tabs.add_child(panel)
+	return panel
+
+func _build_campaign_controls() -> void:
+	var panel: VBoxContainer = $Center/Panel
+	end_turn.text = "턴 종료"
+	end_turn.hide()
+	setup = VBoxContainer.new()
+	panel.add_child(setup)
+	var row := _row(setup)
+	start_year = _option(row, "시작 연도")
+	for y in CampaignState.YEARS:
+		_item(start_year, "%d년 %02d월 · %s" % [y, campaign.scenario.month(y),campaign.scenario.TITLES[y]], y)
+	start_nation = _option(row, "플레이 국가")
+	for side in WORLD.data["nations"]:
+		if side != "neutral":
+			_item(start_nation, _nation_name(side), side)
+	_select_value(start_nation, "jp")
+	start_scope = _option(row, "참가국 수")
+	for count in [4,8,12,27]:
+		_item(start_scope, "참가국 %d개" % count, count)
+	start_difficulty = _option(row, "난이도")
+	for key in ["easy","normal","hard","expert"]:
+		_item(start_difficulty, {"easy":"쉬움","normal":"보통","hard":"어려움","expert":"전문가"}[key], key)
+	_select_value(start_difficulty, "normal")
+	start_goal = _option(row, "승리 조건")
+	for key in ["national","sea","world","survival"]:
+		_item(start_goal, {"national":"국가별 목표","sea":"해역 패권","world":"세계 제패","survival":"생존"}[key], key)
+	start_button = _button(row, "캠페인 시작", _start_campaign)
+	for option in [start_year,start_nation,start_scope,start_goal]:
+		option.item_selected.connect(func(_index): _preview())
+	var save_row := _row(panel)
+	_button(save_row, "저장", _save_campaign)
+	_button(save_row, "불러오기", _load_campaign)
+	_button(save_row, "새 캠페인", _new_campaign)
+	message = _label(panel)
+	map_view = preload("res://scripts/ui/world_map.gd").new()
+	map_view.custom_minimum_size = Vector2(0, 290)
+	map_view.port_selected.connect(_map_port)
+	panel.add_child(map_view)
+	_label(panel,"지도: 금색 자국 · 녹색 동맹 · 적색 교전 · 회색 기타")
+	goal_label = _label(panel)
+	port_info = _label(panel, "지도에서 항구를 선택하세요.")
+	game_panel = VBoxContainer.new()
+	panel.add_child(game_panel)
+	finance_label = _label(game_panel)
+	tabs = TabContainer.new()
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	game_panel.add_child(tabs)
+	_build_fleet_tab(_tab("함대"))
+	_build_economy_tab(_tab("내정·교역"))
+	_build_government_tab(_tab("외교·정보국"))
+	_build_battle_tab(_tab("전투"))
+	logs = _label(_tab("작전 기록"))
+	game_panel.hide()
+	panel.move_child(end_turn, 3)
+	_preview()
+
+func _preview() -> void:
+	chosen_side = str(_selected(start_nation, "jp"))
+	chosen_year = start_year.selected
+	var preview_ports: Array = WORLD.data["ports"].duplicate(true)
+	campaign.scenario.owners(preview_ports, CampaignState.YEARS[chosen_year])
+	var active: Array = _active_participants()
+	var preview_relations = preload("res://scripts/diplomacy/diplomacy_state.gd").new()
+	preview_relations.initialize(Regional.profiles().keys())
+	campaign.scenario.relations(preview_relations,Regional.profiles().keys(),CampaignState.YEARS[chosen_year])
+	map_view.set_state(chosen_side, preview_ports, preview_relations)
+	var names: PackedStringArray = []
+	for side in active:
+		names.append(_nation_name(side))
+	goal_label.text = "%s | 국가 목표: %s | 참가국: %s" % [campaign.scenario.TITLES[CampaignState.YEARS[chosen_year]],GOALS.data[chosen_side][1], ", ".join(names)]
+	if _selected(start_goal) == "world":
+		goal_label.text += " | 세계 제패는 27개국으로 진행"
+
+func _active_participants() -> Array:
+	var count: int = 27 if _selected(start_goal) == "world" else int(_selected(start_scope,4))
+	return Regional.participants(chosen_side,count,Regional.profiles().keys())
+
+func _start_campaign() -> void:
+	if not campaign.side.is_empty():
+		return
+	campaign.ai.difficulty = str(_selected(start_difficulty, "normal"))
+	if not campaign.start(chosen_side, chosen_year, _active_participants(), str(_selected(start_goal, "national"))):
+		message.text = "캠페인을 시작할 수 없습니다."
+		return
+	_show_game()
+	_refresh_campaign()
+	message.text = "캠페인이 시작되었습니다. 함대를 선택하여 작전을 수행하세요."
+
+func _new_campaign() -> void:
+	if campaign.side.is_empty() or campaign.battle_active:
+		return
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "새 캠페인"
+	dialog.dialog_text = "현재 캠페인을 종료하고 선택 화면으로 돌아갑니다.\n다음 캠페인의 자동 저장은 기존 저장을 갱신합니다."
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		campaign = CampaignState.new()
+		game_panel.hide()
+		end_turn.hide()
+		setup.show()
+		status.text = "Godot prototype | Turn 1"
+		turn = 1
+		selected_port = -1
+		port_info.text = "지도에서 항구를 선택하세요."
+		_preview()
+		dialog.queue_free()
+	)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered()
+
+func _show_game() -> void:
+	setup.hide()
+	game_panel.show()
+	end_turn.show()
+
+func _advance_turn() -> void:
+	if campaign.side.is_empty() or not campaign.advance():
 		return
 	_refresh_campaign()
-	if not "--smoke-test" in OS.get_cmdline_user_args():
-		_save_campaign()
+	message.text = "턴이 진행되었습니다."
+	_autosave()
+
+func _autosave() -> void:
+	if not "--smoke-test" in OS.get_cmdline_user_args() and not campaign.battle_active:
+		if not saver.save(campaign):
+			message.text += " (자동 저장 실패)"
+
+func _save_campaign() -> void:
+	message.text = "저장 완료" if saver.save(campaign) else "현재 저장할 수 없습니다."
+
+func _load_campaign() -> void:
+	if campaign.battle_active:
+		message.text = "전투 중에는 불러올 수 없습니다."
+		return
+	var restored = CampaignState.new()
+	if not saver.load_campaign(restored):
+		message.text = "유효한 저장 데이터가 없습니다."
+		return
+	campaign = restored
+	chosen_side = campaign.side
+	chosen_year = campaign.YEARS.find(campaign.year)
+	_show_game()
+	_refresh_campaign()
+	message.text = "불러오기 완료"
 
 func _refresh_campaign() -> void:
 	turn = campaign.turn
-	map_view.selected_side = campaign.side
-	map_view.campaign_index = campaign.YEARS.find(campaign.year)
-	map_view.queue_redraw()
-	_refresh_fleet_choices()
-	_refresh_government_choices()
-	finance_label.text = "Treasury: %d | Income: %d | Steel: %d | Food: %d | Oil: %d | Parts: %d" % [campaign.economy.gold, campaign.economy.last_income, campaign.economy.resources["steel"], campaign.economy.resources["food"], campaign.economy.resources["oil"], campaign.economy.resources["parts"]]
+	map_view.set_state(campaign.side, campaign.ports, campaign.diplomacy)
+	var date: Array = campaign.current_date()
+	finance_label.text = "%d년 %02d월 | 자금 %s백만 | 세입 %d · 유지비 %d | 철강 %d · 식량 %d · 석유 %d · 부품 %d (100t)" % [date[0], date[1], campaign.economy.gold, campaign.economy.last_income, campaign.economy.last_upkeep, campaign.economy.resources["steel"], campaign.economy.resources["food"], campaign.economy.resources["oil"], campaign.economy.resources["parts"]]
 	status.text = "Godot prototype | Turn %d" % turn
+	var progress: PackedStringArray = []
+	for item in campaign.outcome.get("conditions", []):
+		progress.append("%s %d/%d" % item)
+	goal_label.text = "%s | %s%s" % [campaign.outcome.get("title",""), " · ".join(progress), " | 승리" if campaign.outcome.get("win",false) else (" | 패배" if campaign.outcome.get("defeat",false) else "")]
+	end_turn.disabled = campaign.battle_active or campaign.outcome.get("win",false) or campaign.outcome.get("defeat",false)
+	_refresh_fleets()
+	_refresh_economy()
+	_refresh_government()
+	_refresh_logs()
+	if selected_port >= 0:
+		_show_port(selected_port)
+
+func _map_port(id: int) -> void:
+	selected_port = id
+	_show_port(id)
+	if not campaign.side.is_empty():
+		_select_value(destination_choice, id)
+		_select_value(port_choice, id)
+		_select_value(build_port, id)
+		_build_choices()
+
+func _show_port(id: int) -> void:
+	var ports: Array = map_view.current_ports
+	if id < 0 or id >= ports.size():
+		return
+	var port: Dictionary = ports[id]
+	port_info.text = "%s | %s | %s%s" % [port["name"], _nation_name(port["owner"]), port["kind"], " | 상업 %s · 산업 %s · 치안 %s" % [port.get("commerce",0),port.get("industry",0),port.get("order",0)] if not campaign.side.is_empty() else ""]
+
+func _build_fleet_tab(panel: VBoxContainer) -> void:
+	var row := _row(panel)
+	fleet_choice = _option(row, "작전 함대")
+	destination_choice = _option(row, "인접 항구")
+	_button(row, "이동 (석유 2)", _fleet_command.bind("move"))
+	_button(row, "점령 (석유 3)", _fleet_command.bind("capture"))
+	_button(row, "보급 (부품 2)", _fleet_command.bind("supply"))
+	fleet_info = _label(panel)
+	row = _row(panel)
+	ship_choice = _option(row, "함정")
+	transfer_choice = _option(row, "같은 항구의 함대")
+	_button(row, "수리", _fleet_command.bind("repair"))
+	_button(row, "분리", _fleet_command.bind("split"))
+	_button(row, "전속", _fleet_command.bind("transfer"))
+	row = _row(panel)
+	build_port = _option(row, "건조 항구")
+	build_ship = _option(row, "건조 함정")
+	_button(row, "건조 발주", _fleet_command.bind("build"))
+	fleet_choice.item_selected.connect(func(_i): _fleet_details())
+	build_port.item_selected.connect(func(_i): _build_choices())
+
+func _refresh_fleets() -> void:
+	var old = _selected(fleet_choice, -1)
+	fleet_choice.clear()
+	enemy_choice.clear()
+	for fleet in campaign.naval.fleets:
+		if campaign.combat.strength(fleet, campaign.naval.ships) <= 0:
+			continue
+		var option := fleet_choice if fleet["side"] == campaign.side else enemy_choice
+		_item(option, "%s #%s · %s" % [_nation_name(fleet["side"]),fleet["id"],_port_name(fleet["port"])], int(fleet["id"]))
+	_select_value(fleet_choice, old)
+	_fleet_details()
+	var prior = _selected(build_port,-1)
+	build_port.clear()
+	for port in campaign.ports:
+		if port["owner"] == campaign.side:
+			_item(build_port, port["name"], int(port["id"]))
+	_select_value(build_port, prior)
+	_build_choices()
+
+func _fleet_details() -> void:
+	var fleet: Dictionary = campaign.naval.find_fleet(int(_selected(fleet_choice,-1)))
+	var previous = _selected(destination_choice,-1)
+	destination_choice.clear()
+	ship_choice.clear()
+	transfer_choice.clear()
+	if fleet.is_empty():
+		fleet_info.text = "작전 가능한 함대 없음"
+		return
+	for id in campaign.ai.adjacent_ports(int(fleet["port"])):
+		_item(destination_choice, "%s (%s)" % [_port_name(id),_nation_name(campaign.ports[id]["owner"])], id)
+	_select_value(destination_choice, previous)
+	var names: PackedStringArray = []
+	for key in fleet["ships"]:
+		var ship: Dictionary = campaign.naval.ships[key]
+		_item(ship_choice, ROSTER.data["ships"][key]["name"], key)
+		names.append("%s %d/%d" % [ROSTER.data["ships"][key]["name"],ship["hp"],ship["max_hp"]])
+	for other in campaign.naval.fleets:
+		if other["side"] == campaign.side and other["port"] == fleet["port"] and other["id"] != fleet["id"]:
+			_item(transfer_choice, "함대 #%s" % other["id"], int(other["id"]))
+	fleet_info.text = "위치 %s | 보급 %d%% | %s | %s" % [_port_name(fleet["port"]),fleet["supply"],"행동 완료" if fleet["used"] == campaign.turn else "행동 가능",", ".join(names)]
+
+func _build_choices() -> void:
+	build_ship.clear()
+	var id: int = int(_selected(build_port,-1))
+	if id < 0:
+		return
+	var year: int = campaign.current_date()[0]
+	for key in ROSTER.data["ships"]:
+		var spec: Dictionary = ROSTER.data["ships"][key]
+		var dates: Array = ROSTER.data["ship_dates"].get(key,[1939,9999])
+		if spec["side"] != campaign.side or campaign.naval.ships.has(key) or year < int(dates[0]) or year > int(dates[1]) or int(campaign.ports[id]["industry"]) < int(spec["req"]):
+			continue
+		var queued := false
+		for order in campaign.naval.construction:
+			queued = queued or order["key"] == key
+		if not queued:
+			_item(build_ship, "%s (%d백만)" % [spec["name"],spec["cost"]], key)
+
+func _action_allowed() -> bool:
+	return not campaign.side.is_empty() and not campaign.battle_active and not campaign.outcome.get("win", false) and not campaign.outcome.get("defeat",false)
+
+func _finish_command(ok: bool, label: String) -> void:
+	if not ok:
+		message.text = label + " 불가: 대상·자원·행동 조건을 확인하세요."
+		return
+	campaign.outcome = campaign.victory.evaluate(campaign)
+	_refresh_campaign()
+	message.text = label + " 완료"
+	_autosave()
+
+func _fleet_command(command: String) -> void:
+	if not _action_allowed():
+		return
+	var id: int = int(_selected(fleet_choice,-1))
+	var dst: int = int(_selected(destination_choice,-1))
+	var key: String = str(_selected(ship_choice,""))
+	var ok := false
+	match command:
+		"move": ok = campaign.naval.move(id,dst,campaign.side,campaign.turn,campaign.ports,campaign.diplomacy,campaign.economy)
+		"capture": ok = campaign.capture_port(id,dst)
+		"supply": ok = campaign.naval.resupply(id,campaign.side,campaign.ports,campaign.economy)
+		"repair": ok = campaign.naval.repair(id,key,campaign.side,campaign.ports,campaign.economy)
+		"split": ok = campaign.naval.split_fleet(id,key,campaign.side)
+		"transfer": ok = campaign.naval.transfer_ship(id,int(_selected(transfer_choice,-1)),key,campaign.side)
+		"build": ok = campaign.naval.order_ship(str(_selected(build_ship,"")),campaign.side,int(_selected(build_port,-1)),campaign.current_date()[0],campaign.turn,campaign.ports,campaign.economy)
+	_finish_command(ok,{"move":"이동","capture":"점령","supply":"보급","repair":"수리","split":"분리","transfer":"전속","build":"건조 발주"}[command])
+
+func _build_economy_tab(panel: VBoxContainer) -> void:
+	var row := _row(panel)
+	port_choice = _option(row, "개발 항구")
+	for entry in [["commerce","상업"],["industry","산업"],["port","항만"],["defense","방어"],["civil","민생"]]:
+		_button(row, entry[1], _invest.bind(entry[0]))
+	row = _row(panel)
+	policy_choice = _option(row, "경제 정책")
+	for key in ["balanced", "industry", "security", "trade"]:
+		_item(policy_choice, {"balanced":"균형","industry":"산업","trade":"무역","agriculture":"농업","resources":"자원","security":"안보","food":"식량","oil":"석유"}.get(key,key),key)
+	_button(row, "정책 적용", _set_policy)
+	row = _row(panel)
+	trade_partner = _option(row, "교역 상대국")
+	trade_origin = _option(row, "출발 항구")
+	trade_destination = _option(row, "상대국 항구")
+	trade_partner.item_selected.connect(func(_i): _trade_ports())
+	row = _row(panel)
+	trade_resource = _option(row, "자원")
+	for resource in RES:
+		_item(trade_resource, RES[resource], resource)
+	trade_direction = _option(row,"교역 방식")
+	_item(trade_direction,"매입","buy")
+	_item(trade_direction,"판매","sell")
+	trade_quantity = SpinBox.new()
+	trade_quantity.min_value = 1
+	trade_quantity.max_value = 9999
+	trade_quantity.value = 2
+	row.add_child(trade_quantity)
+	_button(row,"교역로 개설",_trade_add)
+	row = _row(panel)
+	trade_route = _option(row,"기존 교역로")
+	_button(row,"교역로 폐쇄",_trade_remove)
+	trade_info = _label(panel)
+
+func _refresh_economy() -> void:
+	var old = _selected(port_choice,-1)
+	var prev = _selected(trade_partner,"")
+	port_choice.clear()
+	trade_origin.clear()
+	trade_partner.clear()
+	trade_route.clear()
+	for port in campaign.ports:
+		if port["owner"] == campaign.side:
+			_item(port_choice,port["name"],int(port["id"]))
+			_item(trade_origin,port["name"],int(port["id"]))
+	for side in campaign.participants:
+		if side != campaign.side:
+			_item(trade_partner,_nation_name(side),side)
+	_select_value(port_choice,old)
+	_select_value(trade_partner,prev)
+	_select_value(policy_choice,campaign.economy.policy)
+	_trade_ports()
+	var lines: PackedStringArray = []
+	for i in range(campaign.trade.routes.size()):
+		var route: Dictionary = campaign.trade.routes[i]
+		var summary: String = "%s %s %s %d" % [_nation_name(route["partner"]),RES[route["resource"]],"매입" if route["direction"]=="buy" else "판매",route["quantity"]]
+		_item(trade_route,summary,i)
+		var result: Dictionary = campaign.trade.last[i] if i < campaign.trade.last.size() else {}
+		lines.append(summary + (" | %s %s" % [result.get("status",""),result.get("amount",0)] if not result.is_empty() else ""))
+	trade_info.text = "교역로 %d/4
+%s" % [campaign.trade.routes.size(),"
+".join(lines)]
+
+func _trade_ports() -> void:
+	trade_destination.clear()
+	var partner: String = str(_selected(trade_partner,""))
+	for port in campaign.ports:
+		if port["owner"] == partner:
+			_item(trade_destination,port["name"],int(port["id"]))
+
+func _trade_add() -> void:
+	if _action_allowed():
+		_finish_command(campaign.trade.add_route(campaign.side,str(_selected(trade_partner,"")),str(_selected(trade_resource,"")),int(trade_quantity.value),str(_selected(trade_direction,"")),int(_selected(trade_origin,-1)),int(_selected(trade_destination,-1)),campaign.ports,campaign.diplomacy),"교역로 개설")
+
+func _trade_remove() -> void:
+	var i: int = int(_selected(trade_route,-1))
+	if _action_allowed() and i >= 0 and i < campaign.trade.routes.size():
+		campaign.trade.routes.remove_at(i)
+		campaign.trade.last.clear()
+		_finish_command(true,"교역로 폐쇄")
+
+func _invest(kind: String) -> void:
+	if _action_allowed():
+		_finish_command(campaign.government.invest(campaign,int(_selected(port_choice,-1)),kind),"항구 개발")
+
+func _set_policy() -> void:
+	if _action_allowed():
+		campaign.economy.policy = str(_selected(policy_choice,"balanced"))
+		_finish_command(true,"정책 적용")
+
+func _build_government_tab(panel: VBoxContainer) -> void:
+	var row := _row(panel)
+	partner_choice = _option(row,"상대국")
+	command_choice = _option(row,"외교·정보 작전")
+	for command in ["treaty","recon","counterintelligence","war","peace","ally","truce","neutral"]:
+		_item(command_choice,{"treaty":"통상협정","recon":"정찰","counterintelligence":"방첩","war":"선전포고","peace":"평화","ally":"동맹","truce":"휴전","neutral":"중립"}[command],command)
+	_button(row,"실행",_government_command)
+	row = _row(panel)
+	person_choice = _option(row,"참모")
+	_button(row,"승진",_promote)
+	government_info = _label(panel)
+
+func _refresh_government() -> void:
+	var prev = _selected(partner_choice,"")
+	partner_choice.clear()
+	person_choice.clear()
+	var relations: PackedStringArray = []
+	for partner in campaign.participants:
+		if partner != campaign.side:
+			var relation: String = REL.get(campaign.diplomacy.relation(campaign.side,partner),"미확인")
+			_item(partner_choice,"%s · %s" % [_nation_name(partner),relation],partner)
+			relations.append("%s: %s" % [_nation_name(partner),relation])
+	_select_value(partner_choice,prev)
+	for person in ROSTER.data["people"]:
+		if person["side"] == campaign.side:
+			_item(person_choice,"%s (승진 %d/3)" % [person["name"],campaign.government.staff.get(person["en"],0)],person["en"])
+	government_info.text = "외교 관계: %s
+통상협정 %d건 · 정보 보고 %d건" % [" | ".join(relations),campaign.government.treaties.size(),campaign.government.intelligence.size()]
+
+func _government_command() -> void:
+	if not _action_allowed():
+		return
+	var command: String = str(_selected(command_choice,""))
+	var partner: String = str(_selected(partner_choice,""))
+	var ok: bool
+	if command == "treaty":
+		ok = campaign.government.treaty(campaign,partner)
+	elif command in ["recon","counterintelligence"]:
+		ok = campaign.government.intelligence_operation(campaign,partner,command)
+	else:
+		ok = campaign.government.negotiate(campaign,partner,command)
+	_finish_command(ok,"외교·정보 작전")
+
+func _promote() -> void:
+	if _action_allowed():
+		_finish_command(campaign.government.promote(campaign,str(_selected(person_choice,""))),"승진")
+
+func _build_battle_tab(panel: VBoxContainer) -> void:
+	var row := _row(panel)
+	enemy_choice = _option(row,"상대 함대")
+	_button(row,"직접전투",_start_battle)
+	_button(row,"자동전투",_auto_battle)
+	_label(panel,"함대 탭에서 작전 함대를 먼저 선택하세요. 전쟁 중인 인접 함대와 전투할 수 있습니다.")
+	battle_panel = VBoxContainer.new()
+	panel.add_child(battle_panel)
+	battle_status = _label(battle_panel)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size.y = 420
+	battle_panel.add_child(scroll)
+	battle_grid = GridContainer.new()
+	battle_grid.columns = 12
+	scroll.add_child(battle_grid)
+	row = _row(battle_panel)
+	_button(row,"페이즈 종료",_end_phase)
+	_button(row,"후퇴",func():
+		if campaign.finish_battle(true): _close_battle()
+	)
+	battle_panel.hide()
+
+func _start_battle() -> void:
+	if not _action_allowed():
+		return
+	var a: int = int(_selected(fleet_choice,-1))
+	var b: int = int(_selected(enemy_choice,-1))
+	if campaign.begin_battle(a,b,[Vector2i(5,4),Vector2i(5,5),Vector2i(6,5)]):
+		battle_panel.show()
+		end_turn.disabled = true
+		selected_unit = ""
+		_paint_battle()
+	else:
+		message.text = "전투 불가: 전쟁·거리·보급·행동 조건을 확인하세요."
+
+func _auto_battle() -> void:
+	if _action_allowed():
+		var report: Dictionary = campaign.combat.engage(int(_selected(fleet_choice,-1)),int(_selected(enemy_choice,-1)),campaign.side,campaign.turn,campaign.naval,campaign.diplomacy,campaign.economy)
+		_finish_command(not report.is_empty(),"자동전투")
+
+func _end_phase() -> void:
+	if campaign.battle_active:
+		var policy: Dictionary = campaign.ai.LEVELS.data[campaign.ai.difficulty]
+		campaign.tactical.end_phase(int(policy["battleAP"]))
+		campaign.tactical.ai_phase()
+		_paint_battle()
+
+func _paint_battle() -> void:
+	if not campaign.tactical.winner().is_empty():
+		campaign.finish_battle()
+		_close_battle()
+		return
+	for child in battle_grid.get_children():
+		battle_grid.remove_child(child)
+		child.queue_free()
+	battle_status.text = "라운드 %d | 행동력 %d | 선택: %s" % [campaign.tactical.round_number,campaign.tactical.points,ROSTER.data["ships"][selected_unit]["name"] if ROSTER.data["ships"].has(selected_unit) else "없음"]
+	for y in range(12):
+		for x in range(12):
+			var cell := Vector2i(x,y)
+			var occupant: String = ""
+			for key in campaign.tactical.units:
+				var unit: Dictionary = campaign.tactical.units[key]
+				if unit["hp"] > 0 and unit["cell"] == cell:
+					occupant = key
+					break
+			var button := Button.new()
+			button.custom_minimum_size = Vector2(43,34)
+			button.text = "■" if campaign.tactical.terrain.has(cell) else "·"
+			if not occupant.is_empty():
+				var unit: Dictionary = campaign.tactical.units[occupant]
+				button.text = str(ROSTER.data["ships"][occupant]["abbr"])
+				button.modulate = Color("#f3cb76") if unit["side"] == campaign.side else Color("#fa8b81")
+				if occupant == selected_unit:
+					button.modulate = Color.WHITE
+				button.tooltip_text = "%s HP %s" % [ROSTER.data["ships"][occupant]["name"],unit["hp"]]
+			button.pressed.connect(_battle_cell.bind(cell,occupant))
+			battle_grid.add_child(button)
+
+func _battle_cell(cell: Vector2i, occupant: String) -> void:
+	if not campaign.battle_active:
+		return
+	if not occupant.is_empty() and campaign.tactical.units[occupant]["side"] == campaign.side:
+		selected_unit = occupant
+	elif not selected_unit.is_empty():
+		if occupant.is_empty():
+			campaign.tactical.move_unit(selected_unit,cell)
+		else:
+			campaign.tactical.fire(selected_unit,occupant)
+	_paint_battle()
+
+func _close_battle() -> void:
+	battle_panel.hide()
+	_finish_command(true,"전투 종료")
+
+func _refresh_logs() -> void:
+	var lines: PackedStringArray = []
+	for order in campaign.naval.construction:
+		lines.append("건조 중: %s · %s · %d턴 완료" % [ROSTER.data["ships"][order["key"]]["name"],_port_name(order["port"]),order["ready"]])
+	for report in campaign.combat.reports.slice(-12):
+		lines.append("턴 %s | %s" % [report.get("turn",""),str(report)])
+	for report in campaign.government.intelligence.slice(-8):
+		lines.append("정보 보고 | %s" % str(report))
+	logs.text = "
+".join(lines) if not lines.is_empty() else "작전 기록 없음"
+
+func _find_button(node: Node, label: String) -> Button:
+	if node is Button and node.text == label:
+		return node
+	for child in node.get_children():
+		var found := _find_button(child, label)
+		if found != null:
+			return found
+	return null
+
+func _press(label: String) -> void:
+	var button := _find_button(self,label)
+	if button != null:
+		button.pressed.emit()
+
+func _smoke_ui_commands() -> bool:
+	var fleet: Dictionary = campaign.naval.find_fleet(int(_selected(fleet_choice,-1)))
+	if fleet.is_empty():
+		return false
+	var destination: int = -1
+	for id in campaign.ai.adjacent_ports(int(fleet["port"])):
+		if campaign.ports[id]["owner"] == campaign.side:
+			destination = id
+			break
+	if destination < 0:
+		return false
+	_select_value(destination_choice,destination)
+	_press("이동 (석유 2)")
+	if fleet["port"] != destination or map_view.current_ports[destination]["owner"] != campaign.side:
+		return false
+	_press("보급 (부품 2)")
+	if fleet["supply"] != 100:
+		return false
+	_select_value(policy_choice,"industry")
+	_press("정책 적용")
+	if campaign.economy.policy != "industry":
+		return false
+	var base: int = int(campaign.goal["home"])
+	_select_value(port_choice,base)
+	var prior: int = int(campaign.ports[base]["commerce"])
+	_press("상업")
+	if campaign.ports[base]["commerce"] != prior + 1:
+		return false
+	# Controlled battle fixture: put an existing adversary near the active fleet.
+	for enemy in campaign.naval.fleets:
+		if enemy["side"] == "us":
+			enemy["port"] = fleet["port"]
+			fleet["used"] = 0
+			_select_value(enemy_choice,int(enemy["id"]))
+			_press("직접전투")
+			if not campaign.battle_active or not battle_panel.visible or not end_turn.disabled:
+				return false
+			_press("페이즈 종료")
+			if campaign.tactical.round_number != 2:
+				return false
+			_press("후퇴")
+			return not campaign.battle_active and not end_turn.disabled
+	return false
 
 func _run_smoke_test() -> void:
 	if not NavalRoster.validate():
@@ -92,6 +747,7 @@ func _run_smoke_test() -> void:
 		push_error("Unexpected initial state")
 		get_tree().quit(1)
 		return
+	start_button.pressed.emit()
 	end_turn.pressed.emit()
 	if turn != 2 or campaign.ports.size() != 202 or campaign.side != "jp" or campaign.owned_count() <= 0 or campaign.economy.gold <= 270 or campaign.economy.resources["steel"] <= 90 or status.text != "Godot prototype | Turn 2":
 		push_error("Turn button did not update UI")
@@ -125,235 +781,10 @@ func _run_smoke_test() -> void:
 		push_error("Campaign snapshot round trip failed")
 		get_tree().quit(1)
 		return
+	if not _smoke_ui_commands():
+		push_error("UI command integration failed")
+		get_tree().quit(1)
+		return
 	print("SEA_DOMINION_SMOKE_OK")
 	get_tree().quit(0)
 
-func _build_campaign_controls() -> void:
-	var panel: VBoxContainer = $Center/Panel
-	finance_label = Label.new()
-	finance_label.text = "Treasury: 340"
-	panel.add_child(finance_label)
-	map_view = preload("res://scripts/ui/world_map.gd").new()
-	map_view.custom_minimum_size = Vector2(780, 310)
-	panel.add_child(map_view)
-	panel.move_child(map_view, 1)
-	var selector := OptionButton.new()
-	var years := OptionButton.new()
-	for year in CampaignState.YEARS:
-		years.add_item("%d / %02d" % [year, 7 if year in [1940, 1942] else 1])
-	panel.add_child(years)
-	panel.move_child(years, 1)
-	years.item_selected.connect(func(index: int):
-		chosen_year = index
-		map_view.campaign_index = index
-		map_view.queue_redraw()
-	)
-	var goal := Label.new()
-	goal.text = "National objective: " + str(preload("res://data/national_goals.json").data["jp"][1])
-	panel.add_child(goal)
-	panel.move_child(goal, 4)
-	var nations: Dictionary = WorldRegistry.DATA.data["nations"]
-	for side in nations:
-		if side == "neutral":
-			continue
-		selector.add_item(str(nations[side]))
-		selector.set_item_metadata(selector.item_count - 1, side)
-		if side == "jp":
-			selector.select(selector.item_count - 1)
-	panel.add_child(selector)
-	panel.move_child(selector, 2)
-	selector.item_selected.connect(func(index: int):
-		chosen_side = str(selector.get_item_metadata(index))
-		map_view.selected_side = chosen_side
-		goal.text = "National objective: " + str(preload("res://data/national_goals.json").data[map_view.selected_side][1])
-		map_view.queue_redraw()
-	)
-
-	var save_row := HBoxContainer.new()
-	var save_button := Button.new()
-	save_button.text = "Save"
-	save_button.pressed.connect(_save_campaign)
-	save_row.add_child(save_button)
-	var load_button := Button.new()
-	load_button.text = "Load"
-	load_button.pressed.connect(_load_campaign)
-	save_row.add_child(load_button)
-	save_status = Label.new()
-	save_row.add_child(save_status)
-	panel.add_child(save_row)
-	_build_battle_controls(panel)
-	_build_government_controls(panel)
-
-func _save_campaign() -> void:
-	save_status.text = "Saved" if saver.save(campaign) else "Save unavailable"
-
-func _load_campaign() -> void:
-	var restored = CampaignState.new()
-	if not saver.load_campaign(restored):
-		save_status.text = "No valid save"
-		return
-	campaign = restored
-	chosen_side = campaign.side
-	chosen_year = campaign.YEARS.find(campaign.year)
-	_refresh_campaign()
-	save_status.text = "Loaded"
-
-func _build_battle_controls(panel: VBoxContainer) -> void:
-	var row := HBoxContainer.new()
-	attacker_choice = OptionButton.new()
-	defender_choice = OptionButton.new()
-	row.add_child(attacker_choice)
-	row.add_child(defender_choice)
-	var start := Button.new()
-	start.text = "Battle"
-	start.pressed.connect(_start_battle)
-	row.add_child(start)
-	panel.add_child(row)
-	battle_panel = VBoxContainer.new()
-	battle_panel.hide()
-	panel.add_child(battle_panel)
-	battle_status = Label.new()
-	battle_panel.add_child(battle_status)
-	battle_grid = GridContainer.new()
-	battle_grid.columns = 12
-	battle_panel.add_child(battle_grid)
-	var phase := Button.new()
-	phase.text = "End phase"
-	phase.pressed.connect(func():
-		if campaign.battle_active:
-			campaign.tactical.end_phase()
-			campaign.tactical.ai_phase()
-			_paint_battle()
-	)
-	battle_panel.add_child(phase)
-	var retreat := Button.new()
-	retreat.text = "Retreat"
-	retreat.pressed.connect(func():
-		if campaign.finish_battle(true):
-			_close_battle()
-	)
-	battle_panel.add_child(retreat)
-
-func _refresh_fleet_choices() -> void:
-	if attacker_choice == null:
-		return
-	attacker_choice.clear()
-	defender_choice.clear()
-	for fleet in campaign.naval.fleets:
-		var choice: OptionButton = attacker_choice if fleet["side"] == campaign.side else defender_choice
-		choice.add_item("%s #%d" % [fleet["side"], fleet["id"]])
-		choice.set_item_metadata(choice.item_count - 1, int(fleet["id"]))
-
-func _start_battle() -> void:
-	if attacker_choice.selected < 0 or defender_choice.selected < 0:
-		return
-	if campaign.begin_battle(int(attacker_choice.get_selected_metadata()), int(defender_choice.get_selected_metadata())):
-		battle_panel.show()
-		end_turn.disabled = true
-		selected_unit = ""
-		_paint_battle()
-	else:
-		save_status.text = "Battle unavailable: check war, range and supply"
-
-func _paint_battle() -> void:
-	if not campaign.tactical.winner().is_empty():
-		campaign.finish_battle()
-		_close_battle()
-		return
-	for child in battle_grid.get_children():
-		battle_grid.remove_child(child)
-		child.queue_free()
-	battle_status.text = "Round %d | AP %d" % [campaign.tactical.round_number, campaign.tactical.points]
-	for y in range(12):
-		for x in range(12):
-			var cell := Vector2i(x, y)
-			var occupant: String = ""
-			for key in campaign.tactical.units:
-				var unit: Dictionary = campaign.tactical.units[key]
-				if unit["hp"] > 0 and unit["cell"] == cell:
-					occupant = key
-					break
-			var button := Button.new()
-			button.custom_minimum_size = Vector2(32, 32)
-			button.text = "." if occupant.is_empty() else ("P" if campaign.tactical.units[occupant]["side"] == campaign.side else "E")
-			button.tooltip_text = occupant
-			button.pressed.connect(_battle_cell.bind(cell, occupant))
-			battle_grid.add_child(button)
-
-func _battle_cell(cell: Vector2i, occupant: String) -> void:
-	if not campaign.battle_active:
-		return
-	if not occupant.is_empty() and campaign.tactical.units[occupant]["side"] == campaign.side:
-		selected_unit = occupant
-		return
-	if selected_unit.is_empty():
-		return
-	if occupant.is_empty():
-		campaign.tactical.move_unit(selected_unit, cell)
-	else:
-		campaign.tactical.fire(selected_unit, occupant)
-	_paint_battle()
-
-func _close_battle() -> void:
-	battle_panel.hide()
-	end_turn.disabled = false
-	_refresh_campaign()
-	_save_campaign()
-
-func _build_government_controls(panel: VBoxContainer) -> void:
-	var row := HBoxContainer.new()
-	port_choice = OptionButton.new()
-	partner_choice = OptionButton.new()
-	person_choice = OptionButton.new()
-	command_choice = OptionButton.new()
-	for command in ["commerce", "industry", "port", "defense", "civil", "treaty", "promote", "recon", "counterintelligence", "war", "peace", "ally", "truce", "neutral"]:
-		command_choice.add_item(command)
-	for control in [port_choice, partner_choice, person_choice, command_choice]:
-		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(control)
-	var execute := Button.new()
-	execute.text = "Execute"
-	execute.pressed.connect(_government_command)
-	row.add_child(execute)
-	panel.add_child(row)
-
-func _refresh_government_choices() -> void:
-	if port_choice == null:
-		return
-	port_choice.clear()
-	partner_choice.clear()
-	person_choice.clear()
-	for port in campaign.ports:
-		if port["owner"] == campaign.side:
-			port_choice.add_item(str(port["name"]))
-			port_choice.set_item_metadata(port_choice.item_count - 1, int(port["id"]))
-	for partner in campaign.participants:
-		if partner != campaign.side:
-			partner_choice.add_item(str(partner))
-	for person in preload("res://data/naval_roster.json").data["people"]:
-		if person["side"] == campaign.side:
-			person_choice.add_item(str(person["name"]))
-			person_choice.set_item_metadata(person_choice.item_count - 1, person["en"])
-
-func _government_command() -> void:
-	if campaign.side.is_empty() or campaign.battle_active:
-		return
-	var command: String = command_choice.get_item_text(command_choice.selected)
-	var partner: String = partner_choice.get_item_text(partner_choice.selected) if partner_choice.selected >= 0 else ""
-	var ok: bool = false
-	if command in ["commerce", "industry", "port", "defense", "civil"] and port_choice.selected >= 0:
-		ok = campaign.government.invest(campaign, int(port_choice.get_selected_metadata()), command)
-	elif command == "promote" and person_choice.selected >= 0:
-		ok = campaign.government.promote(campaign, str(person_choice.get_selected_metadata()))
-	elif command == "treaty":
-		ok = campaign.government.treaty(campaign, partner)
-	elif command in ["recon", "counterintelligence"]:
-		ok = campaign.government.intelligence_operation(campaign, partner, command)
-	elif command in ["war", "peace", "ally", "truce", "neutral"]:
-		ok = campaign.government.negotiate(campaign, partner, command)
-	if ok:
-		campaign.outcome = campaign.victory.evaluate(campaign)
-		_refresh_campaign()
-		_save_campaign()
-	else:
-		save_status.text = "Command unavailable"

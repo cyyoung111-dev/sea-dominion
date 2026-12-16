@@ -1,27 +1,42 @@
 extends RefCounted
+const WORLD = preload("res://data/world_registry.json")
 const YEARS = [1939, 1940, 1941, 1942, 1943, 1944]
 const OWNER_INDEX = [0, 0, 1, 2, 2, 3]
-const HISTORY = {3:["jp","jp"],4:["us","jp"],8:["us","jp"],11:["jp","jp"],13:["uk","jp","us"],14:["au","jp"],45:["uk","jp"],46:["nl","jp"],57:["nl","jp"]}
+# Port anchors and July corrections ported from scenario-briefing-v09075.js.
+# Non-anchor ports retain the game's baseline rather than inventing historical records.
+const JANUARY = {
+	"웨이크섬":["us","us","jp","jp"], "사이판":["jp","jp","jp","jp"],
+	"콰잘레인":["jp","jp","jp","jp"], "마닐라":["us","us","jp","jp"],
+	"싱가포르":["uk","uk","jp","jp"], "바타비아":["nl","nl","jp","jp"],
+	"수라바야":["nl","nl","jp","jp"], "암본":["nl","nl","jp","jp"],
+	"발릭파판":["nl","nl","jp","jp"], "라바울":["au","au","jp","jp"],
+	"마킨":["uk","uk","jp","us"], "타라와":["uk","uk","jp","us"],
+	"과달카날":["uk","uk","us","us"], "트리폴리":["it","it","it","uk"],
+	"트론헤임":["no","de","de","de"]
+}
+const JULY = {
+	1940: {"브레스트":"de","트론헤임":"de","베르겐":"de","웨이크섬":"us","마닐라":"us","싱가포르":"uk","라바울":"au","사이판":"jp","콰잘레인":"jp"},
+	1942: {"브레스트":"de","트론헤임":"de","웨이크섬":"jp","마닐라":"jp","싱가포르":"jp","라바울":"jp","과달카날":"jp","바타비아":"jp","수라바야":"jp","암본":"jp","발릭파판":"jp","사이판":"jp","콰잘레인":"jp"}
+}
+const TITLES = {1939:"전운이 감도는 바다",1940:"서유럽의 분기점",1941:"폭풍 전야",1942:"미드웨이 이후",1943:"반격의 물결",1944:"제해권의 전환"}
 const ALLIED = ["us","uk","fr","nl","au","ca","pl","su"]
 const AXIS = ["jp","de","it"]
 func month(year: int) -> int:
 	return 7 if year in [1940,1942] else 1
 func owners(ports: Array, year: int) -> void:
 	var index: int = OWNER_INDEX[YEARS.find(year)]
+	var homes: Array = WORLD.data["homes"].values()
 	for port in ports:
 		if port.has("owners"):
 			port["owner"] = port["owners"][index]
-	if year == 1939:
-		ports[15]["owner"] = "neutral"
-	if year == 1941:
-		ports[15]["owner"] = "neutral"
-	if year == 1944:
-		for id in [3,4,12,13,15]:
-			ports[id]["owner"] = "us"
-		ports[40]["owner"] = "uk"
-	for id in HISTORY:
-		var values: Array = HISTORY[id]
-		ports[id]["owner"] = values[0] if year < 1942 else (values[2] if year >= 1944 and values.size() > 2 else values[1])
+		# Playable national home is preserved as in the original web scenario.
+		if int(port["id"]) in homes:
+			continue
+		var name: String = port["name"]
+		if JANUARY.has(name):
+			port["owner"] = JANUARY[name][index]
+		if JULY.get(year,{}).has(name):
+			port["owner"] = JULY[year][name]
 func relations(diplomacy, nations: Array, year: int) -> void:
 	for a in nations:
 		for b in nations:
@@ -32,8 +47,14 @@ func relations(diplomacy, nations: Array, year: int) -> void:
 				value = "ally"
 			elif (a in ALLIED and b in AXIS) or (a in AXIS and b in ALLIED):
 				value = "war"
-			if year < 1941 and ("su" in [a,b] or ("us" in [a,b] and (a in AXIS or b in AXIS)) or ("jp" in [a,b] and (a in ALLIED or b in ALLIED))):
+			if year < 1942 and ("us" in [a,b] or "jp" in [a,b]) and (a in ALLIED or b in ALLIED):
 				value = "peace"
-			if year >= 1941 and "su" in [a,b] and "jp" in [a,b]:
+			if year < 1941 and "su" in [a,b]:
 				value = "peace"
+			if year == 1939 and value == "war":
+				value = "peace"
+			if "su" in [a,b] and "jp" in [a,b]:
+				value = "peace"
+			if "cn" in [a,b] and "jp" in [a,b]:
+				value = "war"
 			diplomacy.change(a,b,value)
