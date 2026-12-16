@@ -52,6 +52,28 @@ static func ship(spec: Dictionary) -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 static func harbor(port: Dictionary) -> Texture2D:
+	var title: String = str(port.get("name",""))
+	var kind: String = str(port.get("kind",""))
+	var plate: String = ""
+	if "웨이크" in title:
+		plate = "wake"
+	elif "진주만" in title:
+		plate = "oahu-expanded" if int(port.get("port",0)) >= 5 else "oahu"
+	elif "마닐라" in title:
+		plate = "monsoon-expanded" if int(port.get("commerce",0)) >= 5 else "monsoon"
+	elif "나르비크" in title or "더치하버" in title:
+		plate = "north-expanded" if int(port.get("industry",0)) >= 4 else "north"
+	elif "군항" in kind:
+		plate = "base"
+	elif kind == "무역항":
+		plate = "trade"
+	elif kind == "전초기지":
+		plate = "outpost"
+	if not plate.is_empty() and int(port.get("damage",0)) < 40:
+		return load("res://assets/harbor/%s.webp" % plate) as Texture2D
+	return _harbor_diagram(port)
+
+static func _harbor_diagram(port: Dictionary) -> Texture2D:
 	var image := _base()
 	var seed: int = absi(str(port.get("name","")).hash())
 	var kind: String = port.get("kind","")

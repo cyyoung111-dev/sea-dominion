@@ -169,7 +169,7 @@ func _draw() -> void:
 	for edge in WORLD.data["edges"]:
 		var a: Array = current_ports[int(edge[0])]["geo"]
 		var b: Array = current_ports[int(edge[1])]["geo"]
-		if absf(float(a[0]) - float(b[0])) < 180:
+		if zoom > 1.25 and absf(float(a[0]) - float(b[0])) < 180:
 			draw_dashed_line(project(a[0], a[1]), project(b[0], b[1]), Color("#486779"), 0.7, 4.0)
 	if active_fleet_port >= 0 and active_fleet_port < current_ports.size():
 		var origin: Array = current_ports[active_fleet_port]["geo"]
@@ -186,17 +186,24 @@ func _draw() -> void:
 		var color: Color = Color("#f3cb76") if own else (Color("#fa8178") if relation == "war" else (Color("#7cd1ad") if relation == "ally" else Color("#b7c6c8")))
 		var level: int = int(port.get("port", 0))
 		draw_circle(pos, 5.0 if own else 3.0, Color("#162b35"))
-		draw_circle(pos, 3.8 if own else 2.3, color)
+		if own:
+			draw_rect(Rect2(pos - Vector2(3.4,3.4),Vector2(6.8,6.8)),color)
+		elif relation == "war":
+			draw_colored_polygon(PackedVector2Array([pos+Vector2(0,-4),pos+Vector2(4,3),pos+Vector2(-4,3)]),color)
+		elif relation == "ally":
+			draw_colored_polygon(PackedVector2Array([pos+Vector2(0,-4),pos+Vector2(4,0),pos+Vector2(0,4),pos+Vector2(-4,0)]),color)
+		else:
+			draw_arc(pos,2.4,0,TAU,12,color,1.0,true)
 		if level > 1 and (own or zoom > 1.5):
 			draw_arc(pos, 5.0 + minf(level, 4), 0, TAU, 20, color, 1.0, true)
-		if (own and zoom > 1.8) or int(port["id"]) == selected_port:
-			draw_string(ThemeDB.fallback_font, pos + Vector2(8,-5), str(port["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#f5e6cb"))
+		if int(port["id"]) == selected_port:
+			draw_string(preload("res://assets/ui/sd-hangul.otf"), pos + Vector2(8,-5), str(port["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#f5e6cb"))
 		var id: int = int(port["id"])
 		if fleet_ports.has(id):
 			draw_circle(pos + Vector2(0,8),4.5,Color("#122631"))
 			draw_circle(pos + Vector2(0,8),3.1,Color("#f7d98a"))
 			if zoom > 1.5:
-				draw_string(ThemeDB.fallback_font,pos + Vector2(5,15),str(fleet_ports[id]),HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("#f7d98a"))
+				draw_string(preload("res://assets/ui/sd-hangul.otf"),pos + Vector2(5,15),str(fleet_ports[id]),HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("#f7d98a"))
 		if id == active_fleet_port:
 			draw_arc(pos,11,0,TAU,24,Color("#efd48e"),2,true)
 		if int(port["id"]) == selected_port:
