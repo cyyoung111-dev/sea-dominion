@@ -288,5 +288,45 @@
     "slug": "musashi",
     "reference": "https://commons.wikimedia.org/wiki/File:Musashi_battleship_in_1942.jpg",
     "credit": "Unknown photographer, August 1942 / WW2DB"
+  },
+  "usMissouri": {
+    "slug": "missouri",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Missouri_%28BB-63%29_underway_in_August_1944.jpg",
+    "credit": "U.S. Navy, 80-G-453331, 1944"
+  },
+  "usIndiana": {
+    "slug": "indiana",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Indiana_%28BB-58%29_-_80-G-222923.jpg",
+    "credit": "U.S. Navy / NHHC 80-G-222923"
+  },
+  "usHelena": {
+    "slug": "helena",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Helena_%28CL-50%29_off_the_Mare_Island_Naval_Shipyard_on_1_July_1942_%28NH_95813%29.jpg",
+    "credit": "U.S. Navy / NHHC, NH 95813, 1942"
+  },
+  "usSan Francisco": {
+    "slug": "san-francisco",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_San_Francisco_%28CA-38%29_underway_in_1944-45.jpg",
+    "credit": "U.S. Navy / NHHC, circa 1944-1945"
+  },
+  "ukKing George V": {
+    "slug": "king-george-v",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_King_George_V_in_1941.jpg",
+    "credit": "Royal Navy historical photograph, 1941"
+  },
+  "usWashington": {
+    "slug": "washington",
+    "reference": "https://commons.wikimedia.org/wiki/File:80-G-358634_%2824936151675%29.jpg",
+    "credit": "U.S. Navy / National Museum of the U.S. Navy / NARA 80-G-358634"
+  },
+  "usCleveland": {
+    "slug": "cleveland",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Cleveland_%28CL-55%29_at_anchor_on_28_March_1944_%28NH_98058%29.jpg",
+    "credit": "U.S. Navy / NHHC NH 98058"
+  },
+  "auHobart": {
+    "slug": "hobart",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMAS_Hobart_%28D63%29_escorting_troopships_off_Guadalcanal_on_9_August_1942_%28AWM_P05292.007%29.JPG",
+    "credit": "Australian War Memorial P05292.007, 1942"
   }
 }

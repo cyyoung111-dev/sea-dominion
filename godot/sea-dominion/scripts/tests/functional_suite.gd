@@ -182,7 +182,7 @@ func _run() -> void:
 	var detail_records: Dictionary = preload("res://data/web_entity_archive.json").data["ships"]
 	var named_assets: Array[String] = []
 	var named_digests: Array[String] = []
-	check(named_hulls.size() == 58,"58 named ships receive sourced art")
+	check(named_hulls.size() == 66,"66 named ships receive sourced art")
 	for named_key: String in named_hulls:
 		var named_slug: String = named_hulls[named_key]["slug"]
 		check(art.named_ship_has_reference(named_key) and not str(named_hulls[named_key].get("credit","")).is_empty(),"archive provenance recorded "+named_key)
@@ -215,7 +215,7 @@ func _run() -> void:
 		check(ResourceLoader.exists("res://assets/menu-daylight/%s.webp" % plate),"campaign menu painting exported "+plate)
 	var gallery: Dictionary = preload("res://data/harbor_gallery.json").data
 	var registry: Array = preload("res://data/world_registry.json").data["ports"]
-	check(gallery.size() == 66,"66 geographic harbor pairs")
+	check(gallery.size() == 70,"70 geographic harbor pairs")
 	for gallery_name: String in gallery:
 		var match_index: int = registry.find_custom(func(entry): return entry["name"] == gallery_name)
 		check(match_index >= 0,"gallery harbor in canonical registry "+gallery_name)
@@ -270,7 +270,7 @@ func _run() -> void:
 	check(art.portrait_painting("빌헬미나",true,"nl").ends_with("civil-royal.webp"),"queen uses the role-appropriate dedicated illustration")
 	var documented_people: Dictionary = preload("res://data/named_portrait_gallery.json").data
 	var named_people_hashes: Array[String] = []
-	check(documented_people.size() == 82,"82 documented individual portrait subjects")
+	check(documented_people.size() == 89,"89 documented individual portrait subjects")
 	for name_key: String in documented_people:
 		var entry: Dictionary = documented_people[name_key]
 		var civil_dress: bool = bool(entry["civilian"])
@@ -289,6 +289,18 @@ func _run() -> void:
 			var official_civilian: bool = representative.civilian(official)
 			check(not art.documented_portrait_path(official_key,official_civilian).is_empty(),
 				"individual representative artwork "+official)
+	var individual_staff := ["Thomas C. Hart","James Somerville","Hector Waller","François Darlan","Henry Harwood","Richard O’Kane","Dudley Morton"]
+	var staff_textures := {}
+	for member: String in individual_staff:
+		var doc: String = art.documented_portrait_path(member,false)
+		var idle: Image = art.portrait(member,false,0).get_image()
+		var promoted: Image = art.portrait(member,false,3).get_image()
+		var art_sha: String = FileAccess.get_sha256(doc) if not doc.is_empty() else ""
+		check(not art_sha.is_empty() and not staff_textures.has(art_sha) and idle.get_width() >= 420 and idle.get_data() != promoted.get_data(), "sourced staff art and insignia "+member)
+		staff_textures[art_sha] = true
+	var nimitz_source := Image.new()
+	var nimitz_path: String = art.documented_portrait_path("Chester Nimitz",false)
+	check(not nimitz_path.is_empty() and nimitz_source.load_webp_from_buffer(FileAccess.get_file_as_bytes(nimitz_path)) == OK and art.portrait("Chester Nimitz",false,0).get_size() == Vector2(nimitz_source.get_size()),"Nimitz single portrait is not cropped a second time")
 	check(representative_names.size() == 53,"53 national representative identities")
 	check(art.portrait("히로히토",false,0,"royal","jp",false).get_image().get_data() ==
 		art.portrait("히로히토",false,3,"royal","jp",false).get_image().get_data(),
