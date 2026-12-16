@@ -11,6 +11,7 @@ const ScenarioState = preload("res://scripts/core/scenario_state.gd")
 const WORLD = preload("res://data/world_registry.json")
 const ROSTER = preload("res://data/naval_roster.json")
 const PORTRAITS = preload("res://data/historical_portraits.json")
+const WEB_ARCHIVE = preload("res://data/web_entity_archive.json")
 const ART = preload("res://scripts/ui/fleet_art.gd")
 const GOALS = preload("res://data/national_goals.json")
 const REL = {"ally":"동맹", "peace":"평화", "war":"전쟁", "truce":"휴전", "neutral":"중립", "self":"자국"}
@@ -75,7 +76,18 @@ var person_art: TextureRect
 var ship_art_note: Label
 var person_art_note: Label
 var photo_button: Button
-var photo_source: Button
+var ship_archive_button: Button
+var port_archive_button: Button
+var representative_button: Button
+var representative_info: Label
+var representative_art: TextureRect
+var archive_dialog: AcceptDialog
+var archive_image: TextureRect
+var archive_note: Label
+var archive_source: Button
+var archive_license: Button
+var archive_key: String = ""
+var archive_record: Dictionary = {}
 var photo_request: HTTPRequest
 var photo_cache: Dictionary = {}
 var photo_pending: String = ""
@@ -323,6 +335,8 @@ func _build_campaign_controls() -> void:
 	map_legend = _label(panel,"■ 자국  ◆ 동맹  ▲ 교전  ○ 기타  ● 함대")
 	port_art = _art_panel(panel)
 	port_art.custom_minimum_size.y = 128
+	port_archive_button = _button(panel,"항구 상세 · 기록 사진",_open_port_archive)
+	port_archive_button.hide()
 	game_panel = VBoxContainer.new()
 	panel.add_child(game_panel)
 	_button(game_panel,"지도로 이동",func(): $Center.ensure_control_visible(map_view))
@@ -377,6 +391,7 @@ func _preview() -> void:
 	_update_chart_caption()
 	selected_port = -1
 	port_art.hide()
+	port_archive_button.hide()
 	port_info.text = "지도에서 항구를 선택하세요."
 	var names: PackedStringArray = []
 	for side in active:
@@ -428,6 +443,7 @@ func _new_campaign() -> void:
 		selected_port = -1
 		port_info.text = "지도에서 항구를 선택하세요."
 		port_art.hide()
+		port_archive_button.hide()
 		_preview()
 		dialog.queue_free()
 	)
@@ -598,6 +614,7 @@ func _show_port(id: int) -> void:
 	if id < 0 or id >= ports.size():
 		return
 	var port: Dictionary = ports[id]
+	port_archive_button.visible = WEB_ARCHIVE.data["ports"].has(str(port["name"]))
 	port_art.texture = ART.harbor(port)
 	port_art.show()
 	port_info.text = "%s | %s | %s%s" % [port["name"], _nation_name(port["owner"]), port["kind"], " | 상업 %s · 산업 %s · 군항 %s · 치안 %s" % [port.get("commerce",0),port.get("industry",0),port.get("port",0),port.get("order",0)] if not campaign.side.is_empty() else ""]
@@ -615,6 +632,8 @@ func _build_fleet_tab(panel: VBoxContainer) -> void:
 	_button(row, "승조원 교육 (척당 10)", _fleet_command.bind("train"))
 	ship_art = _art_panel(panel)
 	ship_art_note = _label(panel)
+	ship_archive_button = _button(panel,"함정 상세 · 기록 사진",_open_ship_archive)
+	ship_archive_button.hide()
 	row = _row(panel)
 	ship_choice = _option(row, "함정")
 	transfer_choice = _option(row, "같은 항구의 함대")
@@ -871,8 +890,12 @@ func _build_government_tab(panel: VBoxContainer) -> void:
 	person_art = _art_panel(panel)
 	person_art_note = _label(panel)
 	row = _row(panel)
-	photo_button = _button(row,"기록 사진 보기",_load_portrait)
-	photo_source = _button(row,"사진 출처",_open_portrait_source)
+	photo_button = _button(row,"인물 상세 · 기록 사진",_open_person_archive)
+	representative_info = _label(panel)
+	representative_art = _art_panel(panel)
+	representative_button = _button(panel,"국가 대표자 상세 · 기록 사진",_open_representative_archive)
+	representative_button.hide()
+	_build_archive_dialog()
 	photo_request = HTTPRequest.new()
 	photo_request.timeout = 12.0
 	photo_request.body_size_limit = 3000000
@@ -1346,8 +1369,20 @@ func _run_smoke_test() -> void:
 		push_error("Quick port management failed")
 		get_tree().quit(1)
 		return
-	if not _portrait_url("Chester Nimitz",true).begins_with("https://commons.wikimedia.org/wiki/Special:FilePath/") or not _portrait_url("unknown",false).is_empty():
+	if not _portrait_url("Chester Nimitz",true).begins_with("https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/") or not _portrait_url("unknown",false).is_empty():
 		push_error("Archive source integration failed")
+		get_tree().quit(1)
+		return
+	var port_example := {"name":"마닐라","kind":"무역항","commerce":4,"industry":2,"port":2}
+	var before_img: Image = ART.harbor(port_example).get_image()
+	port_example["commerce"] = 5
+	var after_img: Image = ART.harbor(port_example).get_image()
+	if ART.harbor_scene(port_example) != "monsoon-expanded" or before_img.get_data() == after_img.get_data() or ART.portrait("Chester Nimitz",false,0).get_image().get_data() == ART.portrait("Chester Nimitz",false,3).get_image().get_data():
+		push_error("Entity art phase did not change")
+		get_tree().quit(1)
+		return
+	if _representative_at("us",194503)[1] == _representative_at("us",194505)[1] or not WEB_ARCHIVE.data["ships"].has("usEnterprise") or not WEB_ARCHIVE.data["ports"].has("진주만") or archive_dialog.visible or not photo_pending.is_empty():
+		push_error("Entity archive default or date mapping invalid")
 		get_tree().quit(1)
 		return
 	print("SEA_DOMINION_SMOKE_OK")
@@ -1381,39 +1416,113 @@ func _refresh_ship_art() -> void:
 	elif not spec.is_empty():
 		ship_art.texture = ART.ship(spec)
 	ship_art.visible = ship_art.texture != null
+	ship_archive_button.visible = WEB_ARCHIVE.data["ships"].has(str(key)) and not spec.is_empty()
 	ship_art_note.text = "USS 엔터프라이즈 CV-6 · 실함 기반 삽화" if key == "usEnterprise" else (str(spec.get("kind","")) + (" · 함종별 창작 삽화" if painted else " · 함종 도해") if ship_art.visible else "")
 
 func _portrait_url(key: String, thumbnail: bool) -> String:
 	var record: Dictionary = PORTRAITS.data.get(key,{})
-	if record.is_empty():
-		return ""
-	var filename: String = str(record["file"]).replace(" ","_").uri_encode()
-	return ("https://commons.wikimedia.org/wiki/Special:FilePath/" + filename + "?width=320") if thumbnail else ("https://commons.wikimedia.org/wiki/File:" + filename)
+	return "" if record.is_empty() else _archive_url(record,thumbnail)
 
-func _open_portrait_source() -> void:
-	var url: String = _portrait_url(str(_selected(person_choice,"")),false)
-	if not url.is_empty():
-		OS.shell_open(url)
+func _build_archive_dialog() -> void:
+	archive_dialog = AcceptDialog.new()
+	archive_dialog.title = "상세 · 실제 기록 사진"
+	archive_dialog.ok_button_text = "닫기"
+	add_child(archive_dialog)
+	var box := VBoxContainer.new()
+	archive_dialog.add_child(box)
+	archive_image = _art_panel(box)
+	archive_image.custom_minimum_size.y = 152
+	archive_note = _label(box)
+	archive_source = _button(box,"사진 출처",func():
+		if not archive_record.is_empty():
+			OS.shell_open(_archive_url(archive_record,false))
+	)
+	archive_license = _button(box,"라이선스 전문",func():
+		var url: String = str(archive_record.get("license_url",""))
+		if url.begins_with("https://creativecommons.org/"):
+			OS.shell_open(url)
+	)
 
-func _load_portrait() -> void:
+func _archive_url(record: Dictionary, thumbnail: bool) -> String:
+	var original: String = str(record["file"]).replace(" ","_")
+	var filename: String = original.uri_encode()
+	if not thumbnail:
+		return "https://commons.wikimedia.org/wiki/File:" + filename
+	# Use Commons' public thumbnail host directly; the file-page redirect lacks browser CORS headers.
+	var digest: String = original.md5_text()
+	return "https://thumb.wikimedia.org/wikipedia/commons/thumb/%s/%s/%s/330px-%s" % [digest.left(1),digest.left(2),filename,filename]
+
+func _open_person_archive() -> void:
 	var key: String = str(_selected(person_choice,""))
-	var url: String = _portrait_url(key,true)
-	if url.is_empty() or not photo_pending.is_empty():
+	_open_archive("person",key,PORTRAITS.data.get(key,{}))
+
+func _open_ship_archive() -> void:
+	var key: String = str(_selected(ship_choice,""))
+	_open_archive("ship",key,WEB_ARCHIVE.data["ships"].get(key,{}))
+
+func _open_port_archive() -> void:
+	var key: String = _port_name(selected_port)
+	_open_archive("port",key,WEB_ARCHIVE.data["ports"].get(key,{}))
+
+func _representative() -> Array:
+	if campaign.side.is_empty():
+		return []
+	var now: Array = campaign.current_date()
+	return _representative_at(campaign.side, int(now[0])*100+int(now[1]))
+
+func _representative_at(side: String, date_code: int) -> Array:
+	var active: Array = []
+	for row in WEB_ARCHIVE.data["leaders"].get(side,[]):
+		if date_code >= int(row[0]):
+			active = row
+	return active
+
+func _office_mark(side: String, role: String) -> String:
+	for term in ["국왕","여왕","천황","황제"]:
+		if term in role and not ("총리" in role or "섭정" in role):
+			return "royal"
+	if "대통령" in role or "총통" in role or "국가원수" in role:
+		return "state-us" if side == "us" else "state"
+	for term in ["총리","수반","주석","의장","섭정"]:
+		if term in role:
+			return "government"
+	return ""
+
+func _open_representative_archive() -> void:
+	var row := _representative()
+	if not row.is_empty():
+		var name: String = row[1]
+		_open_archive("representative",name,WEB_ARCHIVE.data["representative_photos"].get(name,{}))
+
+func _open_archive(kind: String, key: String, record: Dictionary) -> void:
+	if key.is_empty() or record.is_empty():
 		return
-	if photo_cache.has(key):
-		_refresh_person_art()
+	var id: String = kind + ":" + key
+	archive_key = id
+	archive_record = record
+	archive_license.visible = str(record.get("license_url","")).begins_with("https://creativecommons.org/")
+	archive_image.texture = photo_cache.get(id)
+	archive_image.visible = archive_image.texture != null
+	archive_note.text = "%s · %s" % [record["credit"],record["license"]]
+	var width: int = mini(390,int(get_viewport_rect().size.x)-30)
+	archive_note.custom_minimum_size.x = width-38
+	archive_dialog.max_size = Vector2i(width,420)
+	archive_dialog.popup_centered(Vector2i(width,272))
+	if photo_cache.has(id):
 		return
-	photo_pending = key
-	photo_button.disabled = true
-	person_art_note.text = "기록 사진 불러오는 중…"
-	if photo_request.request(url) != OK:
+	if not photo_pending.is_empty():
+		photo_request.cancel_request()
+	photo_pending = id
+	archive_note.text += "\n사진을 불러오는 중…"
+	if photo_request.request(_archive_url(record,true)) != OK:
 		photo_pending = ""
-		_refresh_person_art()
-		person_art_note.text += "\n사진 요청 실패: 출처에서 확인하세요."
+		archive_note.text = "%s · %s\n사진 요청 실패. 출처에서 확인할 수 있습니다." % [record["credit"],record["license"]]
 
 func _portrait_received(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	var key: String = photo_pending
 	photo_pending = ""
+	if key.is_empty() or key != archive_key or not archive_dialog.visible:
+		return
 	var image := Image.new()
 	var ok: bool = result == HTTPRequest.RESULT_SUCCESS and code == 200
 	if ok:
@@ -1426,41 +1535,37 @@ func _portrait_received(result: int, code: int, _headers: PackedStringArray, bod
 		else:
 			ok = false
 	ok = ok and not image.is_empty()
-	if ok:
-		if maxi(image.get_width(),image.get_height()) > 640:
-			var ratio: float = 640.0/maxi(image.get_width(),image.get_height())
-			image.resize(maxi(1,roundi(image.get_width()*ratio)),maxi(1,roundi(image.get_height()*ratio)))
-		photo_cache[key] = ImageTexture.create_from_image(image)
-	_refresh_person_art()
-	if not ok and key == str(_selected(person_choice,"")):
-		person_art_note.text += "\n기록 사진 로드 실패: 출처 링크에서 확인하세요."
+	archive_note.text = "%s · %s" % [archive_record["credit"],archive_record["license"]]
+	if not ok:
+		archive_note.text += "\n사진 로드 실패. 출처에서 확인할 수 있습니다."
+		return
+	if maxi(image.get_width(),image.get_height()) > 640:
+		var ratio: float = 640.0/maxi(image.get_width(),image.get_height())
+		image.resize(maxi(1,roundi(image.get_width()*ratio)),maxi(1,roundi(image.get_height()*ratio)))
+	if photo_cache.size() >= 24:
+		photo_cache.erase(photo_cache.keys()[0])
+	photo_cache[key] = ImageTexture.create_from_image(image)
+	archive_image.texture = photo_cache[key]
+	archive_image.show()
 
 func _refresh_person_art() -> void:
 	var key: String = str(_selected(person_choice,""))
-	var matched: bool = key.to_lower().contains("nimitz")
-	var record: Dictionary = PORTRAITS.data.get(key,{})
-	photo_button.visible = not record.is_empty()
-	photo_source.visible = not record.is_empty()
-	photo_button.disabled = not photo_pending.is_empty()
-	if photo_cache.has(key):
-		person_art.texture = photo_cache[key]
-		person_art_note.text = "기록 사진 · %s | %s" % [record["credit"],record["license"]]
-	else:
-		var civilian: bool = key in ["Franklin D. Roosevelt","Franklin Roosevelt","Winston Churchill","Cordell Hull","Anthony Eden","William Lyon Mackenzie King","John Curtin","Joseph Stalin","Vyacheslav Molotov","Shigeru Yoshida","Fumimaro Konoe","Wang Jingwei"]
-		if key.is_empty():
-			person_art.texture = null
-		elif matched:
-			person_art.texture = preload("res://assets/nimitz-panel.webp")
-		elif civilian:
-			person_art.texture = preload("res://assets/roster/civilian.webp")
-		else:
-			person_art.texture = preload("res://assets/roster/staff-officer.webp")
-		person_art_note.text = "체스터 니미츠 · 제복 삽화 (실제 사진 아님)" if matched else ("시대·직군 참고 삽화 · 해당 인물의 초상 아님" if person_art.texture != null else "")
-		if person_art.texture != null:
-			person_art_note.text += "  |  게임 승진 %d/3" % int(campaign.government.staff.get(key,0))
-		if not record.is_empty():
-			person_art_note.text += "\n기록 사진 출처: %s | %s" % [record["credit"],record["license"]]
+	var civilian: bool = key in ["Franklin D. Roosevelt","Franklin Roosevelt","Winston Churchill","Cordell Hull","Anthony Eden","William Lyon Mackenzie King","John Curtin","Joseph Stalin","Vyacheslav Molotov","Shigeru Yoshida","Fumimaro Konoe","Wang Jingwei"]
+	var rank: int = clampi(int(campaign.government.staff.get(key,0)),0,3)
+	photo_button.visible = PORTRAITS.data.has(key)
+	person_art.texture = null if key.is_empty() else ART.portrait(key,civilian,rank)
+	person_art_note.text = "" if key.is_empty() else ("민간 복장 삽화" if civilian else "제복 삽화 · "+ART.RANK_NAMES[rank]) + " · 실제 사진 아님"
 	person_art.visible = person_art.texture != null
+	var row := _representative()
+	var known: bool = not row.is_empty()
+	representative_info.visible = known
+	representative_art.visible = known
+	representative_button.visible = known and WEB_ARCHIVE.data["representative_photos"].has(str(row[1]))
+	if known:
+		representative_info.text = "국가 대표자 · %s | %s" % [row[1],row[2]]
+		var official: String = row[1]
+		var armed: bool = official in ["장제스","샤를 드골","도조 히데키"]
+		representative_art.texture = ART.portrait(official,not armed,0,_office_mark(campaign.side,str(row[2])))
 
 func _setup_theme() -> void:
 	var ui := Theme.new()
