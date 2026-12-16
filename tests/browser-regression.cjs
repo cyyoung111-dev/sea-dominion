@@ -314,11 +314,11 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     await np.locator('#sd98Years [data-year="1939"]').tap();
     const briefingCoverage=await np.evaluate(()=>{
       const side=$('startSide'),year=$('startYear'),goal=$('goal'),before=[side.value,year.value,goal.value];const entries=new Set(),regions=new Set(),goals=new Set();goal.value='national';
-      try{for(const y of ['1939','1941','1943','1944']){year.value=y;for(const region of sd98Campaign.sectors())for(const k of region.keys){side.value=k;sd103Brief.paint(region.key);const node=$('sd103Country'),expected=sd103Brief.goalText('national',k,+$('portCount9').value,$('difficulty').value);if(node.dataset.country===k&&node.dataset.year===y&&node.textContent.includes(expected.title)&&node.querySelectorAll('li').length>=3){entries.add(k+':'+y);goals.add(expected.title);regions.add($('sd103Region').textContent)}}}}
+      try{for(const y of ['1939','1940','1941','1942','1943','1944']){year.value=y;for(const region of sd98Campaign.sectors())for(const k of region.keys){side.value=k;sd103Brief.paint(region.key);const node=$('sd103Country'),expected=sd103Brief.goalText('national',k,+$('portCount9').value,$('difficulty').value);if(node.dataset.country===k&&node.dataset.year===y&&node.textContent.includes(expected.title)&&node.querySelectorAll('li').length>=3){entries.add(k+':'+y);goals.add(expected.title);regions.add($('sd103Region').textContent)}}}}
       finally{[side.value,year.value,goal.value]=before;setupPreview8()}
       return {entries:entries.size,regions:regions.size,goals:goals.size};
     });
-    assert.deepEqual(briefingCoverage,{entries:108,regions:24,goals:27});
+    assert.deepEqual(briefingCoverage,{entries:162,regions:36,goals:27});
 
     const regionalBounds=await np.evaluate(()=>sd98Map.bounds());assert.ok(regionalBounds[2]<180);
     await np.locator('#sd98WorldMap').tap();assert.equal(await np.evaluate(()=>sd98Map.bounds()[2]),360);

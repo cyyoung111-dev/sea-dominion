@@ -193,7 +193,7 @@ function mount(){
 }
 function preview(){
  const host=$('countryPreview8'),side=$('startSide')?.value,y=Number($('startYear')?.value);if(!host||!side||!y)return;host.querySelector('#sd84Preview')?.remove();
- const r=current(side,y*100+1);if(!r)return;const box=card(r,y*100+1,true);box.id='sd84Preview';host.append(box)
+ const r=current(side,y*100+scenarioMonth(y));if(!r)return;const box=card(r,y*100+scenarioMonth(y),true);box.id='sd84Preview';host.append(box)
 }
 const prev=renderPersonnel;renderPersonnel=function(...a){const out=prev(...a);mount();return out};
 const hq=renderHQ;renderHQ=function(...a){const out=hq(...a);mount();return out};

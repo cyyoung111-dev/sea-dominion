@@ -8,6 +8,14 @@ const byYear={
  baltic:{1939:'발트해 연안과 흑해의 이해관계가 갈립니다. 소련·폴란드·북유럽 및 루마니아의 목표와 출발 항구는 같지 않습니다.',1941:'동유럽 정세가 변화한 1월입니다. 발트해와 흑해 항구는 서로 다른 해역으로, 국가별 시작 지도와 관계표를 기준으로 봅니다.',1943:'발트해의 좁은 항로와 흑해 연안을 둘러싼 이해관계가 다릅니다. 본토 항구를 지키면서 유지할 수 있는 연결망을 확인하세요.',1944:'전쟁 후반의 발트해와 흑해입니다. 중립 교역, 소국의 항구 보전, 지역강국의 해상권 목표를 구분해서 봅니다.'},
  med:{1939:'서지중해·중앙 지중해·흑해 연결과 희망봉을 다루는 넓은 권역입니다. 해협 국가와 아프리카 항구의 여건은 크게 다릅니다.',1941:'유럽 전쟁의 영향이 지중해와 북아프리카로 이어지는 시점입니다. 해협과 보급 거점 사이의 연결이 중요해집니다.',1943:'북아프리카 전역이 이어지는 1월입니다. 게임은 트리폴리를 이 시점의 이탈리아 통제로 표시하고 1944년에는 영국 통제를 반영합니다.',1944:'북아프리카의 주요 항구 통제권이 이전 시기와 다릅니다. 지중해 및 희망봉을 선택 국가의 출발 거점과 함께 비교하세요.'}
 };
+const julyRegion={
+ asia:{1940:'중일전쟁이 이어지는 가운데 서유럽의 전황이 동남아 식민 행정에도 영향을 주는 시점입니다. 마닐라와 싱가포르는 아직 일본 통제가 아닙니다.',1942:'일본이 싱가포르·마닐라·동인도의 주요 항구를 통제합니다. 미드웨이 이후의 시작점이지만 여러 항구의 지배는 그대로입니다.'},
+ pacific:{1940:'라바울은 아직 호주 위임통치 아래 있습니다. 이후의 태평양 개전 상태와 구분되는 시기입니다.',1942:'라바울과 과달카날은 일본 통제입니다. 과달카날의 미군 상륙과 파푸아 북안의 7월 하순 전개는 아직 반영하지 않습니다.'},
+ america:{1940:'서유럽 전쟁의 변화는 북대서양과 연결되지만, 미국은 아직 참전 전입니다. 남미와 북미 국가의 출발 관계가 다릅니다.',1942:'미국은 참전했고 미드웨이 해전은 끝났습니다. 브라질의 8월 참전은 아직 반영하지 않는 시점입니다.'},
+ atlantic:{1940:'프랑스 정전 협정 이후, 브레스트는 독일 통제입니다. 영국 본토 항공전이 시작되기 전 7월 초를 기준으로 합니다.',1942:'대서양 보급로의 중요도가 높습니다. 서유럽 연안의 점령 항구와 각 국가가 운용하는 시작 거점을 구분해 봅니다.'},
+ baltic:{1940:'겨울전쟁이 끝난 뒤이며 독일·소련 개전 전입니다. 핀란드 및 주변국의 관계는 1941년 이후와 다릅니다.',1942:'독일·소련이 교전하는 중입니다. 발트해와 흑해는 같은 권역 화면에 있어도 서로 다른 해상 접근 조건을 갖습니다.'},
+ med:{1940:'이탈리아가 6월에 참전한 이후입니다. 그리스와 이탈리아의 본격적인 개전은 이 7월 시작점보다 뒤입니다.',1942:'북아프리카 전역이 계속되며 지중해와 아프리카 항구의 연결이 중요합니다. 선택국의 활동 해역과 통제 항구를 구분해 봅니다.'}
+};
 const focus={
  us:'두 대양의 항만망을 가진 국가입니다. 태평양 중심 국가별 목표와 대서양 연결은 구분해서 보세요.',
  jp:'본토와 서태평양·동남아 항구 사이의 연결을 유지해야 하는 국가입니다. 연도에 따라 주변 항구의 통제가 크게 바뀝니다.',
@@ -71,16 +79,16 @@ function paint(key){
  const sector=sd98Campaign.sectors().find(x=>x.key===key)??sd98Campaign.sectors().find(x=>x.keys.includes(k));
  if(!sector||!SIDES[k])return;
  const vk=y+'|'+sector.key;
- if(vk!==lastRegion){lastRegion=vk;region.replaceChildren(h('h4',y+'년 1월 · '+sector.title),h('p',byYear[sector.key]?.[y]??'이 권역의 출발 항구는 아래 국가별 브리핑과 지도에서 확인할 수 있습니다.'))}
+ if(vk!==lastRegion){lastRegion=vk;region.replaceChildren(h('h4',startLabel104(y)+' · '+sector.title),h('p',(byYear[sector.key]?.[y]??julyRegion[sector.key]?.[y])??'이 권역의 출발 항구는 아래 국가별 브리핑과 지도에서 확인할 수 있습니다.'))}
  const id=[vk,k,goal,mode,hist,difficulty,count,regional].join('|');if(id===last)return;last=id;country.dataset.country=k;country.dataset.year=String(y);
- const head=h('h4',titleFor(k)+' · '+y+'년 1월 국가 상황');head.id='sd103CountryTitle';head.tabIndex=-1;
+ const head=h('h4',titleFor(k)+' · '+startLabel104(y)+' 국가 상황');head.id='sd103CountryTitle';head.tabIndex=-1;
  country.replaceChildren(head,h('p',focus[k]??'본토 거점과 주변 국가의 관계를 확인하세요.'));
  const record=sd92Regional.profiles[k];if(Number.isInteger(HOMES[k]))country.append(line('본토 거점',CITIES[HOMES[k]][0]));
  if(record)country.append(line('주 활동 해역',record[0]));
  if(mode==='historic'&&hist==='guided'){
-  const matrix=sd33Matrix(y*100+1),types=t=>nations.filter(n=>n!==k&&matrix[pair(k,n)]===t).map(titleFor),ally=types('ally'),war=types('war');
+  const matrix=sd33Matrix(y*100+scenarioMonth(y)),types=t=>nations.filter(n=>n!==k&&matrix[pair(k,n)]===t).map(titleFor),ally=types('ally'),war=types('war');
   country.append(line('역사 시나리오 관계','동맹 '+(ally.join(' · ')||'없음')+' / 교전 '+(war.join(' · ')||'없음')));
-  const anchors=new Set(sd92Regional.anchorIds(k)),ports=sd91Scenario.records().filter(r=>anchors.has(r.i)).slice(0,3);
+  const anchors=new Set(sd92Regional.anchorIds(k)),ports=sd91Scenario.records().filter(r=>anchors.has(r.i)&&sd91Scenario.verified(r.i,y)).slice(0,3);
   if(ports.length)country.append(line('역사 기록 주요 항구',ports.map(p=>p.name+' '+titleFor(sd91Scenario.verified(p.i,y))).join(' · ')));
  }else country.append(h('p','선택 모드의 실제 통제권과 외교는 시작 편성에서 정해집니다. 아래 역사 지도와 다를 수 있습니다.','sd103Note'));
  if(!sector.keys.includes(k))country.append(h('p','현재 탐색 권역과 선택 국가는 다릅니다. 이 브리핑은 시작할 국가 '+titleFor(k)+' 기준입니다.','sd103Note'));

@@ -151,7 +151,7 @@ function paintBrief(){
  const g=briefing(),done=g.rows.filter(x=>x.ok).length;
  brief.classList.toggle('sd50Expanded',expanded);$('sd50Body').hidden=!expanded;$('sd50Toggle').setAttribute('aria-expanded',String(expanded));$('sd50Toggle').textContent=expanded?'목표 접기':'목표 상세';
  $('sd50Title').textContent=g.title;
- $('sd50Meta').textContent=SIDES[state.side]+' · '+state.startYear+'년 시작 · '+rules().label+' · '+done+'/'+g.rows.length+' 조건 충족'+(g.win?' · 승리':g.defeat?' · 패배':'');
+ $('sd50Meta').textContent=SIDES[state.side]+' · '+startLabel104(state.startYear,state.startMonth??1)+' 시작 · '+rules().label+' · '+done+'/'+g.rows.length+' 조건 충족'+(g.win?' · 승리':g.defeat?' · 패배':'');
  if(!expanded)return;
  $('sd50Intro').textContent=first?'이번 캠페인의 확정 승리 목표입니다. 목표 수치와 현재 시작 상태를 먼저 확인하십시오.':'현재 캠페인의 승리 목표와 달성 현황입니다.';
  $('sd50Rows').replaceChildren(...g.rows.map(displayRow));objectiveDesk(g);

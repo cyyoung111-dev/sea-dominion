@@ -156,7 +156,7 @@ function command(){
  const key=[state.side,state.year,state.turn,f?.id,f?.commander,selectedCity,owner].join(':');if(head.dataset.key===key)return;head.dataset.key=key;
  head.replaceChildren();
  if(p){const portrait=document.createElement('div');portrait.className='sd80CommanderPortrait';portrait.innerHTML=portrait8(p);head.append(portrait)}
- const info=document.createElement('div');info.className='sd80CommandInfo';const n=document.createElement('strong');n.textContent=p?p.name:SIDES[state.side];const date=document.createElement('small');date.textContent=state.year+'년 '+(1+(state.turn-1)%12)+'월 · '+state.turn+'턴';const loc=document.createElement('b');loc.textContent=(port?.[0]||'')+' · '+(SIDES[owner]||'미확보');info.append(n,date,loc);head.append(info)
+ const info=document.createElement('div');info.className='sd80CommandInfo';const n=document.createElement('strong');n.textContent=p?p.name:SIDES[state.side];const date=document.createElement('small');date.textContent=startLabel104(Math.floor(date04()/100),date04()%100)+' · '+state.turn+'턴';const loc=document.createElement('b');loc.textContent=(port?.[0]||'')+' · '+(SIDES[owner]||'미확보');info.append(n,date,loc);head.append(info)
 }
 const oldHQ=renderHQ;
 renderHQ=function(...a){const r=oldHQ(...a);decorateRoster();return r};

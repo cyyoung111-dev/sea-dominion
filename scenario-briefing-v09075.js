@@ -4,7 +4,9 @@
 (()=>{
 const scenarios={
 1939:['전운이 감도는 바다','유럽 전쟁 발발 이전. 중일전쟁은 진행 중이며 주요국의 외교 선택 폭이 넓습니다.'],
+1940:['서유럽의 분기점','프랑스 정전 협정 이후의 7월입니다. 브레스트 등 대서양 거점의 통제권이 바뀌었습니다.'],
 1941:['폭풍 전야','유럽 전쟁이 확대된 시기. 미국과 일본은 1월 기준 아직 교전국이 아닙니다.'],
+1942:['미드웨이 이후','미드웨이 해전 직후의 7월입니다. 일본이 싱가포르·라바울을 통제하며, 미군은 아직 과달카날에 상륙하지 않았습니다.'],
 1943:['반격의 물결','일본의 확장과 연합국의 반격, 북아프리카 전역이 이어지는 시기입니다.'],
 1944:['제해권의 전환','길버트 제도 탈환 이후 연합국 공세가 확대됩니다. 사이판과 콰잘레인은 1월 1일 아직 일본 통제입니다.']
 };
@@ -18,6 +20,9 @@ gilbert:'https://www.history.navy.mil/content/history/museums/nmusn/explore/phot
 borneo:'https://www.awm.gov.au/articles/journal/j37/borneo',
 papua:'https://www.awm.gov.au/papua-campaign/timeline',
 africa:'https://encyclopedia.ushmm.org/content/en/article/western-desert-campaign-egypt-and-libya?series=2',
+midway:'https://www.history.navy.mil/content/history/nhhc/browse-by-topic/wars-conflicts-and-operations/world-war-ii/1942/midway.html',
+gudal:'https://www.history.navy.mil/browse-by-topic/wars-conflicts-and-operations/world-war-ii/1942/guadalcanal/guadalcanal-and-tulagi-landings.html',
+brest:'https://www.cheminsdememoire.gouv.fr/fr/juin-1940-les-combats-de-la-loire',
 norway:'https://www.wwiinorge.com/our-stories/trondheim-trondelag-naval-matters/',
 };
 const raw=[
@@ -40,7 +45,15 @@ const raw=[
 raw.push(...[...PORTS94,...PORTS95].map(p=>[p.name,p.owners,p.note,p.source]));
 const years=[1939,1941,1943,1944],byPort=new Map(raw.map(([name,owners,note,source])=>[CITIES.findIndex(c=>c[0]===name),{name,owners,note,source}]));
 if(byPort.has(-1)||byPort.size!==raw.length)throw Error('scenario historical port mismatch');
-const verified=(i,y)=>{const r=byPort.get(i),j=years.indexOf(Number(y));return r&&j>=0?r.owners[j]:null};
+// Extra observations are independent from January history tables. Unlisted transitions are not inferred.
+const july={
+ 1940:{'브레스트':['de',refs.brest],'트론헤임':['de',refs.norway],'베르겐':['de','https://history.state.gov/historicaldocuments/frus1940v01/d63'],'웨이크섬':['us',refs.wake],'마닐라':['us',refs.nz],'싱가포르':['uk',refs.nz],'라바울':['au',refs.pacific],'사이판':['jp',refs.saipan],'콰잘레인':['jp',refs.kwaj]},
+ 1942:{'브레스트':['de',refs.brest],'트론헤임':['de',refs.norway],'웨이크섬':['jp',refs.wake],'마닐라':['jp',refs.midway],'싱가포르':['jp',refs.midway],'라바울':['jp',refs.papua],'과달카날':['jp',refs.gudal],'바타비아':['jp',refs.midway],'수라바야':['jp',refs.midway],'암본':['jp',refs.papua],'발릭파판':['jp',refs.borneo],'사이판':['jp',refs.saipan],'콰잘레인':['jp',refs.kwaj]}
+};
+const onlyJuly=new Set(['브레스트','베르겐']);
+for(const n of onlyJuly){const i=CITIES.findIndex(v=>v[0]===n);if(i>=0&&!byPort.has(i))byPort.set(i,{name:n,owners:[],note:n==='브레스트'?'1940년 6월 독일 점령.':'1940년 4월 독일군이 노르웨이 주요 항구에 진입.',source:n==='브레스트'?refs.brest:refs.norway})}
+const observed=(i,y)=>{const r=byPort.get(i),j=years.indexOf(Number(y));if(!r)return null;const a=j>=0?[r.owners[j],r.source]:july[y]?.[r.name];return a?.[0]?{owner:a[0],source:a[1],record:r}:null};
+const verified=(i,y)=>observed(i,y)?.owner??null;
 const historicalMode=()=>$('historyMode').value==='guided'&&$('sd16Mode').value==='historic';
 function applyStartingOwners(s,y){if(!historicalMode())return;const reserved=new Set(Object.values(HOMES));for(const [i] of byPort){const k=verified(i,y);if(k&&!reserved.has(i))s.cities[i].owner=k}}
 const baseOwner=(i,y)=>{let k=CITIES[i][2];if(y===1939){if(i===45)k='uk';if(i===46||i===15)k='neutral'}if(y===1941){if(i===45)k='uk';if(i===15)k='neutral';if(i===4)k='jp'}if(y===1944){if([3,4,12,13,15].includes(i))k='us';if(i===40)k='uk'}return k};
@@ -61,27 +74,27 @@ const label=k=>(SIDES[k]||k).replace(' 해군','');
 const operationalLabel=(i,k)=>PORTS95.some(p=>p.name===CITIES[i]?.[0])?'작전 이용 모형: '+label(k):label(k);
 function paint(){
  const side=$('startSide').value,y=+$('startYear').value,sc=scenarios[y];if(!sc||!SIDES[side])return;
- const matrix=sd33Matrix(y*100+1),rel=k=>k===side?'own':k==='neutral'?'neutral':matrix[pair(side,k)]||'peace';
- title.textContent=y+'년 1월 · '+sc[0];intro.textContent=sc[1];
+ const matrix=sd33Matrix(y*100+scenarioMonth(y)),rel=k=>k===side?'own':k==='neutral'?'neutral':matrix[pair(side,k)]||'peace';
+ title.textContent=startLabel104(y)+' · '+sc[0];intro.textContent=sc[1];
  modeNote.textContent=historicalMode()?'역사 모드: 검증 항구의 초기 통제권과 역사 외교를 적용합니다. 바스라·사이공은 주권이 아닌 군사·보급 이용을 게임 통제로 추상화합니다. 나머지 항구는 게임상 추정 배치이며 국가별 플레이 가능성을 보존합니다.':'역사 정세 참고 지도입니다. 균형 경쟁·동맹 경쟁·자유 대체역사의 실제 시작 배치는 달라집니다.';
  const extra=typeof EXPANSION93!=='undefined'?EXPANSION93[side]:null;if(extra?.caveat)modeNote.textContent+=' '+extra.caveat;
  const regional=window.sd92Regional,show=!!regional?.enabled(),participants=show?new Set(pickNations9(side,+$('nationCount9').value)):null,anchors=show?new Set(regional.anchorIds(side)):new Set();regionalLegend.hidden=!show;rings.replaceChildren();
- for(let i=0;i<marks.length;i++){const m=marks[i];if(!m)continue;const k=verified(i,y)||baseOwner(i,y),r=rel(k);m.setAttribute('fill',colors[r]||colors.neutral);const included=!show||participants.has(k)||k==='neutral';m.setAttribute('opacity',included?(byPort.has(i)?'1':'.75'):'.16');m.dataset.sd91Participant=String(included);if(show&&included&&anchors.has(i)){const ring=svgEl('circle',{cx:m.getAttribute('cx'),cy:m.getAttribute('cy'),r:'2.35',fill:'none',stroke:'#f2ce83','stroke-width':'.48','data-sd91-anchor':i});rings.append(ring)}m.setAttribute('stroke-width',String(i)===selected?'.75':'.25');m.setAttribute('stroke',String(i)===selected?'#fff4cc':'#142d3a');m.querySelector('title').textContent=CITIES[i][0]+' · '+operationalLabel(i,k)+(byPort.has(i)?' · 역사 기록 기반':' · 게임 기본 배치');m.setAttribute('data-owner',k);m.setAttribute('data-relation',r)}
+ for(let i=0;i<marks.length;i++){const m=marks[i];if(!m)continue;const proof=observed(i,y),k=proof?.owner||baseOwner(i,y),r=rel(k);m.setAttribute('r',proof?'1.4':'.9');m.setAttribute('fill',colors[r]||colors.neutral);const included=!show||participants.has(k)||k==='neutral';m.setAttribute('opacity',included?(proof?'1':'.75'):'.16');m.dataset.sd91Participant=String(included);if(show&&included&&anchors.has(i)){const ring=svgEl('circle',{cx:m.getAttribute('cx'),cy:m.getAttribute('cy'),r:'2.35',fill:'none',stroke:'#f2ce83','stroke-width':'.48','data-sd91-anchor':i});rings.append(ring)}m.setAttribute('stroke-width',String(i)===selected?'.75':'.25');m.setAttribute('stroke',String(i)===selected?'#fff4cc':'#142d3a');m.querySelector('title').textContent=CITIES[i][0]+' · '+operationalLabel(i,k)+(proof?' · 역사 기록 기반':' · 게임 기본 배치');m.setAttribute('data-owner',k);m.setAttribute('data-relation',r)}
  const n=Object.fromEntries(['own','ally','war','peace'].map(k=>[k,nations.filter(x=>rel(x)===k)]));
- const own=raw.filter(r=>r[1][years.indexOf(y)]===side).length;
+ const own=[...byPort.keys()].filter(i=>verified(i,y)===side).length;
  const head=html('div','sd91Totals');for(const [k,t,v] of [['own','검증 항구 자국 통제',own],['ally','동맹국',n.ally.length],['war','적대국',n.war.length],['peace','평화국',n.peace.length]]){const b=html('div','');b.append(html('b','',String(v)),html('small','',t));b.style.borderColor=colors[k];head.append(b)}
  let old=panel.querySelector('.sd91Totals');if(old)old.replaceWith(head);else legend.after(head);
  groups.replaceChildren(...[['동맹',n.ally],['교전',n.war],['평화·중립',n.peace]].map(([t,ks])=>html('p','',t+' ('+ks.length+'): '+(ks.map(label).join(' · ')||'없음'))));
- const i=Number(selected),r=byPort.get(i);detail.replaceChildren();if(r){detail.append(html('b','',r.name+' · '+operationalLabel(i,verified(i,y))),html('p','',r.note));const a=html('a','','역사 기록 출처');a.href=r.source;a.target='_blank';a.rel='noopener noreferrer';detail.append(a)}
+ const i=Number(selected),r=byPort.get(i),obs=observed(i,y);detail.replaceChildren();if(r){detail.append(html('b','',r.name+' · '+(obs?operationalLabel(i,obs.owner):'이 시작점 미검증')),html('p','',obs?(y===1942&&r.name==='과달카날'?'7월 1일 일본군이 통제 중인 것으로 표시합니다. 미군 상륙은 8월입니다.':r.note):'검증되지 않은 항구는 지도에서 게임 기본 배치로 구분합니다.'));const a=html('a','','역사 기록 출처');a.href=obs?.source??r.source;a.target='_blank';a.rel='noopener noreferrer';detail.append(a)}
 }
 const old=setupPreview8;setupPreview8=function(...a){const r=old(...a);paint();return r};
 for(const id of ['startYear','startSide','historyMode','sd16Mode'])$(id).addEventListener('change',paint);
-for(const opt of $('startYear').options){const s=scenarios[+opt.value];if(s){const y=opt.value;opt.value=y;opt.textContent=y+' · '+s[0]}}
+for(const opt of $('startYear').options){const s=scenarios[+opt.value];if(s){const y=opt.value;opt.value=y;opt.textContent=startLabel104(y)+' · '+s[0]}}
 const style=html('style');style.textContent=`
 .sd91Brief{margin:8px 0;padding:9px;border:1px solid #b5a078;background:#203c48;color:#f3e6cb;min-width:0}.sd91Title{font-size:16px;color:#f3d59a;margin:0 0 4px}.sd91Intro{font-size:12px;line-height:1.45;margin:4px 0;color:#e3dfcf}.sd91Map{border:1px solid #a69a7d;background:#183848;overflow:hidden}.sd91Map svg{display:block;width:100%;height:auto;max-height:310px}.sd91Legend{display:flex;gap:5px 10px;flex-wrap:wrap;align-items:center;margin:6px 0;font-size:11px}.sd91Legend span{display:flex;gap:4px;align-items:center}.sd91Legend i{width:11px;height:11px;border:1px solid #d6c9ad;border-radius:50%} .sd91Legend small{width:100%;font-size:11px}.sd91Legend small[hidden]{display:none!important}.sd91Totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:5px 0}.sd91Totals div{padding:5px;border:1px solid;display:grid;gap:2px;text-align:center;min-width:0}.sd91Totals b{font-size:17px;color:#f4d59b}.sd91Totals small{font-size:10px;line-height:1.3;color:#dedccd}.sd91Brief select{width:100%;min-height:44px;font-size:13px}.sd91Detail{padding:5px;border:1px solid #6e827c;margin-top:4px}.sd91Detail p,.sd91Groups p{font-size:12px;line-height:1.45;margin:3px 0}.sd91Detail a{font-size:11px;color:#efd69f}.sd91Details summary{min-height:44px;cursor:pointer;display:flex;align-items:center;color:#f2d69d}.sd91Groups p{overflow-wrap:anywhere}
 @media(max-width:620px){.sd91Brief{padding:6px}.sd91Totals{grid-template-columns:repeat(2,minmax(0,1fr))}.sd91Map svg{min-height:110px}.sd91Title{font-size:14px}}
 `;document.head.append(style);
-window.sd91Scenario={verified,applyStartingOwners,records:()=>[...byPort].map(([i,r])=>({i,...r})),scenarios,paint};paint();
+window.sd91Scenario={verified,observed,applyStartingOwners,records:()=>[...byPort].map(([i,r])=>({i,...r})),scenarios,paint};paint();
 /* Campaign selection: geographic sectors are display filters, not gameplay restrictions.
    Preserve all original option values, button handlers and save rules. */
 (()=>{
@@ -101,15 +114,15 @@ const sectorOf=k=>sectors.find(s=>s[2].includes(k))?.[0]||sectors[0][0];
 let current=sectorOf(side.value),lastSide=side.value,view='regional';
 const wizard=el('section','sd98Choice');wizard.setAttribute('aria-label','캠페인 기본 선택');
 const stage=(id,title)=>{const block=el('section',id);block.append(el('h3','',title));wizard.append(block);return block};
-const first=stage('sd98YearStage','01 · 시작 연도'),yearsBar=el('div','sd98Years');first.append(year.closest('label')||year,yearsBar);
+const first=stage('sd98YearStage','01 · 캠페인 시작 시점'),yearsBar=el('div','sd98Years');const backing=year.closest('label')||year;backing.classList.add('sd104Backing');backing.setAttribute('aria-hidden','true');year.tabIndex=-1;first.append(backing,yearsBar);yearsBar.setAttribute('role','group');yearsBar.setAttribute('aria-label','시작 연·월 선택');
 year.setAttribute('aria-label','시작 연도');
-const yearButtons=[...year.options].map(o=>{const b=el('button','');b.type='button';b.dataset.year=o.value;const n=el('b','',o.value+'년'),caption=el('small','',o.textContent.replace(/^\d{4}\s*[·—-]?\s*/,''));b.append(n,caption);b.addEventListener('click',()=>{if(year.value!==o.value){year.value=o.value;year.dispatchEvent(new Event('change',{bubbles:true}))}sync()});yearsBar.append(b);return b});
+const yearButtons=[...year.options].map(o=>{const b=el('button','');b.type='button';b.dataset.year=o.value;const n=el('b','',startLabel104(o.value)),caption=el('small','',(window.sd91Scenario.scenarios[+o.value]||[])[0]||o.textContent);b.append(n,caption);b.addEventListener('click',()=>{if(year.value!==o.value){year.value=o.value;year.dispatchEvent(new Event('change',{bubbles:true}))}sync()});yearsBar.append(b);return b});
 const second=stage('sd98SectorStage','02 · 권역 선택'),sectorBar=el('div','sd98Sectors');sectorBar.setAttribute('role','group');sectorBar.setAttribute('aria-label','국가의 주 활동 권역');second.append(sectorBar);
 const third=stage('sd98NationStage','03 · 플레이 국가'),summary=el('p','sd98Selection');summary.setAttribute('aria-live','polite');
 const countryLabel=side.closest('label');if(countryLabel){countryLabel.firstChild.textContent='전체 국가 목록 (직접 선택)';third.append(countryLabel)}else third.append(side);
 third.append(summary,grid);
 const buttons=sectors.map(([key,title,keys])=>{const b=el('button','',title+' ('+keys.filter(k=>nations.includes(k)).length+')');b.type='button';b.dataset.sector=key;b.addEventListener('click',()=>{current=key;sync(false)});sectorBar.append(b);return b});
-const anchor=dialog.querySelector('p.muted');if(anchor){anchor.textContent='연도와 주 활동 권역을 선택한 뒤 국가·목표·정세를 확인하십시오. 권역은 국가 선택을 돕는 분류입니다.';anchor.after(wizard)}else dialog.prepend(wizard);
+const anchor=dialog.querySelector('p.muted');if(anchor){anchor.textContent='시작 연·월 카드와 주 활동 권역을 선택한 뒤 국가·목표·정세를 확인하십시오. 권역은 국가 선택을 돕는 분류입니다.';anchor.after(wizard)}else dialog.prepend(wizard);
 const overview=el('section','sd98Overview');overview.append(el('h3','','04 · 선택 국가 및 엔딩 목표'),$('countryPreview8'));
 const goalLabel=goal.closest('label');if(goalLabel)overview.append(goalLabel);else overview.append(goal);
 const goalPreview=$('sd30Preview');if(goalPreview&&!overview.contains(goalPreview))overview.append(goalPreview);
@@ -169,7 +182,7 @@ function sync(follow=true){
  for(const b of grid.querySelectorAll('[data-country8]'))b.hidden=!keys.has(b.dataset.country8);
  for(const b of buttons){const active=b.dataset.sector===current;b.setAttribute('aria-pressed',String(active));b.classList.toggle('selected',active)}
  for(const b of yearButtons){const active=b.dataset.year===year.value;b.setAttribute('aria-pressed',String(active));b.classList.toggle('selected',active)}
- summary.textContent='현재 선택: '+(SIDES[side.value]||side.value).replace(' 해군','')+' · '+year.value+'년 / 이 권역 '+keys.size+'개국';
+ summary.textContent='현재 선택: '+(SIDES[side.value]||side.value).replace(' 해군','')+' · '+startLabel104(year.value)+' / 이 권역 '+keys.size+'개국';
  window.sd98Map?.paint();window.sd103Brief?.paint(current)
 }
 const oldPreview=setupPreview8;setupPreview8=function(...a){const r=oldPreview(...a);sync();return r};
@@ -179,8 +192,9 @@ const css=el('style','sd98CampaignStyle');css.textContent=`
 #setup8 #sd98Choice,#setup8 #sd98Overview{display:grid;gap:8px;min-width:0}
 #setup8 #sd98Choice>section,#setup8 #sd98Overview{border:1px solid #9b9c86;background:#203b48;padding:9px}
 #setup8 #sd98Choice h3,#setup8 #sd98Overview h3{color:#f4d8a2;font-size:15px;margin:0 0 6px}
+#setup8 #sd98YearStage .sd104Backing{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);pointer-events:none;margin:0;padding:0}
 #setup8 #sd98Years,#setup8 #sd98Sectors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-#setup8 #sd98Sectors{grid-template-columns:repeat(3,minmax(0,1fr))}
+#setup8 #sd98Years,#setup8 #sd98Sectors{grid-template-columns:repeat(3,minmax(0,1fr))}
 #setup8 #sd98Choice button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
 #setup8 #sd98Years button{display:grid;gap:3px;text-align:left;padding:8px}
 #setup8 #sd98Years small{font-size:11px;line-height:1.3;color:inherit}
