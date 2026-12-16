@@ -1,0 +1,79 @@
+extends RefCounted
+const ROSTER = preload("res://data/naval_roster.json")
+var units: Dictionary = {}
+var terrain: Array = []
+var width: int = 12
+var height: int = 12
+var active_side: String = ""
+var sides: Array = []
+var round_number: int = 1
+var points: int = 3
+
+func setup(attacker: Dictionary, defender: Dictionary, ships: Dictionary, obstacles: Array = []) -> bool:
+	if attacker["side"] == defender["side"]:
+		return false
+	units.clear()
+	terrain = obstacles.duplicate()
+	sides = [attacker["side"], defender["side"]]
+	active_side = sides[0]
+	round_number = 1
+	points = 3
+	for index in range(2):
+		var fleet: Dictionary = attacker if index == 0 else defender
+		var row: int = 0
+		for key in fleet["ships"]:
+			if int(ships[key]["hp"]) <= 0:
+				continue
+			var cell := Vector2i(0 if index == 0 else width - 1, row)
+			if row >= height or terrain.has(cell):
+				units.clear()
+				return false
+			units[key] = {"side": fleet["side"], "cell": cell, "hp": int(ships[key]["hp"])}
+			row += 1
+	return not units.is_empty()
+
+func distance(a: Vector2i, b: Vector2i) -> int:
+	return absi(a.x - b.x) + absi(a.y - b.y)
+
+func move_unit(key: String, destination: Vector2i) -> bool:
+	if not units.has(key) or points <= 0:
+		return false
+	var unit: Dictionary = units[key]
+	if unit["side"] != active_side or unit["hp"] <= 0 or distance(unit["cell"], destination) != 1 or destination.x < 0 or destination.x >= width or destination.y < 0 or destination.y >= height or terrain.has(destination):
+		return false
+	for other in units.values():
+		if other["hp"] > 0 and other["cell"] == destination:
+			return false
+	unit["cell"] = destination
+	points -= 1
+	return true
+
+func fire(key: String, target: String) -> bool:
+	if not units.has(key) or not units.has(target) or points <= 0:
+		return false
+	var a: Dictionary = units[key]
+	var b: Dictionary = units[target]
+	if a["side"] != active_side or a["side"] == b["side"] or a["hp"] <= 0 or b["hp"] <= 0:
+		return false
+	var spec: Dictionary = ROSTER.data["ships"][key]
+	var enemy: Dictionary = ROSTER.data["ships"][target]
+	var reach: int = 6 if spec["weapon"] == "air" else (4 if spec["weapon"] == "heavy" else 3)
+	if distance(a["cell"], b["cell"]) > reach or spec["weapon"] == "supply":
+		return false
+	var damage: int = maxi(10, 25 * int(spec["len"]) - 8 * int(enemy["armor"]))
+	b["hp"] = maxi(0, int(b["hp"]) - damage)
+	points -= 1
+	return true
+
+func end_phase(action_points: int = 3) -> void:
+	active_side = sides[1] if active_side == sides[0] else sides[0]
+	if active_side == sides[0]:
+		round_number += 1
+	points = maxi(1, action_points)
+
+func winner() -> String:
+	var alive: Array = []
+	for unit in units.values():
+		if unit["hp"] > 0 and not alive.has(unit["side"]):
+			alive.append(unit["side"])
+	return str(alive[0]) if alive.size() == 1 else ""

@@ -8,6 +8,7 @@ var turn: int = 1
 var ports: Array = []
 var participants: Array = []
 var goal: Dictionary = {}
+var tactical = preload("res://scripts/naval/tactical_battle.gd").new()
 var victory = preload("res://scripts/core/victory_state.gd").new()
 var outcome: Dictionary = {}
 var ai = preload("res://scripts/ai/national_ai.gd").new()
