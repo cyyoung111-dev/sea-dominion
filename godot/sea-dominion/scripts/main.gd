@@ -6,6 +6,10 @@ const StrategicNations = preload("res://scripts/strategic_nations.gd")
 const BasePorts = preload("res://scripts/base_ports.gd")
 const WorldRegistry = preload("res://scripts/world_registry.gd")
 const NavalRoster = preload("res://scripts/naval_roster.gd")
+const CampaignState = preload("res://scripts/core/campaign_state.gd")
+var campaign = CampaignState.new()
+var chosen_side: String = "jp"
+var chosen_year: int = 0
 var turn: int = 1
 @onready var status: Label = $Center/Panel/Status
 @onready var end_turn: Button = $Center/Panel/EndTurn
@@ -17,7 +21,12 @@ func _ready() -> void:
 		_run_smoke_test()
 
 func _advance_turn() -> void:
-	turn += 1
+	if campaign.side.is_empty():
+		if not campaign.start(chosen_side, chosen_year, Regional.participants(chosen_side, 4, Regional.profiles().keys())):
+			return
+	if not campaign.advance():
+		return
+	turn = campaign.turn
 	status.text = "Godot prototype | Turn %d" % turn
 
 func _run_smoke_test() -> void:
@@ -59,7 +68,7 @@ func _run_smoke_test() -> void:
 		get_tree().quit(1)
 		return
 	end_turn.pressed.emit()
-	if turn != 2 or status.text != "Godot prototype | Turn 2":
+	if turn != 2 or campaign.ports.size() != 202 or campaign.side != "jp" or campaign.owned_count() <= 0 or status.text != "Godot prototype | Turn 2":
 		push_error("Turn button did not update UI")
 		get_tree().quit(1)
 		return
@@ -79,6 +88,7 @@ func _build_campaign_controls() -> void:
 	panel.add_child(years)
 	panel.move_child(years, 1)
 	years.item_selected.connect(func(index: int):
+		chosen_year = index
 		map_view.campaign_index = index
 		map_view.queue_redraw()
 	)
@@ -97,7 +107,8 @@ func _build_campaign_controls() -> void:
 	panel.add_child(selector)
 	panel.move_child(selector, 2)
 	selector.item_selected.connect(func(index: int):
-		map_view.selected_side = str(selector.get_item_metadata(index))
+		chosen_side = str(selector.get_item_metadata(index))
+		map_view.selected_side = chosen_side
 		goal.text = "National objective: " + str(preload("res://data/national_goals.json").data[map_view.selected_side][0])
 		map_view.queue_redraw()
 	)

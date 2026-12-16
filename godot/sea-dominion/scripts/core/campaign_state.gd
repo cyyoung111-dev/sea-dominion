@@ -1,0 +1,38 @@
+extends RefCounted
+const WORLD = preload("res://data/world_registry.json")
+const GOALS = preload("res://data/national_goals.json")
+const YEARS = [1939, 1941, 1943, 1944]
+var side: String = ""
+var year: int = 1939
+var turn: int = 1
+var ports: Array = []
+var participants: Array = []
+var goal: Dictionary = {}
+
+func start(nation: String, year_index: int, active: Array) -> bool:
+	if not GOALS.data.has(nation) or year_index < 0 or year_index >= YEARS.size() or not active.has(nation):
+		return false
+	side = nation
+	year = YEARS[year_index]
+	turn = 1
+	participants = active.duplicate()
+	ports = WORLD.data["ports"].duplicate(true)
+	for port in ports:
+		if port.has("owners"):
+			port["owner"] = port["owners"][year_index]
+	var profile: Array = GOALS.data[side]
+	goal = {"kind": profile[0], "title": profile[1], "region": profile[2], "growth": profile[3], "home": int(WORLD.data["homes"][side])}
+	return true
+
+func advance() -> bool:
+	if side.is_empty():
+		return false
+	turn += 1
+	return true
+
+func owned_count() -> int:
+	var count := 0
+	for port in ports:
+		if port["owner"] == side:
+			count += 1
+	return count
