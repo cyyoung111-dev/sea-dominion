@@ -51,27 +51,101 @@ static func ship(spec: Dictionary) -> Texture2D:
 	_rect(image,0,49,144,1,"#66868a")
 	return ImageTexture.create_from_image(image)
 
-static func harbor(port: Dictionary) -> Texture2D:
+static var harbor_cache: Dictionary = {}
+static var portrait_cache: Dictionary = {}
+const RANK_NAMES = ["장교","함장","준장","제독"]
+const RANK_INKS = ["#a8bac1","#b5d5e5","#e4c181","#f5d890"]
+
+static func harbor_scene(port: Dictionary) -> String:
 	var title: String = str(port.get("name",""))
 	var kind: String = str(port.get("kind",""))
-	var plate: String = ""
+	if int(port.get("damage",0)) >= 18:
+		return ""
 	if "웨이크" in title:
-		plate = "wake"
-	elif "진주만" in title:
-		plate = "oahu-expanded" if int(port.get("port",0)) >= 5 else "oahu"
-	elif "마닐라" in title:
-		plate = "monsoon-expanded" if int(port.get("commerce",0)) >= 5 else "monsoon"
-	elif "나르비크" in title or "더치하버" in title:
-		plate = "north-expanded" if int(port.get("industry",0)) >= 4 else "north"
-	elif "군항" in kind:
-		plate = "base"
-	elif kind == "무역항":
-		plate = "trade"
-	elif kind == "전초기지":
-		plate = "outpost"
-	if not plate.is_empty() and int(port.get("damage",0)) < 40:
-		return load("res://assets/harbor/%s.webp" % plate) as Texture2D
-	return _harbor_diagram(port)
+		return "wake"
+	if "진주만" in title or "하와이" in title:
+		return "oahu-expanded" if int(port.get("port",0)) >= 5 else "oahu"
+	for name in ["마닐라","바타비아","싱가포르"]:
+		if name in title:
+			return "monsoon-expanded" if int(port.get("commerce",0)) >= 5 else "monsoon"
+	for name in ["스캐퍼","베르겐","트론헤임","나르비크","아이슬란드","알류산","앵커리지","더치하버","레위캬비크"]:
+		if name in title:
+			return "north-expanded" if int(port.get("industry",0)) >= 4 else "north"
+	if "군항" in kind or "거점" in kind:
+		return "base"
+	if "무역" in kind or "상업" in kind:
+		return "trade"
+	if "전초" in kind:
+		return "outpost"
+	return ""
+
+static func harbor(port: Dictionary) -> Texture2D:
+	var key := "%s:%s:%s:%s:%s:%s:%s" % [port.get("name",""),port.get("kind",""),port.get("commerce",0),port.get("industry",0),port.get("port",0),port.get("fort",0),int(port.get("damage",0)) >= 18]
+	if harbor_cache.has(key):
+		return harbor_cache[key]
+	if harbor_cache.size() >= 96:
+		harbor_cache.erase(harbor_cache.keys()[0])
+	var plate: String = harbor_scene(port)
+	if plate.is_empty():
+		harbor_cache[key] = _harbor_diagram(port)
+		return harbor_cache[key]
+	var art := load("res://assets/harbor/%s.webp" % plate) as Texture2D
+	var image: Image = art.get_image()
+	if image.is_compressed() and image.decompress() != OK:
+		return art
+	image.convert(Image.FORMAT_RGBA8)
+	var w: int = image.get_width()
+	var h: int = image.get_height()
+	# Keep the original shoreline painting; build the facility silhouettes onto the quay.
+	for g in range(3):
+		var field: String = ["commerce","industry","port"][g]
+		var step: int = maxi(8,w/41)
+		var baseline: int = h-13
+		for i in range(clampi(int(port.get(field,0)),0,5)):
+			var x: int = w/2 + w*g/6 + i*step
+			var height: int = 9 + (i%3)*3
+			_rect(image,x,baseline-height,step-3,height,["#c1aa83","#99a9a1","#6c8b96"][g])
+			_rect(image,x,baseline-height-2,step-3,3,"#ded0a7")
+			_rect(image,x+3,baseline-4,3,2,"#374844")
+			if g == 1:
+				_rect(image,x+step-6,baseline-height-7,2,6,"#c3b18a")
+			elif g == 2:
+				_rect(image,x+1,baseline+2,step-4,2,"#c2b49a")
+	harbor_cache[key] = ImageTexture.create_from_image(image)
+	return harbor_cache[key]
+
+static func portrait(key: String, civilian: bool, rank: int = 0, office: String = "") -> Texture2D:
+	rank = clampi(rank,0,3)
+	var asset: String = "res://assets/nimitz-panel.webp" if key == "Chester Nimitz" else ("res://assets/roster/civilian.webp" if civilian else "res://assets/roster/staff-officer.webp")
+	var cache_key := "%s:%s:%s" % [asset,rank,office]
+	if portrait_cache.has(cache_key):
+		return portrait_cache[cache_key]
+	var base := load(asset) as Texture2D
+	var image := base.get_image()
+	if image.is_compressed() and image.decompress() != OK:
+		return base
+	image.convert(Image.FORMAT_RGBA8)
+	if key == "Chester Nimitz":
+		# The existing Web portrait uses the left panel of this two-panel artwork.
+		image = image.get_region(Rect2i(0,0,image.get_width()/2,image.get_height()))
+	var width: int = image.get_width()
+	var height: int = image.get_height()
+	if not civilian:
+		var y: int = height-35
+		var offset: int = width/2-58
+		_rect(image,offset,y-2,116,28,"#a99571")
+		_rect(image,offset+1,y-1,114,26,"#203844")
+		for n in range(rank+1):
+			_rect(image,width/2-(rank+1)*11+22*n,y+8,17,5 if rank < 2 else 8,RANK_INKS[rank])
+	if not office.is_empty():
+		var mark := load("res://assets/roster/office-%s.svg" % office) as Texture2D
+		if mark != null:
+			var badge: Image = mark.get_image()
+			badge.convert(Image.FORMAT_RGBA8)
+			badge.resize(44,44,Image.INTERPOLATE_LANCZOS)
+			image.blend_rect(badge,Rect2i(0,0,44,44),Vector2i(12,12))
+	portrait_cache[cache_key] = ImageTexture.create_from_image(image)
+	return portrait_cache[cache_key]
 
 static func _harbor_diagram(port: Dictionary) -> Texture2D:
 	var image := _base()

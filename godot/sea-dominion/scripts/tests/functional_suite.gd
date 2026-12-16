@@ -152,11 +152,17 @@ func _run() -> void:
 	check(crew_game.tactical.round_number == 2 and crew_game.tactical.points == 3,"posture first round only")
 	var art = preload("res://scripts/ui/fleet_art.gd")
 	check(art.ship(crew_game.naval.ROSTER.data["ships"][crew_key]).get_width() == 144,"ship art")
-	check(art.harbor({"name":"웨이크섬","kind":"전초기지","damage":0}).resource_path.ends_with("/wake.webp"),"Wake uses location-specific landscape")
+	var wake := {"name":"웨이크섬","kind":"전초기지","damage":0}
+	var wake_source: Image = preload("res://assets/harbor/wake.webp").get_image()
+	check(art.harbor_scene(wake) == "wake" and art.harbor(wake).get_image().get_pixel(60,30).is_equal_approx(wake_source.get_pixel(60,30)),"Wake retains exact location-specific painting")
 	var manila: Dictionary = {"name":"마닐라","kind":"무역항","commerce":4,"damage":0}
-	check(art.harbor(manila).resource_path.ends_with("/monsoon.webp"),"Manila starts with basic landscape")
+	var manila_source: Image = preload("res://assets/harbor/monsoon.webp").get_image()
+	var manila_before: Image = art.harbor(manila).get_image()
+	check(art.harbor_scene(manila) == "monsoon" and manila_before.get_pixel(60,30).is_equal_approx(manila_source.get_pixel(60,30)),"Manila starts on the exact basic source painting")
 	manila["commerce"] = 5
-	check(art.harbor(manila).resource_path.ends_with("/monsoon-expanded.webp"),"Manila upgrade switches real art")
+	var expanded_source: Image = preload("res://assets/harbor/monsoon-expanded.webp").get_image()
+	var manila_after: Image = art.harbor(manila).get_image()
+	check(art.harbor_scene(manila) == "monsoon-expanded" and manila_before.get_data() != manila_after.get_data() and manila_after.get_pixel(60,30).is_equal_approx(expanded_source.get_pixel(60,30)),"Manila upgrade switches to exact developed source artwork")
 	manila["damage"] = 70
 	check(art.harbor(manila).get_width() == 144,"damaged harbor keeps degraded fallback")
 	check(art.insignia("staff",3).get_width() == 144,"rank art")

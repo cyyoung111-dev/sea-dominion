@@ -1,0 +1,603 @@
+{
+  "source": "c070824486ce104c74e6cf82eca5c712268db500",
+  "ships": {
+    "usWichita": {
+      "file": "USS Wichita CA-45.jpg",
+      "credit": "U.S. Navy / NHHC 80-G-21010, 22 Apr 1942",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usNew Orleans": {
+      "file": "USS New Orleans (CA-32) underway in Puget Sound on 30 July 1943 (NH 94847).jpg",
+      "credit": "U.S. Navy / NHHC NH 94847, 30 Jul 1943",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usYorktown (CV-10)": {
+      "file": "USS Yorktown (CV-10) underway, circa in mid-1943 (80-G-K-14379).jpg",
+      "credit": "U.S. Navy / NHHC 80-G-K-14379, 1943; Commons colour adjusted",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "auCanberra": {
+      "file": "HMAS Canberra (D33) leaving Wellington, New Zealand, on 22 July 1942 (80-G-13454-A).jpg",
+      "credit": "U.S. Navy / NHHC 80-G-13454-A, 22 Jul 1942",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "ukSuffolk": {
+      "file": "HMS Suffolk (55).jpg",
+      "credit": "Royal Navy official photographer / IWM FL 3942, under tow, 30 Jun 1942",
+      "license": "PD-UKGov"
+    },
+    "jpTakao": {
+      "file": "IJN cruiser Takao on trial run in 1939.jpg",
+      "credit": "Unknown photographer / Kure Maritime Museum, 14 Jul 1939",
+      "license": "PD-Japan-oldphoto; PD-1996"
+    },
+    "jpAtago": {
+      "file": "Atago trials 1939.jpg",
+      "credit": "Japanese Navy, 25 Aug 1939; Lacroix & Wells collection",
+      "license": "PD-Japan-oldphoto"
+    },
+    "jpHaruna": {
+      "file": "Haruna 1935.jpg",
+      "credit": "Shizuo Fukui / Kure Maritime Museum, 1935; Commons brightness adjustment",
+      "license": "PD-Japan-oldphoto"
+    },
+    "usMissouri": {
+      "file": "USS Missouri (BB-63) underway in August 1944.jpg",
+      "credit": "U.S. Navy, 80-G-453331, 1944",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usSouth Dakota": {
+      "file": "USS South Dakota in Puget Sound NARA BS 70906.jpg",
+      "credit": "U.S. Navy / NARA BS 70906, 1944",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usWahoo": {
+      "file": "USS Wahoo (SS-238) off the Mare Island Naval Shipyard, California (USA), on 14 July 1943 (19-N-48937).jpg",
+      "credit": "U.S. Navy / NARA 19-N-48937",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usIndiana": {
+      "file": "USS Indiana (BB-58) - 80-G-222923.jpg",
+      "credit": "U.S. Navy / NHHC 80-G-222923",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usMontpelier": {
+      "file": "USS Montpelier (CL-57) underway on 11 June 1944 (NH 98085).jpg",
+      "credit": "U.S. Navy / NHHC NH 98085",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usHelena": {
+      "file": "USS Helena (CL-50) firing during the Munda-Vila Bombardment, 13 May 1943 (NH 76496).jpg",
+      "credit": "U.S. Navy / NHHC NH 76496",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usHonolulu": {
+      "file": "USS Honolulu (CL-48) underway at sea on 9 February 1939 (NH 53562).jpg",
+      "credit": "U.S. Navy / NHHC NH 53562",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usMinneapolis": {
+      "file": "USS Minneapolis (CA-36) underway on 9 November 1943 (80-G-276720).jpg",
+      "credit": "U.S. Navy / NARA 80-G-276720",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usSan Francisco": {
+      "file": "USS San Francisco (CA-38) underway in 1944-45.jpg",
+      "credit": "U.S. Navy, 1944–1945",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "jpNagato": {
+      "file": "Japanese battleship Nagato.jpg",
+      "credit": "Imperial Japanese Navy / Maru Special No. 29",
+      "license": "PD-Japan-oldphoto; PD-1996"
+    },
+    "jpZuikaku": {
+      "file": "Zuikaku November 1941.jpg",
+      "credit": "Kure Maritime Museum / Japanese Naval Warship photographs",
+      "license": "PD-Japan-oldphoto"
+    },
+    "ukKing George V": {
+      "file": "HMS King George V viewed from HMS Victorious between 2 and 9 March 1942.jpg",
+      "credit": "C. H. Parnall, Royal Navy / IWM A 7873",
+      "license": "PD-UKGov; PD-scan"
+    },
+    "ukVictorious": {
+      "file": "HMS Victorious at sea A5977.jpg",
+      "credit": "Royal Navy official photographer / IWM A 5977",
+      "license": "PD-UKGov; PD-scan"
+    },
+    "ukIllustrious": {
+      "file": "HMS Illustrious (87) at the Norfolk Naval Shipyard in November 1941.jpg",
+      "credit": "U.S. Navy, Norfolk Naval Shipyard, 1941",
+      "license": "Public domain (Commons)"
+    },
+    "usSaratoga": {
+      "file": "USS Saratoga (CV-3) underway, circa in 1942 (80-G-K-459).jpg",
+      "credit": "U.S. Navy / NHHC 80-G-K-459 / NARA 178141238",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usNorth Carolina": {
+      "file": "USS North Carolina (BB-55) in heavy seas, December 1944.jpg",
+      "credit": "U.S. Navy / NHHC 80-G-301356",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usWashington": {
+      "file": "80-G-358634 (24936151675).jpg",
+      "credit": "U.S. Navy / National Museum of the U.S. Navy / NARA 80-G-358634",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usEssex": {
+      "file": "USS Essex (CV-9) underway in the Atlantic Ocean, 10 May 1943 (80-G-68099).jpg",
+      "credit": "U.S. Navy / NARA 175540036",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "auAustralia": {
+      "file": "HMAS Australia (D84) at sea on 31 August 1942.jpg",
+      "credit": "U.S. Navy / NHHC 80-G-12107",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "suKirov": {
+      "file": "Kirov1940-1941.jpg",
+      "credit": "Unknown author / Russian and Soviet Navy photo archive, 1940–1941",
+      "license": "PD-Russia; PD-1996"
+    },
+    "nlDe Ruyter": {
+      "file": "Hr. Ms. De Ruyter (1936).jpg",
+      "credit": "Royal Netherlands Navy / Koninklijke Marine",
+      "license": "Free use with source attribution"
+    },
+    "plPiorun": {
+      "file": "ORP Piorun2.jpg",
+      "credit": "Polish government-in-exile Ministry of Information War Photo Service, 1941",
+      "license": "PD-Polish; PD-1996"
+    },
+    "nzAchilles": {
+      "file": "HMS Achilles (70).jpg",
+      "credit": "Royal Navy official photographer / IWM HU 205, 1939",
+      "license": "PD-UKGov"
+    },
+    "jpMusashi": {
+      "file": "Musashi battleship in 1942.jpg",
+      "credit": "Unknown photographer, August 1942 / WW2DB",
+      "license": "PD-Japan-oldphoto; PD-1996"
+    },
+    "jpShōkaku": {
+      "file": "Japanese aircraft carrier shokaku 1941.jpg",
+      "credit": "Yamato Museum collection, 23 Aug 1941",
+      "license": "PD-Japan-oldphoto; PD-1996"
+    },
+    "ukWarspite": {
+      "file": "HMS Warspite, Indian Ocean 1942.jpg",
+      "credit": "D. C. Oulds, Royal Navy / IWM A 11787",
+      "license": "PD-UKGov"
+    },
+    "itVittorio Veneto": {
+      "file": "VittorioVeneto.jpg",
+      "credit": "Regia Marina, 11 Sep 1943",
+      "license": "PD-Italy; PD-1996"
+    },
+    "frRichelieu": {
+      "file": "French battleship Richelieu underway in the Atlantic Ocean on 26 August 1943 (80-G-78789).jpg",
+      "credit": "U.S. Navy / NARA NAID 175540048",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usEnterprise": {
+      "file": "USS Enterprise, 1944.jpg",
+      "credit": "U.S. Navy, 1944",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usIowa": {
+      "file": "USS Iowa (BB-61) at a Pacific anchorage c1944.jpg",
+      "credit": "U.S. Navy, 1944",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usFletcher": {
+      "file": "USS Fletcher (DD-445) off New York, 1942.jpg",
+      "credit": "U.S. Navy, 1942",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usIndianapolis": {
+      "file": "USS Indianapolis (CA-35) off San Francisco on 1 May 1944 (NH 83607).jpg",
+      "credit": "U.S. Navy / NHHC NH 83607",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usCleveland": {
+      "file": "USS Cleveland (CL-55) at anchor on 28 March 1944 (NH 98058).jpg",
+      "credit": "U.S. Navy / NHHC NH 98058",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usCimarron": {
+      "file": "USS Cimarron (AO-22) off the Norfolk Naval Shipyard on 6 February 1942 (19-N-30121).jpg",
+      "credit": "U.S. Navy / NARA 19-N-30121",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usGato": {
+      "file": "19-N-49790 - The Gato (SS-212).jpg",
+      "credit": "U.S. Navy / NARA 19-N-49790",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "jpYamato": {
+      "file": "Yamato battleship.jpg",
+      "credit": "Historical photograph, 30 Oct 1941; Warship profile 30",
+      "license": "PD-Japan-oldphoto"
+    },
+    "ukBelfast": {
+      "file": "HMS Belfast during the Second World War A25665.jpg",
+      "credit": "Royal Navy official photographer / IWM A25665",
+      "license": "PD-UKGov"
+    },
+    "deBismarck": {
+      "file": "German Battleship Bismarck in the Grimstadfjord.jpg",
+      "credit": "UK Government reconnaissance photograph, 1941",
+      "license": "Public domain"
+    }
+  },
+  "ports": {
+    "진주만": {
+      "file": "Pearl Harbor aerial view c1940.jpg",
+      "credit": "U.S. Navy, circa 1940",
+      "license": "PD-USGov-Military-Navy"
+    }
+  },
+  "representative_photos": {
+    "네빌 체임벌린": {
+      "file": "Neville Chamberlain during the Second World War in France O2170.jpg",
+      "credit": "Lt G. Keating / War Office / IWM O2170, 15 Dec 1939",
+      "license": "PD-UKGov; PD-scan"
+    },
+    "클레먼트 애틀리": {
+      "file": "Clement Attlee Potsdam 1945.jpg",
+      "credit": "U.S. Army Signal Corps / NARA NAID 198848, 1 Aug 1945; cropped",
+      "license": "PD-USGov-Military-Army"
+    },
+    "윌리엄 라이언 매켄지 킹": {
+      "file": "William Lyon Mackenzie King 1942.jpg",
+      "credit": "Yousuf Karsh / Fotocollectie Anefo, Nationaal Archief, 1942; original photograph PD Canada/PD-1996, scan CC BY-SA",
+      "license": "CC BY-SA 3.0 NL",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/nl/"
+    },
+    "호콘 7세": {
+      "file": "Haakon VII FSA.jpg",
+      "credit": "U.S. FSA/OWI archive as credited by Commons, 1942",
+      "license": "PD-USGov-FSA-OWI; PD-Norway"
+    },
+    "존 커틴": {
+      "file": "JohnCurtin.jpg",
+      "credit": "Australian Parliamentary Education Office, 1941–1945",
+      "license": "PD-Australia-CC"
+    },
+    "조지 C. 마셜": {
+      "file": "General George C. Marshall, LOC portrait.jpg",
+      "credit": "Library of Congress, 1944; photographer unknown",
+      "license": "PD-US-not renewed"
+    },
+    "헨리 아널드": {
+      "file": "Henry H. Arnold.jpg",
+      "credit": "U.S. Air Force; date and photographer unspecified",
+      "license": "PD-USGov-Military-Air Force"
+    },
+    "코델 헐": {
+      "file": "Cordell Hull cph.3a36596.jpg",
+      "credit": "Harris & Ewing / Library of Congress cph.3a36596, 1936",
+      "license": "Public domain; LOC no known restrictions"
+    },
+    "아돌프 히틀러": {
+      "file": "Hitler portrait crop.jpg",
+      "credit": "Bundesarchiv, Bild 183-H1216-0500-002 / CC-BY-SA 3.0; Commons cropped version",
+      "license": "CC BY-SA 3.0 DE",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+    },
+    "프랭클린 D. 루스벨트": {
+      "file": "Franklin-roosevelt.JPG",
+      "credit": "U.S. federal government, 1944",
+      "license": "Public domain"
+    },
+    "윈스턴 처칠": {
+      "file": "Winston Churchill As Prime Minister 1940-45 H3512.jpg",
+      "credit": "Imperial War Museums H3512 / UK Government",
+      "license": "PD-UKGov"
+    },
+    "히로히토": {
+      "file": "Emperor Shōwa official portrait 1 (cropped2).jpg",
+      "credit": "Commons archival photograph; cropped version",
+      "license": "PD-Japan-oldphoto"
+    },
+    "이오시프 스탈린": {
+      "file": "Stalin in 1943.png",
+      "credit": "U.S. Government / Library of Congress, Tehran 1943; extracted image",
+      "license": "Public domain"
+    },
+    "베니토 무솔리니": {
+      "file": "Duce Benito Mussolini.jpg",
+      "credit": "Commons, Italian historical photograph 1937–1940",
+      "license": "Public domain"
+    },
+    "샤를 드골": {
+      "file": "De Gaulle-OWI.jpg",
+      "credit": "U.S. Office of War Information, WWII",
+      "license": "Public domain"
+    },
+    "장제스": {
+      "file": "Chiang Kai-shek.jpg",
+      "credit": "Library of Congress, March 1945",
+      "license": "Public domain"
+    },
+    "해리 S. 트루먼": {
+      "file": "Harry S Truman, bw half-length photo portrait, facing front, 1945.jpg",
+      "credit": "Library of Congress, 1945",
+      "license": "Public domain (US)"
+    },
+    "도조 히데키": {
+      "file": "Hideki Tōjō portrait.jpg",
+      "credit": "Commons archival photograph",
+      "license": "PD-Japan-oldphoto"
+    },
+    "드와이트 아이젠하워": {
+      "file": "Dwight D Eisenhower.jpg",
+      "credit": "U.S. Army, 1943",
+      "license": "Public domain"
+    },
+    "더글러스 맥아더": {
+      "file": "Portrait of General Douglas MacArthur.jpg",
+      "credit": "Commons archival portrait, 1945",
+      "license": "Public domain"
+    },
+    "버나드 몽고메리": {
+      "file": "General Sir Bernard Montgomery in England, 1943 TR1040.jpg",
+      "credit": "War Office / IWM TR1040, 1943",
+      "license": "PD-UKGov"
+    }
+  },
+  "leaders": {
+    "us": [
+      [
+        193301,
+        "프랭클린 D. 루스벨트",
+        "대통령"
+      ],
+      [
+        194504,
+        "해리 S. 트루먼",
+        "대통령"
+      ]
+    ],
+    "jp": [
+      [
+        193701,
+        "히로히토",
+        "천황 · 국가원수"
+      ]
+    ],
+    "uk": [
+      [
+        193705,
+        "네빌 체임벌린",
+        "총리"
+      ],
+      [
+        194005,
+        "윈스턴 처칠",
+        "총리"
+      ],
+      [
+        194507,
+        "클레먼트 애틀리",
+        "총리"
+      ]
+    ],
+    "de": [
+      [
+        193408,
+        "아돌프 히틀러",
+        "총통"
+      ],
+      [
+        194505,
+        "카를 되니츠",
+        "대통령"
+      ]
+    ],
+    "it": [
+      [
+        192210,
+        "베니토 무솔리니",
+        "총리"
+      ],
+      [
+        194307,
+        "피에트로 바돌리오",
+        "왕국 정부 총리"
+      ],
+      [
+        194406,
+        "이바노에 보노미",
+        "왕국 정부 총리"
+      ]
+    ],
+    "fr": [
+      [
+        193804,
+        "에두아르 달라디에",
+        "총리"
+      ],
+      [
+        194003,
+        "폴 레노",
+        "총리"
+      ],
+      [
+        194006,
+        "샤를 드골",
+        "자유 프랑스 대표"
+      ],
+      [
+        194406,
+        "샤를 드골",
+        "임시정부 수반"
+      ]
+    ],
+    "su": [
+      [
+        192401,
+        "이오시프 스탈린",
+        "공산당 지도자"
+      ],
+      [
+        194105,
+        "이오시프 스탈린",
+        "인민위원회 의장"
+      ]
+    ],
+    "nl": [
+      [
+        189809,
+        "빌헬미나",
+        "여왕"
+      ]
+    ],
+    "au": [
+      [
+        193201,
+        "조지프 라이언스",
+        "총리"
+      ],
+      [
+        193904,
+        "로버트 멘지스",
+        "총리"
+      ],
+      [
+        194108,
+        "아서 패든",
+        "총리"
+      ],
+      [
+        194110,
+        "존 커틴",
+        "총리"
+      ],
+      [
+        194507,
+        "벤 치플리",
+        "총리"
+      ]
+    ],
+    "ca": [
+      [
+        193510,
+        "윌리엄 라이언 매켄지 킹",
+        "총리"
+      ]
+    ],
+    "pl": [
+      [
+        192606,
+        "이그나치 모시치츠키",
+        "대통령"
+      ],
+      [
+        193909,
+        "브와디스와프 라치키에비치",
+        "망명정부 대통령"
+      ]
+    ],
+    "no": [
+      [
+        190511,
+        "호콘 7세",
+        "국왕"
+      ]
+    ],
+    "gr": [
+      [
+        193511,
+        "요르요스 2세",
+        "국왕"
+      ],
+      [
+        194501,
+        "다마스키노스",
+        "섭정"
+      ]
+    ],
+    "nz": [
+      [
+        193512,
+        "마이클 조지프 새비지",
+        "총리"
+      ],
+      [
+        194003,
+        "피터 프레이저",
+        "총리"
+      ]
+    ],
+    "cn": [
+      [
+        192801,
+        "장제스",
+        "국민정부 군사위원회 위원장"
+      ],
+      [
+        194310,
+        "장제스",
+        "국민정부 주석"
+      ]
+    ],
+    "fi": [
+      [
+        193703,
+        "퀴외스티 칼리오",
+        "대통령"
+      ],
+      [
+        194012,
+        "리스토 뤼티",
+        "대통령"
+      ],
+      [
+        194408,
+        "카를 구스타프 만네르헤임",
+        "대통령"
+      ]
+    ],
+    "ro": [
+      [
+        193006,
+        "카롤 2세",
+        "국왕"
+      ],
+      [
+        194009,
+        "미하이 1세",
+        "국왕"
+      ]
+    ],
+    "br": [
+      [
+        193011,
+        "제툴리우 바르가스",
+        "대통령"
+      ]
+    ],
+    "th": [
+      [
+        193812,
+        "쁠랙 피분송크람",
+        "총리"
+      ],
+      [
+        194408,
+        "쿠앙 아파이웡",
+        "총리"
+      ]
+    ],
+    "se": [
+      [
+        193209,
+        "페르 알빈 한손",
+        "총리"
+      ]
+    ]
+  }
+}
