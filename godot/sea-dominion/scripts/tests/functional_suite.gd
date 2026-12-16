@@ -163,6 +163,20 @@ func _run() -> void:
 		by_hull[path] = true
 		check(ResourceLoader.exists(path) and path == art.ship_painting(spec,ship_key),"new stable ship card art "+ship_key)
 	check(by_hull.size() == 8,"all eight new ship illustrations can appear in the actual roster")
+	var named_hulls: Dictionary = preload("res://data/named_fleet_gallery.json").data
+	var named_assets: Array[String] = []
+	var named_digests: Array[String] = []
+	check(named_hulls.size() == 16,"16 named ships receive separate art")
+	for named_key: String in named_hulls:
+		var named_slug: String = named_hulls[named_key]
+		var named_path: String = "res://assets/named-fleet-gallery/%s.shipart" % named_slug
+		var image_hash: String = FileAccess.get_sha256(named_path)
+		var named_tex: Texture2D = art.named_ship_illustration(named_key)
+		check(crew_game.naval.ROSTER.data["ships"].has(named_key) and named_tex != null and named_tex.get_width() >= 480 and not named_assets.has(named_slug) and not named_digests.has(image_hash),"unique registered named artwork "+named_key)
+		named_assets.append(named_slug)
+		named_digests.append(image_hash)
+	check(art.ship_gallery_cache.size() <= 12,"named ship cache remains bounded")
+	check(art.named_ship_illustration("usEnterprise") == null and art.named_ship_illustration("unknown") == null,"named art preserves Enterprise and class fallback")
 	var harbor_pairs: Dictionary = {"요코스카":["yokosuka","port"],"구레":["kure","industry"],"지브롤터":["gibraltar","port"],"케이프타운":["cape-town","commerce",4],"도버":["dover","port",3],"알렉산드리아":["alexandria","port",4],"시드니":["sydney","industry",4],"홍콩":["hong-kong","commerce",3]}
 	var early_images: Array[PackedByteArray] = []
 	for title: String in harbor_pairs:

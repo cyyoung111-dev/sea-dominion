@@ -65,6 +65,8 @@ const NAMED_HARBORS = {
 }
 const HARBOR_GALLERY = preload("res://data/harbor_gallery.json")
 const GALLERY_DIR = "res://assets/harbor-gallery/"
+const NAMED_FLEET = preload("res://data/named_fleet_gallery.json")
+const NAMED_FLEET_DIR = "res://assets/named-fleet-gallery/"
 const DAYLIGHT_HULL = ["CV","BB","CA","DD","SS","AO"]
 
 const FLEET_VARIANTS = ["BB","CL","DD","FF","SS","AO"]
@@ -91,6 +93,7 @@ static func harbor_painting(scene: String) -> String:
 
 static var harbor_cache: Dictionary = {}
 static var gallery_cache: Dictionary = {}
+static var ship_gallery_cache: Dictionary = {}
 static var portrait_cache: Dictionary = {}
 const RANK_NAMES = ["장교","함장","준장","제독"]
 const RANK_INKS = ["#a8bac1","#b5d5e5","#e4c181","#f5d890"]
@@ -182,16 +185,35 @@ static func harbor(port: Dictionary) -> Texture2D:
 static func _gallery_texture(scene: String) -> Texture2D:
 	if gallery_cache.has(scene):
 		return gallery_cache[scene]
-	var path := GALLERY_DIR + scene + ".portart"
+	var texture := _read_compact_texture(GALLERY_DIR + scene + ".portart")
+	if texture == null:
+		return null
+	if gallery_cache.size() >= 12:
+		gallery_cache.erase(gallery_cache.keys()[0])
+	gallery_cache[scene] = texture
+	return texture
+
+static func named_ship_illustration(key: String) -> Texture2D:
+	var slug: String = str(NAMED_FLEET.data.get(key,""))
+	if slug.is_empty():
+		return null
+	if ship_gallery_cache.has(slug):
+		return ship_gallery_cache[slug]
+	var texture := _read_compact_texture(NAMED_FLEET_DIR + slug + ".shipart")
+	if texture == null:
+		return null
+	if ship_gallery_cache.size() >= 12:
+		ship_gallery_cache.erase(ship_gallery_cache.keys()[0])
+	ship_gallery_cache[slug] = texture
+	return texture
+
+static func _read_compact_texture(path: String) -> Texture2D:
 	if not FileAccess.file_exists(path):
 		return null
 	var image := Image.new()
 	if image.load_webp_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
 		return null
-	if gallery_cache.size() >= 12:
-		gallery_cache.erase(gallery_cache.keys()[0])
-	gallery_cache[scene] = ImageTexture.create_from_image(image)
-	return gallery_cache[scene]
+	return ImageTexture.create_from_image(image)
 
 static func portrait_painting(key: String, civilian: bool, side: String = "") -> String:
 	if key == "Chester Nimitz":

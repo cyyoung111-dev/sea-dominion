@@ -1472,20 +1472,26 @@ func _art_panel(parent: Control) -> TextureRect:
 	return art
 
 func _refresh_ship_art() -> void:
-	var key = _selected(ship_choice, "")
+	var key: String = str(_selected(ship_choice, ""))
 	var spec: Dictionary = ROSTER.data["ships"].get(key,{})
-	var painting: String = ART.ship_painting(spec,str(key))
-	var painted: bool = not painting.is_empty()
-	ship_art.texture = null
+	var named: Texture2D = ART.named_ship_illustration(key)
+	var painting: String = ART.ship_painting(spec,key) if named == null else ""
+	ship_art.texture = named
 	if key == "usEnterprise":
 		ship_art.texture = preload("res://assets/enterprise-cv6.webp")
-	elif painted:
+	elif named == null and not painting.is_empty():
 		ship_art.texture = load(painting) as Texture2D
-	elif not spec.is_empty():
+	elif named == null and not spec.is_empty():
 		ship_art.texture = ART.ship(spec)
+	ship_art.custom_minimum_size.y = 156 if named != null else 132
 	ship_art.visible = ship_art.texture != null
-	ship_archive_button.visible = WEB_ARCHIVE.data["ships"].has(str(key)) and not spec.is_empty()
-	ship_art_note.text = "USS 엔터프라이즈 CV-6 · 실함 기반 삽화" if key == "usEnterprise" else (str(spec.get("kind","")) + (" · 함종별 창작 삽화" if painted else " · 함종 도해") if ship_art.visible else "")
+	ship_archive_button.visible = WEB_ARCHIVE.data["ships"].has(key) and not spec.is_empty()
+	if not ship_art.visible:
+		ship_art_note.text = ""
+	else:
+		var kind: String = str(spec.get("kind",""))
+		var style: String = "함정별 창작 삽화" if named != null else ("실함 기반 삽화" if key == "usEnterprise" else ("함종별 창작 삽화" if not painting.is_empty() else "함종 도해"))
+		ship_art_note.text = "%s · %s · %s" % [spec.get("name",""),kind,style]
 
 func _portrait_url(key: String, thumbnail: bool) -> String:
 	var record: Dictionary = PORTRAITS.data.get(key,{})
