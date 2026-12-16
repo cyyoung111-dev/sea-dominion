@@ -1,0 +1,41 @@
+extends RefCounted
+const ROSTER = preload("res://data/naval_roster.json")
+const WORLD = preload("res://data/world_registry.json")
+var reports: Array = []
+
+func strength(fleet: Dictionary, ships: Dictionary) -> float:
+	var total: float = 0.0
+	for key in fleet["ships"]:
+		var ship: Dictionary = ships[key]
+		if ship["hp"] <= 0:
+			continue
+		var spec: Dictionary = ROSTER.data["ships"][key]
+		total += (float(spec["len"]) + float(spec["armor"])) * float(ship["hp"]) / float(ship["max_hp"])
+	return total * (0.5 + float(fleet["supply"]) / 200.0)
+
+func engage(attacker_id: int, defender_id: int, side: String, turn: int, naval, diplomacy, economy) -> Dictionary:
+	var attacker: Dictionary = naval.find_fleet(attacker_id)
+	var defender: Dictionary = naval.find_fleet(defender_id)
+	if attacker.is_empty() or defender.is_empty() or attacker_id == defender_id or attacker["side"] != side or attacker["used"] == turn or attacker["supply"] < 10 or diplomacy.relation(side, defender["side"]) != "war":
+		return {}
+	var adjacent: bool = attacker["port"] == defender["port"]
+	for edge in WORLD.data["edges"]:
+		if (int(edge[0]) == attacker["port"] and int(edge[1]) == defender["port"]) or (int(edge[1]) == attacker["port"] and int(edge[0]) == defender["port"]):
+			adjacent = true
+			break
+	var a: float = strength(attacker, naval.ships)
+	var b: float = strength(defender, naval.ships)
+	if not adjacent or a <= 0 or b <= 0 or not economy.consume("oil", 2):
+		return {}
+	var damage_a: int = maxi(1, roundi(120.0 * b / (a + b)))
+	var damage_b: int = maxi(1, roundi(120.0 * a / (a + b)))
+	for key in attacker["ships"]:
+		naval.ships[key]["hp"] = maxi(0, int(naval.ships[key]["hp"]) - damage_a)
+	for key in defender["ships"]:
+		naval.ships[key]["hp"] = maxi(0, int(naval.ships[key]["hp"]) - damage_b)
+	attacker["supply"] = maxi(0, int(attacker["supply"]) - 10)
+	defender["supply"] = maxi(0, int(defender["supply"]) - 5)
+	attacker["used"] = turn
+	var report: Dictionary = {"turn": turn, "attacker": attacker_id, "defender": defender_id, "damage_attacker": damage_a, "damage_defender": damage_b, "attacker_remaining": strength(attacker, naval.ships), "defender_remaining": strength(defender, naval.ships)}
+	reports.append(report)
+	return report

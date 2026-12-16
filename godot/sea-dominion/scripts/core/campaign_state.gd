@@ -8,6 +8,7 @@ var turn: int = 1
 var ports: Array = []
 var participants: Array = []
 var goal: Dictionary = {}
+var combat = preload("res://scripts/naval/combat_state.gd").new()
 var naval = preload("res://scripts/naval/fleet_state.gd").new()
 var diplomacy = preload("res://scripts/diplomacy/diplomacy_state.gd").new()
 var trade = preload("res://scripts/economy/trade_state.gd").new()
@@ -28,6 +29,7 @@ func start(nation: String, year_index: int, active: Array) -> bool:
 	diplomacy.initialize(participants)
 	trade.initialize(participants)
 	naval.initialize(participants, year)
+	combat.reports.clear()
 	var profile: Array = GOALS.data[side]
 	goal = {"kind": profile[0], "title": profile[1], "region": profile[2], "growth": profile[3], "home": int(WORLD.data["homes"][side])}
 	return true
