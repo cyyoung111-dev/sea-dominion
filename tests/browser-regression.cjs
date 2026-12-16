@@ -348,9 +348,13 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     assert.ok(await p.locator('#sd84Grid a[href="https://creativecommons.org/licenses/by-sa/3.0/nl/"]').count()>0);
     await p.locator('#sd84Leadership input').fill('');
     await p.locator('#sd84Leadership select').first().selectOption('own');
-    await p.locator('#sd84Leadership summary').click();
+    await p.locator('#sd84Leadership > summary').click();
 
-    assert.equal(await p.evaluate(()=>sd83Portraits.count),26);assert.ok(await p.evaluate(()=>sd83Portraits.entries().every(x=>PEOPLE.some(q=>q.en===x.en)&&x.source.startsWith('https://commons.wikimedia.org/wiki/File:')&&x.license.startsWith('PD-'))));assert.ok(await p.locator('#photoToggle02').isChecked());assert.ok(await p.evaluate(()=>portrait8(PEOPLE.find(q=>q.en==='Chester Nimitz')).includes('sd83Photo')));assert.ok(await p.evaluate(()=>!portrait8(PEOPLE.find(q=>!sd83Portraits.get(q.en))).includes('sd83Photo')));
+    assert.equal(await p.evaluate(()=>sd83Portraits.count),26);assert.ok(await p.evaluate(()=>sd83Portraits.entries().every(x=>PEOPLE.some(q=>q.en===x.en)&&x.source.startsWith('https://commons.wikimedia.org/wiki/File:')&&x.license.startsWith('PD-'))));
+    assert.equal(await p.locator('#photoToggle02,.sd83Photo,.sd84Photo,.sd16Photo img,.sd101RecordPhoto').count(),0,'gallery and standard panels do not load real images');
+    assert.ok(await p.locator('.sd101LeaderArt').count()>0);
+    assert.ok(await p.evaluate(()=>!portrait8(PEOPLE.find(q=>q.en==='Chester Nimitz')).includes('wikimedia.org')));
+
     assert.ok(await p.locator('.sd47Portrait').count()>0);assert.ok(await p.locator('.sd79Portrait image').count()>0);assert.ok(await p.locator('#sd80RosterMode').isVisible());await p.locator('#sd80RosterMode').click();assert.equal(await p.locator('.sd80Gallery').count(),0);await p.locator('#sd80RosterMode').click();assert.equal(await p.locator('.sd80Gallery').count(),1);
     assert.ok(await p.locator('.sd47Portrait').evaluateAll(nodes=>nodes.every(n=>n.getAttribute('viewBox')==='0 0 144 172')));
     const art=await p.evaluate(()=>{const a=PEOPLE.filter(x=>x.side==='us'||x.side==='jp').map(x=>sd26Portrait(x));return {distinct:new Set(a.map(s=>s.slice(s.indexOf('>')+1))).size,ships:['BB','CV','SS','DD','AO'].map(abbr=>sd26Ship({abbr})).map(s=>s.slice(s.indexOf('>')+1))}});
@@ -377,6 +381,14 @@ const profiles = [[320,640,true],[390,844,true],[412,915,true],[891,411,true],[1
     await p.locator('#yardView .sd87Directory input').fill('Richelieu');
     assert.equal(await p.locator('#yardView .sd87Grid [data-sd87-ship="frRichelieu"]').count(),1);
     assert.ok(await p.locator('#yardView .sd87Grid [data-sd87-ship="frRichelieu"] a').count());
+    const record=p.locator('#yardView .sd87Grid [data-sd87-ship="frRichelieu"] .sd101Archive');
+    assert.equal(await record.locator('img').count(),0);assert.ok(await p.locator('#yardView .sd87Grid [data-sd87-ship="frRichelieu"] .sd87NamedShip image').count());
+    let requests=0;
+    await p.route(/commons\.wikimedia\.org\/wiki\/Special:FilePath/,r=>{requests++;return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10"/></svg>'})});
+    await record.locator('summary').click();await record.locator('img').waitFor({state:'visible'});await record.locator('img').evaluate(im=>im.decode());assert.equal(requests,1);
+    assert.equal(await p.locator('img.sd101RecordPhoto').count(),1);
+    await record.locator('summary').click();await record.locator('img').waitFor({state:'detached'});assert.equal(requests,1);
+
     await p.screenshot({path:path.join(shotDir,'vessel-directory-1280x800.png')});
     await p.evaluate(()=>sectionSwitch8('map'));
     const portArt=await p.evaluate(()=>{const ids=CITIES.map((_,i)=>i).filter(portOn9),sample=[...new Map(ids.map(i=>[theaterOf(i),i])).values()];return sample.map(i=>sd47Harbor(i))});
