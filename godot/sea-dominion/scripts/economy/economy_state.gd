@@ -39,7 +39,7 @@ func production(port: Dictionary) -> Dictionary:
 			r[resource] += maxi(1, floori(r[resource] * float(profile[3])))
 	return r
 
-func settle(ports: Array, side: String, fleet_lengths: Array) -> void:
+func settle(ports: Array, side: String, fleet_lengths: Array, production_multiplier: float = 1.0) -> void:
 	last_income = 0
 	last_upkeep = 0
 	for port in ports:
@@ -49,7 +49,7 @@ func settle(ports: Array, side: String, fleet_lengths: Array) -> void:
 		last_income += [0, 22, 35, 55][level] + 8 * (int(port["commerce"]) - level) + (10 if port["kind"] == "무역항" else 0)
 		var r := production(port)
 		for key in resources:
-			resources[key] = mini(9999, int(resources[key]) + int(r[key]))
+			resources[key] = mini(9999, int(resources[key]) + floori(int(r[key]) * production_multiplier))
 	var total: float = 0.0
 	for length in fleet_lengths:
 		total += float(length) * 0.55

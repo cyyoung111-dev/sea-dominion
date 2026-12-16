@@ -21,7 +21,7 @@ func advance(game) -> void:
 	var policy: Dictionary = LEVELS.data.get(difficulty, LEVELS.data["normal"])
 	for side in economies:
 		var economy = economies[side]
-		economy.settle(game.ports, side, game.naval.lengths(side))
+		economy.settle(game.ports, side, game.naval.lengths(side), 0.8 if int(game.government.cabinet.get(side, 0)) > game.turn else 1.0)
 		var acted: int = 0
 		for fleet in game.naval.fleets:
 			if fleet["side"] != side or acted >= int(policy["actorCap"]):

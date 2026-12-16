@@ -1,0 +1,129 @@
+extends AcceptDialog
+# Godot saves use a separate table/RPC. No access to legacy sea_campaigns.
+const CONFIG = preload("res://data/cloud_public.json")
+var main
+var email: LineEdit
+var password: LineEdit
+var notice: Label
+var upload: Button
+var download: Button
+var login: Button
+var http: HTTPRequest
+var token: String = ""
+var revision: int = -1
+var busy: bool = false
+
+func open_for(owner: Control) -> void:
+	main = owner
+	title = "Godot 클라우드 저장"
+	get_ok_button().text = "닫기"
+	var panel := VBoxContainer.new()
+	add_child(panel)
+	email = LineEdit.new()
+	email.placeholder_text = "이메일"
+	panel.add_child(email)
+	password = LineEdit.new()
+	password.placeholder_text = "비밀번호"
+	password.secret = true
+	panel.add_child(password)
+	login = Button.new()
+	login.text = "로그인 및 저장 상태 확인"
+	panel.add_child(login)
+	login.pressed.connect(_login)
+	download = Button.new()
+	download.text = "클라우드 불러오기 (현재 로컬 백업)"
+	panel.add_child(download)
+	download.pressed.connect(_download)
+	upload = Button.new()
+	upload.text = "현재 캠페인 명시적 업로드"
+	panel.add_child(upload)
+	upload.pressed.connect(_upload)
+	notice = Label.new()
+	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notice.text = "기존 웹 저장과 분리됩니다. 서버 초기 설정이 필요합니다."
+	panel.add_child(notice)
+	http = HTTPRequest.new()
+	http.timeout = 20
+	http.body_size_limit = 3000000
+	add_child(http)
+	confirmed.connect(queue_free)
+	canceled.connect(queue_free)
+	_buttons()
+	popup_centered(Vector2i(420, 330))
+
+func _buttons() -> void:
+	login.disabled = busy
+	download.disabled = busy or token.is_empty() or revision <= 0
+	upload.disabled = busy or token.is_empty() or revision < 0 or main.campaign.side.is_empty() or main.campaign.battle_active
+
+func _request(path: String, method: int, payload: Dictionary = {}) -> Dictionary:
+	var headers := PackedStringArray(["apikey: " + str(CONFIG.data["key"]), "Content-Type: application/json"])
+	if not token.is_empty():
+		headers.append("Authorization: Bearer " + token)
+	var body := "" if method == HTTPClient.METHOD_GET else JSON.stringify(payload)
+	if http.request(str(CONFIG.data["url"]) + path, headers, method, body) != OK:
+		return {"ok": false}
+	var result: Array = await http.request_completed
+	return {"ok": int(result[0]) == HTTPRequest.RESULT_SUCCESS and int(result[1]) >= 200 and int(result[1]) < 300, "data": JSON.parse_string(result[3].get_string_from_utf8())}
+
+func _login() -> void:
+	busy = true
+	token = ""
+	revision = -1
+	_buttons()
+	var result := await _request("/auth/v1/token?grant_type=password", HTTPClient.METHOD_POST, {"email": email.text.strip_edges(), "password": password.text})
+	password.clear()
+	if result.get("ok", false) and result.get("data") is Dictionary:
+		token = str(result["data"].get("access_token", ""))
+	if token.is_empty():
+		notice.text = "로그인 실패. 계정 또는 연결을 확인하세요."
+	else:
+		var remote := await _request("/rest/v1/sea_godot_campaigns?select=revision", HTTPClient.METHOD_GET)
+		if remote.get("ok", false) and remote.get("data") is Array and remote["data"].size() <= 1:
+			revision = 0 if remote["data"].is_empty() else int(remote["data"][0]["revision"])
+			notice.text = "연결 성공 · 서버 저장 버전 %d" % revision
+		else:
+			notice.text = "서버 저장소 초기화 또는 연결 확인 필요. 업로드 차단."
+	busy = false
+	_buttons()
+
+func _download() -> void:
+	if main.campaign.battle_active:
+		return
+	busy = true
+	_buttons()
+	var remote := await _request("/rest/v1/sea_godot_campaigns?select=revision,payload", HTTPClient.METHOD_GET)
+	var restored = preload("res://scripts/core/campaign_state.gd").new()
+	if remote.get("ok", false) and remote.get("data") is Array and remote["data"].size() == 1 and remote["data"][0].get("payload") is Dictionary and main.saver.restore(restored, remote["data"][0]["payload"]):
+		if not main.campaign.side.is_empty() and not main.saver.save(main.campaign):
+			notice.text = "현재 캠페인 백업 실패. 불러오기 중단."
+		elif main.saver.save(restored):
+			revision = int(remote["data"][0]["revision"])
+			main.campaign = restored
+			main.chosen_side = restored.side
+			main.chosen_year = restored.YEARS.find(restored.year)
+			main._show_game()
+			main._refresh_campaign()
+			notice.text = "클라우드 복원 완료."
+		else:
+			notice.text = "로컬 저장 실패. 현재 캠페인은 유지됩니다."
+	else:
+		notice.text = "클라우드 저장 검증 실패."
+	busy = false
+	_buttons()
+
+func _upload() -> void:
+	if main.campaign.side.is_empty() or main.campaign.battle_active or not main.saver.save(main.campaign):
+		notice.text = "로컬 저장 실패. 업로드 중단."
+		return
+	busy = true
+	_buttons()
+	var result := await _request("/rest/v1/rpc/sea_godot_save", HTTPClient.METHOD_POST, {"p_expected": revision, "p_payload": main.saver.snapshot(main.campaign)})
+	if result.get("ok", false) and result.get("data") is Array and result["data"].size() == 1 and int(result["data"][0]["revision"]) == revision + 1:
+		revision += 1
+		notice.text = "업로드 완료 · 서버 저장 버전 %d" % revision
+	else:
+		revision = -1
+		notice.text = "충돌 또는 연결 실패. 자동 재시도하지 않습니다. 다시 로그인하여 확인하세요."
+	busy = false
+	_buttons()

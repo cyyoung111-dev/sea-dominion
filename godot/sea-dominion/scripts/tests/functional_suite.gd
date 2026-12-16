@@ -87,6 +87,18 @@ func _run() -> void:
 	var other: int = int(game.WORLD.data["homes"][partner])
 	check(game.trade.add_route(game.side,partner,"oil",2,"buy",build_port,other,game.ports,game.diplomacy),"trade route")
 	check(not game.trade.add_route(game.side,partner,"oil",2,"buy",build_port,other,game.ports,game.diplomacy),"duplicate trade route")
+	# Abstract alternate-history operations: eligibility, price, shared quota, persistence.
+	game.diplomacy.change("jp","us","war")
+	game.diplomacy.change("jp","cn","war")
+	game.diplomacy.change("us","cn","ally")
+	game.economy.gold = 500
+	check(not game.government.intelligence_operation(game,"us","break_alliance","cn"),"history protects alliance")
+	game.alternate_history = true
+	check(game.government.intelligence_operation(game,"us","break_alliance","cn"),"covert attempt")
+	check(game.economy.gold == 420,"covert cost")
+	check(not game.government.intelligence_operation(game,"us","recon"),"shared intelligence quota")
+	var covert_restore = Campaign.new()
+	check(saver.restore(covert_restore, JSON.parse_string(JSON.stringify(saver.snapshot(game)))) and covert_restore.alternate_history and covert_restore.government.intelligence.size() == 1,"covert roundtrip")
 	game.turn = 13
 	check(game.current_date() == [1940,1],"turn date rollover")
 	saver.save_path = "user://sea_dominion_functional_%d.json" % Time.get_ticks_usec()

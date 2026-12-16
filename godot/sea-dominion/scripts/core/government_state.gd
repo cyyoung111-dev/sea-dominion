@@ -4,6 +4,7 @@ var civil: Array = []
 var staff: Dictionary = {}
 var intelligence: Array = []
 var used: Dictionary = {}
+var cabinet: Dictionary = {}
 
 func reset() -> void:
 	treaties.clear()
@@ -11,6 +12,7 @@ func reset() -> void:
 	staff.clear()
 	intelligence.clear()
 	used.clear()
+	cabinet.clear()
 
 func invest(game, port_id: int, kind: String) -> bool:
 	if game.battle_active or port_id < 0 or port_id >= game.ports.size() or used.get(str(port_id), 0) == game.turn:
@@ -60,12 +62,39 @@ func promote(game, person: String) -> bool:
 	staff[person] = int(staff.get(person, 0)) + 1
 	return true
 
-func intelligence_operation(game, partner: String, kind: String) -> bool:
-	if game.battle_active or partner == game.side or not game.participants.has(partner) or not kind in ["recon", "counterintelligence"] or game.economy.gold < 25 or used.get("intel", 0) == game.turn:
+func intelligence_operation(game, partner: String, kind: String, other: String = "") -> bool:
+	if game.battle_active or partner == game.side or not game.participants.has(partner) or not kind in ["recon", "counterintelligence", "break_alliance", "provoke", "coup"] or game.economy.gold < 25 or used.get("intel", 0) == game.turn:
 		return false
-	game.economy.gold -= 25
+	var covert: bool = kind in ["break_alliance", "provoke", "coup"]
+	var cost: int = int({"break_alliance": 80, "provoke": 100, "coup": 120}.get(kind,25))
+	if game.economy.gold < cost:
+		return false
+	if covert and (not game.alternate_history or game.diplomacy.relation(game.side, partner) != "war"):
+		return false
+	if kind in ["break_alliance", "provoke"]:
+		if other == partner or other == game.side or not game.participants.has(other) or game.diplomacy.relation(game.side, other) != "war":
+			return false
+		var relation: String = game.diplomacy.relation(partner, other)
+		if kind == "break_alliance" and relation != "ally":
+			return false
+		if kind == "provoke" and relation != "peace":
+			return false
+	elif kind == "coup":
+		var home: int = int(preload("res://data/world_registry.json").data["homes"][partner])
+		if game.ports[home]["owner"] != partner or int(cabinet.get(partner, 0)) > game.turn:
+			return false
+	game.economy.gold -= cost
 	used["intel"] = game.turn
-	var report: Dictionary = {"turn": game.turn, "target": partner, "kind": kind}
+	var report: Dictionary = {"turn": game.turn, "target": partner, "kind": kind, "other": other}
+	if covert:
+		var chance: int = int({"break_alliance": 35, "provoke": 30, "coup": 25}[kind])
+		chance += int({"easy": 5,"normal":0,"hard":-5,"expert":-10}.get(game.ai.difficulty,0))
+		report["success"] = randi_range(1,100) <= chance
+		if report["success"]:
+			if kind == "coup":
+				cabinet[partner] = game.turn + 4
+			else:
+				game.diplomacy.change(partner, other, "peace" if kind == "break_alliance" else "war")
 	if kind == "recon":
 		report["fleet_count"] = 0
 		for fleet in game.naval.fleets:
@@ -75,7 +104,7 @@ func intelligence_operation(game, partner: String, kind: String) -> bool:
 	return true
 
 func snapshot() -> Dictionary:
-	return {"treaties": treaties, "civil": civil, "staff": staff, "intelligence": intelligence, "used": used}.duplicate(true)
+	return {"treaties": treaties, "civil": civil, "staff": staff, "intelligence": intelligence, "used": used, "cabinet": cabinet}.duplicate(true)
 
 func restore(data: Dictionary) -> void:
 	treaties = data.get("treaties", []).duplicate(true)
@@ -83,6 +112,7 @@ func restore(data: Dictionary) -> void:
 	staff = data.get("staff", {}).duplicate(true)
 	intelligence = data.get("intelligence", []).duplicate(true)
 	used = data.get("used", {}).duplicate(true)
+	cabinet = data.get("cabinet", {}).duplicate(true)
 
 func negotiate(game, partner: String, relation: String) -> bool:
 	if game.battle_active or partner == game.side or not game.participants.has(partner) or used.get("diplomacy", 0) == game.turn:

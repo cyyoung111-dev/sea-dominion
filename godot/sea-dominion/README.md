@@ -19,3 +19,11 @@ godot --headless --path godot/sea-dominion --script res://scripts/tests/function
 ```
 
 Web artifact는 압축을 푼 디렉터리에서 `python3 -m http.server 8000` 실행 후 브라우저로 http://localhost:8000 접속. 파일을 직접 여는 방식은 지원되지 않는다.
+
+## 독립 배포 및 클라우드
+- Godot 시험판의 공개 경로: https://cyyoung111-dev.github.io/sea-dominion/godot/ (빌드·Pages 배포 성공 후 사용).
+- 검증을 통과한 Web 패키지만 main의 godot/ 하위에 복사한다. 기존 웹 루트의 파일은 변경하지 않는다. GITHUB_TOKEN push가 Pages를 기동하지 않는 경우 별도 정상 Pages 빌드가 필요하다.
+- Supabase의 기존 계정 인증을 재사용하되 저장은 별도 sea_godot_campaigns 테이블과 sea_godot_save 함수만 사용한다.
+- 서버 관리자가 cloud-godot-schema.sql을 SQL Editor에서 1회 실행해야 한다. 기존 웹 저장은 읽거나 변경하지 않는다.
+- 클라우드는 수동 로그인·업로드·불러오기를 사용하며 revision 불일치 시 덮어쓰기 금지. 인증 정보는 메모리에만 유지한다.
+- 대체역사 정보 작전은 캠페인 시작에서 허용한 경우에만 사용 가능하며 실제 역사 모드와 분리된다.

@@ -14,6 +14,7 @@ var government = preload("res://scripts/core/government_state.gd").new()
 var tactical = preload("res://scripts/naval/tactical_battle.gd").new()
 var victory = preload("res://scripts/core/victory_state.gd").new()
 var outcome: Dictionary = {}
+var alternate_history: bool = false
 var battle_active: bool = false
 var battle_attacker: int = -1
 var battle_defender: int = -1

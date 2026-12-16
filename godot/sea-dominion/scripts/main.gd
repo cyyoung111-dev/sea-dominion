@@ -63,11 +63,16 @@ var battle_status: Label
 var selected_unit: String = ""
 var selected_port: int = -1
 var tabs: TabContainer
+var intel_other: OptionButton
+var history_choice: CheckButton
 @onready var status: Label = $Center/Panel/Status
 @onready var end_turn: Button = $Center/Panel/EndTurn
 
 func _ready() -> void:
+	_setup_theme()
 	_build_campaign_controls()
+	get_viewport().size_changed.connect(_responsive_layout)
+	call_deferred("_responsive_layout")
 	end_turn.pressed.connect(_advance_turn)
 	if "--smoke-test" in OS.get_cmdline_user_args():
 		_run_smoke_test()
@@ -94,7 +99,7 @@ func _row(parent: Control) -> HFlowContainer:
 
 func _option(parent: Control, tooltip: String) -> OptionButton:
 	var option := OptionButton.new()
-	option.custom_minimum_size = Vector2(145, 38)
+	option.custom_minimum_size = Vector2(165, 46)
 	option.clip_text = true
 	option.tooltip_text = tooltip
 	parent.add_child(option)
@@ -116,7 +121,7 @@ func _select_value(option: OptionButton, value) -> void:
 func _button(parent: Control, label: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = label
-	button.custom_minimum_size.y = 40
+	button.custom_minimum_size.y = 46
 	button.pressed.connect(action)
 	parent.add_child(button)
 	return button
@@ -153,16 +158,24 @@ func _build_campaign_controls() -> void:
 	start_goal = _option(row, "승리 조건")
 	for key in ["national","sea","world","survival"]:
 		_item(start_goal, {"national":"국가별 목표","sea":"해역 패권","world":"세계 제패","survival":"생존"}[key], key)
+	history_choice = CheckButton.new()
+	history_choice.text = "대체역사 정보작전 허용"
+	row.add_child(history_choice)
 	start_button = _button(row, "캠페인 시작", _start_campaign)
 	for option in [start_year,start_nation,start_scope,start_goal]:
 		option.item_selected.connect(func(_index): _preview())
 	var save_row := _row(panel)
+	_button(save_row, "클라우드", _open_cloud)
 	_button(save_row, "저장", _save_campaign)
 	_button(save_row, "불러오기", _load_campaign)
 	_button(save_row, "새 캠페인", _new_campaign)
 	message = _label(panel)
 	map_view = preload("res://scripts/ui/world_map.gd").new()
 	map_view.custom_minimum_size = Vector2(0, 290)
+	var map_controls := _row(panel)
+	_button(map_controls, "지도 +", func(): map_view.change_zoom(1.35))
+	_button(map_controls, "지도 −", func(): map_view.change_zoom(1.0 / 1.35))
+	_button(map_controls, "전체 지도", func(): map_view.reset_view())
 	map_view.port_selected.connect(_map_port)
 	panel.add_child(map_view)
 	_label(panel,"지도: 금색 자국 · 녹색 동맹 · 적색 교전 · 회색 기타")
@@ -211,6 +224,7 @@ func _start_campaign() -> void:
 	if not campaign.start(chosen_side, chosen_year, _active_participants(), str(_selected(start_goal, "national"))):
 		message.text = "캠페인을 시작할 수 없습니다."
 		return
+	campaign.alternate_history = history_choice.button_pressed
 	_show_game()
 	_refresh_campaign()
 	message.text = "캠페인이 시작되었습니다. 함대를 선택하여 작전을 수행하세요."
@@ -512,8 +526,9 @@ func _build_government_tab(panel: VBoxContainer) -> void:
 	var row := _row(panel)
 	partner_choice = _option(row,"상대국")
 	command_choice = _option(row,"외교·정보 작전")
-	for command in ["treaty","recon","counterintelligence","war","peace","ally","truce","neutral"]:
-		_item(command_choice,{"treaty":"통상협정","recon":"정찰","counterintelligence":"방첩","war":"선전포고","peace":"평화","ally":"동맹","truce":"휴전","neutral":"중립"}[command],command)
+	for command in ["treaty","recon","counterintelligence","break_alliance","provoke","coup","war","peace","ally","truce","neutral"]:
+		_item(command_choice,{"treaty":"통상협정","recon":"정찰","counterintelligence":"방첩","break_alliance":"동맹 이간 80금·35%","provoke":"분쟁 유도 100금·30%","coup":"가상 정부 위기 120금·25%","war":"선전포고","peace":"평화","ally":"동맹","truce":"휴전","neutral":"중립"}[command],command)
+	intel_other = _option(row,"제3국 (이간·분쟁)")
 	_button(row,"실행",_government_command)
 	row = _row(panel)
 	person_choice = _option(row,"참모")
@@ -526,11 +541,13 @@ func _build_government_tab(panel: VBoxContainer) -> void:
 func _refresh_government() -> void:
 	var prev = _selected(partner_choice,"")
 	partner_choice.clear()
+	intel_other.clear()
 	person_choice.clear()
 	var relations: PackedStringArray = []
 	for partner in campaign.participants:
 		if partner != campaign.side:
 			var relation: String = REL.get(campaign.diplomacy.relation(campaign.side,partner),"미확인")
+			_item(intel_other,_nation_name(partner),partner)
 			_item(partner_choice,"%s · %s" % [_nation_name(partner),relation],partner)
 			relations.append("%s: %s" % [_nation_name(partner),relation])
 	_select_value(partner_choice,prev)
@@ -538,7 +555,7 @@ func _refresh_government() -> void:
 		if person["side"] == campaign.side:
 			_item(person_choice,"%s (승진 %d/3)" % [person["name"],campaign.government.staff.get(person["en"],0)],person["en"])
 	_refresh_person_art()
-	government_info.text = "외교 관계: %s
+	government_info.text = ("대체역사 정보작전 허용" if campaign.alternate_history else "역사 모드: 가상 진영 변경 제한") + "\n외교 관계: %s
 통상협정 %d건 · 정보 보고 %d건" % [" | ".join(relations),campaign.government.treaties.size(),campaign.government.intelligence.size()]
 
 func _government_command() -> void:
@@ -549,8 +566,8 @@ func _government_command() -> void:
 	var ok: bool
 	if command == "treaty":
 		ok = campaign.government.treaty(campaign,partner)
-	elif command in ["recon","counterintelligence"]:
-		ok = campaign.government.intelligence_operation(campaign,partner,command)
+	elif command in ["recon","counterintelligence","break_alliance","provoke","coup"]:
+		ok = campaign.government.intelligence_operation(campaign,partner,command,str(_selected(intel_other,"")))
 	else:
 		ok = campaign.government.negotiate(campaign,partner,command)
 	_finish_command(ok,"외교·정보 작전")
@@ -823,3 +840,38 @@ func _refresh_person_art() -> void:
 	person_art.texture = preload("res://assets/nimitz-panel.webp") if matched else null
 	person_art.visible = person_art.texture != null
 	person_art_note.text = "체스터 니미츠 · 제복 삽화 (실제 사진 아님)" if matched else ""
+
+func _setup_theme() -> void:
+	var ui := Theme.new()
+	ui.default_font_size = 18
+	for control in ["Button", "OptionButton"]:
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			var style := StyleBoxFlat.new()
+			style.bg_color = Color("#233b4a") if state == "normal" else (Color("#38566a") if state != "disabled" else Color("#182832"))
+			style.border_color = Color("#738b91")
+			style.set_border_width_all(1)
+			style.set_corner_radius_all(5)
+			style.content_margin_left = 12
+			style.content_margin_right = 12
+			style.content_margin_top = 8
+			style.content_margin_bottom = 8
+			ui.set_stylebox(state, control, style)
+	theme = ui
+
+func _responsive_layout() -> void:
+	var window := get_window()
+	var actual := window.size
+	if actual.x <= 0 or actual.y <= 0:
+		return
+	var target := Vector2i(480, 800) if actual.x < actual.y else Vector2i(960, 540)
+	if window.content_scale_size != target:
+		window.content_scale_size = target
+	map_view.custom_minimum_size.y = 310 if actual.x < actual.y else 290
+
+func _open_cloud() -> void:
+	if campaign.battle_active:
+		message.text = "전투 중에는 클라우드 저장을 사용할 수 없습니다."
+		return
+	var dialog = preload("res://scripts/save/cloud_dialog.gd").new()
+	add_child(dialog)
+	dialog.open_for(self)
