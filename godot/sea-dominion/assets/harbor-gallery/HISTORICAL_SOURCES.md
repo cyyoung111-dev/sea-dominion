@@ -35,3 +35,28 @@ Nouméa, Port Moresby, Garden Island (Sydney) and Portsmouth are interpretive pa
 - **Jisaburō Ozawa**: [Jisaburo Ozawa 1941.jpg](https://commons.wikimedia.org/wiki/File:Jisaburo_Ozawa_1941.jpg), Wikimedia Commons historical photograph (1941). PD-Japan-oldphoto.
 - **Bruce Fraser**: [BruceFraser.JPG](https://commons.wikimedia.org/wiki/File:BruceFraser.JPG), Royal Navy / Imperial War Museums A 30245 (1945). PD-UKGov.
 - **Bertram Ramsay**: [Admiral Sir Bertram Ramsay TR2626.jpg](https://commons.wikimedia.org/wiki/File:Admiral_Sir_Bertram_Ramsay_TR2626.jpg), British official photographer / IWM TR 2626. PD-UKGov.
+
+## Third artwork batch
+
+Manila, Wake, Scapa Flow and Espiritu Santo each have a basic and an expanded interpretation. Manila and Scapa Flow use recorded ship and atmosphere references with illustrative shore facilities; expanded buildings are fictional. Previous generic Scapa artwork is reused in Ålesund, and the previous generic Espiritu Santo backdrop is reused in Ambon, without claims of geographic likeness. No archive photographs were replaced.
+
+- **마닐라**: [USS Rigel (AR-11) at anchor in Manila Bay, Philippines, in 1945.jpg](https://commons.wikimedia.org/wiki/File:USS_Rigel_%28AR-11%29_at_anchor_in_Manila_Bay%2C_Philippines%2C_in_1945.jpg), Jeff Gates, U.S. Navy · 마닐라만 정박선 USS Rigel · 1945년 가을. PD-USGov-Military-Navy.
+- **웨이크섬**: [Aerial view of Wake Island on 3 December 1941.jpg](https://commons.wikimedia.org/wiki/File:Aerial_view_of_Wake_Island_on_3_December_1941.jpg), U.S. Navy · 웨이크 환초 항공 모자이크 · 1941-12-03. PD-USGov-Military-Navy.
+- **스캐퍼플로**: [The Royal Navy during the Second World War A10306.jpg](https://commons.wikimedia.org/wiki/File:The_Royal_Navy_during_the_Second_World_War_A10306.jpg), 영국 해군 공식 사진 / Imperial War Museums A 10306 · 전시 스캐퍼플로 정박해역. PD-UKGov.
+- **에스피리투산토**: [EspirituSantobases.jpg](https://commons.wikimedia.org/wiki/File:EspirituSantobases.jpg), 미 해군 · 1943년 에스피리투산토 팔리쿨로만 부두. PD-USGov-Military-Navy.
+- **usNorth Carolina**: [USS North Carolina (BB-55) in heavy seas, December 1944.jpg](https://commons.wikimedia.org/wiki/File:USS_North_Carolina_%28BB-55%29_in_heavy_seas%2C_December_1944.jpg), U.S. Navy / NHHC 80-G-301356. PD-USGov-Military-Navy.
+- **usCimarron**: [USS Cimarron (AO-22) off the Norfolk Naval Shipyard on 6 February 1942 (19-N-30121).jpg](https://commons.wikimedia.org/wiki/File:USS_Cimarron_%28AO-22%29_off_the_Norfolk_Naval_Shipyard_on_6_February_1942_%2819-N-30121%29.jpg), U.S. Navy / NARA 19-N-30121. PD-USGov-Military-Navy.
+- **jpHaruna**: [Haruna 1935.jpg](https://commons.wikimedia.org/wiki/File:Haruna_1935.jpg), Shizuo Fukui / Kure Maritime Museum, 1935; Commons brightness adjustment. PD-Japan-oldphoto.
+- **ukVictorious**: [HMS Victorious at sea A5977.jpg](https://commons.wikimedia.org/wiki/File:HMS_Victorious_at_sea_A5977.jpg), Royal Navy official photographer / IWM A 5977. PD-UKGov; PD-scan.
+- **nlDe Ruyter**: [Hr. Ms. De Ruyter (1936).jpg](https://commons.wikimedia.org/wiki/File:Hr._Ms._De_Ruyter_%281936%29.jpg), Royal Netherlands Navy / Koninklijke Marine. Free use with source attribution.
+- **suKirov**: [Kirov1940-1941.jpg](https://commons.wikimedia.org/wiki/File:Kirov1940-1941.jpg), Unknown author / Russian and Soviet Navy photo archive, 1940–1941. PD-Russia; PD-1996.
+- **deTirpitz**: [Tirpitz1940.jpg](https://commons.wikimedia.org/wiki/File:Tirpitz1940.jpg), U.S. NHHC NH 86214 · 빌헬름스하펜 의장 중 · 1940-02-02. PD-USGov-Military-Navy.
+- **itVittorio Veneto**: [VittorioVeneto.jpg](https://commons.wikimedia.org/wiki/File:VittorioVeneto.jpg), Regia Marina, 11 Sep 1943. PD-Italy; PD-1996.
+- **John S. McCain Sr.**: [RAdm John S McCain, Sr, by Steichen.jpg](https://commons.wikimedia.org/wiki/File:RAdm_John_S_McCain%2C_Sr%2C_by_Steichen.jpg), Edward Steichen / U.S. Navy / NARA, 1943. PD-USGov-Military-Navy.
+- **Frank Jack Fletcher**: [Frank Jack Fletcher-g14193.jpg](https://commons.wikimedia.org/wiki/File:Frank_Jack_Fletcher-g14193.jpg), U.S. Navy, 80-G-14193 (1942). PD-USGov-Military-Navy.
+- **Willis Lee**: [AdmiralLee.jpg](https://commons.wikimedia.org/wiki/File:AdmiralLee.jpg), U.S. Navy / NHHC, NH 95009. PD-USGov-Military-Navy.
+- **Charles Lockwood**: [NH 58424 Vice Admiral Charles A. Lockwood Jr., Portrait.jpg](https://commons.wikimedia.org/wiki/File:NH_58424_Vice_Admiral_Charles_A._Lockwood_Jr.%2C_Portrait.jpg), U.S. Navy / NHHC, NH 58424. PD-USGov-Military-Navy.
+- **Takeo Kurita**: [Kurita.jpg](https://commons.wikimedia.org/wiki/File:Kurita.jpg), Wikimedia Commons historical portrait (1944). PD-Japan-oldphoto.
+- **Erich Raeder**: [Erich Raeder.jpg](https://commons.wikimedia.org/wiki/File:Erich_Raeder.jpg), Imperial War Museums A 14906; Commons post-work W.wolny. PD-UKGov.
+- **Karl Dönitz**: [Karl Dönitz.jpg](https://commons.wikimedia.org/wiki/File:Karl_D%C3%B6nitz.jpg), Imperial War Museums A 14899; Commons post-work W.wolny. PD-UKGov.
+- **Dudley Pound**: [Dpound.jpg](https://commons.wikimedia.org/wiki/File:Dpound.jpg), 영국 해군성 · 1943년경 공개. PD-UKGov.
