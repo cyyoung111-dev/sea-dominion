@@ -1,0 +1,594 @@
+{
+  "source_commit": "1a41913342c710995cb80e255acb7723c7ad78a7",
+  "source_file": "index.html",
+  "nations": {
+    "tr": {
+      "name": "튀르키예",
+      "type": "neutral",
+      "region": 4,
+      "corridor": "보스포루스·다르다넬스와 흑해",
+      "related": [
+        "su",
+        "gr",
+        "ro",
+        "uk",
+        "it",
+        "de"
+      ],
+      "ports": [
+        [
+          "이스탄불",
+          28.98,
+          41.01,
+          4
+        ],
+        [
+          "괼쥐크",
+          29.82,
+          40.72,
+          4
+        ],
+        [
+          "차나칼레",
+          26.41,
+          40.15,
+          2
+        ],
+        [
+          "이즈미르",
+          27.14,
+          38.42,
+          2
+        ],
+        [
+          "트라브존",
+          39.72,
+          41.01,
+          4
+        ]
+      ],
+      "ships": [
+        [
+          "Yavuz",
+          "BB"
+        ],
+        [
+          "Kocatepe",
+          "DD"
+        ],
+        [
+          "Adatepe",
+          "DD"
+        ],
+        [
+          "Tınaztepe",
+          "DD"
+        ],
+        [
+          "Zafer",
+          "DD"
+        ]
+      ],
+      "people": [
+        "Şükür Okan",
+        "Mehmet Ali Ülgen"
+      ],
+      "leader": "이스메트 이뇌뉘",
+      "goal": "해협 통제권·연안 항구 보전 및 비전쟁 외교",
+      "sources": [
+        "https://www.usni.org/magazines/proceedings/1951/october/naval-aspects-mission-turkey",
+        "https://naval-encyclopedia.com/ww2/turkish-navy.php?amp=1",
+        "https://www.academia.edu/49046666/II_D%C3%BCnya_Sava%C5%9F%C4%B1_S%C3%BCrecinde_T%C3%BCrk_Donanmas%C4%B1ndaki_Geli%C5%9Fmeler",
+        "https://1997-2001.state.gov/regions/eur/rpt_9806_ng_turkey.pdf"
+      ]
+    },
+    "es": {
+      "name": "스페인",
+      "type": "neutral",
+      "region": 2,
+      "corridor": "지브롤터 접근로·서지중해·대서양",
+      "related": [
+        "pt",
+        "uk",
+        "fr",
+        "it",
+        "de",
+        "ar"
+      ],
+      "ports": [
+        [
+          "카디스",
+          -6.29,
+          36.53,
+          1
+        ],
+        [
+          "카르타헤나",
+          -0.98,
+          37.6,
+          2
+        ],
+        [
+          "페롤",
+          -8.23,
+          43.48,
+          1
+        ],
+        [
+          "비고",
+          -8.72,
+          42.24,
+          1
+        ],
+        [
+          "팔마",
+          2.65,
+          39.57,
+          2
+        ]
+      ],
+      "ships": [
+        [
+          "Canarias",
+          "CA"
+        ],
+        [
+          "Almirante Cervera",
+          "CL"
+        ],
+        [
+          "Galicia",
+          "CL"
+        ],
+        [
+          "Miguel de Cervantes",
+          "CL"
+        ],
+        [
+          "Huesca",
+          "DD"
+        ],
+        [
+          "Teruel",
+          "DD"
+        ]
+      ],
+      "people": [
+        "Francisco Moreno Fernández",
+        "Salvador Moreno Fernández",
+        "Luis Carrero Blanco"
+      ],
+      "leader": "프란시스코 프랑코",
+      "goal": "본토 연안 유지·중립 교역·해군 재건",
+      "caveat": "1939년 1월에는 내전이 끝나지 않았으므로 단일 함대 캠페인은 추상화임.",
+      "sources": [
+        "https://naval-encyclopedia.com/ww2/spain/cervera-class-cruisers.php",
+        "https://naval-encyclopedia.com/cold-war/spanish-navy.php",
+        "https://publicaciones.defensa.gob.es/media/downloadable/files/links/r/h/rhm_129.pdf"
+      ]
+    },
+    "pt": {
+      "name": "포르투갈",
+      "type": "neutral",
+      "region": 1,
+      "corridor": "대서양·아조레스 항로",
+      "related": [
+        "es",
+        "uk",
+        "de",
+        "fr",
+        "za",
+        "br"
+      ],
+      "ports": [
+        [
+          "리스본",
+          -9.14,
+          38.71,
+          1
+        ],
+        [
+          "포르투",
+          -8.61,
+          41.15,
+          1
+        ],
+        [
+          "폰타델가다",
+          -25.67,
+          37.74,
+          1
+        ],
+        [
+          "푼샬",
+          -16.91,
+          32.65,
+          1
+        ],
+        [
+          "루안다",
+          13.23,
+          -8.84,
+          1
+        ]
+      ],
+      "reuseExistingPorts": [
+        "리스본"
+      ],
+      "ships": [
+        [
+          "Vouga",
+          "DD"
+        ],
+        [
+          "Lima",
+          "DD"
+        ],
+        [
+          "Dão",
+          "DD"
+        ],
+        [
+          "Tejo",
+          "DD"
+        ],
+        [
+          "Douro",
+          "DD"
+        ],
+        [
+          "Delfim",
+          "SS"
+        ],
+        [
+          "Espadarte",
+          "SS"
+        ],
+        [
+          "Golfinho",
+          "SS"
+        ]
+      ],
+      "people": [
+        "Américo Tomás"
+      ],
+      "leader": "안토니우 드 올리베이라 살라자르",
+      "goal": "대서양 항로·기존 항구 유지 및 교역",
+      "sources": [
+        "https://www.defesa.gov.pt/pt/defesa/organizacao/comissoes/cphm/rphm/edicoes/ano3/n42023/6AS/",
+        "https://www.presidencia.pt/presidente-da-republica/a-presidencia/antigos-presidentes/americo-tomas/",
+        "https://www.cambridge.org/core/books/abs/european-neutrals-and-nonbelligerents-during-the-second-world-war/portuguese-neutrality-in-the-second-world-war/4AE30C67D647442EFB4C568328149B53"
+      ]
+    },
+    "ar": {
+      "name": "아르헨티나",
+      "type": "regional",
+      "region": 1,
+      "corridor": "라플라타강 하구·남대서양",
+      "related": [
+        "br",
+        "cl",
+        "uk",
+        "us",
+        "de",
+        "es"
+      ],
+      "ports": [
+        [
+          "부에노스아이레스",
+          -58.38,
+          -34.6,
+          1
+        ],
+        [
+          "푸에르토벨그라노",
+          -62.1,
+          -38.89,
+          1
+        ],
+        [
+          "마르델플라타",
+          -57.54,
+          -38,
+          1
+        ],
+        [
+          "푸에르토마드린",
+          -65.04,
+          -42.77,
+          1
+        ],
+        [
+          "우수아이아",
+          -68.3,
+          -54.8,
+          0
+        ]
+      ],
+      "ships": [
+        [
+          "Almirante Brown",
+          "CA"
+        ],
+        [
+          "Veinticinco de Mayo",
+          "CA"
+        ],
+        [
+          "La Argentina",
+          "CL"
+        ],
+        [
+          "Buenos Aires",
+          "DD"
+        ],
+        [
+          "Entre Ríos",
+          "DD"
+        ],
+        [
+          "Santa Fe",
+          "SS"
+        ]
+      ],
+      "people": [
+        "Segundo Storni"
+      ],
+      "goal": "남대서양 해상 교통과 라플라타강 하구 방어",
+      "sources": [
+        "https://www.seaforces.org/marint/Argentine-Navy/ships.htm",
+        "https://www.navypedia.org/ships/argentina/arg_dd_buenos_aires.htm",
+        "https://www.argentina.gob.ar/armada/almirante-segundo-storni"
+      ]
+    },
+    "za": {
+      "name": "남아프리카 연방",
+      "type": "small",
+      "region": 1,
+      "corridor": "희망봉·남대서양과 인도양 연결",
+      "related": [
+        "uk",
+        "de",
+        "pt",
+        "au",
+        "br",
+        "fr"
+      ],
+      "ports": [
+        [
+          "사이먼스타운",
+          18.44,
+          -34.19,
+          1
+        ],
+        [
+          "케이프타운",
+          18.42,
+          -33.91,
+          1
+        ],
+        [
+          "더반",
+          31.02,
+          -29.86,
+          3
+        ],
+        [
+          "포트엘리자베스",
+          25.6,
+          -33.96,
+          3
+        ],
+        [
+          "이스트런던",
+          27.91,
+          -33.02,
+          3
+        ]
+      ],
+      "reuseExistingPorts": [
+        "케이프타운"
+      ],
+      "ships": [
+        [
+          "Southern Maid",
+          "FE"
+        ],
+        [
+          "Southern Isles",
+          "FE"
+        ],
+        [
+          "Southern Seas",
+          "FE"
+        ],
+        [
+          "Protea",
+          "FE"
+        ],
+        [
+          "Parktown",
+          "FE"
+        ]
+      ],
+      "people": [
+        "Guy Hallifax",
+        "James Dalgleish"
+      ],
+      "leader": "얀 스뮈츠",
+      "goal": "희망봉 항구 보전·연합 호송과 교역",
+      "caveat": "1939년 1월은 전시 해군 조직 창설 전, 초기 캠페인에는 예비 호위전력 추상화 또는 시작 연도 제한 필요.",
+      "sources": [
+        "https://navalheritagetrust.co.za/history-of-sa-navy/",
+        "https://www.samilitaryhistory.org/vol115aw.html",
+        "https://samilitaryhistory.org/vol013hk.html"
+      ]
+    },
+    "dk": {
+      "name": "덴마크",
+      "type": "small",
+      "region": 4,
+      "corridor": "덴마크 해협·발트해",
+      "related": [
+        "de",
+        "no",
+        "se",
+        "uk",
+        "fi",
+        "pl"
+      ],
+      "ports": [
+        [
+          "코펜하겐",
+          12.57,
+          55.68,
+          4
+        ],
+        [
+          "오르후스",
+          10.21,
+          56.16,
+          4
+        ],
+        [
+          "프레데릭스하운",
+          10.54,
+          57.44,
+          1
+        ],
+        [
+          "에스비에르",
+          8.45,
+          55.48,
+          1
+        ],
+        [
+          "올보르",
+          9.92,
+          57.05,
+          4
+        ]
+      ],
+      "ships": [
+        [
+          "Peder Skram",
+          "CA"
+        ],
+        [
+          "Niels Juel",
+          "CA"
+        ],
+        [
+          "Dragen",
+          "FE"
+        ],
+        [
+          "Hvalen",
+          "FE"
+        ],
+        [
+          "Rota",
+          "SS"
+        ],
+        [
+          "Havmanden",
+          "SS"
+        ]
+      ],
+      "people": [
+        "Hjalmar Rechnitzer",
+        "Aage H. Vedel"
+      ],
+      "leader": "크리스티안 10세",
+      "goal": "본토 해협·해군 존속, 점령 시 망명 또는 생존",
+      "caveat": "1940년 독일 점령과 1943년 함대 자침을 반영한 역사 캠페인 시작지·함대 처리 필요.",
+      "sources": [
+        "https://naval-encyclopedia.com/ww2/danish-fleet.php?amp=1",
+        "https://www.navypedia.org/ships/denmark/dk_ss_havmanden_2.htm",
+        "https://lex.dk/A.H._Vedel"
+      ]
+    },
+    "cl": {
+      "name": "칠레",
+      "type": "neutral",
+      "region": 0,
+      "corridor": "남태평양·마젤란 해협",
+      "related": [
+        "ar",
+        "us",
+        "uk",
+        "br",
+        "jp",
+        "de"
+      ],
+      "ports": [
+        [
+          "발파라이소",
+          -71.62,
+          -33.05,
+          0
+        ],
+        [
+          "탈카우아노",
+          -73.12,
+          -36.72,
+          0
+        ],
+        [
+          "이키케",
+          -70.15,
+          -20.22,
+          0
+        ],
+        [
+          "안토파가스타",
+          -70.4,
+          -23.65,
+          0
+        ],
+        [
+          "푼타아레나스",
+          -70.91,
+          -53.16,
+          0
+        ]
+      ],
+      "ships": [
+        [
+          "Almirante Latorre",
+          "BB"
+        ],
+        [
+          "Serrano",
+          "DD"
+        ],
+        [
+          "Orella",
+          "DD"
+        ],
+        [
+          "Riquelme",
+          "DD"
+        ],
+        [
+          "Hyatt",
+          "DD"
+        ],
+        [
+          "Aldea",
+          "DD"
+        ]
+      ],
+      "people": [
+        "Julio Allard Pinto"
+      ],
+      "goal": "남태평양 연안 유지·마젤란 해협 및 교역",
+      "caveat": "1943년 추축국과 단교한 뒤 1945년 일본에 선전포고; 단순 중립 유지 목표는 시나리오별 분리 필요.",
+      "sources": [
+        "https://naval-encyclopedia.com/ww2/chilean-navy.php?amp=1",
+        "https://worldnavalships.com/chilean_navy.htm",
+        "https://www.armada.cl/tradicion-e-historia/archivos-historicos/los-comandantes-en-jefe-de-la-armada-de-chile"
+      ]
+    }
+  }
+}

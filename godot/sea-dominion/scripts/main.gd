@@ -2,6 +2,7 @@ extends Control
 
 const Regional = preload("res://scripts/regional_campaign.gd")
 const HistoricalExpansion = preload("res://scripts/historical_expansion.gd")
+const StrategicNations = preload("res://scripts/strategic_nations.gd")
 var turn: int = 1
 @onready var status: Label = $Center/Panel/Status
 @onready var end_turn: Button = $Center/Panel/EndTurn
@@ -16,6 +17,10 @@ func _advance_turn() -> void:
 	status.text = "Godot prototype | Turn %d" % turn
 
 func _run_smoke_test() -> void:
+	if not StrategicNations.validate():
+		push_error("Strategic nation catalog invalid")
+		get_tree().quit(1)
+		return
 	if not HistoricalExpansion.validate():
 		push_error("Historical expansion data invalid")
 		get_tree().quit(1)
