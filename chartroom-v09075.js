@@ -116,18 +116,18 @@ const tact={
 function tactical(t){const key=types.includes(t)?t:'DD';return '<g fill="'+palette[key]+'" stroke="#152e3e" stroke-width=".8">'+tact[key]+'</g>'}
 const chart=()=>{const a=$('atlas'),defs=a?.querySelector('defs');if(!a||!defs||!enabled()||!state||home09||battle||building9||section8!=='map')return;
  const [x,y,w,h]=atlasView,box=a.getBoundingClientRect(),scale=Math.min(box.width/w,box.height/h)||1,u=1/Math.max(.001,scale);
- const grad=defs.querySelector('#seaShade');if(grad){const stops=grad.querySelectorAll('stop');stops[0]?.setAttribute('stop-color','#3d7181');stops[1]?.setAttribute('stop-color','#142d47')}
+ const grad=defs.querySelector('#seaShade');if(grad){const stops=grad.querySelectorAll('stop');stops[0]?.setAttribute('stop-color','#35677b');stops[1]?.setAttribute('stop-color','#102c46')}
  // Chart ink sits behind the geographic paths and never receives input.
  const seaPlate=a.querySelector('rect[fill="url(#seaShade)"]');
  if(seaPlate){
   const tile=w>150?15:w>65?10:5;
   const ink=svgEl('pattern',{id:'sd77ChartInk',width:tile,height:tile,patternUnits:'userSpaceOnUse',viewBox:'0 0 15 15'});
-  ink.append(svgEl('path',{d:'M1 4q2.7-1.7 5.4 0M8 11q2.7-1.7 5.4 0',fill:'none',stroke:'#b2d4cd','stroke-width':Math.min(.7,u*.37*15/tile),opacity:.23}));
+  ink.append(svgEl('path',{d:'M1 4q2.7-1.7 5.4 0M8 11q2.7-1.7 5.4 0',fill:'none',stroke:'#a8c6c9','stroke-width':Math.min(.56,u*.28*15/tile),opacity:.13}));
   defs.append(ink);
   seaPlate.after(svgEl('rect',{x,y,width:w,height:h,fill:'url(#sd77ChartInk)','pointer-events':'none','aria-hidden':'true'}));
  }
  // Keep the existing clipped world relief visible. No grid pattern or invented borders.
- for(const land of a.querySelectorAll('path[fill="url(#sd80Relief)"]')){land.setAttribute('stroke','#d6c9a4');land.setAttribute('stroke-width',Math.max(.065,u*.62));land.setAttribute('stroke-linejoin','round')}
+ for(const land of a.querySelectorAll('path[fill="url(#sd80Relief)"]')){land.setAttribute('stroke','#e5d3a2');land.setAttribute('stroke-width',Math.max(.065,u*.62));land.setAttribute('stroke-linejoin','round')}
  const ports=[...a.querySelectorAll('.atlas-port[data-port]')].map(g=>({g,i:+g.dataset.port}));const selected=targetStatus8().i;
  for(const q of ports){
   const {g,i}=q,old=g.querySelector('.sd80PortSprite');if(!old||!CITIES[i])continue;
