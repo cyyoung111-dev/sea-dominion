@@ -130,5 +130,53 @@
     "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Sir_Bertram_Ramsay_TR2626.jpg",
     "credit": "British official photographer / IWM TR 2626",
     "civilian": false
+  },
+  "John S. McCain Sr.": {
+    "slug": "mccain-sr",
+    "reference": "https://commons.wikimedia.org/wiki/File:RAdm_John_S_McCain%2C_Sr%2C_by_Steichen.jpg",
+    "credit": "Edward Steichen / U.S. Navy / NARA, 1943",
+    "civilian": false
+  },
+  "Frank Jack Fletcher": {
+    "slug": "fletcher-officer",
+    "reference": "https://commons.wikimedia.org/wiki/File:Frank_Jack_Fletcher-g14193.jpg",
+    "credit": "U.S. Navy, 80-G-14193 (1942)",
+    "civilian": false
+  },
+  "Willis Lee": {
+    "slug": "willis-lee",
+    "reference": "https://commons.wikimedia.org/wiki/File:AdmiralLee.jpg",
+    "credit": "U.S. Navy / NHHC, NH 95009",
+    "civilian": false
+  },
+  "Charles Lockwood": {
+    "slug": "lockwood",
+    "reference": "https://commons.wikimedia.org/wiki/File:NH_58424_Vice_Admiral_Charles_A._Lockwood_Jr.%2C_Portrait.jpg",
+    "credit": "U.S. Navy / NHHC, NH 58424",
+    "civilian": false
+  },
+  "Takeo Kurita": {
+    "slug": "kurita",
+    "reference": "https://commons.wikimedia.org/wiki/File:Kurita.jpg",
+    "credit": "Wikimedia Commons historical portrait (1944)",
+    "civilian": false
+  },
+  "Erich Raeder": {
+    "slug": "raeder",
+    "reference": "https://commons.wikimedia.org/wiki/File:Erich_Raeder.jpg",
+    "credit": "Imperial War Museums A 14906; Commons post-work W.wolny",
+    "civilian": false
+  },
+  "Karl Dönitz": {
+    "slug": "donitz",
+    "reference": "https://commons.wikimedia.org/wiki/File:Karl_D%C3%B6nitz.jpg",
+    "credit": "Imperial War Museums A 14899; Commons post-work W.wolny",
+    "civilian": false
+  },
+  "Dudley Pound": {
+    "slug": "dudley-pound",
+    "reference": "https://commons.wikimedia.org/wiki/File:Dpound.jpg",
+    "credit": "영국 해군성 · 1943년경 공개",
+    "civilian": false
   }
 }

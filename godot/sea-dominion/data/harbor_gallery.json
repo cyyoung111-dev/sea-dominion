@@ -265,7 +265,7 @@
     3
   ],
   "에스피리투산토": [
-    "espiritu-santo-reused",
+    "espiritu-santo",
     "port",
     2
   ],
@@ -288,5 +288,25 @@
     "sydney",
     "industry",
     4
+  ],
+  "올레순": [
+    "alesund-reused",
+    "port",
+    2
+  ],
+  "마닐라": [
+    "manila",
+    "commerce",
+    4
+  ],
+  "웨이크섬": [
+    "wake-atoll",
+    "port",
+    2
+  ],
+  "암본": [
+    "espiritu-santo-reused",
+    "port",
+    2
   ]
 }

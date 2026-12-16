@@ -733,9 +733,9 @@ func _show_port(id: int) -> void:
 	port_art_caption.visible = not stage.is_empty() and not campaign.side.is_empty()
 	port_art_caption.text = "%s · %s" % [port["name"], "피해 상태" if stage == "피해 상태" else stage + " 시설"]
 	if stage in ["기본","확장"]:
-		if port["name"] in ["라바울","타라와","트루크","누메아","포트모르즈비","시드니","포츠머스"]:
+		if port["name"] in ["라바울","타라와","트루크","누메아","포트모르즈비","시드니","포츠머스","마닐라","웨이크섬","스캐퍼플로","에스피리투산토"]:
 			port_art_caption.text += " · 실물 사진 참고 삽화"
-		elif port["name"] in ["과달카날","에스피리투산토","플리머스","다윈"]:
+		elif port["name"] in ["과달카날","플리머스","다윈","올레순","암본"]:
 			port_art_caption.text += " · 재활용 배경 삽화"
 
 func _build_fleet_tab(panel: VBoxContainer) -> void:
@@ -1614,11 +1614,11 @@ func _run_smoke_test() -> void:
 		push_error("Archive source integration failed")
 		get_tree().quit(1)
 		return
-	var port_example := {"name":"마닐라","kind":"무역항","commerce":4,"industry":2,"port":2}
+	var port_example := {"name":"마닐라","kind":"무역항","commerce":3,"industry":2,"port":2}
 	var before_img: Image = ART.harbor(port_example).get_image()
-	port_example["commerce"] = 5
+	port_example["commerce"] = 4
 	var after_img: Image = ART.harbor(port_example).get_image()
-	if ART.harbor_scene(port_example) != "monsoon-expanded" or before_img.get_data() == after_img.get_data() or ART.portrait("Chester Nimitz",false,0).get_image().get_data() == ART.portrait("Chester Nimitz",false,3).get_image().get_data():
+	if ART.harbor_scene(port_example) != "manila-expanded" or before_img.get_data() == after_img.get_data() or ART.portrait("Chester Nimitz",false,0).get_image().get_data() == ART.portrait("Chester Nimitz",false,3).get_image().get_data():
 		push_error("Entity art phase did not change")
 		get_tree().quit(1)
 		return

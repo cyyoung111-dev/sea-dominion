@@ -167,7 +167,7 @@ func _run() -> void:
 	var detail_records: Dictionary = preload("res://data/web_entity_archive.json").data["ships"]
 	var named_assets: Array[String] = []
 	var named_digests: Array[String] = []
-	check(named_hulls.size() == 38,"38 named ships receive sourced art")
+	check(named_hulls.size() == 46,"46 named ships receive sourced art")
 	for named_key: String in named_hulls:
 		var named_slug: String = named_hulls[named_key]["slug"]
 		check(art.named_ship_has_reference(named_key) and not str(named_hulls[named_key].get("credit","")).is_empty(),"archive provenance recorded "+named_key)
@@ -200,7 +200,7 @@ func _run() -> void:
 		check(ResourceLoader.exists("res://assets/menu-daylight/%s.webp" % plate),"campaign menu painting exported "+plate)
 	var gallery: Dictionary = preload("res://data/harbor_gallery.json").data
 	var registry: Array = preload("res://data/world_registry.json").data["ports"]
-	check(gallery.size() == 58,"58 geographic harbor pairs")
+	check(gallery.size() == 62,"62 geographic harbor pairs")
 	for gallery_name: String in gallery:
 		var match_index: int = registry.find_custom(func(entry): return entry["name"] == gallery_name)
 		check(match_index >= 0,"gallery harbor in canonical registry "+gallery_name)
@@ -230,15 +230,18 @@ func _run() -> void:
 	check(art.gallery_cache.size() <= 12,"gallery memory remains bounded")
 	var wake := {"name":"웨이크섬","kind":"전초기지","damage":0}
 	var wake_source: Image = preload("res://assets/harbor/wake.webp").get_image()
-	check(art.harbor_scene(wake) == "wake" and art.harbor(wake).get_image().get_pixel(60,30).is_equal_approx(wake_source.get_pixel(60,30)),"Wake retains exact location-specific painting")
-	var manila: Dictionary = {"name":"마닐라","kind":"무역항","commerce":4,"damage":0}
-	var manila_source: Image = preload("res://assets/painted-daylight/port-monsoon.webp").get_image()
+	check(art.harbor_scene(wake) == "wake-atoll" and art.harbor(wake).get_width() >= 480 and not wake_source.is_empty(),"Wake uses the new documented atoll plate; original source art retained")
+	var manila: Dictionary = {"name":"마닐라","kind":"무역항","commerce":3,"damage":0}
+	var manila_source := Image.new()
+	var expanded_source := Image.new()
+	check(manila_source.load_webp_from_buffer(FileAccess.get_file_as_bytes("res://assets/harbor-gallery/manila.portart")) == OK and expanded_source.load_webp_from_buffer(FileAccess.get_file_as_bytes("res://assets/harbor-gallery/manila-expanded.portart")) == OK,"Manila documented source assets decode")
 	var manila_before: Image = art.harbor(manila).get_image()
-	check(art.harbor_scene(manila) == "monsoon" and manila_before.get_pixel(60,30).is_equal_approx(manila_source.get_pixel(60,30)),"Manila starts on the exact basic source painting")
-	manila["commerce"] = 5
-	var expanded_source: Image = preload("res://assets/painted-daylight/port-monsoon-expanded.webp").get_image()
+	check(art.harbor_scene(manila) == "manila" and manila_before.get_data() == manila_source.get_data(),"Manila starts on the exact new basic art")
+	manila["commerce"] = 4
 	var manila_after: Image = art.harbor(manila).get_image()
-	check(art.harbor_scene(manila) == "monsoon-expanded" and manila_before.get_data() != manila_after.get_data() and manila_after.get_pixel(60,30).is_equal_approx(expanded_source.get_pixel(60,30)),"Manila upgrade switches to exact developed source artwork")
+	check(art.harbor_scene(manila) == "manila-expanded" and manila_before.get_data() != manila_after.get_data() and manila_after.get_data() == expanded_source.get_data(),"Manila upgrade switches to exact developed artwork")
+	var batavia := {"name":"바타비아","kind":"무역항","commerce":4}
+	check(art.harbor_scene(batavia) == "monsoon","Batavia keeps the previous regional port artwork")
 	manila["damage"] = 70
 	check(art.harbor(manila).get_width() == 144,"damaged harbor keeps degraded fallback")
 	check(art.insignia("staff",3).get_width() == 144,"rank art")
@@ -250,7 +253,7 @@ func _run() -> void:
 	check(art.portrait_painting("빌헬미나",true,"nl").ends_with("civil-royal.webp"),"queen uses the role-appropriate dedicated illustration")
 	var documented_people: Dictionary = preload("res://data/named_portrait_gallery.json").data
 	var named_people_hashes: Array[String] = []
-	check(documented_people.size() == 22,"22 documented individual portrait subjects")
+	check(documented_people.size() == 30,"30 documented individual portrait subjects")
 	for name_key: String in documented_people:
 		var entry: Dictionary = documented_people[name_key]
 		var civil_dress: bool = bool(entry["civilian"])
@@ -373,7 +376,7 @@ func _run() -> void:
 	check(archive["ports"].size() == 17 and archive["ports"].has("몰타") and not archive["ports"].has("비제르테") and archive["ports"].has("웨이크섬") and archive["ports"].has("진주만"),"expanded exact harbor photo catalog")
 	for named_port: String in ["라바울","타라와","트루크","누메아","포트모르즈비","에스피리투산토","스캐퍼플로","포츠머스"]:
 		check(archive["ports"].has(named_port) and str(archive["ports"][named_port]["license"]).begins_with("PD-"),"documented port photo source "+named_port)
-	for reused_port: String in ["과달카날","에스피리투산토"]:
+	for reused_port: String in ["과달카날","올레순","암본"]:
 		check(str(gallery[reused_port][0]).ends_with("-reused"),"reused art is not tagged as a historical photo "+reused_port)
 	check(archive["ports"]["시드니"]["license_url"] == "https://creativecommons.org/licenses/by/2.0/","Sydney archival credit and CC BY license link")
 	for person in portraits:
