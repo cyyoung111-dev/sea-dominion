@@ -97,6 +97,7 @@ static var harbor_cache: Dictionary = {}
 static var gallery_cache: Dictionary = {}
 static var ship_gallery_cache: Dictionary = {}
 static var portrait_cache: Dictionary = {}
+const HARBOR_DAMAGE_THRESHOLD := 18
 const RANK_NAMES = ["장교","함장","준장","제독"]
 const RANK_INKS = ["#a8bac1","#b5d5e5","#e4c181","#f5d890"]
 
@@ -109,22 +110,26 @@ static func _is_named_harbor_scene(scene: String) -> bool:
 static func _named_harbor_profile(title: String) -> Array:
 	return HARBOR_GALLERY.data.get(title,NAMED_HARBORS.get(title,[]))
 
-static func named_harbor_stage(port: Dictionary) -> String:
+static func named_harbor_development(port: Dictionary) -> String:
 	var entry: Array = _named_harbor_profile(str(port.get("name","")))
 	if entry.is_empty():
 		return ""
-	if int(port.get("damage",0)) >= 18:
-		return "피해 상태"
 	return "확장" if int(port.get(entry[1],0)) >= (int(entry[2]) if entry.size() > 2 else 4) else "기본"
+
+static func named_harbor_stage(port: Dictionary) -> String:
+	var development := named_harbor_development(port)
+	if not development.is_empty() and int(port.get("damage",0)) >= HARBOR_DAMAGE_THRESHOLD:
+		return "피해 상태"
+	return development
 
 static func harbor_scene(port: Dictionary) -> String:
 	var title: String = str(port.get("name",""))
 	var kind: String = str(port.get("kind",""))
-	if int(port.get("damage",0)) >= 18:
-		return ""
 	var named: Array = _named_harbor_profile(title)
 	if not named.is_empty():
-		return named[0]+"-expanded" if named_harbor_stage(port) == "확장" else named[0]
+		return named[0]+"-expanded" if named_harbor_development(port) == "확장" else named[0]
+	if int(port.get("damage",0)) >= HARBOR_DAMAGE_THRESHOLD:
+		return ""
 	if "웨이크" in title:
 		return "wake"
 	if "진주만" in title or "하와이" in title:
@@ -144,7 +149,7 @@ static func harbor_scene(port: Dictionary) -> String:
 	return ""
 
 static func harbor(port: Dictionary) -> Texture2D:
-	var key := "%s:%s:%s:%s:%s:%s:%s" % [port.get("name",""),port.get("kind",""),port.get("commerce",0),port.get("industry",0),port.get("port",0),port.get("fort",0),int(port.get("damage",0)) >= 18]
+	var key := "%s:%s:%s:%s:%s:%s:%s" % [port.get("name",""),port.get("kind",""),port.get("commerce",0),port.get("industry",0),port.get("port",0),port.get("fort",0),int(port.get("damage",0)) >= HARBOR_DAMAGE_THRESHOLD]
 	if harbor_cache.has(key):
 		return harbor_cache[key]
 	if harbor_cache.size() >= 96:
@@ -153,12 +158,24 @@ static func harbor(port: Dictionary) -> Texture2D:
 	if plate.is_empty():
 		harbor_cache[key] = _harbor_diagram(port)
 		return harbor_cache[key]
-	if HARBOR_GALLERY.data.has(str(port.get("name",""))):
-		var gallery_art := _gallery_texture(plate)
-		return gallery_art if gallery_art != null else _harbor_diagram(port)
+	var title: String = str(port.get("name",""))
+	if not _named_harbor_profile(title).is_empty():
+		var art: Texture2D = _gallery_texture(plate) if HARBOR_GALLERY.data.has(title) else load(harbor_painting(plate)) as Texture2D
+		if art == null:
+			harbor_cache[key] = _harbor_diagram(port)
+			return harbor_cache[key]
+		if int(port.get("damage",0)) < HARBOR_DAMAGE_THRESHOLD:
+			return art
+		# Render a subdued damage state from the current development artwork, never the archive photo.
+		# Explicitly duplicate the image so CPU-backed textures cannot share mutable pixel data.
+		var damaged: Image = art.get_image().duplicate()
+		if damaged.is_compressed() and damaged.decompress() != OK:
+			return art
+		damaged.convert(Image.FORMAT_RGBA8)
+		damaged.adjust_bcs(0.80,0.92,0.35)
+		harbor_cache[key] = ImageTexture.create_from_image(damaged)
+		return harbor_cache[key]
 	var art := load(harbor_painting(plate)) as Texture2D
-	if _is_named_harbor_scene(plate):
-		return art
 	var image: Image = art.get_image()
 	if image.is_compressed() and image.decompress() != OK:
 		return art

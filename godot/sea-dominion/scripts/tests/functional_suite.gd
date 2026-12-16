@@ -195,7 +195,7 @@ func _run() -> void:
 		var grown: Image = art.harbor(harbor_view).get_image()
 		check(art.harbor_scene(harbor_view) == profile[0]+"-expanded" and art.named_harbor_stage(harbor_view) == "확장" and basic.get_data() != grown.get_data(),"facility development changes the entire painting "+title)
 		harbor_view["damage"] = 18
-		check(art.harbor_scene(harbor_view).is_empty() and art.harbor(harbor_view).get_width() == 144,"damaged view takes priority "+title)
+		_check_harbor_damage(harbor_view, grown, profile[0]+"-expanded", title)
 	for plate: String in ["fleet","economy","diplomacy","tactical","chronicle"]:
 		check(ResourceLoader.exists("res://assets/menu-daylight/%s.webp" % plate),"campaign menu painting exported "+plate)
 	var gallery: Dictionary = preload("res://data/harbor_gallery.json").data
@@ -215,7 +215,7 @@ func _run() -> void:
 		var advanced: Image = art.harbor(gallery_port).get_image()
 		check(art.named_harbor_stage(gallery_port) == "확장" and advanced.get_width() >= 400 and early.get_data() != advanced.get_data(),"gallery upgrade uses new art "+gallery_name)
 		gallery_port["damage"] = 18
-		check(art.harbor(gallery_port).get_width() == 144 and art.named_harbor_stage(gallery_port) == "피해 상태","damage takes priority "+gallery_name)
+		_check_harbor_damage(gallery_port, advanced, str(gallery_entry[0])+"-expanded", gallery_name)
 	var pearl := {"name":"진주만","kind":"본토 군항","port":4,"damage":0}
 	var pearl_early: Image = art.harbor(pearl).get_image()
 	pearl["port"] = 5
@@ -243,7 +243,9 @@ func _run() -> void:
 	var batavia := {"name":"바타비아","kind":"무역항","commerce":4}
 	check(art.harbor_scene(batavia) == "monsoon","Batavia keeps the previous regional port artwork")
 	manila["damage"] = 70
-	check(art.harbor(manila).get_width() == 144,"damaged harbor keeps degraded fallback")
+	_check_harbor_damage(manila, manila_after, "manila-expanded", "마닐라 · 심한 피해")
+	batavia["damage"] = 18
+	check(art.harbor_scene(batavia).is_empty() and art.harbor(batavia).get_width() == 144,"generic harbor retains damage diagram fallback")
 	check(art.insignia("staff",3).get_width() == 144,"rank art")
 	check(art.portrait("role test",true,0,"","jp").get_image().get_data() != art.portrait("role test",true,0,"","us").get_image().get_data(),"regional period dress assets remain distinct")
 	for dress: String in ["civil","naval"]:
@@ -424,3 +426,11 @@ func _run() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(saver.save_path + suffix))
 	print("SEA_DOMINION_FUNCTIONAL_CHECKS ",checks," failures ",failures.size())
 	quit(0 if failures.is_empty() else 1)
+
+
+func _check_harbor_damage(port: Dictionary, expanded: Image, scene: String, name: String) -> void:
+	var art = preload("res://scripts/ui/fleet_art.gd")
+	var damaged: Image = art.harbor(port).get_image()
+	check(art.harbor_scene(port) == scene and art.named_harbor_stage(port) == "피해 상태" and art.named_harbor_development(port) == "확장" and damaged.get_size() == expanded.get_size() and damaged.get_data() != expanded.get_data(), "damage preserves developed harbor composition "+name)
+	port["damage"] = 17
+	check(art.named_harbor_stage(port) == "확장" and art.harbor(port).get_image().get_data() == expanded.get_data(), "repair restores exact normal harbor artwork "+name)
