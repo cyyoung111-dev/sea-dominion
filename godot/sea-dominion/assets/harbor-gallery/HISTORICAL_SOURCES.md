@@ -60,3 +60,19 @@ Manila, Wake, Scapa Flow and Espiritu Santo each have a basic and an expanded in
 - **Erich Raeder**: [Erich Raeder.jpg](https://commons.wikimedia.org/wiki/File:Erich_Raeder.jpg), Imperial War Museums A 14906; Commons post-work W.wolny. PD-UKGov.
 - **Karl Dönitz**: [Karl Dönitz.jpg](https://commons.wikimedia.org/wiki/File:Karl_D%C3%B6nitz.jpg), Imperial War Museums A 14899; Commons post-work W.wolny. PD-UKGov.
 - **Dudley Pound**: [Dpound.jpg](https://commons.wikimedia.org/wiki/File:Dpound.jpg), 영국 해군성 · 1943년경 공개. PD-UKGov.
+
+## European home ports and individual artwork
+
+The new game paintings are interpretations, not historical reproductions. Cádiz uses a historic engraving for coastal atmosphere rather than a photo. Only the Gdynia and Taranto references are added to the game’s detail-only photograph viewer. The new facility stages are fictional.
+- **그디니아**: [Gdynia, plaza i port 1930-1939 (39489085).jpg](https://commons.wikimedia.org/wiki/File:Gdynia%2C_plaza_i_port_1930-1939_%2839489085%29.jpg), Biblioteka Narodowa · 1930년대 그디니아 해변과 항만. PDM 1.0.
+- **타란토**: [Taranto 1940.jpg](https://commons.wikimedia.org/wiki/File:Taranto_1940.jpg), 영국 정부 사진 · 1940년 타란토 내항 마르 피콜로. PD-UKGov.
+- **카를스크로나**: [Destroyer Karlskrona Being Built.jpg](https://commons.wikimedia.org/wiki/File:Destroyer_Karlskrona_Being_Built.jpg), 스웨덴 해군박물관 I889 · 1939년 카를스크로나 조선소. PD-Sweden-photo.
+- **카디스**: [Cadix.jpg](https://commons.wikimedia.org/wiki/File:Cadix.jpg), 카디스항 역사 자료 · 당시 지형과 항만 구성 참고. Public domain · Commons.
+- **auAustralia**: [HMAS Australia (D84) at sea on 31 August 1942.jpg](https://commons.wikimedia.org/wiki/File:HMAS_Australia_%28D84%29_at_sea_on_31_August_1942.jpg), U.S. Navy / NHHC 80-G-12107. PD-USGov-Military-Navy.
+- **jpAtago**: [Atago trials 1939.jpg](https://commons.wikimedia.org/wiki/File:Atago_trials_1939.jpg), Japanese Navy, 25 Aug 1939; Lacroix & Wells collection. PD-Japan-oldphoto.
+- **usSaratoga**: [USS Saratoga (CV-3) underway, circa in 1942 (80-G-K-459).jpg](https://commons.wikimedia.org/wiki/File:USS_Saratoga_%28CV-3%29_underway%2C_circa_in_1942_%2880-G-K-459%29.jpg), U.S. Navy / NHHC 80-G-K-459 / NARA 178141238. PD-USGov-Military-Navy.
+- **ukBelfast**: [HMS Belfast during the Second World War A25665.jpg](https://commons.wikimedia.org/wiki/File:HMS_Belfast_during_the_Second_World_War_A25665.jpg), Royal Navy official photographer / IWM A25665. PD-UKGov.
+- **Jesse Oldendorf**: [Jesse Oldendorf.jpg](https://commons.wikimedia.org/wiki/File:Jesse_Oldendorf.jpg), U.S. Navy official portrait; date unspecified. PD-USGov-Military-Navy.
+- **Thomas Kinkaid**: [Thomas C. Kinkaid.jpg](https://commons.wikimedia.org/wiki/File:Thomas_C._Kinkaid.jpg), U.S. Navy / NARA, 80-G-K-2749 (1945). PD-USGov-Military-Navy.
+- **Matome Ugaki**: [Matome Ugaki.jpg](https://commons.wikimedia.org/wiki/File:Matome_Ugaki.jpg), Wikimedia Commons · 1946년 이전 · 촬영자 미상. PD-Japan-oldphoto.
+- **Shigeyoshi Inoue**: [Inoue Shigeyoshi.jpg](https://commons.wikimedia.org/wiki/File:Inoue_Shigeyoshi.jpg), Wikimedia Commons · 이노우에 시게요시 제복 초상. PD-Japan-oldphoto.

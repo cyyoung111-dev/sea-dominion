@@ -228,5 +228,25 @@
     "slug": "vittorio-veneto",
     "reference": "https://commons.wikimedia.org/wiki/File:VittorioVeneto.jpg",
     "credit": "Regia Marina, 11 Sep 1943"
+  },
+  "auAustralia": {
+    "slug": "hmas-australia",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMAS_Australia_%28D84%29_at_sea_on_31_August_1942.jpg",
+    "credit": "U.S. Navy / NHHC 80-G-12107"
+  },
+  "jpAtago": {
+    "slug": "atago",
+    "reference": "https://commons.wikimedia.org/wiki/File:Atago_trials_1939.jpg",
+    "credit": "Japanese Navy, 25 Aug 1939; Lacroix & Wells collection"
+  },
+  "usSaratoga": {
+    "slug": "saratoga",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Saratoga_%28CV-3%29_underway%2C_circa_in_1942_%2880-G-K-459%29.jpg",
+    "credit": "U.S. Navy / NHHC 80-G-K-459 / NARA 178141238"
+  },
+  "ukBelfast": {
+    "slug": "belfast",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Belfast_during_the_Second_World_War_A25665.jpg",
+    "credit": "Royal Navy official photographer / IWM A25665"
   }
 }

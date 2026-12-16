@@ -167,7 +167,7 @@ func _run() -> void:
 	var detail_records: Dictionary = preload("res://data/web_entity_archive.json").data["ships"]
 	var named_assets: Array[String] = []
 	var named_digests: Array[String] = []
-	check(named_hulls.size() == 46,"46 named ships receive sourced art")
+	check(named_hulls.size() == 50,"50 named ships receive sourced art")
 	for named_key: String in named_hulls:
 		var named_slug: String = named_hulls[named_key]["slug"]
 		check(art.named_ship_has_reference(named_key) and not str(named_hulls[named_key].get("credit","")).is_empty(),"archive provenance recorded "+named_key)
@@ -200,7 +200,7 @@ func _run() -> void:
 		check(ResourceLoader.exists("res://assets/menu-daylight/%s.webp" % plate),"campaign menu painting exported "+plate)
 	var gallery: Dictionary = preload("res://data/harbor_gallery.json").data
 	var registry: Array = preload("res://data/world_registry.json").data["ports"]
-	check(gallery.size() == 62,"62 geographic harbor pairs")
+	check(gallery.size() == 66,"66 geographic harbor pairs")
 	for gallery_name: String in gallery:
 		var match_index: int = registry.find_custom(func(entry): return entry["name"] == gallery_name)
 		check(match_index >= 0,"gallery harbor in canonical registry "+gallery_name)
@@ -253,7 +253,7 @@ func _run() -> void:
 	check(art.portrait_painting("빌헬미나",true,"nl").ends_with("civil-royal.webp"),"queen uses the role-appropriate dedicated illustration")
 	var documented_people: Dictionary = preload("res://data/named_portrait_gallery.json").data
 	var named_people_hashes: Array[String] = []
-	check(documented_people.size() == 30,"30 documented individual portrait subjects")
+	check(documented_people.size() == 34,"34 documented individual portrait subjects")
 	for name_key: String in documented_people:
 		var entry: Dictionary = documented_people[name_key]
 		var civil_dress: bool = bool(entry["civilian"])
@@ -373,7 +373,8 @@ func _run() -> void:
 	check(portraits.size() == 31 and portraits.has("Chester Nimitz") and portraits.has("Tamon Yamaguchi"),"expanded archive portrait catalog")
 	var archive: Dictionary = preload("res://data/web_entity_archive.json").data
 	check(archive["ships"].size() == 73 and archive["ships"].has("jpShigure") and archive["ships"].has("usEnterprise"),"expanded exact hull photo catalog")
-	check(archive["ports"].size() == 17 and archive["ports"].has("몰타") and not archive["ports"].has("비제르테") and archive["ports"].has("웨이크섬") and archive["ports"].has("진주만"),"expanded exact harbor photo catalog")
+	check(archive["ports"].size() == 19 and archive["ports"].has("몰타") and not archive["ports"].has("비제르테") and archive["ports"].has("웨이크섬") and archive["ports"].has("진주만"),"expanded exact harbor photo catalog")
+	check(archive["ports"].has("그디니아") and archive["ports"].has("타란토") and not archive["ports"].has("카디스"),"historical photos attach only to verified port records, not Cádiz engraving")
 	for named_port: String in ["라바울","타라와","트루크","누메아","포트모르즈비","에스피리투산토","스캐퍼플로","포츠머스"]:
 		check(archive["ports"].has(named_port) and str(archive["ports"][named_port]["license"]).begins_with("PD-"),"documented port photo source "+named_port)
 	for reused_port: String in ["과달카날","올레순","암본"]:

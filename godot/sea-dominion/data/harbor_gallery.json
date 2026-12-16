@@ -308,5 +308,25 @@
     "espiritu-santo-reused",
     "port",
     2
+  ],
+  "그디니아": [
+    "gdynia",
+    "port",
+    3
+  ],
+  "타란토": [
+    "taranto",
+    "port",
+    4
+  ],
+  "카를스크로나": [
+    "karlskrona",
+    "port",
+    4
+  ],
+  "카디스": [
+    "cadiz",
+    "port",
+    4
   ]
 }

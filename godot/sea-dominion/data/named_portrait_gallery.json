@@ -178,5 +178,29 @@
     "reference": "https://commons.wikimedia.org/wiki/File:Dpound.jpg",
     "credit": "영국 해군성 · 1943년경 공개",
     "civilian": false
+  },
+  "Jesse Oldendorf": {
+    "slug": "oldendorf",
+    "reference": "https://commons.wikimedia.org/wiki/File:Jesse_Oldendorf.jpg",
+    "credit": "U.S. Navy official portrait; date unspecified",
+    "civilian": false
+  },
+  "Thomas Kinkaid": {
+    "slug": "kinkaid",
+    "reference": "https://commons.wikimedia.org/wiki/File:Thomas_C._Kinkaid.jpg",
+    "credit": "U.S. Navy / NARA, 80-G-K-2749 (1945)",
+    "civilian": false
+  },
+  "Matome Ugaki": {
+    "slug": "ugaki",
+    "reference": "https://commons.wikimedia.org/wiki/File:Matome_Ugaki.jpg",
+    "credit": "Wikimedia Commons · 1946년 이전 · 촬영자 미상",
+    "civilian": false
+  },
+  "Shigeyoshi Inoue": {
+    "slug": "inoue",
+    "reference": "https://commons.wikimedia.org/wiki/File:Inoue_Shigeyoshi.jpg",
+    "credit": "Wikimedia Commons · 이노우에 시게요시 제복 초상",
+    "civilian": false
   }
 }
