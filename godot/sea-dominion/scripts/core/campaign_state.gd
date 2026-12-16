@@ -57,3 +57,11 @@ func owned_count() -> int:
 		if port["owner"] == side:
 			count += 1
 	return count
+
+func capture_port(fleet_id: int, destination: int) -> bool:
+	if side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
+		return false
+	if not combat.capture(fleet_id, destination, side, turn, ports, naval, diplomacy, economy):
+		return false
+	outcome = victory.evaluate(self)
+	return true

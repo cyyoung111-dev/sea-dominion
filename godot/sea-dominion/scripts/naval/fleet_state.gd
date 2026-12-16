@@ -114,3 +114,23 @@ func repair(id: int, key: String, side: String, ports: Array, economy) -> bool:
 	economy.consume("parts", 2)
 	ship["hp"] = mini(int(ship["max_hp"]), int(ship["hp"]) + 50)
 	return true
+
+func transfer_ship(from_id: int, to_id: int, key: String, side: String) -> bool:
+	var source := find_fleet(from_id)
+	var target := find_fleet(to_id)
+	if from_id == to_id or source.is_empty() or target.is_empty() or source["side"] != side or target["side"] != side or source["port"] != target["port"] or not source["ships"].has(key) or target["ships"].has(key) or source["ships"].size() <= 1 or target["ships"].size() >= 12:
+		return false
+	source["ships"].erase(key)
+	target["ships"].append(key)
+	target["supply"] = mini(int(source["supply"]), int(target["supply"]))
+	target["used"] = maxi(int(source["used"]), int(target["used"]))
+	return true
+
+func split_fleet(id: int, key: String, side: String) -> bool:
+	var fleet := find_fleet(id)
+	if fleet.is_empty() or fleet["side"] != side or not fleet["ships"].has(key) or fleet["ships"].size() <= 1 or int(ships[key]["hp"]) <= 0:
+		return false
+	fleet["ships"].erase(key)
+	fleets.append({"id": next_id, "side": side, "port": fleet["port"], "supply": fleet["supply"], "used": fleet["used"], "ships": [key]})
+	next_id += 1
+	return true
