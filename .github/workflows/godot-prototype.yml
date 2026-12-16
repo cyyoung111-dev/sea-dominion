@@ -1,0 +1,73 @@
+name: Godot prototype CI
+on:
+  push:
+    branches: [godot-prototype]
+    paths:
+      - 'godot/**'
+      - '.github/workflows/godot-prototype.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-prototype-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/godot-prototype'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: 4.8-stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Godot and web export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          release="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          editor="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          templates="Godot_v${GODOT_VERSION}_export_templates.tpz"
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 --output "$editor" "$release/$editor"
+          curl --fail --location --retry 3 --output "$templates" "$release/$templates"
+          printf '%s  %s\n' \
+            df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893 "$editor" \
+            b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78 "$templates" | sha256sum --check
+          unzip -q "$editor" -d godot-bin
+          mv "godot-bin/Godot_v${GODOT_VERSION}_linux.x86_64" godot-bin/godot
+          chmod +x godot-bin/godot
+          echo "$RUNNER_TEMP/godot-bin" >> "$GITHUB_PATH"
+          template_dir="${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/${GODOT_VERSION/-/.}"
+          mkdir -p "$template_dir"
+          unzip -j "$templates" 'templates/web_*.zip' 'templates/version.txt' -d "$template_dir"
+          test -s "$template_dir/web_nothreads_release.zip"
+          godot-bin/godot --version
+      - name: Import and run actual scene smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path godot --import 2>&1 | tee "$RUNNER_TEMP/godot-import.log"
+          godot --headless --path godot --quit-after 120 -- --smoke-test 2>&1 | tee "$RUNNER_TEMP/godot-smoke.log"
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-import.log" "$RUNNER_TEMP/godot-smoke.log"; then exit 1; fi
+          grep -Fx SEA_DOMINION_SMOKE_OK "$RUNNER_TEMP/godot-smoke.log"
+      - name: Export standalone Web prototype
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/sea-dominion-web"
+          mkdir -p "$out"
+          godot --headless --path godot --export-release Web "$out/index.html" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-export.log"; then exit 1; fi
+          for file in index.html index.js index.wasm index.pck; do test -s "$out/$file"; done
+      - name: Upload Web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: sea-dominion-godot-web
+          path: ${{ runner.temp }}/sea-dominion-web/
+          if-no-files-found: error
+          retention-days: 7
