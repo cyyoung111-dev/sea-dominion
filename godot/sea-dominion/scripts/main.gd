@@ -69,6 +69,11 @@ var battle_status: Label
 var selected_unit: String = ""
 var selected_port: int = -1
 var tabs: TabContainer
+var quick_panel: HFlowContainer
+var quick_status: Label
+var navigation: HFlowContainer
+var action_feedback: Label
+var mobile_turn: Button
 var intel_other: OptionButton
 var history_choice: CheckButton
 @onready var status: Label = $Center/Panel/Status
@@ -118,11 +123,12 @@ func _item(option: OptionButton, label: String, value) -> void:
 func _selected(option: OptionButton, fallback = null):
 	return option.get_selected_metadata() if option.selected >= 0 else fallback
 
-func _select_value(option: OptionButton, value) -> void:
+func _select_value(option: OptionButton, value) -> bool:
 	for i in range(option.item_count):
 		if option.get_item_metadata(i) == value:
 			option.select(i)
-			return
+			return true
+	return false
 
 func _button(parent: Control, label: String, action: Callable) -> Button:
 	var button := Button.new()
@@ -184,21 +190,35 @@ func _build_campaign_controls() -> void:
 	_button(map_controls, "지도 +", func(): map_view.change_zoom(1.35))
 	_button(map_controls, "지도 −", func(): map_view.change_zoom(1.0 / 1.35))
 	_button(map_controls, "전체 지도", func(): map_view.reset_view())
+	_button(map_controls, "본거지", _focus_home)
 	_button(map_controls, "작전 메뉴", func():
-		if game_panel.visible: $Center.ensure_control_visible(tabs)
+		if game_panel.visible: $Center.ensure_control_visible(navigation)
 	)
 	map_view.port_selected.connect(_map_port)
 	panel.add_child(map_view)
-	_label(panel,"지도: 금색 자국 · 녹색 동맹 · 적색 교전 · 회색 기타")
+	_label(panel,"금색 자국 · 녹색 동맹 · 적색 교전 · 회색 기타 | 금색 점: 함대")
 	goal_label = _label(panel)
 	port_info = _label(panel, "지도에서 항구를 선택하세요.")
 	port_art = _art_panel(panel)
 	port_art.custom_minimum_size.y = 92
+	quick_panel = _row(panel)
+	_button(quick_panel,"항구 함대",_open_port_fleet)
+	_button(quick_panel,"항구 내정",_open_port_economy)
+	_button(quick_panel,"다음 미행동 함대",_next_fleet)
+	quick_status = _label(panel)
+	quick_panel.hide()
+	quick_status.hide()
 	game_panel = VBoxContainer.new()
 	panel.add_child(game_panel)
 	_button(game_panel,"지도로 이동",func(): $Center.ensure_control_visible(map_view))
 	finance_label = _label(game_panel)
+	navigation = _row(game_panel)
+	for i in range(5):
+		_button(navigation,["함대","내정·교역","외교·정보국","전투","작전 기록"][i],_open_tab.bind(i))
+	mobile_turn = _button(navigation,"턴 종료",_confirm_turn)
+	action_feedback = _label(game_panel,"함대 작전")
 	tabs = TabContainer.new()
+	tabs.tabs_visible = false
 	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	game_panel.add_child(tabs)
 	_build_fleet_tab(_tab("함대"))
@@ -230,6 +250,11 @@ func _preview() -> void:
 	preview_relations.initialize(Regional.profiles().keys())
 	campaign.scenario.relations(preview_relations,Regional.profiles().keys(),CampaignState.YEARS[chosen_year])
 	map_view.set_state(chosen_side, preview_ports, preview_relations)
+	map_view.set_fleets([],{},-1,[])
+	map_view.select_port(-1)
+	selected_port = -1
+	port_art.hide()
+	port_info.text = "지도에서 항구를 선택하세요."
 	var names: PackedStringArray = []
 	for side in active:
 		names.append(_nation_name(side))
@@ -263,6 +288,8 @@ func _new_campaign() -> void:
 	dialog.confirmed.connect(func():
 		campaign = CampaignState.new()
 		game_panel.hide()
+		quick_panel.hide()
+		quick_status.hide()
 		end_turn.hide()
 		setup.show()
 		status.text = "Godot prototype | Turn 1"
@@ -279,7 +306,27 @@ func _new_campaign() -> void:
 func _show_game() -> void:
 	setup.hide()
 	game_panel.show()
+	quick_panel.show()
+	quick_status.show()
 	end_turn.show()
+
+func _confirm_turn() -> void:
+	if end_turn.disabled or campaign.side.is_empty():
+		return
+	var available: int = 0
+	for fleet in campaign.naval.fleets:
+		if fleet["side"] == campaign.side and fleet["used"] != campaign.turn and campaign.combat.strength(fleet,campaign.naval.ships) > 0:
+			available += 1
+	if available == 0:
+		_advance_turn()
+		return
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "턴 종료"
+	dialog.dialog_text = "행동 가능한 함대 %d개가 남았습니다. 다음 달로 진행할까요?" % available
+	add_child(dialog)
+	dialog.confirmed.connect(func(): _advance_turn(); dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered()
 
 func _advance_turn() -> void:
 	if campaign.side.is_empty() or not campaign.advance():
@@ -287,6 +334,7 @@ func _advance_turn() -> void:
 	_refresh_campaign()
 	message.text = "턴이 진행되었습니다."
 	_autosave()
+	action_feedback.text = message.text
 
 func _autosave() -> void:
 	if not "--smoke-test" in OS.get_cmdline_user_args() and not campaign.battle_active:
@@ -322,6 +370,7 @@ func _refresh_campaign() -> void:
 		progress.append("%s %d/%d" % item)
 	goal_label.text = "%s | %s%s" % [campaign.outcome.get("title",""), " · ".join(progress), " | 승리" if campaign.outcome.get("win",false) else (" | 패배" if campaign.outcome.get("defeat",false) else "")]
 	end_turn.disabled = campaign.battle_active or campaign.outcome.get("win",false) or campaign.outcome.get("defeat",false)
+	mobile_turn.disabled = end_turn.disabled
 	_refresh_fleets()
 	_refresh_economy()
 	_refresh_government()
@@ -329,14 +378,63 @@ func _refresh_campaign() -> void:
 	if selected_port >= 0:
 		_show_port(selected_port)
 
+func _focus_home() -> void:
+	var side: String = chosen_side if campaign.side.is_empty() else campaign.side
+	var id: int = int(WORLD.data["homes"][side])
+	map_view.focus_port(id)
+	_map_port(id)
+
+func _open_tab(index: int) -> void:
+	if campaign.side.is_empty():
+		return
+	tabs.current_tab = index
+	action_feedback.text = ["함대 작전","내정·교역","외교·정보국","전투","작전 기록"][index]
+	$Center.ensure_control_visible(navigation)
+
+func _open_port_fleet() -> void:
+	for fleet in campaign.naval.fleets:
+		if fleet["side"] == campaign.side and int(fleet["port"]) == selected_port and _select_value(fleet_choice,int(fleet["id"])):
+			_fleet_details()
+			_open_tab(0)
+			return
+	quick_status.text = "선택 항구에 작전 가능한 자국 함대가 없습니다."
+
+func _open_port_economy() -> void:
+	if selected_port >= 0 and _select_value(port_choice,selected_port):
+		_open_tab(1)
+	else:
+		quick_status.text = "자국 항구를 선택하세요."
+
+func _next_fleet() -> void:
+	if fleet_choice.item_count == 0:
+		return
+	for offset in range(1,fleet_choice.item_count+1):
+		var index: int = (fleet_choice.selected + offset) % fleet_choice.item_count
+		var fleet: Dictionary = campaign.naval.find_fleet(int(fleet_choice.get_item_metadata(index)))
+		if fleet["used"] != campaign.turn:
+			fleet_choice.select(index)
+			_fleet_details()
+			_map_port(int(fleet["port"]))
+			map_view.focus_port(int(fleet["port"]))
+			_open_tab(0)
+			return
+	quick_status.text = "모든 함대가 이번 턴의 행동을 완료했습니다."
+
 func _map_port(id: int) -> void:
 	selected_port = id
+	map_view.select_port(id)
 	_show_port(id)
 	if not campaign.side.is_empty():
-		_select_value(destination_choice, id)
-		_select_value(port_choice, id)
-		_select_value(build_port, id)
+		# A non-adjacent map tap must never leave a previous destination armed.
+		if not _select_value(destination_choice,id):
+			destination_choice.select(-1)
+		if _select_value(port_choice,id):
+			_select_value(build_port,id)
+		else:
+			port_choice.select(-1)
+			build_port.select(-1)
 		_build_choices()
+		quick_status.text = "%s · %s" % [_port_name(id),"인접 항구 선택" if destination_choice.selected >= 0 else "현재 함대에서 이동 불가"]
 
 func _show_port(id: int) -> void:
 	var ports: Array = map_view.current_ports
@@ -376,6 +474,7 @@ func _build_fleet_tab(panel: VBoxContainer) -> void:
 
 func _refresh_fleets() -> void:
 	var old = _selected(fleet_choice, -1)
+	var enemy_old = _selected(enemy_choice,-1)
 	fleet_choice.clear()
 	enemy_choice.clear()
 	for fleet in campaign.naval.fleets:
@@ -384,6 +483,7 @@ func _refresh_fleets() -> void:
 		var option := fleet_choice if fleet["side"] == campaign.side else enemy_choice
 		_item(option, "%s #%s · %s" % [_nation_name(fleet["side"]),fleet["id"],_port_name(fleet["port"])], int(fleet["id"]))
 	_select_value(fleet_choice, old)
+	_select_value(enemy_choice,enemy_old)
 	_fleet_details()
 	var prior = _selected(build_port,-1)
 	build_port.clear()
@@ -396,25 +496,32 @@ func _refresh_fleets() -> void:
 func _fleet_details() -> void:
 	var fleet: Dictionary = campaign.naval.find_fleet(int(_selected(fleet_choice,-1)))
 	var previous = _selected(destination_choice,-1)
+	var previous_ship = _selected(ship_choice,"")
+	var previous_transfer = _selected(transfer_choice,-1)
 	destination_choice.clear()
 	ship_choice.clear()
 	transfer_choice.clear()
 	if fleet.is_empty():
 		_refresh_ship_art()
+		map_view.set_fleets(campaign.naval.fleets,campaign.naval.ships,-1,[])
 		fleet_info.text = "작전 가능한 함대 없음"
 		return
 	for id in campaign.ai.adjacent_ports(int(fleet["port"])):
 		_item(destination_choice, "%s (%s)" % [_port_name(id),_nation_name(campaign.ports[id]["owner"])], id)
-	_select_value(destination_choice, previous)
+	if not _select_value(destination_choice, previous):
+		destination_choice.select(-1)
+	map_view.set_fleets(campaign.naval.fleets,campaign.naval.ships,int(fleet["port"]),campaign.ai.adjacent_ports(int(fleet["port"])))
 	var names: PackedStringArray = []
 	for key in fleet["ships"]:
 		var ship: Dictionary = campaign.naval.ships[key]
 		_item(ship_choice, ROSTER.data["ships"][key]["name"], key)
 		names.append("%s %d/%d" % [ROSTER.data["ships"][key]["name"],ship["hp"],ship["max_hp"]])
+	_select_value(ship_choice,previous_ship)
 	_refresh_ship_art()
 	for other in campaign.naval.fleets:
 		if other["side"] == campaign.side and other["port"] == fleet["port"] and other["id"] != fleet["id"]:
 			_item(transfer_choice, "함대 #%s" % other["id"], int(other["id"]))
+	_select_value(transfer_choice,previous_transfer)
 	var crew: Dictionary = campaign.naval.crew_summary(fleet)
 	fleet_info.text = "경험 %d · 사기 %d · 피로 %d\n" % [crew["xp"],crew["morale"],crew["fatigue"]] + "위치 %s | 보급 %d%% | %s | %s" % [_port_name(fleet["port"]),fleet["supply"],"행동 완료" if fleet["used"] == campaign.turn else "행동 가능",", ".join(names)]
 
@@ -441,11 +548,13 @@ func _action_allowed() -> bool:
 func _finish_command(ok: bool, label: String) -> void:
 	if not ok:
 		message.text = label + " 불가: 대상·자원·행동 조건을 확인하세요."
+		action_feedback.text = message.text
 		return
 	campaign.outcome = campaign.victory.evaluate(campaign)
 	_refresh_campaign()
 	message.text = label + " 완료"
 	_autosave()
+	action_feedback.text = message.text
 
 func _fleet_command(command: String) -> void:
 	if not _action_allowed():
@@ -689,6 +798,7 @@ func _start_battle() -> void:
 		campaign.tactical.set_posture(str(_selected(posture_choice,"balanced")))
 		battle_panel.show()
 		end_turn.disabled = true
+		mobile_turn.disabled = true
 		selected_unit = ""
 		_paint_battle()
 	else:
@@ -806,7 +916,13 @@ func _smoke_ui_commands() -> bool:
 			break
 	if destination < 0:
 		return false
-	_select_value(destination_choice,destination)
+	_map_port(destination)
+	if int(_selected(destination_choice,-1)) != destination:
+		return false
+	_map_port(int(fleet["port"]))
+	if destination_choice.selected >= 0:
+		return false
+	_map_port(destination)
 	_press("이동 (석유 2)")
 	if fleet["port"] != destination or map_view.current_ports[destination]["owner"] != campaign.side:
 		return false
@@ -830,7 +946,7 @@ func _smoke_ui_commands() -> bool:
 			fleet["used"] = 0
 			_select_value(enemy_choice,int(enemy["id"]))
 			_press("직접전투")
-			if not campaign.battle_active or not battle_panel.visible or not end_turn.disabled:
+			if not campaign.battle_active or not battle_panel.visible or not end_turn.disabled or not mobile_turn.disabled:
 				return false
 			_press("페이즈 종료")
 			if campaign.tactical.round_number != 2:
@@ -915,6 +1031,52 @@ func _run_smoke_test() -> void:
 		push_error("UI command integration failed")
 		get_tree().quit(1)
 		return
+	# Verify anchored zoom and explicit map reset without a device-specific input driver.
+	map_view.size = Vector2(480,360)
+	map_view.reset_view()
+	var anchor := Vector2(240,180)
+	map_view._zoom_at(2.0,anchor)
+	if map_view.zoom != 2.0 or map_view.pan.length() > 0.01:
+		push_error("Map zoom failed")
+		get_tree().quit(1)
+		return
+	# Simulate a two-finger gesture through Godot's input event API.
+	map_view.reset_view()
+	var finger0 := InputEventScreenTouch.new()
+	finger0.index = 0
+	finger0.position = Vector2(180,180)
+	finger0.pressed = true
+	map_view._gui_input(finger0)
+	var finger1 := InputEventScreenTouch.new()
+	finger1.index = 1
+	finger1.position = Vector2(300,180)
+	finger1.pressed = true
+	map_view._gui_input(finger1)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 1
+	drag.position = Vector2(360,180)
+	drag.relative = Vector2(60,0)
+	map_view._gui_input(drag)
+	finger1.pressed = false
+	finger1.position = drag.position
+	map_view._gui_input(finger1)
+	finger0.pressed = false
+	map_view._gui_input(finger0)
+	if map_view.zoom < 1.4 or not map_view.touches.is_empty():
+		push_error("Pinch gesture failed")
+		get_tree().quit(1)
+		return
+	map_view.reset_view()
+	_focus_home()
+	if selected_port != home or map_view.zoom != 2.5 or not map_view.fleet_ports.size() > 0:
+		push_error("Map home or fleet markers failed")
+		get_tree().quit(1)
+		return
+	_open_port_economy()
+	if tabs.current_tab != 1:
+		push_error("Quick port management failed")
+		get_tree().quit(1)
+		return
 	print("SEA_DOMINION_SMOKE_OK")
 	get_tree().quit(0)
 
@@ -967,7 +1129,7 @@ func _responsive_layout() -> void:
 	var target := Vector2i(480, 800) if actual.x < actual.y else Vector2i(960, 540)
 	if window.content_scale_size != target:
 		window.content_scale_size = target
-	map_view.custom_minimum_size.y = 310 if actual.x < actual.y else 290
+	map_view.custom_minimum_size.y = 360 if actual.x < actual.y else 290
 
 func _open_cloud() -> void:
 	if campaign.battle_active:
