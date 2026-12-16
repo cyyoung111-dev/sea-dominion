@@ -92,7 +92,7 @@ func _ready() -> void:
 	_build_campaign_controls()
 	get_viewport().size_changed.connect(_responsive_layout)
 	call_deferred("_responsive_layout")
-	end_turn.pressed.connect(_advance_turn)
+	end_turn.pressed.connect(_advance_turn) # legacy internal scene smoke entry
 	if "--smoke-test" in OS.get_cmdline_user_args():
 		_run_smoke_test()
 
@@ -195,35 +195,34 @@ func _build_campaign_controls() -> void:
 	map_view = preload("res://scripts/ui/world_map.gd").new()
 	map_view.custom_minimum_size = Vector2(0, 290)
 	var map_controls := _row(panel)
-	_button(map_controls, "지도 +", func(): map_view.change_zoom(1.35))
-	_button(map_controls, "지도 −", func(): map_view.change_zoom(1.0 / 1.35))
-	_button(map_controls, "전체 지도", func(): map_view.reset_view())
+	_button(map_controls, "확대 +", func(): map_view.change_zoom(1.35))
+	_button(map_controls, "축소 -", func(): map_view.change_zoom(1.0 / 1.35))
+	_button(map_controls, "세계 지도", func(): map_view.reset_view())
 	_button(map_controls, "본거지", _focus_home)
-	_button(map_controls, "작전 메뉴", func():
-		if game_panel.visible: $Center.ensure_control_visible(navigation)
-	)
-	map_view.port_selected.connect(_map_port)
-	panel.add_child(map_view)
-	_label(panel,"금색 자국 · 녹색 동맹 · 적색 교전 · 회색 기타 | 금색 점: 함대")
 	goal_label = _label(panel)
+	map_view.port_selected.connect(_map_port)
 	port_info = _label(panel, "지도에서 항구를 선택하세요.")
-	port_art = _art_panel(panel)
-	port_art.custom_minimum_size.y = 92
+	port_info.add_theme_color_override("font_color", Color("#f4d18e"))
+	quick_status = _label(panel)
 	quick_panel = _row(panel)
 	_button(quick_panel,"항구 함대",_open_port_fleet)
 	_button(quick_panel,"항구 내정",_open_port_economy)
-	_button(quick_panel,"다음 미행동 함대",_next_fleet)
-	quick_status = _label(panel)
+	_button(quick_panel,"다음 함대",_next_fleet)
 	quick_panel.hide()
 	quick_status.hide()
+	navigation = _row(panel)
+	for i in range(5):
+		_button(navigation,["함대","내정·교역","외교·정보국","전투","작전 기록"][i],_open_tab.bind(i))
+	mobile_turn = _button(navigation,"턴 종료",_confirm_turn)
+	navigation.hide()
+	panel.add_child(map_view)
+	_label(panel,"■ 자국  ◆ 동맹  ▲ 교전  ○ 기타  ● 함대")
+	port_art = _art_panel(panel)
+	port_art.custom_minimum_size.y = 128
 	game_panel = VBoxContainer.new()
 	panel.add_child(game_panel)
 	_button(game_panel,"지도로 이동",func(): $Center.ensure_control_visible(map_view))
 	finance_label = _label(game_panel)
-	navigation = _row(game_panel)
-	for i in range(5):
-		_button(navigation,["함대","내정·교역","외교·정보국","전투","작전 기록"][i],_open_tab.bind(i))
-	mobile_turn = _button(navigation,"턴 종료",_confirm_turn)
 	action_feedback = _label(game_panel,"함대 작전")
 	tabs = TabContainer.new()
 	tabs.tabs_visible = false
@@ -235,7 +234,6 @@ func _build_campaign_controls() -> void:
 	_build_battle_tab(_tab("전투"))
 	logs = _label(_tab("작전 기록"))
 	game_panel.hide()
-	panel.move_child(end_turn, 3)
 	_preview()
 
 func _filter_nations() -> void:
@@ -284,7 +282,9 @@ func _start_campaign() -> void:
 	campaign.alternate_history = history_choice.button_pressed
 	_show_game()
 	_refresh_campaign()
-	message.text = "캠페인이 시작되었습니다. 함대를 선택하여 작전을 수행하세요."
+	message.text = "함대를 선택해 첫 작전을 시작하세요."
+	if not "--smoke-test" in OS.get_cmdline_user_args():
+		call_deferred("_focus_home")
 
 func _new_campaign() -> void:
 	if campaign.side.is_empty() or campaign.battle_active:
@@ -298,9 +298,9 @@ func _new_campaign() -> void:
 		game_panel.hide()
 		quick_panel.hide()
 		quick_status.hide()
-		end_turn.hide()
+		navigation.hide()
 		setup.show()
-		status.text = "Godot prototype | Turn 1"
+		status.text = "Godot 시험판 · 1턴"
 		turn = 1
 		selected_port = -1
 		port_info.text = "지도에서 항구를 선택하세요."
@@ -316,7 +316,7 @@ func _show_game() -> void:
 	game_panel.show()
 	quick_panel.show()
 	quick_status.show()
-	end_turn.show()
+	navigation.show()
 
 func _confirm_turn() -> void:
 	if end_turn.disabled or campaign.side.is_empty():
@@ -372,7 +372,7 @@ func _refresh_campaign() -> void:
 	map_view.set_state(campaign.side, campaign.ports, campaign.diplomacy)
 	var date: Array = campaign.current_date()
 	finance_label.text = "%d년 %02d월 | 자금 %s백만 | 세입 %d · 유지비 %d | 철강 %d · 식량 %d · 석유 %d · 부품 %d (100t)" % [date[0], date[1], campaign.economy.gold, campaign.economy.last_income, campaign.economy.last_upkeep, campaign.economy.resources["steel"], campaign.economy.resources["food"], campaign.economy.resources["oil"], campaign.economy.resources["parts"]]
-	status.text = "Godot prototype | Turn %d" % turn
+	status.text = "Godot 시험판 · %d턴" % turn
 	var progress: PackedStringArray = []
 	for item in campaign.outcome.get("conditions", []):
 		progress.append("%s %d/%d" % item)
@@ -397,7 +397,7 @@ func _open_tab(index: int) -> void:
 		return
 	tabs.current_tab = index
 	action_feedback.text = ["함대 작전","내정·교역","외교·정보국","전투","작전 기록"][index]
-	$Center.ensure_control_visible(navigation)
+	$Center.ensure_control_visible(action_feedback)
 
 func _open_port_fleet() -> void:
 	for fleet in campaign.naval.fleets:
@@ -442,16 +442,16 @@ func _map_port(id: int) -> void:
 			port_choice.select(-1)
 			build_port.select(-1)
 		_build_choices()
-		quick_status.text = "%s · %s" % [_port_name(id),"인접 항구 선택" if destination_choice.selected >= 0 else "현재 함대에서 이동 불가"]
+		quick_status.text = "현재 함대의 인접 목적지" if destination_choice.selected >= 0 else "현재 함대에서 이동 불가"
 
 func _show_port(id: int) -> void:
 	var ports: Array = map_view.current_ports
 	if id < 0 or id >= ports.size():
 		return
 	var port: Dictionary = ports[id]
-	port_art.texture = preload("res://scripts/ui/fleet_art.gd").harbor(port)
+	port_art.texture = ART.harbor(port)
 	port_art.show()
-	port_info.text = "%s | %s | %s%s" % [port["name"], _nation_name(port["owner"]), port["kind"], " | 상업 %s · 산업 %s · 치안 %s" % [port.get("commerce",0),port.get("industry",0),port.get("order",0)] if not campaign.side.is_empty() else ""]
+	port_info.text = "%s | %s | %s%s" % [port["name"], _nation_name(port["owner"]), port["kind"], " | 상업 %s · 산업 %s · 군항 %s · 치안 %s" % [port.get("commerce",0),port.get("industry",0),port.get("port",0),port.get("order",0)] if not campaign.side.is_empty() else ""]
 
 func _build_fleet_tab(panel: VBoxContainer) -> void:
 	var row := _row(panel)
@@ -1020,13 +1020,33 @@ func _run_smoke_test() -> void:
 		push_error("Japan participant order mismatch")
 		get_tree().quit(1)
 		return
-	if turn != 1 or status.text != "Godot prototype | Turn 1":
+	if turn != 1 or status.text != "Godot 시험판 · 1턴":
 		push_error("Unexpected initial state")
 		get_tree().quit(1)
 		return
+	var ui_font := preload("res://assets/ui/sd-hangul.otf")
+	for glyph in ["한","글","함","대","항","구","턴"]:
+		if not ui_font.has_char(glyph.unicode_at(0)):
+			push_error("Missing Korean UI glyph")
+			get_tree().quit(1)
+			return
 	start_button.pressed.emit()
-	end_turn.pressed.emit()
-	if turn != 2 or campaign.ports.size() != 202 or campaign.side != "jp" or campaign.owned_count() <= 0 or campaign.economy.gold <= 270 or campaign.economy.resources["steel"] <= 90 or status.text != "Godot prototype | Turn 2":
+	if end_turn.visible or not navigation.visible:
+		push_error("Turn action must be in the command row only")
+		get_tree().quit(1)
+		return
+	mobile_turn.pressed.emit()
+	# The actual command asks for confirmation while a fleet can still act.
+	var prompt: ConfirmationDialog
+	for child in get_children():
+		if child is ConfirmationDialog:
+			prompt = child
+	if prompt == null or turn != 1:
+		push_error("Turn confirmation did not protect an available fleet")
+		get_tree().quit(1)
+		return
+	prompt.confirmed.emit()
+	if turn != 2 or campaign.ports.size() != 202 or campaign.side != "jp" or campaign.owned_count() <= 0 or campaign.economy.gold <= 270 or campaign.economy.resources["steel"] <= 90 or status.text != "Godot 시험판 · 2턴":
 		push_error("Turn button did not update UI")
 		get_tree().quit(1)
 		return
@@ -1121,16 +1141,27 @@ func _art_panel(parent: Control) -> TextureRect:
 	art.custom_minimum_size = Vector2(0, 132)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	parent.add_child(art)
 	art.hide()
 	return art
 
 func _refresh_ship_art() -> void:
 	var key = _selected(ship_choice, "")
-	ship_art.texture = preload("res://assets/enterprise-cv6.webp") if key == "usEnterprise" else (preload("res://scripts/ui/fleet_art.gd").ship(ROSTER.data["ships"][key]) if ROSTER.data["ships"].has(key) else null)
+	var spec: Dictionary = ROSTER.data["ships"].get(key,{})
+	var hull: String = str(spec.get("abbr",""))
+	var painted := hull in ["DD", "CL"]
+	ship_art.texture = null
+	if key == "usEnterprise":
+		ship_art.texture = preload("res://assets/enterprise-cv6.webp")
+	elif hull == "DD":
+		ship_art.texture = preload("res://assets/roster/destroyer.webp")
+	elif hull == "CL":
+		ship_art.texture = preload("res://assets/roster/light-cruiser.webp")
+	elif not spec.is_empty():
+		ship_art.texture = ART.ship(spec)
 	ship_art.visible = ship_art.texture != null
-	ship_art_note.text = "USS 엔터프라이즈 CV-6 · 실함 기반 삽화" if key == "usEnterprise" else (str(ROSTER.data["ships"][key]["kind"]) + " · 함종 도해" if ship_art.visible else "")
+	ship_art_note.text = "USS 엔터프라이즈 CV-6 · 실함 기반 삽화" if key == "usEnterprise" else (str(spec.get("kind","")) + (" · 함종별 창작 삽화" if painted else " · 함종 도해") if ship_art.visible else "")
 
 func _portrait_url(key: String, thumbnail: bool) -> String:
 	var record: Dictionary = PORTRAITS.data.get(key,{})
@@ -1195,14 +1226,25 @@ func _refresh_person_art() -> void:
 		person_art.texture = photo_cache[key]
 		person_art_note.text = "기록 사진 · %s | %s" % [record["credit"],record["license"]]
 	else:
-		person_art.texture = preload("res://assets/nimitz-panel.webp") if matched else (ART.insignia(key,int(campaign.government.staff.get(key,0))) if not key.is_empty() else null)
-		person_art_note.text = "체스터 니미츠 · 제복 삽화 (실제 사진 아님)" if matched else ("참모 계급장 도해 · 실제 초상 아님" if person_art.texture != null else "")
+		var civilian: bool = key in ["Franklin D. Roosevelt","Franklin Roosevelt","Winston Churchill","Cordell Hull","Anthony Eden","William Lyon Mackenzie King","John Curtin","Joseph Stalin","Vyacheslav Molotov","Shigeru Yoshida","Fumimaro Konoe","Wang Jingwei"]
+		if key.is_empty():
+			person_art.texture = null
+		elif matched:
+			person_art.texture = preload("res://assets/nimitz-panel.webp")
+		elif civilian:
+			person_art.texture = preload("res://assets/roster/civilian.webp")
+		else:
+			person_art.texture = preload("res://assets/roster/staff-officer.webp")
+		person_art_note.text = "체스터 니미츠 · 제복 삽화 (실제 사진 아님)" if matched else ("시대·직군 참고 삽화 · 해당 인물의 초상 아님" if person_art.texture != null else "")
+		if person_art.texture != null:
+			person_art_note.text += "  |  게임 승진 %d/3" % int(campaign.government.staff.get(key,0))
 		if not record.is_empty():
 			person_art_note.text += "\n기록 사진 출처: %s | %s" % [record["credit"],record["license"]]
 	person_art.visible = person_art.texture != null
 
 func _setup_theme() -> void:
 	var ui := Theme.new()
+	ui.default_font = preload("res://assets/ui/sd-hangul.otf")
 	ui.default_font_size = 18
 	for control in ["Button", "OptionButton"]:
 		for state in ["normal", "hover", "pressed", "disabled"]:
@@ -1223,10 +1265,14 @@ func _responsive_layout() -> void:
 	var actual := window.size
 	if actual.x <= 0 or actual.y <= 0:
 		return
-	var target := Vector2i(480, 800) if actual.x < actual.y else Vector2i(960, 540)
+	var target := Vector2i(clampi(actual.x,360,480), 800) if actual.x < actual.y else Vector2i(960, 540)
 	if window.content_scale_size != target:
 		window.content_scale_size = target
-	map_view.custom_minimum_size.y = 360 if actual.x < actual.y else 290
+	map_view.custom_minimum_size.y = 252 if actual.x < actual.y else 290
+	var touch_height: float = 50.0 if actual.x < actual.y else 43.0
+	for row in [quick_panel,navigation]:
+		for control in row.get_children():
+			control.custom_minimum_size.y = touch_height
 
 func _open_cloud() -> void:
 	if campaign.battle_active:

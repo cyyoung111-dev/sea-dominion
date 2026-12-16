@@ -33,7 +33,7 @@ horizontal_alignment = 1
 
 [node name="Status" type="Label" parent="Center/Panel"]
 layout_mode = 2
-text = "Godot prototype | Turn 1"
+text = "Godot 시험판 · 1턴"
 horizontal_alignment = 1
 
 [node name="EndTurn" type="Button" parent="Center/Panel"]

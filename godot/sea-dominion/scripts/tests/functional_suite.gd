@@ -136,7 +136,13 @@ func _run() -> void:
 	check(crew_game.tactical.round_number == 2 and crew_game.tactical.points == 3,"posture first round only")
 	var art = preload("res://scripts/ui/fleet_art.gd")
 	check(art.ship(crew_game.naval.ROSTER.data["ships"][crew_key]).get_width() == 144,"ship art")
-	check(art.harbor(crew_game.ports[crew_fleet["port"]]).get_width() == 144,"harbor art")
+	check(art.harbor({"name":"웨이크섬","kind":"전초기지","damage":0}).resource_path.ends_with("/wake.webp"),"Wake uses location-specific landscape")
+	var manila: Dictionary = {"name":"마닐라","kind":"무역항","commerce":4,"damage":0}
+	check(art.harbor(manila).resource_path.ends_with("/monsoon.webp"),"Manila starts with basic landscape")
+	manila["commerce"] = 5
+	check(art.harbor(manila).resource_path.ends_with("/monsoon-expanded.webp"),"Manila upgrade switches real art")
+	manila["damage"] = 70
+	check(art.harbor(manila).get_width() == 144,"damaged harbor keeps degraded fallback")
 	check(art.insignia("staff",3).get_width() == 144,"rank art")
 	# Trade reserve, paused contract, timed armistice and chronicle compatibility.
 	var econ_game = Campaign.new()
