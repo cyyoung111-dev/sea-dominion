@@ -57,12 +57,23 @@ const NAMED_HARBORS = {
 	"요코스카":["yokosuka","port"],
 	"구레":["kure","industry"],
 	"지브롤터":["gibraltar","port"],
-	"케이프타운":["cape-town","commerce"]
+	"케이프타운":["cape-town","commerce"],
+	"도버":["dover","port",3],
+	"알렉산드리아":["alexandria","port",4],
+	"시드니":["sydney","industry",4],
+	"홍콩":["hong-kong","commerce",3]
 }
 const DAYLIGHT_HULL = ["CV","BB","CA","DD","SS","AO"]
 
-static func ship_painting(spec: Dictionary) -> String:
+const FLEET_VARIANTS = ["BB","CL","DD","FF","SS","AO"]
+
+static func ship_painting(spec: Dictionary, key: String = "") -> String:
 	var hull: String = str(spec.get("abbr",""))
+	if not key.is_empty() and key != "usEnterprise":
+		if hull == "CV":
+			return "res://assets/fleet-daylight/cv-%d.webp" % posmod(key.hash(),2)
+		if hull in FLEET_VARIANTS and posmod(key.hash(),2) == 1:
+			return "res://assets/fleet-daylight/%s-alt.webp" % hull.to_lower()
 	if hull in DAYLIGHT_HULL:
 		return DAYLIGHT_DIR+"ship-"+hull.to_lower()+".webp"
 	if hull == "CL":
@@ -93,7 +104,7 @@ static func named_harbor_stage(port: Dictionary) -> String:
 		return ""
 	if int(port.get("damage",0)) >= 18:
 		return "피해 상태"
-	return "확장" if int(port.get(entry[1],0)) >= 4 else "기본"
+	return "확장" if int(port.get(entry[1],0)) >= (int(entry[2]) if entry.size() > 2 else 4) else "기본"
 
 static func harbor_scene(port: Dictionary) -> String:
 	var title: String = str(port.get("name",""))
@@ -158,10 +169,26 @@ static func harbor(port: Dictionary) -> Texture2D:
 	harbor_cache[key] = ImageTexture.create_from_image(image)
 	return harbor_cache[key]
 
+static func portrait_painting(key: String, civilian: bool, side: String = "") -> String:
+	if key == "Chester Nimitz":
+		return "res://assets/nimitz-panel.webp"
+	if civilian and key == "빌헬미나":
+		return "res://assets/portrait-daylight/civil-royal.webp"
+	var region := "west"
+	if side in ["jp","cn"]:
+		region = "east"
+	elif side in ["it","es","pt","tr","gr"]:
+		region = "med"
+	elif side == "th":
+		region = "tropic"
+	var dress := "civil" if civilian else "naval"
+	# Stable per person: promotions change insignia, not the pictured face.
+	var variant: int = 0 if civilian and region in ["med","tropic"] else posmod(key.hash(),2)
+	return "res://assets/portrait-daylight/%s-%s-%d.webp" % [dress,region,variant]
+
 static func portrait(key: String, civilian: bool, rank: int = 0, office: String = "", side: String = "") -> Texture2D:
 	rank = clampi(rank,0,3)
-	var variant: String = "0" if side in ["jp","cn","th"] else "1"
-	var asset: String = "res://assets/nimitz-panel.webp" if key == "Chester Nimitz" else (DAYLIGHT_DIR+("civilian-" if civilian else "officer-")+variant+".webp")
+	var asset := portrait_painting(key,civilian,side)
 	var cache_key := "%s:%s:%s" % [asset,rank,office]
 	if portrait_cache.has(cache_key):
 		return portrait_cache[cache_key]
