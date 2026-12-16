@@ -200,7 +200,7 @@ func _run() -> void:
 		check(ResourceLoader.exists("res://assets/menu-daylight/%s.webp" % plate),"campaign menu painting exported "+plate)
 	var gallery: Dictionary = preload("res://data/harbor_gallery.json").data
 	var registry: Array = preload("res://data/world_registry.json").data["ports"]
-	check(gallery.size() == 51,"51 geographic harbor pairs")
+	check(gallery.size() == 54,"54 geographic harbor pairs")
 	for gallery_name: String in gallery:
 		var match_index: int = registry.find_custom(func(entry): return entry["name"] == gallery_name)
 		check(match_index >= 0,"gallery harbor in canonical registry "+gallery_name)
@@ -370,7 +370,12 @@ func _run() -> void:
 	check(portraits.size() == 31 and portraits.has("Chester Nimitz") and portraits.has("Tamon Yamaguchi"),"expanded archive portrait catalog")
 	var archive: Dictionary = preload("res://data/web_entity_archive.json").data
 	check(archive["ships"].size() == 73 and archive["ships"].has("jpShigure") and archive["ships"].has("usEnterprise"),"expanded exact hull photo catalog")
-	check(archive["ports"].size() == 8 and archive["ports"].has("몰타") and not archive["ports"].has("비제르테") and archive["ports"].has("웨이크섬") and archive["ports"].has("진주만"),"expanded exact harbor photo catalog")
+	check(archive["ports"].size() == 17 and archive["ports"].has("몰타") and not archive["ports"].has("비제르테") and archive["ports"].has("웨이크섬") and archive["ports"].has("진주만"),"expanded exact harbor photo catalog")
+	for named_port: String in ["라바울","타라와","트루크","누메아","포트모르즈비","에스피리투산토","스캐퍼플로","포츠머스"]:
+		check(archive["ports"].has(named_port) and str(archive["ports"][named_port]["license"]).begins_with("PD-"),"documented port photo source "+named_port)
+	for reused_port: String in ["과달카날","에스피리투산토"]:
+		check(str(gallery[reused_port][0]).ends_with("-reused"),"reused art is not tagged as a historical photo "+reused_port)
+	check(archive["ports"]["시드니"]["license_url"] == "https://creativecommons.org/licenses/by/2.0/","Sydney archival credit and CC BY license link")
 	for person in portraits:
 		check(not str(portraits[person]["file"]).is_empty() and not str(portraits[person]["license"]).is_empty(),"portrait provenance "+person)
 	var oil_port: Dictionary = {"name":"Test","kind":"유전","port":2,"industry":2,"commerce":2,"damage":0}

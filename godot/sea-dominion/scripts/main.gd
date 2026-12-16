@@ -705,6 +705,11 @@ func _show_port(id: int) -> void:
 	port_art.custom_minimum_size.y = 176 if stage in ["기본","확장"] else 128
 	port_art_caption.visible = not stage.is_empty() and not campaign.side.is_empty()
 	port_art_caption.text = "%s · %s" % [port["name"], "피해 상태" if stage == "피해 상태" else stage + " 시설"]
+	if stage in ["기본","확장"]:
+		if port["name"] in ["라바울","타라와","트루크"]:
+			port_art_caption.text += " · 실물 사진 참고 삽화"
+		elif port["name"] in ["과달카날","에스피리투산토"]:
+			port_art_caption.text += " · 재활용 배경 삽화"
 
 func _build_fleet_tab(panel: VBoxContainer) -> void:
 	var row := _row(panel)
@@ -2036,7 +2041,7 @@ func _brief_preview() -> void:
 func _brief_ports(trial, references: Array, year: int) -> void:
 	_brief_heading(brief_body,"주요 항구")
 	var groups: Dictionary = CampaignPortBrief.groups(trial,references)
-	var names := {"own":"내 항구","enemy":"적 항구","recapture":"탈환 대상","other":"동맹·기타"}
+	var names := {"own":"자국 항구","enemy":"적국 항구","recapture":"탈환 대상","other":"동맹·기타"}
 	var palette := {"own":Color("#9fe0d1"),"enemy":Color("#ff9d91"),"recapture":Color("#f2c777"),"other":Color("#c0d4df")}
 	for key in ["own","enemy","recapture","other"]:
 		if groups[key].is_empty():
@@ -2045,7 +2050,32 @@ func _brief_ports(trial, references: Array, year: int) -> void:
 				none.add_theme_color_override("font_color",Color("#9fb2bc"))
 				none.add_theme_font_size_override("font_size",13)
 			continue
-		var header := _label(brief_body,names[key])
+		var plate := PanelContainer.new()
+		var style := _command_style(Color("#203643"),palette[key].darkened(0.48))
+		style.border_width_left = 3
+		style.content_margin_left = 7
+		style.content_margin_right = 6
+		style.content_margin_top = 4
+		style.content_margin_bottom = 4
+		plate.add_theme_stylebox_override("panel",style)
+		brief_body.add_child(plate)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation",7)
+		plate.add_child(row)
+		var art := TextureRect.new()
+		var first_port: Dictionary = groups[key][0]["port"]
+		art.texture = ART.harbor(first_port)
+		art.tooltip_text = str(first_port["name"])+" 삽화"
+		art.custom_minimum_size = Vector2(58,38)
+		art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		row.add_child(art)
+		var body := VBoxContainer.new()
+		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body.add_theme_constant_override("separation",2)
+		row.add_child(body)
+		var header := _label(body,names[key])
 		header.add_theme_color_override("font_color",palette[key])
 		header.add_theme_font_size_override("font_size",14)
 		var values: PackedStringArray = []
@@ -2059,10 +2089,10 @@ func _brief_ports(trial, references: Array, year: int) -> void:
 				if key == "other" and trial.diplomacy.relation(trial.side,owner) == "ally":
 					qualifier += " / 동맹"
 			values.append("%s (%s)" % [port["name"],qualifier])
-		var line := _label(brief_body," · ".join(values))
+		var line := _label(body," · ".join(values))
 		line.add_theme_font_size_override("font_size",14)
 		if key == "recapture":
-			var note := _label(brief_body,"이전에 보유했던 항구. ‘필수’ 표시가 없으면 선택 목표입니다.")
+			var note := _label(body,"‘필수’ 표시가 없으면 선택 목표입니다.")
 			note.add_theme_color_override("font_color",Color("#a9c1cd"))
 			note.add_theme_font_size_override("font_size",12)
 
