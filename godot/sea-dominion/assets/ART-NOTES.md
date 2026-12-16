@@ -43,3 +43,9 @@ Dover, Alexandria, Sydney and Hong Kong each have two new daylight development p
 
 ### Geographic harbor gallery
 Sixteen named ports use their own original daylight basic/expanded illustrations. The gallery metadata binds each port to its existing facility and one development step above its canonical start. Assets with the `.portart` suffix are standard WebP bytes included in the web export and decoded only on selection. A bounded in-memory gallery cache holds up to 12 decoded plates. Damage still uses the established damaged harbor view. These paintings are not archival photos; neither mechanics nor save fields changed.
+
+### Atlantic, European and Indian Ocean harbor additions
+New York, Boston, Vancouver, Buenos Aires, Naples, Toulon, Lisbon, Copenhagen, Bombay, Colombo, Fremantle and Auckland have distinct original daylight development pairs. They reuse the existing compact gallery format, stage thresholds and damage fallback. No game state or save fields added.
+
+### Campaign menu illustrations
+Painted banners distinguish fleet operations, economy/trade, diplomacy/intelligence, combat and chronicle. The existing dark home title and gameplay navigation order are unchanged. The selected campaign tab gets a warmer border and brighter label; shorter mobile art keeps buttons accessible.

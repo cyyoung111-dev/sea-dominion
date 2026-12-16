@@ -78,5 +78,65 @@
     "valparaiso",
     "commerce",
     4
+  ],
+  "뉴욕": [
+    "new-york",
+    "commerce",
+    4
+  ],
+  "보스턴": [
+    "boston",
+    "industry",
+    4
+  ],
+  "밴쿠버": [
+    "vancouver",
+    "commerce",
+    3
+  ],
+  "부에노스아이레스": [
+    "buenos-aires",
+    "commerce",
+    4
+  ],
+  "나폴리": [
+    "naples",
+    "port",
+    3
+  ],
+  "툴롱": [
+    "toulon",
+    "port",
+    4
+  ],
+  "리스본": [
+    "lisbon",
+    "commerce",
+    2
+  ],
+  "코펜하겐": [
+    "copenhagen",
+    "commerce",
+    4
+  ],
+  "봄베이": [
+    "bombay",
+    "commerce",
+    4
+  ],
+  "콜롬보": [
+    "colombo",
+    "port",
+    3
+  ],
+  "프리맨틀": [
+    "fremantle",
+    "port",
+    3
+  ],
+  "오클랜드": [
+    "auckland",
+    "industry",
+    4
   ]
 }
