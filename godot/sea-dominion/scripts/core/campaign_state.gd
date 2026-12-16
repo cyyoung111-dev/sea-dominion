@@ -8,6 +8,8 @@ var turn: int = 1
 var ports: Array = []
 var participants: Array = []
 var goal: Dictionary = {}
+var victory = preload("res://scripts/core/victory_state.gd").new()
+var outcome: Dictionary = {}
 var ai = preload("res://scripts/ai/national_ai.gd").new()
 var combat = preload("res://scripts/naval/combat_state.gd").new()
 var naval = preload("res://scripts/naval/fleet_state.gd").new()
@@ -34,16 +36,19 @@ func start(nation: String, year_index: int, active: Array) -> bool:
 	ai.initialize(participants, side, ports)
 	var profile: Array = GOALS.data[side]
 	goal = {"kind": profile[0], "title": profile[1], "region": profile[2], "growth": profile[3], "home": int(WORLD.data["homes"][side])}
+	victory.initialize(self)
+	outcome = victory.evaluate(self)
 	return true
 
 func advance() -> bool:
-	if side.is_empty():
+	if side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
 		return false
 	economy.settle(ports, side, naval.lengths(side))
 	trade.settle(side, ports, economy, diplomacy)
 	ai.advance(self)
 	turn += 1
 	naval.finish_orders(turn, ports)
+	outcome = victory.evaluate(self)
 	return true
 
 func owned_count() -> int:

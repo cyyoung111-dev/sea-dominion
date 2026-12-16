@@ -1,0 +1,61 @@
+extends RefCounted
+const LEVELS = {"easy": [-2,0,0.60,4,8,1,1], "normal": [0,2,0.65,6,12,1,2], "hard": [1,4,0.70,8,16,2,3], "expert": [2,6,0.75,10,20,2,3]}
+var targets: Dictionary = {}
+var baseline: Array = []
+func initialize(game) -> void:
+	var g: Dictionary = game.goal
+	var d: Array = LEVELS.get(game.ai.difficulty, LEVELS["normal"])
+	var small: bool = g["kind"] in ["small", "neutral"]
+	var neutral: bool = g["kind"] == "neutral"
+	var own: int = game.owned_count()
+	var regional: int = 0
+	var friendly: int = 0
+	var available: int = 0
+	var net: int = 0
+	baseline.clear()
+	for port in game.ports:
+		var allied: bool = port["owner"] == game.side or game.diplomacy.relation(game.side, port["owner"]) == "ally"
+		if not allied:
+			available += 1
+		if int(port["region"]) == int(g["region"]):
+			regional += 1
+			if allied:
+				friendly += 1
+		if port["owner"] == game.side:
+			baseline.append(port.duplicate(true))
+			net += [0,22,35,55][int(port["size"])] + (10 if port["kind"] == "무역항" else 0)
+	for length in game.naval.lengths(game.side):
+		net -= ceili(float(length) * 0.55)
+	var count: int = game.ports.size()
+	var span: int = 12 if count <= 24 else (18 if count <= 70 else 24)
+	var expansion: int = mini(available, mini(maxi(1, int(g["growth"]) + int(d[0])), maxi(1, floori(count * 0.16))))
+	var desire: int = maxi(ceili(regional * (float(d[2]) if g["kind"] == "major" else float(d[2]) - 0.15)), friendly + mini(1, regional - friendly))
+	targets = {"own": maxi(1, ceili(own * (1.0 if neutral else 0.75))) if small else own + expansion, "region": 0 if small else mini(regional, mini(desire, friendly + maxi(1, int(g["growth"]) + int(d[1])))), "turns": span if small else maxi(4, floori(span / 2.0)), "gold": game.economy.gold + maxi(150 if neutral else 80, maxi(0, net) * int(d[4] if neutral else d[3])) if small else 0, "commerce": mini(5, int(game.ports[g["home"]]["commerce"]) + int(d[5])) if small else 0, "neutral": neutral, "program": mini(2 if count <= 24 else 3, int(d[6])) if small else 0}
+func evaluate(game) -> Dictionary:
+	var rows: Array = []
+	var g: Dictionary = game.goal
+	var friendly: int = 0
+	var wars: int = 0
+	for port in game.ports:
+		if int(port["region"]) == int(g["region"]) and (port["owner"] == game.side or game.diplomacy.relation(game.side, port["owner"]) == "ally"):
+			friendly += 1
+	for side in game.participants:
+		if game.diplomacy.relation(game.side, side) == "war":
+			wars += 1
+	var developed: bool = false
+	for old in baseline:
+		var port: Dictionary = game.ports[int(old["id"])]
+		if port["owner"] == game.side and (port["commerce"] > old["commerce"] or port["industry"] > old["industry"] or port["port"] > old["port"]):
+			developed = true
+	var program: int = int(developed)
+	rows = [["본토 유지", int(game.ports[g["home"]]["owner"] == game.side), 1], ["자국 항구", game.owned_count(), targets["own"]], ["경과 턴", game.turn - 1, targets["turns"]]]
+	for row in [["해역 확보", friendly, targets["region"]], ["보유 자금", game.economy.gold, targets["gold"]], ["본토 상업", game.ports[g["home"]]["commerce"], targets["commerce"]], ["국가 발전 과제", program, targets["program"]]]:
+		if row[2] > 0:
+			rows.append(row)
+	if targets["neutral"]:
+		rows.append(["비교전 상태", int(wars == 0), 1])
+	var win: bool = true
+	for row in rows:
+		if row[1] < row[2]:
+			win = false
+	return {"title": g["title"], "conditions": rows, "win": win, "defeat": game.owned_count() == 0}
