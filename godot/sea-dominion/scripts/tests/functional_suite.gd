@@ -18,6 +18,22 @@ func _initialize() -> void:
 func _run() -> void:
 	var nations: Array = Regional.profiles().keys()
 	var saver = Save.new()
+	var scenario := preload("res://scripts/core/scenario_state.gd").new()
+	var world := preload("res://data/world_registry.json")
+	for y in Campaign.YEARS:
+		var web: Dictionary = scenario.ANCHORS.data[str(y)]
+		var relations := preload("res://scripts/diplomacy/diplomacy_state.gd").new()
+		relations.initialize(nations)
+		scenario.relations(relations,nations,y)
+		var ports: Array = world.data["ports"].duplicate(true)
+		scenario.owners(ports,y)
+		for a in nations:
+			for b in nations:
+				if str(a) < str(b):
+					check(relations.relation(a,b)==web["rel"].get(a+"|"+b,"peace"),"%s starting diplomacy %s/%s" % [y,a,b])
+		for port in ports:
+			if web["owners"].has(port["name"]):
+				check(port["owner"] == web["owners"][port["name"]],"%s historical port %s" % [y,port["name"]])
 	for nation in nations:
 		for index in range(Campaign.YEARS.size()):
 			var game = Campaign.new()

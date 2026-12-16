@@ -1,4 +1,5 @@
 extends RefCounted
+const ANCHORS = preload("res://data/web_scenario_anchors.json")
 const WORLD = preload("res://data/world_registry.json")
 const YEARS = [1939, 1940, 1941, 1942, 1943, 1944]
 const OWNER_INDEX = [0, 0, 1, 2, 2, 3]
@@ -19,13 +20,12 @@ const JULY = {
 	1942: {"브레스트":"de","트론헤임":"de","웨이크섬":"jp","마닐라":"jp","싱가포르":"jp","라바울":"jp","과달카날":"jp","바타비아":"jp","수라바야":"jp","암본":"jp","발릭파판":"jp","사이판":"jp","콰잘레인":"jp"}
 }
 const TITLES = {1939:"전운이 감도는 바다",1940:"서유럽의 분기점",1941:"폭풍 전야",1942:"미드웨이 이후",1943:"반격의 물결",1944:"제해권의 전환"}
-const ALLIED = ["us","uk","fr","nl","au","ca","pl","su"]
-const AXIS = ["jp","de","it"]
 func month(year: int) -> int:
 	return 7 if year in [1940,1942] else 1
 func owners(ports: Array, year: int) -> void:
 	var index: int = OWNER_INDEX[YEARS.find(year)]
 	var homes: Array = WORLD.data["homes"].values()
+	var verified: Dictionary = ANCHORS.data[str(year)]["owners"]
 	for port in ports:
 		if port.has("owners"):
 			port["owner"] = port["owners"][index]
@@ -37,24 +37,11 @@ func owners(ports: Array, year: int) -> void:
 			port["owner"] = JANUARY[name][index]
 		if JULY.get(year,{}).has(name):
 			port["owner"] = JULY[year][name]
+		if verified.has(name):
+			port["owner"] = verified[name]
 func relations(diplomacy, nations: Array, year: int) -> void:
-	for a in nations:
-		for b in nations:
-			if a == b:
-				continue
-			var value: String = "peace"
-			if (a in ALLIED and b in ALLIED) or (a in AXIS and b in AXIS):
-				value = "ally"
-			elif (a in ALLIED and b in AXIS) or (a in AXIS and b in ALLIED):
-				value = "war"
-			if year < 1942 and ("us" in [a,b] or "jp" in [a,b]) and (a in ALLIED or b in ALLIED):
-				value = "peace"
-			if year < 1941 and "su" in [a,b]:
-				value = "peace"
-			if year == 1939 and value == "war":
-				value = "peace"
-			if "su" in [a,b] and "jp" in [a,b]:
-				value = "peace"
-			if "cn" in [a,b] and "jp" in [a,b]:
-				value = "war"
-			diplomacy.change(a,b,value)
+	var source: Dictionary = ANCHORS.data[str(year)]["rel"]
+	for pair in source:
+		var sides := str(pair).split("|")
+		if sides[0] in nations and sides[1] in nations:
+			diplomacy.change(sides[0],sides[1],source[pair])
