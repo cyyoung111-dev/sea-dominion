@@ -138,6 +138,8 @@ var tabs: TabContainer
 var quick_panel: HFlowContainer
 var quick_status: Label
 var navigation: HFlowContainer
+var navigation_tabs: Array[Button] = []
+const MENU_PLATES = ["fleet","economy","diplomacy","tactical","chronicle"]
 var action_feedback: Label
 var mobile_turn: Button
 var intel_other: OptionButton
@@ -327,7 +329,9 @@ func _build_campaign_controls() -> void:
 	quick_status.hide()
 	navigation = _row(panel)
 	for i in range(5):
-		_mark(_button(navigation,["함대","내정·교역","외교·정보국","전투","작전 기록"][i],_open_tab.bind(i)),["anchor","port","diplomacy","combat","log"][i])
+		var button := _button(navigation,["함대","내정·교역","외교·정보국","전투","작전 기록"][i],_open_tab.bind(i))
+		_mark(button,["anchor","port","diplomacy","combat","log"][i])
+		navigation_tabs.append(button)
 	mobile_turn = _button(navigation,"턴 종료",_confirm_turn)
 	_mark(mobile_turn,"next")
 	navigation.hide()
@@ -351,7 +355,7 @@ func _build_campaign_controls() -> void:
 	var dossier := _paper(game_panel,Color("#243a42"))
 	dossier_header = dossier.get_parent() as Control
 	dossier_art = _art_panel(dossier)
-	dossier_art.custom_minimum_size.y = 68
+	dossier_art.custom_minimum_size.y = 54
 	dossier_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	action_feedback = _label(dossier,"함대 작전")
 	_display_heading(action_feedback,25)
@@ -473,6 +477,7 @@ func _show_game() -> void:
 	quick_panel.show()
 	quick_status.show()
 	navigation.show()
+	_apply_menu_art(tabs.current_tab)
 
 func _confirm_turn() -> void:
 	if end_turn.disabled or campaign.side.is_empty():
@@ -552,22 +557,27 @@ func _focus_home() -> void:
 	map_view.focus_port(id)
 	_map_port(id)
 
+func _apply_menu_art(index: int) -> void:
+	if index < 0 or index >= MENU_PLATES.size():
+		return
+	dossier_art.texture = load("res://assets/menu-daylight/%s.webp" % MENU_PLATES[index]) as Texture2D
+	dossier_art.visible = dossier_art.texture != null
+	for i in range(navigation_tabs.size()):
+		var button: Button = navigation_tabs[i]
+		if i == index:
+			button.add_theme_stylebox_override("normal",_command_style(Color("#685137"),Color("#d8b476")))
+			button.add_theme_stylebox_override("hover",_command_style(Color("#796143"),Color("#efd092")))
+			button.add_theme_color_override("font_color",Color("#fff1d4"))
+		else:
+			button.remove_theme_stylebox_override("normal")
+			button.remove_theme_stylebox_override("hover")
+			button.remove_theme_color_override("font_color")
+
 func _open_tab(index: int) -> void:
-	if campaign.side.is_empty():
+	if campaign.side.is_empty() or index < 0 or index >= MENU_PLATES.size():
 		return
 	tabs.current_tab = index
-	match index:
-		1:
-			dossier_art.texture = preload("res://assets/interface/eco-banner.svg")
-			dossier_art.show()
-		2:
-			dossier_art.texture = preload("res://assets/interface/dip-banner.svg")
-			dossier_art.show()
-		4:
-			dossier_art.texture = preload("res://assets/interface/intel-banner.svg")
-			dossier_art.show()
-		_:
-			dossier_art.hide()
+	_apply_menu_art(index)
 	_display_heading(action_feedback,25)
 	action_feedback.text = ["함대 작전","내정·교역","외교·정보국","전투","작전 기록"][index]
 	call_deferred("_focus_dossier")
@@ -1655,6 +1665,7 @@ func _responsive_layout() -> void:
 	if window.content_scale_size != target:
 		window.content_scale_size = target
 	map_view.custom_minimum_size.y = 252 if actual.x < actual.y else 290
+	dossier_art.custom_minimum_size.y = 42 if actual.x < actual.y else 58
 	home_cover.custom_minimum_size.y = 230 if actual.x < actual.y else 318
 	home_actions.columns = 2 if actual.x < actual.y else 4
 	_setup_columns()

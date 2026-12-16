@@ -178,9 +178,11 @@ func _run() -> void:
 		check(art.harbor_scene(harbor_view) == profile[0]+"-expanded" and art.named_harbor_stage(harbor_view) == "확장" and basic.get_data() != grown.get_data(),"facility development changes the entire painting "+title)
 		harbor_view["damage"] = 18
 		check(art.harbor_scene(harbor_view).is_empty() and art.harbor(harbor_view).get_width() == 144,"damaged view takes priority "+title)
+	for plate: String in ["fleet","economy","diplomacy","tactical","chronicle"]:
+		check(ResourceLoader.exists("res://assets/menu-daylight/%s.webp" % plate),"campaign menu painting exported "+plate)
 	var gallery: Dictionary = preload("res://data/harbor_gallery.json").data
 	var registry: Array = preload("res://data/world_registry.json").data["ports"]
-	check(gallery.size() == 16,"16 new geographic harbor pairs")
+	check(gallery.size() == 28,"28 geographic harbor pairs")
 	for gallery_name: String in gallery:
 		var match_index: int = registry.find_custom(func(entry): return entry["name"] == gallery_name)
 		check(match_index >= 0,"gallery harbor in canonical registry "+gallery_name)
