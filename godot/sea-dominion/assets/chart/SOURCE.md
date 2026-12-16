@@ -1,0 +1,1 @@
+Relief image from Sea Dominion v0.9090 original terrainTexture asset (legacy page on c070824486ce104c74e6cf82eca5c712268db500). Graphic use only: normalized map coordinates, harbor ownership and travel logic are unchanged. Native music and effects are unchanged.

@@ -23,7 +23,19 @@ var turn: int = 1
 var start_button: Button
 const WebBrief = preload("res://scripts/ui/web_campaign_brief.gd")
 const DisplayFont = preload("res://assets/ui/sd-heading.otf")
+const BodyFont = preload("res://assets/ui/sd-hangul.otf")
+const TechFont = preload("res://assets/ui/sd-technical.otf")
+var type_choice: int = 1
+var academy: VBoxContainer
+var chart_filters: HFlowContainer
+var chart_state: Label
+var chart_buttons: Dictionary = {}
 var camp_controls: HFlowContainer
+var first_panel: PanelContainer
+var first_hint: Label
+var first_title: Label
+var first_prepare: Button
+var first_dismissed: bool = false
 var setup_frame: MarginContainer
 var setup_footer: PanelContainer
 var time_cards: GridContainer
@@ -40,7 +52,7 @@ var home_screen: VBoxContainer
 var home_continue: Button
 var home_note: Label
 var home_cover: TextureRect
-var home_actions: HFlowContainer
+var home_actions: GridContainer
 var save_controls: HFlowContainer
 var map_tools: HFlowContainer
 var map_legend: Label
@@ -119,8 +131,10 @@ var history_choice: CheckButton
 
 func _ready() -> void:
 	_setup_theme()
+	_read_type_choice()
 	_build_campaign_controls()
 	_build_home($Center/Panel)
+	_set_type_choice(type_choice)
 	_home()
 	get_viewport().size_changed.connect(_responsive_layout)
 	call_deferred("_responsive_layout")
@@ -273,7 +287,9 @@ func _build_campaign_controls() -> void:
 	_button(save_row, "저장", _save_campaign)
 	_button(save_row, "불러오기", _load_campaign)
 	_button(save_row, "메인 화면", _return_home)
+	_button(save_row,"옵션",_font_settings)
 	message = _label(panel)
+	_build_first_turn(panel)
 	map_view = preload("res://scripts/ui/world_map.gd").new()
 	map_view.custom_minimum_size = Vector2(0, 290)
 	map_tools = _row(panel)
@@ -299,6 +315,10 @@ func _build_campaign_controls() -> void:
 	mobile_turn = _button(navigation,"턴 종료",_confirm_turn)
 	_mark(mobile_turn,"next")
 	navigation.hide()
+	chart_filters = _row(panel)
+	for key in ["all","own","war","ally","neutral","other"]:
+		chart_buttons[key] = _button(chart_filters,{"all":"전체","own":"■ 자국","war":"▲ 교전","ally":"◆ 동맹","neutral":"○ 중립","other":"그 외"}[key],_pick_chart_filter.bind(key))
+	chart_state = _label(panel,"보기: 전체")
 	panel.add_child(map_view)
 	map_legend = _label(panel,"■ 자국  ◆ 동맹  ▲ 교전  ○ 기타  ● 함대")
 	port_art = _art_panel(panel)
@@ -324,6 +344,7 @@ func _build_campaign_controls() -> void:
 	_build_battle_tab(_tab("전투"))
 	logs = _label(_tab("작전 기록"))
 	game_panel.hide()
+	_pick_chart_filter("all")
 	_preview()
 
 func _filter_nations() -> void:
@@ -353,6 +374,7 @@ func _preview() -> void:
 	map_view.set_state(chosen_side, preview_ports, preview_relations)
 	map_view.set_fleets([],{},-1,[])
 	map_view.select_port(-1)
+	_update_chart_caption()
 	selected_port = -1
 	port_art.hide()
 	port_info.text = "지도에서 항구를 선택하세요."
@@ -382,7 +404,8 @@ func _start_campaign() -> void:
 	campaign.alternate_history = history_choice.button_pressed
 	_show_game()
 	_refresh_campaign()
-	message.text = "함대를 선택해 첫 작전을 시작하세요."
+	message.text = "" if campaign.turn == 1 else "함대를 선택해 작전을 시작하세요."
+	message.visible = not message.text.is_empty()
 	if not "--smoke-test" in OS.get_cmdline_user_args():
 		call_deferred("_focus_home")
 
@@ -412,8 +435,9 @@ func _new_campaign() -> void:
 	dialog.popup_centered()
 
 func _show_game() -> void:
+	first_dismissed = false
 	home_screen.hide()
-	for item in [$Center/Panel/Title,status,save_controls,message,map_tools,goal_label,port_info,map_view,map_legend]:
+	for item in [$Center/Panel/Title,status,save_controls,message,map_tools,goal_label,port_info,chart_filters,chart_state,map_view,map_legend]:
 		item.show()
 	setup.hide()
 	setup_frame.hide()
@@ -444,6 +468,7 @@ func _confirm_turn() -> void:
 	dialog.popup_centered()
 
 func _advance_turn() -> void:
+	message.show()
 	if campaign.side.is_empty() or not campaign.advance():
 		return
 	_refresh_campaign()
@@ -457,9 +482,11 @@ func _autosave() -> void:
 			message.text += " (자동 저장 실패)"
 
 func _save_campaign() -> void:
+	message.show()
 	message.text = "저장 완료" if saver.save(campaign) else "현재 저장할 수 없습니다."
 
 func _load_campaign() -> void:
+	message.show()
 	if campaign.battle_active:
 		message.text = "전투 중에는 불러올 수 없습니다."
 		return
@@ -490,6 +517,7 @@ func _refresh_campaign() -> void:
 	_refresh_economy()
 	_refresh_government()
 	_refresh_logs()
+	_refresh_first_turn()
 	if selected_port >= 0:
 		_show_port(selected_port)
 
@@ -515,6 +543,7 @@ func _open_tab(index: int) -> void:
 			dossier_art.show()
 		_:
 			dossier_art.hide()
+	_display_heading(action_feedback,25)
 	action_feedback.text = ["함대 작전","내정·교역","외교·정보국","전투","작전 기록"][index]
 	call_deferred("_focus_dossier")
 
@@ -550,6 +579,7 @@ func _next_fleet() -> void:
 func _map_port(id: int) -> void:
 	selected_port = id
 	map_view.select_port(id)
+	_update_chart_caption()
 	_show_port(id)
 	if not campaign.side.is_empty():
 		# A non-adjacent map tap must never leave a previous destination armed.
@@ -1155,7 +1185,32 @@ func _run_smoke_test() -> void:
 		push_error("Main menu must appear before setup")
 		get_tree().quit(1)
 		return
+	_show_academy()
+	if not academy.visible or academy.topics.item_count != 22:
+		push_error("Web academy not fully listed")
+		get_tree().quit(1)
+		return
+	academy._select_course(6)
+	academy._mode("shell")
+	academy._fire(8)
+	if academy._remaining() != 2 or not campaign.side.is_empty():
+		push_error("Independent academy state was not isolated")
+		get_tree().quit(1)
+		return
+	_home()
+	_set_type_choice(2)
+	if theme.default_font != TechFont:
+		push_error("Font option failed")
+		get_tree().quit(1)
+		return
+	_set_type_choice(1)
 	_show_setup()
+	_pick_chart_filter("war")
+	if map_view.relation_filter != "war":
+		push_error("Chart relation filter failed")
+		get_tree().quit(1)
+		return
+	_pick_chart_filter("all")
 	for y in CampaignState.YEARS:
 		var seen: int = 0
 		for nation in WORLD.data["homes"]:
@@ -1180,6 +1235,16 @@ func _run_smoke_test() -> void:
 		get_tree().quit(1)
 		return
 	start_button.pressed.emit()
+	var first := _first_move_offer()
+	var fuel_before: int = campaign.economy.resources["oil"]
+	var turn_before: int = campaign.turn
+	if not first.is_empty():
+		var start_port: int = int(campaign.naval.find_fleet(first["fleet"])["port"])
+		first_prepare.pressed.emit()
+		if _selected(destination_choice,-1) != first["port"] or _selected(fleet_choice,-1) != first["fleet"] or campaign.turn != turn_before or campaign.economy.resources["oil"] != fuel_before or int(campaign.naval.find_fleet(first["fleet"])["port"]) != start_port:
+			push_error("First move preparation changed campaign or selected the wrong route")
+			get_tree().quit(1)
+			return
 	if campaign.participants != exact:
 		push_error("Actual campaign differs from selected participants")
 		get_tree().quit(1)
@@ -1425,10 +1490,9 @@ func _responsive_layout() -> void:
 	if window.content_scale_size != target:
 		window.content_scale_size = target
 	map_view.custom_minimum_size.y = 252 if actual.x < actual.y else 290
-	home_cover.custom_minimum_size.y = 155 if actual.x < actual.y else 266
+	home_cover.custom_minimum_size.y = 230 if actual.x < actual.y else 318
+	home_actions.columns = 2 if actual.x < actual.y else 4
 	_setup_columns()
-	for control in home_actions.get_children():
-		control.custom_minimum_size.x = 0 if actual.x < actual.y else 148
 	var touch_height: float = 50.0 if actual.x < actual.y else 43.0
 	for row in [quick_panel,navigation]:
 		for control in row.get_children():
@@ -1445,27 +1509,56 @@ func _open_cloud() -> void:
 func _build_home(panel: VBoxContainer) -> void:
 	home_screen = VBoxContainer.new()
 	panel.add_child(home_screen)
-	panel.move_child(home_screen, 0)
-	home_screen.add_theme_constant_override("separation", 12)
-	var brand := _label(home_screen, "해양패권")
-	brand.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_display_heading(brand,38)
-	var subtitle := _label(home_screen,"SEA DOMINION  /  WORLD NAVAL COMMAND")
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	home_cover = _art_panel(home_screen)
-	home_cover.custom_minimum_size.y = 185
+	panel.move_child(home_screen,0)
+	home_screen.add_theme_constant_override("separation",10)
+	var frame := PanelContainer.new()
+	home_screen.add_child(frame)
+	var border := _command_style(Color("#213946"),Color("#b59c6b"))
+	border.set_border_width_all(3)
+	border.content_margin_left = 6
+	border.content_margin_right = 6
+	border.content_margin_top = 6
+	border.content_margin_bottom = 6
+	frame.add_theme_stylebox_override("panel",border)
+	home_cover = TextureRect.new()
+	home_cover.custom_minimum_size.y = 220
+	home_cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	home_cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	home_cover.texture = preload("res://assets/web_parity/title.jpg")
-	home_cover.show()
-	home_actions = _row(home_screen)
-	home_actions.alignment = FlowContainer.ALIGNMENT_CENTER
-	var new_game := _button(home_actions,"새 게임",_show_setup)
-	_mark(new_game,"compass",true)
-	home_continue = _button(home_actions,"이어하기",_load_campaign)
-	_mark(home_continue,"next")
-	_mark(_button(home_actions,"클라우드 저장",_open_cloud),"log")
+	frame.add_child(home_cover)
+	var overlay := VBoxContainer.new()
+	home_cover.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.offset_left = 14
+	overlay.offset_top = 10
+	overlay.offset_right = -14
+	overlay.offset_bottom = -12
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var kicker := _label(overlay,"SEA DOMINION / WORLD NAVAL COMMAND")
+	kicker.autowrap_mode = TextServer.AUTOWRAP_OFF
+	kicker.add_theme_font_size_override("font_size",12)
+	kicker.add_theme_color_override("font_color",Color("#f5d89f"))
+	var hero_name := _label(overlay,"해양패권")
+	hero_name.autowrap_mode = TextServer.AUTOWRAP_OFF
+	hero_name.add_theme_constant_override("shadow_offset_x",2)
+	hero_name.add_theme_constant_override("shadow_offset_y",2)
+	hero_name.add_theme_color_override("font_shadow_color",Color("#071017"))
+	_display_heading(hero_name,35)
+	home_actions = GridContainer.new()
+	home_actions.columns = 4
+	home_screen.add_child(home_actions)
+	_home_tile(home_actions,"새 게임","국가·연월·규모", "compass",_show_setup,true)
+	home_continue = _home_tile(home_actions,"기존 게임 이어하기","기기의 저장", "next",_load_campaign)
+	_home_tile(home_actions,"클라우드 이어하기","계정 저장 열기", "log",_open_cloud)
+	_home_tile(home_actions,"해군사관학교","22개 과정·실습", "anchor",_show_academy)
+	var utilities := _row(home_screen)
+	_mark(_button(utilities,"옵션 · 글꼴",_font_settings),"log")
 	home_note = _label(home_screen)
-	home_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_label(home_screen,"1939–1944 · 제2차 세계대전 해군 전략 시뮬레이션").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label(home_screen,"1939–1944 · 제2차 세계대전 해군 전략 시뮬레이션")
+	academy = preload("res://scripts/ui/academy.gd").new()
+	panel.add_child(academy)
+	academy.back_to_home.connect(_home)
+	academy.hide()
 
 func _home() -> void:
 	for child in $Center/Panel.get_children():
@@ -1487,7 +1580,7 @@ func _scroll_top() -> void:
 func _show_setup() -> void:
 	if home_screen != null:
 		home_screen.hide()
-	for item in [setup_frame,setup,save_controls,message,map_tools,goal_label,port_info,map_view,map_legend]:
+	for item in [setup_frame,setup,save_controls,message,map_tools,goal_label,port_info,chart_filters,chart_state,map_view,map_legend]:
 		item.show()
 	$Center/Panel/Title.hide()
 	status.hide()
@@ -1674,7 +1767,8 @@ func _paper(parent: Control, color: Color = Color("#172b37")) -> VBoxContainer:
 	return stack
 
 func _display_heading(label: Label, px: int) -> void:
-	label.add_theme_font_override("font", DisplayFont)
+	label.add_to_group("sd_display_font")
+	label.add_theme_font_override("font",theme.default_font if type_choice == 0 else DisplayFont)
 	label.add_theme_font_size_override("font_size",px)
 	label.add_theme_color_override("font_color",Color("#f4d69b"))
 
@@ -1726,7 +1820,8 @@ func _setup_footer() -> void:
 func _setup_columns() -> void:
 	var is_setup: bool = setup_frame.visible and not home_screen.visible
 	var width: float = get_viewport_rect().size.x
-	var padding: float = maxf(7,(width-690)/2.0) if is_setup else 0.0
+	var narrow_shell: bool = home_screen.visible or academy.visible
+	var padding: float = maxf(7,(width-690)/2.0) if is_setup else (maxf(7,(width-760)/2.0) if narrow_shell else 0.0)
 	$Center.offset_left = padding
 	$Center.offset_right = -padding
 	$Center.offset_bottom = -60 if is_setup else 0.0
@@ -1811,3 +1906,151 @@ func _setup_card(grid: GridContainer, caption: String, active: bool, event: Call
 	b.add_theme_font_size_override("font_size",15)
 	b.add_theme_stylebox_override("normal",_command_style(Color("#6b5436") if active else Color("#2d4843"),Color("#d3b57d") if active else Color("#758277")))
 	return b
+
+func _build_first_turn(parent: Control) -> void:
+	var brief := _paper(parent,Color("#253e46"))
+	first_panel = brief.get_parent() as Control
+	first_title = _label(brief,"참모회의 · 첫 턴")
+	_display_heading(first_title,20)
+	first_hint = _label(brief)
+	var actions := _row(brief)
+	first_prepare = _button(actions,"첫 이동 준비",_prepare_first_move)
+	_mark(first_prepare,"next",true)
+	_button(actions,"접기",func(): first_dismissed = true; _refresh_first_turn())
+	first_panel.hide()
+
+func _first_move_offer() -> Dictionary:
+	if campaign.side.is_empty() or campaign.turn != 1 or campaign.battle_active or int(campaign.economy.resources.get("oil",0)) < 2:
+		return {}
+	# Use the same friendly adjacency, supply, and action conditions as the actual move.
+	for fleet in campaign.naval.fleets:
+		if fleet["side"] != campaign.side or int(fleet["used"]) == campaign.turn or int(fleet["supply"]) < 10 or campaign.combat.strength(fleet,campaign.naval.ships) <= 0:
+			continue
+		var origin: int = int(fleet["port"])
+		for id in campaign.ai.adjacent_ports(origin):
+			var owner: String = str(campaign.ports[id]["owner"])
+			if owner == campaign.side:
+				return {"fleet":int(fleet["id"]),"origin":origin,"port":id}
+	return {}
+
+func _refresh_first_turn() -> void:
+	if first_panel == null:
+		return
+	first_panel.visible = game_panel.visible and not campaign.side.is_empty() and campaign.turn == 1 and not first_dismissed and not campaign.battle_active
+	if not first_panel.visible:
+		return
+	var ready: int = 0
+	for fleet in campaign.naval.fleets:
+		if fleet["side"] == campaign.side and fleet["used"] != campaign.turn and campaign.combat.strength(fleet,campaign.naval.ships) > 0:
+			ready += 1
+	first_title.text = "참모회의 · 첫 턴 (%d개 함대)" % ready
+	var offer := _first_move_offer()
+	first_prepare.visible = not offer.is_empty()
+	if not offer.is_empty():
+		first_hint.text = "%s → %s · 석유 2\n직접 이동 명령을 눌러야 실행됩니다." % [_port_name(offer["origin"]),_port_name(offer["port"])]
+	elif ready > 0:
+		first_hint.text = "행동 가능 %d개 함대 · 바로 이동할 자국 항구가 없거나 석유가 부족합니다. ‘다음 함대’ 또는 ‘항구 내정’에서 다른 행동을 고르세요." % ready
+	else:
+		first_hint.text = "이번 턴에 바로 행동할 함대는 없습니다. 항구를 확인하거나 턴을 종료하세요."
+
+func _prepare_first_move() -> void:
+	var offer := _first_move_offer()
+	if offer.is_empty() or not _select_value(fleet_choice,offer["fleet"]):
+		_refresh_first_turn()
+		return
+	_fleet_details()
+	_map_port(offer["port"])
+	map_view.focus_port(offer["origin"])
+	_open_tab(0)
+	action_feedback.add_theme_font_override("font",theme.default_font)
+	action_feedback.text = "이동 준비 · %s → %s" % [_port_name(offer["origin"]),_port_name(offer["port"])]
+
+func _home_tile(parent: Control, name: String, subtitle: String, symbol: String, go: Callable, primary: bool = false) -> Button:
+	var b := _button(parent,name+"\n"+subtitle,go)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.clip_text = true
+	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(0,65)
+	b.add_theme_font_size_override("font_size",15)
+	_mark(b,symbol,primary)
+	return b
+
+func _show_academy() -> void:
+	home_screen.hide()
+	academy.show()
+	_setup_columns()
+	call_deferred("_scroll_top")
+
+func _read_type_choice() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://sd-ui.cfg") == OK:
+		type_choice = clampi(int(cfg.get_value("appearance","font",1)),0,2)
+
+func _set_type_choice(value: int) -> void:
+	type_choice = clampi(value,0,2)
+	theme.default_font = TechFont if type_choice == 2 else BodyFont
+	var technical: Font = TechFont
+	technical.fallbacks = [BodyFont]
+	var serif: Font = DisplayFont
+	serif.fallbacks = [BodyFont]
+	ThemeDB.fallback_font = BodyFont
+	for title in get_tree().get_nodes_in_group("sd_display_font"):
+		if title is Label and is_ancestor_of(title):
+			title.add_theme_font_override("font",theme.default_font if type_choice == 0 else DisplayFont)
+	if map_view != null:
+		map_view.chart_font = theme.default_font
+		map_view.queue_redraw()
+
+func _font_settings() -> void:
+	if has_node("FontOptions"):
+		return
+	var veil := ColorRect.new()
+	veil.name = "FontOptions"
+	veil.color = Color(0.02,0.06,0.10,0.76)
+	veil.mouse_filter = Control.MOUSE_FILTER_STOP
+	veil.z_index = 4
+	add_child(veil)
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	veil.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var sheet := _paper(center,Color("#19323e"))
+	sheet.custom_minimum_size.x = minf(320,get_viewport_rect().size.x-38)
+	_display_heading(_label(sheet,"옵션 · 글꼴"),24)
+	var copy := _label(sheet,"글꼴을 바꾸면 이 기기에만 저장됩니다.")
+	var choice := _option(sheet,"글꼴")
+	for caption in ["고딕 전체","명조 제목 · 고딕 본문","명조 제목 · 고정폭 고딕"]:
+		choice.add_item(caption)
+	choice.select(type_choice)
+	var sample := _label(sheet,"해양패권 · 작전 지도
+항구 12개 · 석유 45 · 1942년 7월")
+	sample.add_theme_font_size_override("font_size",19)
+	var actions := _row(sheet)
+	_mark(_button(actions,"적용",func():
+		_set_type_choice(choice.selected)
+		var cfg := ConfigFile.new()
+		cfg.set_value("appearance","font",type_choice)
+		copy.text = "글꼴을 저장했습니다." if cfg.save("user://sd-ui.cfg") == OK else "이 화면에만 적용했습니다."
+	),"next",true)
+	_button(actions,"닫기",veil.queue_free)
+	choice.item_selected.connect(func(i): sample.add_theme_font_override("font",BodyFont if i == 0 else (DisplayFont if i == 1 else TechFont)))
+	choice.grab_focus()
+
+func _pick_chart_filter(key: String) -> void:
+	map_view.set_relation_filter(key)
+	_update_chart_caption()
+
+func _update_chart_caption() -> void:
+	if chart_state == null:
+		return
+	var id: int = map_view.selected_port
+	var captions := {"all":"전체","own":"자국","war":"교전","ally":"동맹","neutral":"중립","other":"그 외","unclaimed":"미확보"}
+	for key in chart_buttons:
+		var active: bool = map_view.relation_filter == str(key)
+		chart_buttons[key].add_theme_stylebox_override("normal",_command_style(Color("#685137") if active else Color("#233b4a"),Color("#b69c67") if active else Color("#738b91")))
+	var text: String = "보기: " + captions.get(map_view.relation_filter,"전체")
+	if id >= 0 and id < map_view.current_ports.size():
+		var port: Dictionary = map_view.current_ports[id]
+		text += " · %s · %s" % [port["name"],captions.get(map_view.relation_kind(str(port["owner"])),"그 외")]
+	chart_state.text = text
