@@ -182,7 +182,7 @@ func _run() -> void:
 		check(ResourceLoader.exists("res://assets/menu-daylight/%s.webp" % plate),"campaign menu painting exported "+plate)
 	var gallery: Dictionary = preload("res://data/harbor_gallery.json").data
 	var registry: Array = preload("res://data/world_registry.json").data["ports"]
-	check(gallery.size() == 28,"28 geographic harbor pairs")
+	check(gallery.size() == 48,"48 geographic harbor pairs")
 	for gallery_name: String in gallery:
 		var match_index: int = registry.find_custom(func(entry): return entry["name"] == gallery_name)
 		check(match_index >= 0,"gallery harbor in canonical registry "+gallery_name)

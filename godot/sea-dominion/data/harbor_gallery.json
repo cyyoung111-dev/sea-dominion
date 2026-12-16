@@ -138,5 +138,105 @@
     "auckland",
     "industry",
     4
+  ],
+  "마르세유": [
+    "marseille",
+    "commerce",
+    3
+  ],
+  "제노바": [
+    "genoa",
+    "industry",
+    4
+  ],
+  "피레아스": [
+    "piraeus",
+    "commerce",
+    4
+  ],
+  "이스탄불": [
+    "istanbul",
+    "commerce",
+    4
+  ],
+  "카사블랑카": [
+    "casablanca",
+    "port",
+    3
+  ],
+  "트론헤임": [
+    "trondheim",
+    "port",
+    3
+  ],
+  "오슬로": [
+    "oslo",
+    "port",
+    4
+  ],
+  "스톡홀름": [
+    "stockholm",
+    "commerce",
+    3
+  ],
+  "헬싱키": [
+    "helsinki",
+    "port",
+    4
+  ],
+  "로테르담": [
+    "rotterdam",
+    "commerce",
+    4
+  ],
+  "오키나와": [
+    "okinawa",
+    "port",
+    3
+  ],
+  "사이판": [
+    "saipan",
+    "port",
+    3
+  ],
+  "팔라우": [
+    "palau",
+    "port",
+    2
+  ],
+  "콰잘레인": [
+    "kwajalein",
+    "port",
+    3
+  ],
+  "포트모르즈비": [
+    "port-moresby",
+    "port",
+    3
+  ],
+  "시애틀": [
+    "seattle",
+    "industry",
+    3
+  ],
+  "샌디에이고": [
+    "san-diego",
+    "industry",
+    4
+  ],
+  "로스앤젤레스": [
+    "los-angeles",
+    "industry",
+    3
+  ],
+  "멜버른": [
+    "melbourne",
+    "commerce",
+    3
+  ],
+  "웰링턴": [
+    "wellington",
+    "commerce",
+    3
   ]
 }

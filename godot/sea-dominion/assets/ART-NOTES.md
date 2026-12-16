@@ -49,3 +49,6 @@ New York, Boston, Vancouver, Buenos Aires, Naples, Toulon, Lisbon, Copenhagen, B
 
 ### Campaign menu illustrations
 Painted banners distinguish fleet operations, economy/trade, diplomacy/intelligence, combat and chronicle. The existing dark home title and gameplay navigation order are unchanged. The selected campaign tab gets a warmer border and brighter label; shorter mobile art keeps buttons accessible.
+
+### Harbor expansion batch (20 more locations)
+Twenty geographically distinct harbor pairs have been added around the Mediterranean, north Europe, Pacific islands, the American West Coast and Oceania. Each uses the canonical port's starting facility level plus one for its expansion threshold. Added coverage uses the same lazy-decoded compact WebP gallery, does not change shipping routes, combat, or saves, and keeps real photographs within the archive detail view.
