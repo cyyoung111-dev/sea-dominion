@@ -8,6 +8,9 @@ var active_side: String = ""
 var sides: Array = []
 var round_number: int = 1
 var points: int = 3
+var posture: String = "balanced"
+var guard_used: bool = false
+var posture_locked: bool = false
 
 func setup(attacker: Dictionary, defender: Dictionary, ships: Dictionary, obstacles: Array = []) -> bool:
 	if attacker["side"] == defender["side"]:
@@ -18,6 +21,9 @@ func setup(attacker: Dictionary, defender: Dictionary, ships: Dictionary, obstac
 	active_side = sides[0]
 	round_number = 1
 	points = 3
+	posture = "balanced"
+	guard_used = false
+	posture_locked = false
 	for index in range(2):
 		var fleet: Dictionary = attacker if index == 0 else defender
 		var row: int = 0
@@ -31,6 +37,14 @@ func setup(attacker: Dictionary, defender: Dictionary, ships: Dictionary, obstac
 			units[key] = {"side": fleet["side"], "cell": cell, "hp": int(ships[key]["hp"])}
 			row += 1
 	return not units.is_empty()
+
+func set_posture(kind: String) -> bool:
+	if not kind in ["balanced","scan","rush","guard"] or posture_locked or sides.size() != 2 or round_number != 1 or active_side != sides[0] or points != 3:
+		return false
+	posture = kind
+	posture_locked = true
+	points = 4 if kind == "rush" else (2 if kind in ["scan","guard"] else 3)
+	return true
 
 func distance(a: Vector2i, b: Vector2i) -> int:
 	return absi(a.x - b.x) + absi(a.y - b.y)
@@ -58,9 +72,16 @@ func fire(key: String, target: String) -> bool:
 	var spec: Dictionary = ROSTER.data["ships"][key]
 	var enemy: Dictionary = ROSTER.data["ships"][target]
 	var reach: int = 6 if spec["weapon"] == "air" else (4 if spec["weapon"] == "heavy" else 3)
+	if round_number == 1 and active_side == sides[0] and posture == "scan":
+		reach += 2
+	if round_number == 1 and active_side == sides[0] and posture == "rush":
+		reach = maxi(1,reach-1)
 	if distance(a["cell"], b["cell"]) > reach or spec["weapon"] == "supply":
 		return false
 	var damage: int = maxi(10, 25 * int(spec["len"]) - 8 * int(enemy["armor"]))
+	if round_number == 1 and b["side"] == sides[0] and posture == "guard" and not guard_used:
+		damage = maxi(0, damage - 25)
+		guard_used = true
 	b["hp"] = maxi(0, int(b["hp"]) - damage)
 	points -= 1
 	return true

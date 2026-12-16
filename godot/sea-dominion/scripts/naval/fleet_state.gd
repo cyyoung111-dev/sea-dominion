@@ -58,7 +58,7 @@ func _add_starting_fleet(nation: String, port_id: int, keys: Array) -> void:
 		if key.is_empty() or ships.has(key):
 			continue
 		var hp: int = int(ROSTER.data["ships"][key]["len"]) * 100
-		ships[key] = {"side": nation, "hp": hp, "max_hp": hp}
+		ships[key] = {"side": nation, "hp": hp, "max_hp": hp, "xp": 20, "morale": 75, "fatigue": 0, "trained": -1}
 		fleet["ships"].append(key)
 	if not fleet["ships"].is_empty():
 		fleets.append(fleet)
@@ -95,6 +95,7 @@ func move(id: int, destination: int, side: String, turn: int, ports: Array, dipl
 	fleet["port"] = destination
 	fleet["supply"] -= 10
 	fleet["used"] = turn
+	crew_activity(fleet, 15, 0)
 	return true
 
 func resupply(id: int, side: String, ports: Array, economy) -> bool:
@@ -137,7 +138,7 @@ func finish_orders(turn: int, ports: Array) -> void:
 			continue
 		var key: String = order["key"]
 		var hp: int = int(ROSTER.data["ships"][key]["len"]) * 100
-		ships[key] = {"side": order["side"], "hp": hp, "max_hp": hp}
+		ships[key] = {"side": order["side"], "hp": hp, "max_hp": hp, "xp": 20, "morale": 75, "fatigue": 0, "trained": -1}
 		fleets.append({"id": next_id, "side": order["side"], "port": order["port"], "supply": 100, "used": 0, "ships": [key]})
 		next_id += 1
 		construction.remove_at(i)
@@ -173,3 +174,60 @@ func split_fleet(id: int, key: String, side: String) -> bool:
 	fleets.append({"id": next_id, "side": side, "port": fleet["port"], "supply": fleet["supply"], "used": fleet["used"], "ships": [key]})
 	next_id += 1
 	return true
+
+# Fictional crew progression, stored with each ship; legacy saves have defaults.
+func crew_activity(fleet: Dictionary, fatigue: int, experience: int) -> void:
+	for key in fleet["ships"]:
+		var ship: Dictionary = ships[key]
+		if int(ship["hp"]) <= 0:
+			continue
+		ship["fatigue"] = clampi(int(ship.get("fatigue", 0)) + fatigue, 0, 100)
+		ship["xp"] = clampi(int(ship.get("xp", 20)) + experience, 0, 100)
+
+func crew_summary(fleet: Dictionary) -> Dictionary:
+	var totals := {"xp": 0, "morale": 0, "fatigue": 0, "count": 0}
+	for key in fleet.get("ships", []):
+		var ship: Dictionary = ships[key]
+		if int(ship["hp"]) <= 0:
+			continue
+		totals["count"] += 1
+		for field in ["xp", "morale", "fatigue"]:
+			totals[field] += int(ship.get(field, {"xp":20,"morale":75,"fatigue":0}[field]))
+	for field in ["xp", "morale", "fatigue"]:
+		totals[field] = roundi(float(totals[field]) / maxi(1, totals["count"]))
+	return totals
+
+func crew_command(id: int, kind: String, side: String, turn: int, ports: Array, economy) -> bool:
+	var fleet := find_fleet(id)
+	if not kind in ["rest","train"] or fleet.is_empty() or fleet["side"] != side or int(fleet["used"]) == turn:
+		return false
+	var port: Dictionary = ports[int(fleet["port"])]
+	if port["owner"] != side or int(port.get("damage",0)) >= 40:
+		return false
+	var eligible: Array = []
+	for key in fleet["ships"]:
+		var ship: Dictionary = ships[key]
+		if int(ship["hp"]) <= 0 or int(ship.get("trained",-1)) == turn:
+			continue
+		if kind == "train" and int(ship.get("xp",20)) < 100 or kind == "rest" and (int(ship.get("fatigue",0)) >= 15 or int(ship.get("morale",75)) <= 92):
+			eligible.append(key)
+	var cost: int = eligible.size() * (10 if kind == "train" else 5)
+	if eligible.is_empty() or economy.gold < cost:
+		return false
+	economy.gold -= cost
+	for key in eligible:
+		var ship: Dictionary = ships[key]
+		ship["trained"] = turn
+		if kind == "train":
+			ship["xp"] = mini(100,int(ship.get("xp",20))+10)
+			ship["fatigue"] = mini(100,int(ship.get("fatigue",0))+10)
+		else:
+			ship["fatigue"] = maxi(0,int(ship.get("fatigue",0))-35)
+			ship["morale"] = mini(100,int(ship.get("morale",75))+8)
+	fleet["used"] = turn
+	return true
+
+func recover_crews() -> void:
+	for ship in ships.values():
+		if int(ship["hp"]) > 0:
+			ship["fatigue"] = maxi(0,int(ship.get("fatigue",0))-5)

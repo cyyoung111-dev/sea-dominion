@@ -35,6 +35,9 @@ var government_info: Label
 var logs: Label
 var start_year: OptionButton
 var start_nation: OptionButton
+var start_region: OptionButton
+var posture_choice: OptionButton
+var port_art: TextureRect
 var start_difficulty: OptionButton
 var start_scope: OptionButton
 var start_goal: OptionButton
@@ -143,11 +146,13 @@ func _build_campaign_controls() -> void:
 	start_year = _option(row, "시작 연도")
 	for y in CampaignState.YEARS:
 		_item(start_year, "%d년 %02d월 · %s" % [y, campaign.scenario.month(y),campaign.scenario.TITLES[y]], y)
+	start_region = _option(row, "국가 해역")
+	_item(start_region, "전체 해역", -1)
+	for i in range(WORLD.data["regions"].size()):
+		_item(start_region, WORLD.data["regions"][i], i)
 	start_nation = _option(row, "플레이 국가")
-	for side in WORLD.data["nations"]:
-		if side != "neutral":
-			_item(start_nation, _nation_name(side), side)
-	_select_value(start_nation, "jp")
+	_filter_nations()
+	start_region.item_selected.connect(func(_i): _filter_nations(); _preview())
 	start_scope = _option(row, "참가국 수")
 	for count in [4,8,12,27]:
 		_item(start_scope, "참가국 %d개" % count, count)
@@ -176,13 +181,19 @@ func _build_campaign_controls() -> void:
 	_button(map_controls, "지도 +", func(): map_view.change_zoom(1.35))
 	_button(map_controls, "지도 −", func(): map_view.change_zoom(1.0 / 1.35))
 	_button(map_controls, "전체 지도", func(): map_view.reset_view())
+	_button(map_controls, "작전 메뉴", func():
+		if game_panel.visible: $Center.ensure_control_visible(tabs)
+	)
 	map_view.port_selected.connect(_map_port)
 	panel.add_child(map_view)
 	_label(panel,"지도: 금색 자국 · 녹색 동맹 · 적색 교전 · 회색 기타")
 	goal_label = _label(panel)
 	port_info = _label(panel, "지도에서 항구를 선택하세요.")
+	port_art = _art_panel(panel)
+	port_art.custom_minimum_size.y = 92
 	game_panel = VBoxContainer.new()
 	panel.add_child(game_panel)
+	_button(game_panel,"지도로 이동",func(): $Center.ensure_control_visible(map_view))
 	finance_label = _label(game_panel)
 	tabs = TabContainer.new()
 	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -195,6 +206,16 @@ func _build_campaign_controls() -> void:
 	game_panel.hide()
 	panel.move_child(end_turn, 3)
 	_preview()
+
+func _filter_nations() -> void:
+	var previous = _selected(start_nation, "jp")
+	start_nation.clear()
+	var region: int = int(_selected(start_region,-1))
+	for side in WORLD.data["homes"]:
+		var home: Dictionary = WORLD.data["ports"][int(WORLD.data["homes"][side])]
+		if region == -1 or int(home["region"]) == region:
+			_item(start_nation, _nation_name(side), side)
+	_select_value(start_nation, previous)
 
 func _preview() -> void:
 	chosen_side = str(_selected(start_nation, "jp"))
@@ -245,6 +266,7 @@ func _new_campaign() -> void:
 		turn = 1
 		selected_port = -1
 		port_info.text = "지도에서 항구를 선택하세요."
+		port_art.hide()
 		_preview()
 		dialog.queue_free()
 	)
@@ -318,6 +340,8 @@ func _show_port(id: int) -> void:
 	if id < 0 or id >= ports.size():
 		return
 	var port: Dictionary = ports[id]
+	port_art.texture = preload("res://scripts/ui/fleet_art.gd").harbor(port)
+	port_art.show()
 	port_info.text = "%s | %s | %s%s" % [port["name"], _nation_name(port["owner"]), port["kind"], " | 상업 %s · 산업 %s · 치안 %s" % [port.get("commerce",0),port.get("industry",0),port.get("order",0)] if not campaign.side.is_empty() else ""]
 
 func _build_fleet_tab(panel: VBoxContainer) -> void:
@@ -328,6 +352,9 @@ func _build_fleet_tab(panel: VBoxContainer) -> void:
 	_button(row, "점령 (석유 3)", _fleet_command.bind("capture"))
 	_button(row, "보급 (부품 2)", _fleet_command.bind("supply"))
 	fleet_info = _label(panel)
+	row = _row(panel)
+	_button(row, "승조원 휴식 (척당 5)", _fleet_command.bind("rest"))
+	_button(row, "승조원 교육 (척당 10)", _fleet_command.bind("train"))
 	ship_art = _art_panel(panel)
 	ship_art_note = _label(panel)
 	row = _row(panel)
@@ -385,7 +412,8 @@ func _fleet_details() -> void:
 	for other in campaign.naval.fleets:
 		if other["side"] == campaign.side and other["port"] == fleet["port"] and other["id"] != fleet["id"]:
 			_item(transfer_choice, "함대 #%s" % other["id"], int(other["id"]))
-	fleet_info.text = "위치 %s | 보급 %d%% | %s | %s" % [_port_name(fleet["port"]),fleet["supply"],"행동 완료" if fleet["used"] == campaign.turn else "행동 가능",", ".join(names)]
+	var crew: Dictionary = campaign.naval.crew_summary(fleet)
+	fleet_info.text = "경험 %d · 사기 %d · 피로 %d\n" % [crew["xp"],crew["morale"],crew["fatigue"]] + "위치 %s | 보급 %d%% | %s | %s" % [_port_name(fleet["port"]),fleet["supply"],"행동 완료" if fleet["used"] == campaign.turn else "행동 가능",", ".join(names)]
 
 func _build_choices() -> void:
 	build_ship.clear()
@@ -424,6 +452,7 @@ func _fleet_command(command: String) -> void:
 	var key: String = str(_selected(ship_choice,""))
 	var ok := false
 	match command:
+		"rest", "train": ok = campaign.naval.crew_command(id,command,campaign.side,campaign.turn,campaign.ports,campaign.economy)
 		"move": ok = campaign.naval.move(id,dst,campaign.side,campaign.turn,campaign.ports,campaign.diplomacy,campaign.economy)
 		"capture": ok = campaign.capture_port(id,dst)
 		"supply": ok = campaign.naval.resupply(id,campaign.side,campaign.ports,campaign.economy)
@@ -431,7 +460,7 @@ func _fleet_command(command: String) -> void:
 		"split": ok = campaign.naval.split_fleet(id,key,campaign.side)
 		"transfer": ok = campaign.naval.transfer_ship(id,int(_selected(transfer_choice,-1)),key,campaign.side)
 		"build": ok = campaign.naval.order_ship(str(_selected(build_ship,"")),campaign.side,int(_selected(build_port,-1)),campaign.current_date()[0],campaign.turn,campaign.ports,campaign.economy)
-	_finish_command(ok,{"move":"이동","capture":"점령","supply":"보급","repair":"수리","split":"분리","transfer":"전속","build":"건조 발주"}[command])
+	_finish_command(ok,{"rest":"승조원 휴식","train":"승조원 교육","move":"이동","capture":"점령","supply":"보급","repair":"수리","split":"분리","transfer":"전속","build":"건조 발주"}[command])
 
 func _build_economy_tab(panel: VBoxContainer) -> void:
 	var row := _row(panel)
@@ -542,6 +571,7 @@ func _refresh_government() -> void:
 	var prev = _selected(partner_choice,"")
 	partner_choice.clear()
 	intel_other.clear()
+	var selected_person = _selected(person_choice,"")
 	person_choice.clear()
 	var relations: PackedStringArray = []
 	for partner in campaign.participants:
@@ -554,6 +584,7 @@ func _refresh_government() -> void:
 	for person in ROSTER.data["people"]:
 		if person["side"] == campaign.side:
 			_item(person_choice,"%s (승진 %d/3)" % [person["name"],campaign.government.staff.get(person["en"],0)],person["en"])
+	_select_value(person_choice,selected_person)
 	_refresh_person_art()
 	government_info.text = ("대체역사 정보작전 허용" if campaign.alternate_history else "역사 모드: 가상 진영 변경 제한") + "\n외교 관계: %s
 통상협정 %d건 · 정보 보고 %d건" % [" | ".join(relations),campaign.government.treaties.size(),campaign.government.intelligence.size()]
@@ -579,6 +610,9 @@ func _promote() -> void:
 func _build_battle_tab(panel: VBoxContainer) -> void:
 	var row := _row(panel)
 	enemy_choice = _option(row,"상대 함대")
+	posture_choice = _option(row,"첫 라운드 방침")
+	for posture in ["balanced","scan","rush","guard"]:
+		_item(posture_choice,{"balanced":"균형","scan":"탐색: 사거리 +2 / 행동 -1","rush":"공격: 행동 +1 / 사거리 -1","guard":"방어: 첫 피해 -25 / 행동 -1"}[posture],posture)
 	_button(row,"직접전투",_start_battle)
 	_button(row,"자동전투",_auto_battle)
 	_label(panel,"함대 탭에서 작전 함대를 먼저 선택하세요. 전쟁 중인 인접 함대와 전투할 수 있습니다.")
@@ -604,6 +638,7 @@ func _start_battle() -> void:
 	var a: int = int(_selected(fleet_choice,-1))
 	var b: int = int(_selected(enemy_choice,-1))
 	if campaign.begin_battle(a,b,[Vector2i(5,4),Vector2i(5,5),Vector2i(6,5)]):
+		campaign.tactical.set_posture(str(_selected(posture_choice,"balanced")))
 		battle_panel.show()
 		end_turn.disabled = true
 		selected_unit = ""
@@ -642,7 +677,9 @@ func _paint_battle() -> void:
 					occupant = key
 					break
 			var button := Button.new()
-			button.custom_minimum_size = Vector2(43,34)
+			button.custom_minimum_size = Vector2(40,40)
+			button.add_theme_font_size_override("font_size", 13)
+			button.add_theme_stylebox_override("normal", _cell_style())
 			button.text = "■" if campaign.tactical.terrain.has(cell) else "·"
 			if not occupant.is_empty():
 				var unit: Dictionary = campaign.tactical.units[occupant]
@@ -653,6 +690,14 @@ func _paint_battle() -> void:
 				button.tooltip_text = "%s HP %s" % [ROSTER.data["ships"][occupant]["name"],unit["hp"]]
 			button.pressed.connect(_battle_cell.bind(cell,occupant))
 			battle_grid.add_child(button)
+
+func _cell_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#244959")
+	style.border_color = Color("#6b8380")
+	style.set_border_width_all(1)
+	style.set_content_margin_all(1)
+	return style
 
 func _battle_cell(cell: Vector2i, occupant: String) -> void:
 	if not campaign.battle_active:
@@ -824,22 +869,23 @@ func _art_panel(parent: Control) -> TextureRect:
 	art.custom_minimum_size = Vector2(0, 132)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	parent.add_child(art)
 	art.hide()
 	return art
 
 func _refresh_ship_art() -> void:
 	var key = _selected(ship_choice, "")
-	ship_art.texture = preload("res://assets/enterprise-cv6.webp") if key == "usEnterprise" else null
+	ship_art.texture = preload("res://assets/enterprise-cv6.webp") if key == "usEnterprise" else (preload("res://scripts/ui/fleet_art.gd").ship(ROSTER.data["ships"][key]) if ROSTER.data["ships"].has(key) else null)
 	ship_art.visible = ship_art.texture != null
-	ship_art_note.text = "USS 엔터프라이즈 CV-6 · 실함 기반 삽화" if ship_art.visible else ""
+	ship_art_note.text = "USS 엔터프라이즈 CV-6 · 실함 기반 삽화" if key == "usEnterprise" else (str(ROSTER.data["ships"][key]["kind"]) + " · 함종 도해" if ship_art.visible else "")
 
 func _refresh_person_art() -> void:
 	var key = _selected(person_choice, "")
 	var matched: bool = str(key).to_lower().contains("nimitz")
-	person_art.texture = preload("res://assets/nimitz-panel.webp") if matched else null
+	person_art.texture = preload("res://assets/nimitz-panel.webp") if matched else (preload("res://scripts/ui/fleet_art.gd").insignia(str(key),int(campaign.government.staff.get(key,0))) if not str(key).is_empty() else null)
 	person_art.visible = person_art.texture != null
-	person_art_note.text = "체스터 니미츠 · 제복 삽화 (실제 사진 아님)" if matched else ""
+	person_art_note.text = "체스터 니미츠 · 제복 삽화 (실제 사진 아님)" if matched else ("참모 계급장 도해 · 실제 초상 아님" if person_art.visible else "")
 
 func _setup_theme() -> void:
 	var ui := Theme.new()

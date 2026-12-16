@@ -10,7 +10,8 @@ func strength(fleet: Dictionary, ships: Dictionary) -> float:
 		if ship["hp"] <= 0:
 			continue
 		var spec: Dictionary = ROSTER.data["ships"][key]
-		total += (float(spec["len"]) + float(spec["armor"])) * float(ship["hp"]) / float(ship["max_hp"])
+		var readiness: float = 1.0 + (float(ship.get("xp",20))-20.0)*0.002 + (float(ship.get("morale",75))-75.0)*0.002 - float(ship.get("fatigue",0))*0.002
+		total += (float(spec["len"]) + float(spec["armor"])) * float(ship["hp"]) / float(ship["max_hp"]) * clampf(readiness,0.65,1.25)
 	return total * (0.5 + float(fleet["supply"]) / 200.0)
 
 func engage(attacker_id: int, defender_id: int, side: String, turn: int, naval, diplomacy, economy) -> Dictionary:
@@ -36,6 +37,8 @@ func engage(attacker_id: int, defender_id: int, side: String, turn: int, naval, 
 	attacker["supply"] = maxi(0, int(attacker["supply"]) - 10)
 	defender["supply"] = maxi(0, int(defender["supply"]) - 5)
 	attacker["used"] = turn
+	naval.crew_activity(attacker,20,5)
+	naval.crew_activity(defender,20,5)
 	var report: Dictionary = {"turn": turn, "attacker": attacker_id, "defender": defender_id, "damage_attacker": damage_a, "damage_defender": damage_b, "attacker_remaining": strength(attacker, naval.ships), "defender_remaining": strength(defender, naval.ships)}
 	reports.append(report)
 	return report
@@ -66,5 +69,6 @@ func capture(fleet_id: int, destination: int, side: String, turn: int, ports: Ar
 	fleet["port"] = destination
 	fleet["supply"] -= 25
 	fleet["used"] = turn
+	naval.crew_activity(fleet,15,3)
 	reports.append({"turn": turn, "action": "capture", "port": destination, "previous_owner": owner, "side": side})
 	return true

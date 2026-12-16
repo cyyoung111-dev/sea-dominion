@@ -99,6 +99,45 @@ func _run() -> void:
 	check(not game.government.intelligence_operation(game,"us","recon"),"shared intelligence quota")
 	var covert_restore = Campaign.new()
 	check(saver.restore(covert_restore, JSON.parse_string(JSON.stringify(saver.snapshot(game)))) and covert_restore.alternate_history and covert_restore.government.intelligence.size() == 1,"covert roundtrip")
+	# Crew changes must preserve old saves and prevent repeat action or invalid data.
+	var crew_game = Campaign.new()
+	crew_game.start("jp",0,Regional.participants("jp",4,nations))
+	var crew_fleet: Dictionary = crew_game.naval.fleets[0]
+	var crew_key: String = crew_fleet["ships"][0]
+	var gold_before: int = crew_game.economy.gold
+	check(crew_game.naval.crew_command(crew_fleet["id"],"train","jp",crew_game.turn,crew_game.ports,crew_game.economy),"crew training")
+	check(crew_game.naval.ships[crew_key]["xp"] == 30 and crew_game.economy.gold == gold_before - crew_fleet["ships"].size()*10,"crew progression and cost")
+	check(not crew_game.naval.crew_command(crew_fleet["id"],"rest","jp",crew_game.turn,crew_game.ports,crew_game.economy),"crew repeat blocked")
+	var crew_save: Dictionary = saver.snapshot(crew_game)
+	var crew_restored = Campaign.new()
+	check(saver.restore(crew_restored,JSON.parse_string(JSON.stringify(crew_save))) and int(crew_restored.naval.ships[crew_key]["xp"]) == 30,"crew save roundtrip")
+	var invalid_crew: Dictionary = crew_save.duplicate(true)
+	invalid_crew["naval"]["ships"][crew_key]["fatigue"] = 101
+	check(not saver.restore(Campaign.new(),invalid_crew),"invalid crew rejected")
+	for row in crew_save["naval"]["ships"].values():
+		for field in ["xp","morale","fatigue","trained"]:
+			row.erase(field)
+	check(saver.restore(Campaign.new(),crew_save),"legacy Godot save accepted")
+	crew_game.turn += 1
+	crew_game.naval.ships[crew_key]["fatigue"] = 60
+	check(crew_game.naval.crew_command(crew_fleet["id"],"rest","jp",crew_game.turn,crew_game.ports,crew_game.economy) and crew_game.naval.ships[crew_key]["fatigue"] == 25,"crew rest")
+	crew_game.naval.recover_crews()
+	check(crew_game.naval.ships[crew_key]["fatigue"] == 20,"monthly crew recovery")
+	var defender: Dictionary = {}
+	for f in crew_game.naval.fleets:
+		if f["side"] != crew_game.side:
+			defender = f
+			break
+	check(crew_game.tactical.setup(crew_fleet,defender,crew_game.naval.ships),"posture fixture")
+	check(crew_game.tactical.set_posture("rush") and crew_game.tactical.points == 4,"rush setup")
+	check(not crew_game.tactical.set_posture("guard"),"posture cannot be repeated")
+	crew_game.tactical.end_phase()
+	crew_game.tactical.end_phase()
+	check(crew_game.tactical.round_number == 2 and crew_game.tactical.points == 3,"posture first round only")
+	var art = preload("res://scripts/ui/fleet_art.gd")
+	check(art.ship(crew_game.naval.ROSTER.data["ships"][crew_key]).get_width() == 144,"ship art")
+	check(art.harbor(crew_game.ports[crew_fleet["port"]]).get_width() == 144,"harbor art")
+	check(art.insignia("staff",3).get_width() == 144,"rank art")
 	game.turn = 13
 	check(game.current_date() == [1940,1],"turn date rollover")
 	saver.save_path = "user://sea_dominion_functional_%d.json" % Time.get_ticks_usec()

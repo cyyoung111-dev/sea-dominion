@@ -70,6 +70,7 @@ func advance() -> bool:
 	trade.settle(side, ports, economy, diplomacy)
 	ai.advance(self)
 	turn += 1
+	naval.recover_crews()
 	naval.finish_orders(turn, ports)
 	outcome = victory.evaluate(self)
 	return true
@@ -109,6 +110,8 @@ func begin_battle(attacker_id: int, defender_id: int, obstacles: Array = []) -> 
 	battle_defender = defender_id
 	a["used"] = turn
 	a["supply"] -= 10
+	naval.crew_activity(a, 20, 5)
+	naval.crew_activity(b, 20, 5)
 	b["supply"] = maxi(0, int(b["supply"]) - 5)
 	return true
 

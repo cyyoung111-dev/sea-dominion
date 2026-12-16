@@ -106,6 +106,11 @@ func _valid_snapshot(data) -> bool:
 			var ship: Dictionary = naval["ships"][key]
 			if ship.get("side","") != fleet["side"] or int(ship.get("max_hp",0)) <= 0 or int(ship.get("hp",-1)) < 0 or int(ship["hp"]) > int(ship["max_hp"]):
 				return false
+			for field in ["xp","morale","fatigue"]:
+				if ship.has(field) and (not (ship[field] is float or ship[field] is int) or float(ship[field]) != int(ship[field]) or int(ship[field]) < 0 or int(ship[field]) > 100):
+					return false
+			if ship.has("trained") and (not (ship["trained"] is float or ship["trained"] is int) or int(ship["trained"]) < -1 or int(ship["trained"]) > int(data["turn"])):
+				return false
 			assigned.append(key)
 	if assigned.size() != naval["ships"].size():
 		return false
