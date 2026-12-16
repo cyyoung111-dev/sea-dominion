@@ -20,7 +20,7 @@ function stats(host,rows){const g=el('div',null,'sd36Stats');for(const [label,va
 function details(host,label,rows){const d=el('details',null,'sd36List');d.append(el('summary',label));for(const text of rows)d.append(el('p',text));host.append(d)}
 let renderedState=null,key=null;
 function paint(){panel.hidden=building9||!state||home09||!!battle||!ended();if(panel.hidden){renderedState=null;key=null;return}const r=report(),k=JSON.stringify(r);if(renderedState===state&&key===k)return;renderedState=state;key=k;panel.replaceChildren();panel.insertAdjacentHTML('beforeend',art(r));
- panel.append(el('h2',(r.win?'승리 · ':'패배 · ')+r.title,'sd36Heading'),el('p',SIDES[state.side]+' · '+state.startYear+'년 시작 · '+Math.floor(date04()/100)+'년 '+date04()%100+'월 · '+(r.turn-1)+'개월 경과'));
+ panel.append(el('h2',(r.win?'승리 · ':'패배 · ')+r.title,'sd36Heading'),el('p',SIDES[state.side]+' · '+startLabel104(state.startYear,state.startMonth??1)+' 시작 · '+Math.floor(date04()/100)+'년 '+date04()%100+'월 · '+(r.turn-1)+'개월 경과'));
  panel.append(el('p',r.win?'선택한 캠페인의 승리 조건을 달성했습니다.':'모든 자국 항구를 상실했습니다. 더 이상 국가 운영을 계속할 수 없습니다.','muted'));
  stats(panel,[['영토',r.initial===null?String(r.ports):r.initial+' → '+r.ports],['생존 함정',r.ships+'척'],['격침 기록',r.sunk+'척'],['해전 전적',r.wins+'승 '+r.losses+'패'],['최종 자금',money(r.gold)+'금'],['수출입',money(r.trade.sell||0)+' / '+money(r.trade.buy||0)+'금']]);
  details(panel,'승리 조건 · '+r.text,r.conditions.length?r.conditions.map(x=>(x.ok?'달성':'미달')+' · '+x.label+' '+x.value+'/'+x.target):[r.text]);

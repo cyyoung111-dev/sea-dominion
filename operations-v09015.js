@@ -72,7 +72,7 @@ mq15.addEventListener('change',layout);layout();
 const updateHomeBase=updateHome09;updateHome09=function(){updateHomeBase();const b=document.querySelector('.home-status09 b');if(b)b.textContent='개발 버전 v0.9015'};updateHome09();
 const signed=n=>n>0?'+'+n:String(n);
 function refresh(){
- if(state&&!home09){const a=compact.children;a[0].textContent=SIDES[state.side]+' · '+state.year+'년 '+(1+(state.turn-1)%12)+'월 · '+state.turn+'턴';a[1].textContent='자금 '+money(state.gold);a[2].textContent='연료 '+money(state.fuel);a[3].textContent='항구 '+ownCount()+'/'+portCount9()}
+ if(state&&!home09){const a=compact.children;a[0].textContent=SIDES[state.side]+' · '+startLabel104(Math.floor(date04()/100),date04()%100)+' · '+state.turn+'턴';a[1].textContent='자금 '+money(state.gold);a[2].textContent='연료 '+money(state.fuel);a[3].textContent='항구 '+ownCount()+'/'+portCount9()}
  card.hidden=!state||home09||!!battle||section8!=='map';if(card.hidden)return;
  const d=ops07(),p=d.pendingTurn15,l=d.lastTurn15,available=state.fleets.filter(f=>f.used!==state.turn&&shipsIn(f).length).length;
  if(p?.turn===state.turn&&!ended()){label.textContent='턴 종료 보류 · 예약 전투 처리 완료 후 재개';msg.textContent='아래 턴 종료를 눌러 나머지 예약 작전과 경제 처리를 진행하세요.';more.hidden=true;return}

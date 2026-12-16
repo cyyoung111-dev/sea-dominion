@@ -20,7 +20,7 @@ $('sd29Details').after(box);
 const css=document.createElement('style');css.textContent='#sd69Chronicle{border:1px solid #657d79;background:#193441;margin:6px 0;padding:8px}#sd69Chronicle[hidden]{display:none!important}#sd69Chronicle summary{cursor:pointer;min-height:42px;color:var(--gold);font-weight:bold;display:flex;align-items:center}#sd69Chronicle:not([open])>:not(summary){display:none!important}#sd69Trend{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:4px;margin:6px 0}#sd69Trend>div{padding:5px;background:#274650;min-width:0}#sd69Trend b,#sd69Trend small{display:block;overflow-wrap:anywhere}#sd69Chronicle select{width:100%;min-height:42px;margin:4px 0}#sd69Chronicle p{font-size:12px;line-height:1.5;overflow-wrap:anywhere}#sd69Detail table{width:100%;font-size:12px;table-layout:fixed;border-collapse:collapse}#sd69Detail th,#sd69Detail td{padding:5px 2px;border-bottom:1px solid #365366;text-align:right;overflow-wrap:anywhere}#sd69Detail th:first-child{text-align:left}';document.head.append(css);
 const fmt=(k,n)=>k==='ports'?money(n)+'곳':k==='ships'?money(n)+'척':k==='gold'?sd54Units.shortGold(n):sd54Units.amount(k,n);
 const signed=(k,n)=>(n>0?'+':'')+fmt(k,n);
-const month=t=>(state.startYear+Math.floor((t-1)/12))+'년 '+(1+(t-1)%12)+'월';
+const month=t=>{const d=campaignDate104(state,t);return startLabel104(Math.floor(d/100),d%100)};
 let session=null,selected=null,last=null;
 function detail(){
  const host=$('sd69Detail'),r=records().find(x=>x.turn===selected);host.replaceChildren();if(!r)return;

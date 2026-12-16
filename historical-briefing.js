@@ -21,10 +21,10 @@ Object.assign(portSources,{"basra":"https://www.usace.army.mil/Media/Fact-Sheets
 portRecords.push(...[["바스라",["iq","iq","iq","iq"],"이라크 항구. 1941년 영국군 개입 이후 연합국 보급 거점. 이라크 주권은 유지하며 게임의 군수 이용 통제와 구분한다.",["basra"],[47.81,30.51]],["사이공",["fr","vf","vf","vf"],"프랑스령 인도차이나. 1940년 이후 비시 프랑스 행정 유지, 1941년 7월부터 일본군 주둔 확대. 일본의 직접 행정 장악은 1945년 3월.",["saigon","indochina"],[106.71,10.77]]]);
 const historicalYears=[1939,1941,1943,1944];
 const portByIndex=new Map(portRecords.map(row=>[CITIES.findIndex(c=>c[0]===row[0]),row]).filter(([i])=>i>=0));
-function controlAt(i,year){const row=portByIndex.get(i),col=historicalYears.indexOf(year);return row&&col>=0?row[1][col]:null}
+function controlAt(i,year){if(scenarioMonth(year)===7)return window.sd91Scenario?.verified(i,year)??null;const row=portByIndex.get(i),col=historicalYears.indexOf(year);return row&&col>=0?row[1][col]:null}
 const referenceOnly=portRecords.filter(row=>CITIES.findIndex(c=>c[0]===row[0])<0&&Array.isArray(row[4]));
 const ownerLabel=k=>({pt:'포르투갈',eg:'이집트',iq:'이라크',vf:'비시 프랑스 행정'})[k]||(SIDES[k]||k).replace(' 해군','');
-window.sdHistoricalControl=(name,year)=>{const row=portRecords.find(x=>x[0]===name),col=historicalYears.indexOf(year);return row&&col>=0?row[1][col]:null};
+window.sdHistoricalControl=(name,year)=>{if(scenarioMonth(year)===7)return window.sd91Scenario?.verified(CITIES.findIndex(c=>c[0]===name),year)??null;const row=portRecords.find(x=>x[0]===name),col=historicalYears.indexOf(year);return row&&col>=0?row[1][col]:null};
 // Synchronize the existing in-campaign reference layer without touching state.cities.
 // Reference-only overlay. Keep gameplay historyPorts02 unchanged, including newer branches that use it during fresh().
 const historyCheckbox=$('historyRef02');
@@ -32,18 +32,18 @@ function withReference(fn){
  if(!historyCheckbox?.checked||!state)return fn();
  const prior=historicalOwner02,previous=new Map();
  for(const [i,row] of portByIndex){if(!SIDES[controlAt(i,state.startYear)])continue;previous.set(i,historyPorts02[i]);historyPorts02[i]=[row[1][0],row[1][2],row[2],row[1][3]]}
- historicalOwner02=function(i,year=state.startYear){const k=controlAt(i,year);return k&&SIDES[k]?k:prior(i,year)};
+ historicalOwner02=function(i,year=state.startYear){const k=(year===state.startYear&&!state.startMonth&&scenarioMonth(year)===7)?null:controlAt(i,year);return k&&SIDES[k]?k:prior(i,year)};
  try{return fn()}finally{historicalOwner02=prior;for(const [i,value] of previous){if(value===undefined)delete historyPorts02[i];else historyPorts02[i]=value}}
 }
 if(historyCheckbox?.parentElement)for(const n of historyCheckbox.parentElement.childNodes)if(n.nodeType===3)n.textContent=' 역사 항구 참고';
 const previousAtlas=drawAtlas;
-drawAtlas=function(...args){return withReference(()=>{const result=previousAtlas(...args);if(state&&historyCheckbox?.checked)$('atlasCount').textContent='역사 항구 참고 (시작연도 1월)';return result})};
+drawAtlas=function(...args){return withReference(()=>{const result=previousAtlas(...args);if(state&&historyCheckbox?.checked)$('atlasCount').textContent='역사 항구 참고 ('+startLabel104(state.startYear,state.startMonth??1)+')';return result})};
 const previousUpdate=updateUI02;
 updateUI02=function(...args){return withReference(()=>previousUpdate(...args))};
 let mapRegion='world',portListOpen=false;
 function renderPortMap(year,side){
  const wrap=document.createElement('section');wrap.id='sdHistoricalPortMap';
- const title=document.createElement('h4');title.textContent='세계 역사 항구도 · '+year+'년 1월';wrap.append(title);
+ const title=document.createElement('h4');title.textContent='세계 역사 항구도 · '+startLabel104(year);wrap.append(title);
  const desc=document.createElement('p');desc.textContent='선택 항구의 당시 관할 또는 실효 지배를 표시합니다. 국경 및 영유권 지도나 실제 게임 시작 배치는 아닙니다. 역사 참고 전용 항구는 이동·교역·전투 대상이 아닙니다.';wrap.append(desc);
  const label=document.createElement('label');label.textContent='지도 범위 ';const select=document.createElement('select');select.id='sdHistoricalRegion';
  const ranges={world:[0,4,360,166],europe:[165,22,47,38],pacific:[275,42,85,75],india:[220,54,61,38],southchina:[112+180,65,4,5],eastasia:[297,49,15,22],canals:[94,44,127,47]};
@@ -51,7 +51,7 @@ function renderPortMap(year,side){
  const map=svgEl('svg',{viewBox:ranges[mapRegion].join(' '),role:'img','aria-label':year+'년 역사 항구 참고 지도',width:'100%',preserveAspectRatio:'xMidYMid meet'});
  map.style.cssText='display:block;max-height:280px;background:#152f40;border:1px solid #687d86;border-radius:3px;margin:6px 0';
  for(const d of LAND)map.append(svgEl('path',{d,fill:'#65756a',stroke:'#a6b2a0','stroke-width':'.15'}));
- const matrix=sd33Matrix(year*100+1),colors={own:'#f3d27f',ally:'#8ecbb4',war:'#ff8d83',peace:'#d7e0e5'};
+ const matrix=sd33Matrix(year*100+scenarioMonth(year)),colors={own:'#f3d27f',ally:'#8ecbb4',war:'#ff8d83',peace:'#d7e0e5'};
  colors.neutral='#cbb5df';colors.special='#9cc6f3';
  const labels={own:'선택국',ally:'동맹',war:'교전',peace:'비교전',neutral:'중립국 관할',special:'별도 관할'};
  const legend=document.createElement('p');legend.textContent='● 선택국 / ● 동맹 / ● 교전 / ● 비교전 (게임 역사 연표 기준)';legend.replaceChildren();
@@ -78,12 +78,12 @@ function paint(){
  const year=+$('startYear').value,side=$('startSide').value,record=years[year];
  body.replaceChildren();if(!record)return;
  const add=(tag,value)=>{const e=document.createElement(tag);e.textContent=value;body.append(e);return e};
- add('h4',year+'년 · '+record[0]);add('p','시작 시점 (1월): '+record[1]);add('p','그해 실제 역사: '+record[2]);
+ add('h4',startLabel104(year)+' · '+(scenarioMonth(year)===7?sd91Scenario.scenarios[year][0]:record[0]));add('p','시작 시점: '+(scenarioMonth(year)===7?sd91Scenario.scenarios[year][1]:record[1]));add('p','그해 실제 역사: '+record[2]);
  if($('sd16Mode').value==='historic'&&$('historyMode').value!=='free'){
- const matrix=sd33Matrix(year*100+1),selected=pickNations9(side,+$('nationCount9').value).filter(k=>k!==side);
+ const matrix=sd33Matrix(year*100+scenarioMonth(year)),selected=pickNations9(side,+$('nationCount9').value).filter(k=>k!==side);
  const groups={ally:[],war:[],peace:[]};
  for(const k of selected){const rel=matrix[pair(side,k)];(groups[rel]||groups.peace).push(SIDES[k]);}
- add('h4','선택 국가의 1월 외교 관계 (게임 연표)');
+ add('h4','선택 국가의 시작월 외교 관계 (게임 연표)');
  for(const [key,label] of [['ally','동맹'],['war','교전'],['peace','비교전']])add('p',label+' · '+(groups[key].join(', ')||'없음'));
  add('p','현재 참가 예정국만 표시합니다. 비교전은 공식 중립국을 뜻하지 않습니다. 역사 연표를 단순화한 게임 관계입니다.');
  }else add('p','대체역사 또는 경쟁 모드: 실제 역사와 게임 시작 관계는 다를 수 있습니다.');
