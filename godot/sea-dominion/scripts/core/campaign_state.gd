@@ -8,6 +8,7 @@ var turn: int = 1
 var ports: Array = []
 var participants: Array = []
 var goal: Dictionary = {}
+var economy = preload("res://scripts/economy/economy_state.gd").new()
 
 func start(nation: String, year_index: int, active: Array) -> bool:
 	if not GOALS.data.has(nation) or year_index < 0 or year_index >= YEARS.size() or not active.has(nation):
@@ -20,6 +21,7 @@ func start(nation: String, year_index: int, active: Array) -> bool:
 	for port in ports:
 		if port.has("owners"):
 			port["owner"] = port["owners"][year_index]
+	economy.initialize(ports)
 	var profile: Array = GOALS.data[side]
 	goal = {"kind": profile[0], "title": profile[1], "region": profile[2], "growth": profile[3], "home": int(WORLD.data["homes"][side])}
 	return true
@@ -27,6 +29,7 @@ func start(nation: String, year_index: int, active: Array) -> bool:
 func advance() -> bool:
 	if side.is_empty():
 		return false
+	economy.settle(ports, side, [])
 	turn += 1
 	return true
 

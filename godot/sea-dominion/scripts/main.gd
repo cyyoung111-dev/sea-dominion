@@ -10,6 +10,7 @@ const CampaignState = preload("res://scripts/core/campaign_state.gd")
 var campaign = CampaignState.new()
 var chosen_side: String = "jp"
 var chosen_year: int = 0
+var finance_label: Label
 var turn: int = 1
 @onready var status: Label = $Center/Panel/Status
 @onready var end_turn: Button = $Center/Panel/EndTurn
@@ -27,6 +28,7 @@ func _advance_turn() -> void:
 	if not campaign.advance():
 		return
 	turn = campaign.turn
+	finance_label.text = "Treasury: %d | Income: %d | Steel: %d | Food: %d | Oil: %d | Parts: %d" % [campaign.economy.gold, campaign.economy.last_income, campaign.economy.resources["steel"], campaign.economy.resources["food"], campaign.economy.resources["oil"], campaign.economy.resources["parts"]]
 	status.text = "Godot prototype | Turn %d" % turn
 
 func _run_smoke_test() -> void:
@@ -68,7 +70,7 @@ func _run_smoke_test() -> void:
 		get_tree().quit(1)
 		return
 	end_turn.pressed.emit()
-	if turn != 2 or campaign.ports.size() != 202 or campaign.side != "jp" or campaign.owned_count() <= 0 or status.text != "Godot prototype | Turn 2":
+	if turn != 2 or campaign.ports.size() != 202 or campaign.side != "jp" or campaign.owned_count() <= 0 or campaign.economy.gold <= 340 or campaign.economy.resources["steel"] <= 90 or status.text != "Godot prototype | Turn 2":
 		push_error("Turn button did not update UI")
 		get_tree().quit(1)
 		return
@@ -77,6 +79,9 @@ func _run_smoke_test() -> void:
 
 func _build_campaign_controls() -> void:
 	var panel: VBoxContainer = $Center/Panel
+	finance_label = Label.new()
+	finance_label.text = "Treasury: 340"
+	panel.add_child(finance_label)
 	var map_view = preload("res://scripts/ui/world_map.gd").new()
 	map_view.custom_minimum_size = Vector2(780, 310)
 	panel.add_child(map_view)
