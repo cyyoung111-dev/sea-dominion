@@ -276,6 +276,8 @@ func _build_campaign_controls() -> void:
 	start_year.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	start_year.item_selected.connect(_year_changed)
 	time_cards = GridContainer.new()
+	time_cards.columns = 1
+	time_cards.add_theme_constant_override("v_separation",3)
 	time_panel.add_child(time_cards)
 	var theater_panel := _paper(setup,Color("#172b37"),true)
 	_display_heading(_label(theater_panel,"해전 권역"),17)
@@ -456,7 +458,7 @@ func _preview() -> void:
 	map_view.set_state(chosen_side, preview_ports, preview_relations)
 	map_view.preview_participants = active.duplicate()
 	var year: int = CampaignState.YEARS[chosen_year]
-	setup_selection.text = "%d년 %d월 · %s" % [year,campaign.scenario.month(year),WebBrief.name_for(chosen_side,year,chosen_side)]
+	setup_selection.text = "%d년 %d월 · %s  /  %s" % [year,campaign.scenario.month(year),campaign.scenario.TITLES[year],WebBrief.name_for(chosen_side,year,chosen_side)]
 	map_view.set_fleets([],{},-1,[])
 	map_view.select_port(-1)
 	_update_chart_caption()
@@ -1363,6 +1365,17 @@ func _run_smoke_test() -> void:
 		push_error("Campaign setup must show only settings with Start visible")
 		get_tree().quit(1)
 		return
+	if time_cards.columns != 1 or time_cards.get_child_count() != CampaignState.YEARS.size():
+		push_error("Campaign dates must all be visible as cards")
+		get_tree().quit(1)
+		return
+	for idx in range(CampaignState.YEARS.size()):
+		var date_year: int = CampaignState.YEARS[idx]
+		var date_button := time_cards.get_child(idx) as Button
+		if date_button == null or not date_button.text.ends_with(" · "+campaign.scenario.TITLES[date_year]):
+			push_error("Campaign date card is missing its subtitle")
+			get_tree().quit(1)
+			return
 	var theater_members: Dictionary = {}
 	for theater in CAMPAIGN_THEATERS.data["theaters"]:
 		for country in theater["keys"]:
@@ -2254,7 +2267,7 @@ func _setup_columns() -> void:
 	nation_cards.columns = 4 if width >= 700.0 else 3
 	start_year.hide()
 	time_cards.show()
-	time_cards.columns = 3
+	time_cards.columns = 1
 	mobile_region.visible = width < 700.0
 	theater_cards.visible = width >= 700.0
 	start_nation.hide()
@@ -2295,11 +2308,10 @@ func _render_setup_cards() -> void:
 	for yi in range(CampaignState.YEARS.size()):
 		var yr: int = CampaignState.YEARS[yi]
 		var date := "%d년 %d월" % [yr,campaign.scenario.month(yr)]
-		var b := _setup_card(time_cards,date if small else date+"\n"+campaign.scenario.TITLES[yr],yi == start_year.selected,_date_card.bind(yi))
-		b.alignment = HORIZONTAL_ALIGNMENT_CENTER if small else HORIZONTAL_ALIGNMENT_LEFT
+		var b := _setup_card(time_cards,date+" · "+campaign.scenario.TITLES[yr],yi == start_year.selected,_date_card.bind(yi))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.tooltip_text = campaign.scenario.TITLES[yr]
-		if small:
-			b.custom_minimum_size.y = 48
+		b.custom_minimum_size.y = 44 if small else 38
 	for item in CAMPAIGN_THEATERS.data["theaters"]:
 		var button := _setup_card(theater_cards,"%s (%d)" % [item["title"],item["keys"].size()],item["key"]==browse_sector,_theater_card.bind(str(item["key"])))
 		button.add_theme_font_size_override("font_size",14)
