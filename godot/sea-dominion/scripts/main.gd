@@ -26,6 +26,10 @@ var goal_label: Label
 var port_info: Label
 var message: Label
 var fleet_info: Label
+var ship_art: TextureRect
+var person_art: TextureRect
+var ship_art_note: Label
+var person_art_note: Label
 var trade_info: Label
 var government_info: Label
 var logs: Label
@@ -310,6 +314,8 @@ func _build_fleet_tab(panel: VBoxContainer) -> void:
 	_button(row, "점령 (석유 3)", _fleet_command.bind("capture"))
 	_button(row, "보급 (부품 2)", _fleet_command.bind("supply"))
 	fleet_info = _label(panel)
+	ship_art = _art_panel(panel)
+	ship_art_note = _label(panel)
 	row = _row(panel)
 	ship_choice = _option(row, "함정")
 	transfer_choice = _option(row, "같은 항구의 함대")
@@ -320,6 +326,7 @@ func _build_fleet_tab(panel: VBoxContainer) -> void:
 	build_port = _option(row, "건조 항구")
 	build_ship = _option(row, "건조 함정")
 	_button(row, "건조 발주", _fleet_command.bind("build"))
+	ship_choice.item_selected.connect(func(_i): _refresh_ship_art())
 	fleet_choice.item_selected.connect(func(_i): _fleet_details())
 	build_port.item_selected.connect(func(_i): _build_choices())
 
@@ -349,6 +356,7 @@ func _fleet_details() -> void:
 	ship_choice.clear()
 	transfer_choice.clear()
 	if fleet.is_empty():
+		_refresh_ship_art()
 		fleet_info.text = "작전 가능한 함대 없음"
 		return
 	for id in campaign.ai.adjacent_ports(int(fleet["port"])):
@@ -359,6 +367,7 @@ func _fleet_details() -> void:
 		var ship: Dictionary = campaign.naval.ships[key]
 		_item(ship_choice, ROSTER.data["ships"][key]["name"], key)
 		names.append("%s %d/%d" % [ROSTER.data["ships"][key]["name"],ship["hp"],ship["max_hp"]])
+	_refresh_ship_art()
 	for other in campaign.naval.fleets:
 		if other["side"] == campaign.side and other["port"] == fleet["port"] and other["id"] != fleet["id"]:
 			_item(transfer_choice, "함대 #%s" % other["id"], int(other["id"]))
@@ -509,6 +518,9 @@ func _build_government_tab(panel: VBoxContainer) -> void:
 	row = _row(panel)
 	person_choice = _option(row,"참모")
 	_button(row,"승진",_promote)
+	person_art = _art_panel(panel)
+	person_art_note = _label(panel)
+	person_choice.item_selected.connect(func(_i): _refresh_person_art())
 	government_info = _label(panel)
 
 func _refresh_government() -> void:
@@ -525,6 +537,7 @@ func _refresh_government() -> void:
 	for person in ROSTER.data["people"]:
 		if person["side"] == campaign.side:
 			_item(person_choice,"%s (승진 %d/3)" % [person["name"],campaign.government.staff.get(person["en"],0)],person["en"])
+	_refresh_person_art()
 	government_info.text = "외교 관계: %s
 통상협정 %d건 · 정보 보고 %d건" % [" | ".join(relations),campaign.government.treaties.size(),campaign.government.intelligence.size()]
 
@@ -788,3 +801,25 @@ func _run_smoke_test() -> void:
 	print("SEA_DOMINION_SMOKE_OK")
 	get_tree().quit(0)
 
+
+func _art_panel(parent: Control) -> TextureRect:
+	var art := TextureRect.new()
+	art.custom_minimum_size = Vector2(0, 132)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	parent.add_child(art)
+	art.hide()
+	return art
+
+func _refresh_ship_art() -> void:
+	var key = _selected(ship_choice, "")
+	ship_art.texture = preload("res://assets/enterprise-cv6.webp") if key == "usEnterprise" else null
+	ship_art.visible = ship_art.texture != null
+	ship_art_note.text = "USS 엔터프라이즈 CV-6 · 실함 기반 삽화" if ship_art.visible else ""
+
+func _refresh_person_art() -> void:
+	var key = _selected(person_choice, "")
+	var matched: bool = str(key).to_lower().contains("nimitz")
+	person_art.texture = preload("res://assets/nimitz-panel.webp") if matched else null
+	person_art.visible = person_art.texture != null
+	person_art_note.text = "체스터 니미츠 · 제복 삽화 (실제 사진 아님)" if matched else ""
