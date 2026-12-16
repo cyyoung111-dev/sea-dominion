@@ -5,6 +5,7 @@ const HistoricalExpansion = preload("res://scripts/historical_expansion.gd")
 const StrategicNations = preload("res://scripts/strategic_nations.gd")
 const BasePorts = preload("res://scripts/base_ports.gd")
 const WorldRegistry = preload("res://scripts/world_registry.gd")
+const NavalRoster = preload("res://scripts/naval_roster.gd")
 var turn: int = 1
 @onready var status: Label = $Center/Panel/Status
 @onready var end_turn: Button = $Center/Panel/EndTurn
@@ -19,6 +20,9 @@ func _advance_turn() -> void:
 	status.text = "Godot prototype | Turn %d" % turn
 
 func _run_smoke_test() -> void:
+	if not NavalRoster.validate():
+		get_tree().quit(1)
+		return
 	if not WorldRegistry.validate():
 		get_tree().quit(1)
 		return
