@@ -1,0 +1,98 @@
+{
+  "William Halsey": {
+    "slug": "halsey",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_William_F._Halsey.jpg",
+    "credit": "U.S. Navy, 80-G-205279 (1943)"
+  },
+  "Raymond Spruance": {
+    "slug": "spruance",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Ray_Spruance.jpg",
+    "credit": "U.S. Navy / NARA, 80-G-225341 (1944)"
+  },
+  "Marc Mitscher": {
+    "slug": "mitscher",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Vice_Admiral_Marc_A._Mitscher_during_World_War_II_%2880-G-424169%29.jpg",
+    "credit": "U.S. Navy / NHHC, 80-G-424169 (1944–45)"
+  },
+  "Ernest King": {
+    "slug": "king",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Ernest_King.jpg",
+    "credit": "U.S. Navy (c. 1942)"
+  },
+  "Isoroku Yamamoto": {
+    "slug": "yamamoto",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Portrait_of_Yamamoto_Isoroku_%28cropped%29.jpg",
+    "credit": "National Diet Library, Papers of Takagi Kiyohisa 118 (by 1943)"
+  },
+  "Chūichi Nagumo": {
+    "slug": "nagumo",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Ch%C5%ABichi_Nagumo.jpg",
+    "credit": "Wikimedia Commons historical photograph"
+  },
+  "Nobutake Kondō": {
+    "slug": "kondo",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Kond%C5%8D_Nobutake.JPG",
+    "credit": "Japanese Navy Ministry, November 1940"
+  },
+  "Tamon Yamaguchi": {
+    "slug": "yamaguchi",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:TamonYamaguchi.jpg",
+    "credit": "에히메 고코쿠 신사 소장 · 촬영일·촬영자 미상"
+  },
+  "Andrew Cunningham": {
+    "slug": "cunningham",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Career_of_Admiral_Sir_Andrew_Cunningham_A9760.jpg",
+    "credit": "Imperial War Museums, A 9760"
+  },
+  "John Tovey": {
+    "slug": "tovey",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Tovey-TR_002931.jpg",
+    "credit": "Imperial War Museums, TR 2931"
+  },
+  "Karel Doorman": {
+    "slug": "doorman",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Doorman%2C_Karel.jpg",
+    "credit": "Commons, 1935 photograph; author unspecified"
+  },
+  "Louis Mountbatten": {
+    "slug": "mountbatten",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Lord_Louis_Mountbatten%2C_1943._TR1230.jpg",
+    "credit": "Imperial War Museums TR 1230 · 1943"
+  },
+  "프랭클린 D. 루스벨트": {
+    "slug": "roosevelt",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Franklin-roosevelt.JPG",
+    "credit": "U.S. federal government, 1944"
+  },
+  "윈스턴 처칠": {
+    "slug": "churchill",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Winston_Churchill_As_Prime_Minister_1940-1945_MH26392.jpg",
+    "credit": "Cecil Beaton / IWM MH 26392, 1940년"
+  },
+  "해리 S. 트루먼": {
+    "slug": "truman",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Harry_S_Truman%2C_bw_half-length_photo_portrait%2C_facing_front%2C_1945.jpg",
+    "credit": "Library of Congress, 1945"
+  },
+  "존 커틴": {
+    "slug": "curtin",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:JohnCurtin.jpg",
+    "credit": "Australian Parliamentary Education Office, 1941–1945"
+  }
+}

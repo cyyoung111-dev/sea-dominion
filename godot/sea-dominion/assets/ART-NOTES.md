@@ -58,3 +58,6 @@ Sixteen roster keys now select dedicated original artistic ship impressions. The
 
 ### Source-referenced campaign ship art (24)
 Every ship in the 16-card named set was redrawn with explicit genuine archival photographs as image reference, rather than generated from a name or class prompt alone. Eight further ships receive named source-referenced illustrations. The exact reference URL and credit are recorded for each card in named_fleet_gallery.json; render appearance is interpreted and is not technical reconstruction. The fleet card displays only the painted illustration. Newly matched records are available in the existing detail view only. Ship stats, save schema, and the legacy game are unchanged.
+
+### Source-referenced individual portraits
+Twelve uniformed officers and four civilian representatives use their own original painted portraits, matched to the archival photograph listed in named_portrait_gallery.json. The source photos remain in the existing detail dialog only; Churchill uses the closer 1940 Cecil Beaton / IWM MH 26392 portrait in details. Promotions keep the underlying face and update the existing rank stripes; civilian clothing never receives military stripes. Office insignia overlay, statutory title and save format are unchanged.

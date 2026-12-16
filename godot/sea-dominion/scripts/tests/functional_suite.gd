@@ -237,6 +237,22 @@ func _run() -> void:
 			for variant in range(1 if dress == "civil" and region in ["med","tropic"] else 2):
 				check(ResourceLoader.exists("res://assets/portrait-daylight/%s-%s-%d.webp" % [dress,region,variant]),"new role portrait loads")
 	check(art.portrait_painting("빌헬미나",true,"nl").ends_with("civil-royal.webp"),"queen uses the role-appropriate dedicated illustration")
+	var documented_people: Dictionary = preload("res://data/named_portrait_gallery.json").data
+	var named_people_hashes: Array[String] = []
+	check(documented_people.size() == 16,"16 documented individual portrait subjects")
+	for name_key: String in documented_people:
+		var entry: Dictionary = documented_people[name_key]
+		var civil_dress: bool = bool(entry["civilian"])
+		var named_file: String = art.documented_portrait_path(name_key,civil_dress)
+		var named_file_hash: String = FileAccess.get_sha256(named_file)
+		check(not named_file.is_empty() and not named_people_hashes.has(named_file_hash) and entry["reference"].begins_with("https://commons.wikimedia.org/wiki/File:"),"individual portrait pixels and reference "+name_key)
+		check(art.documented_portrait_path(name_key,not civil_dress).is_empty(),"wrong dress never uses historical portrayal "+name_key)
+		named_people_hashes.append(named_file_hash)
+	var commissioned: Image = art.portrait("William Halsey",false,0,"","us").get_image()
+	var promoted: Image = art.portrait("William Halsey",false,3,"","us").get_image()
+	var face := Rect2i(0,0,commissioned.get_width(),commissioned.get_height()-40)
+	check(commissioned.get_region(face).get_data() == promoted.get_region(face).get_data() and commissioned.get_data() != promoted.get_data(),"documented officer keeps face after promotion")
+	check(art.portrait("프랭클린 D. 루스벨트",true,0,"","us").get_image().get_data() == art.portrait("프랭클린 D. 루스벨트",true,3,"","us").get_image().get_data(),"documented civilian does not gain a rank badge")
 	var rank_zero: Image = art.portrait("test officer",false,0,"","jp").get_image()
 	var rank_high: Image = art.portrait("test officer",false,3,"","jp").get_image()
 	check(rank_zero.get_region(Rect2i(0,0,rank_zero.get_width(),rank_zero.get_height()-40)).get_data() == rank_high.get_region(Rect2i(0,0,rank_high.get_width(),rank_high.get_height()-40)).get_data() and rank_zero.get_data() != rank_high.get_data(),"promotion keeps face and changes only rank overlay")

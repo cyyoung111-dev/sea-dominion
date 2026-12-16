@@ -1628,7 +1628,9 @@ func _refresh_person_art() -> void:
 	var rank: int = clampi(int(campaign.government.staff.get(key,0)),0,3)
 	photo_button.visible = PORTRAITS.data.has(key)
 	person_art.texture = null if key.is_empty() else ART.portrait(key,civilian,rank,"",campaign.side)
-	person_art_note.text = "" if key.is_empty() else ("민간 복장 삽화" if civilian else "제복 삽화 · "+ART.RANK_NAMES[rank]) + " · 실제 사진 아님"
+	var person_caption: String = "민간 복장" if civilian else "제복 · "+ART.RANK_NAMES[rank]
+	var person_basis: String = "실물 사진 참고 삽화" if not ART.documented_portrait_path(key,civilian).is_empty() else "역할 삽화"
+	person_art_note.text = "" if key.is_empty() else person_caption+" · "+person_basis
 	person_art.visible = person_art.texture != null
 	var row := _representative()
 	var known: bool = not row.is_empty()
@@ -1640,7 +1642,7 @@ func _refresh_person_art() -> void:
 		representative_info.text = "국가 대표자 · %s | %s" % [row[1],row[2]]
 		var official: String = row[1]
 		var armed: bool = official in ["장제스","샤를 드골","도조 히데키"]
-		representative_art_note.text = ("제복" if armed else "민간 복장") + " · 역할 삽화"
+		representative_art_note.text = ("제복" if armed else "민간 복장") + (" · 실물 사진 참고 삽화" if not ART.documented_portrait_path(official,not armed).is_empty() else " · 역할 삽화")
 		representative_art.texture = ART.portrait(official,not armed,0,_office_mark(campaign.side,str(row[2])),campaign.side)
 
 func _setup_theme() -> void:
