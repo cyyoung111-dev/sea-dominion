@@ -14,7 +14,7 @@ const julyRegion={
  america:{1940:'서유럽 전쟁의 변화는 북대서양과 연결되지만, 미국은 아직 참전 전입니다. 남미와 북미 국가의 출발 관계가 다릅니다.',1942:'미국은 참전했고 미드웨이 해전은 끝났습니다. 브라질의 8월 참전은 아직 반영하지 않는 시점입니다.'},
  atlantic:{1940:'프랑스 정전 협정 이후, 브레스트는 독일 통제입니다. 영국 본토 항공전이 시작되기 전 7월 초를 기준으로 합니다.',1942:'대서양 보급로의 중요도가 높습니다. 서유럽 연안의 점령 항구와 각 국가가 운용하는 시작 거점을 구분해 봅니다.'},
  baltic:{1940:'겨울전쟁이 끝난 뒤이며 독일·소련 개전 전입니다. 핀란드 및 주변국의 관계는 1941년 이후와 다릅니다.',1942:'독일·소련이 교전하는 중입니다. 발트해와 흑해는 같은 권역 화면에 있어도 서로 다른 해상 접근 조건을 갖습니다.'},
- med:{1940:'이탈리아가 6월에 참전한 이후입니다. 그리스와 이탈리아의 본격적인 개전은 이 7월 시작점보다 뒤입니다.',1942:'북아프리카 전역이 계속되며 지중해와 아프리카 항구의 연결이 중요합니다. 선택국의 활동 해역과 통제 항구를 구분해 봅니다.'}
+ med:{1940:'이탈리아가 6월에 참전한 이후입니다. 그리스와 이탈리아의 본격적인 개전은 이 7월 시작점보다 뒤입니다.',1942:'북아프리카 전역이 계속되며 지중해와 아프리카 항구의 연결이 중요합니다. 플레이 국가의 활동 해역과 통제 항구를 구분해 봅니다.'}
 };
 const focus={
  us:'태평양과 대서양에 각각 항만망이 있습니다. 대서양 연결을 유지하면서 태평양의 전진기지와 함대를 지원해야 합니다.',
@@ -170,12 +170,12 @@ function paint(key){
  if(vk!==lastRegion){lastRegion=vk;region.replaceChildren(h('h4',startLabel104(y)+' · '+sector.title),more('권역 상황 보기',[(byYear[sector.key]?.[y]??julyRegion[sector.key]?.[y])??'출발 항구는 국가별 지도에서 확인하세요.']))}
  const id=[vk,k,goal,mode,hist,difficulty,count,regional,$('nationCount9').value,pickNations9(k,+$('nationCount9').value).join(',')].join('|');if(id===last)return;last=id;country.dataset.country=k;country.dataset.year=String(y);
  const head=h('h4',titleFor(k)+' · '+startLabel104(y));head.id='sd103CountryTitle';head.tabIndex=-1;
- if(k==='jp'||k==='es'){const emblem=h('img','','sd103TitleFlag');emblem.src=sdEraEnsign(k,y).src;emblem.alt='';emblem.setAttribute('aria-hidden','true');head.prepend(emblem);}
+ const emblem=h('img','','sd103TitleFlag');const flag=sdEraEnsign(k,y,scenarioMonth(y));emblem.src=flag.src;emblem.dataset.ensign=flag.kind;emblem.alt='';emblem.setAttribute('aria-hidden','true');head.prepend(emblem);
  country.replaceChildren(head);
  const record=sd92Regional.profiles[k],facts=h('dl','','sd103Facts');if(Number.isInteger(HOMES[k]))facts.append(line('본토 거점',CITIES[HOMES[k]][0]));
  if(record)facts.append(line('주요 해역',record[0]));country.append(facts);
  const nationSector=sd98Campaign.sectors().find(x=>x.keys.includes(k))||sector;
- if(!sector.keys.includes(k))country.append(h('small','아래는 탐색 권역이 아니라 선택 국가 기준입니다.','sd103Note'));
+ if(!sector.keys.includes(k))country.append(h('small','아래는 탐색 권역이 아니라 플레이 국가 기준입니다.','sd103Note'));
  const historical=mode==='historic'&&hist==='guided';
  const context=focus[k]??'본토 항구와 주변국의 관계를 확인하세요.';
  const current=[];
@@ -227,7 +227,7 @@ const css=h('style');css.textContent=`
 #setup8 .sd103More>summary{min-height:44px;cursor:pointer;align-content:center;color:#f2d7a4}
 #setup8 .sd103Roster #countryPreview8{grid-template-columns:48px minmax(0,1fr);gap:8px;align-items:start}#setup8 .sd103Roster #countryPreview8>img{width:48px}#setup8 .sd103Roster #countryPreview8>.ship-art,#setup8 .sd103Roster #countryPreview8>#sd84Preview{grid-column:1/-1}#setup8 .sd103Roster #countryPreview8 p{word-break:keep-all;overflow-wrap:anywhere}#setup8 .sd103Roster>summary{min-height:44px;cursor:pointer;color:#f2d7a4;align-content:center}
 #setup8 #sd103CountryTitle{scroll-margin-block-start:10px}
-#setup8 .sd103TitleFlag{display:inline-block;width:25px;height:15px;object-fit:contain;vertical-align:-2px;margin-inline-end:6px;border:1px solid #aeb3a1}
+#setup8 .sd103TitleFlag{display:inline-block;width:28px;height:18px;object-fit:contain;vertical-align:-2px;margin-inline-end:6px;border:1px solid #aeb3a1}
 `;document.head.append(css);
 window.sd103Brief={paint,reveal,goalText};sd98Campaign.sync();
 for(const id of ['difficulty','portCount9','sd92Regional'])$(id)?.addEventListener('change',()=>sd98Campaign.sync());
