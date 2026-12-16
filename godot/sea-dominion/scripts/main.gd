@@ -100,6 +100,7 @@ var start_nation: OptionButton
 var start_region: OptionButton
 var posture_choice: OptionButton
 var port_art: TextureRect
+var port_art_caption: Label
 var start_difficulty: OptionButton
 var start_scope: OptionButton
 var start_goal: OptionButton
@@ -335,6 +336,9 @@ func _build_campaign_controls() -> void:
 	map_legend = _label(panel,"■ 자국  ◆ 동맹  ▲ 교전  ○ 기타  ● 함대")
 	port_art = _art_panel(panel)
 	port_art.custom_minimum_size.y = 128
+	port_art_caption = _label(panel)
+	port_art_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	port_art_caption.hide()
 	port_archive_button = _button(panel,"항구 상세 · 기록 사진",_open_port_archive)
 	port_archive_button.hide()
 	game_panel = VBoxContainer.new()
@@ -391,6 +395,7 @@ func _preview() -> void:
 	_update_chart_caption()
 	selected_port = -1
 	port_art.hide()
+	port_art_caption.hide()
 	port_archive_button.hide()
 	port_info.text = "지도에서 항구를 선택하세요."
 	var names: PackedStringArray = []
@@ -443,6 +448,7 @@ func _new_campaign() -> void:
 		selected_port = -1
 		port_info.text = "지도에서 항구를 선택하세요."
 		port_art.hide()
+		port_art_caption.hide()
 		port_archive_button.hide()
 		_preview()
 		dialog.queue_free()
@@ -619,6 +625,10 @@ func _show_port(id: int) -> void:
 	port_art.show()
 	var designation: String = port["kind"] if str(port["owner"]) == campaign.side else "%s | %s" % [_nation_name(port["owner"]),port["kind"]]
 	port_info.text = "%s | %s%s" % [port["name"], designation, " | 상업 %s · 산업 %s · 군항 %s · 치안 %s" % [port.get("commerce",0),port.get("industry",0),port.get("port",0),port.get("order",0)] if not campaign.side.is_empty() else ""]
+	var stage: String = ART.named_harbor_stage(port)
+	port_art.custom_minimum_size.y = 176 if stage in ["기본","확장"] else 128
+	port_art_caption.visible = not stage.is_empty() and not campaign.side.is_empty()
+	port_art_caption.text = "%s · %s" % [port["name"], "피해 상태" if stage == "피해 상태" else stage + " 시설"]
 
 func _build_fleet_tab(panel: VBoxContainer) -> void:
 	var row := _row(panel)

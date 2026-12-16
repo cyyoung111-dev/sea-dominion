@@ -53,6 +53,12 @@ static func ship(spec: Dictionary) -> Texture2D:
 
 const DAYLIGHT_DIR = "res://assets/painted-daylight/"
 const DAYLIGHT_PORT = ["oahu","oahu-expanded","monsoon","monsoon-expanded","north","north-expanded"]
+const NAMED_HARBORS = {
+	"요코스카":["yokosuka","port"],
+	"구레":["kure","industry"],
+	"지브롤터":["gibraltar","port"],
+	"케이프타운":["cape-town","commerce"]
+}
 const DAYLIGHT_HULL = ["CV","BB","CA","DD","SS","AO"]
 
 static func ship_painting(spec: Dictionary) -> String:
@@ -66,7 +72,7 @@ static func ship_painting(spec: Dictionary) -> String:
 	return ""
 
 static func harbor_painting(scene: String) -> String:
-	if scene in DAYLIGHT_PORT:
+	if scene in DAYLIGHT_PORT or _is_named_harbor_scene(scene):
 		return DAYLIGHT_DIR+"port-"+scene+".webp"
 	return "res://assets/harbor/"+scene+".webp"
 
@@ -75,11 +81,28 @@ static var portrait_cache: Dictionary = {}
 const RANK_NAMES = ["장교","함장","준장","제독"]
 const RANK_INKS = ["#a8bac1","#b5d5e5","#e4c181","#f5d890"]
 
+static func _is_named_harbor_scene(scene: String) -> bool:
+	for entry in NAMED_HARBORS.values():
+		if scene == entry[0] or scene == entry[0]+"-expanded":
+			return true
+	return false
+
+static func named_harbor_stage(port: Dictionary) -> String:
+	var entry: Array = NAMED_HARBORS.get(str(port.get("name","")),[])
+	if entry.is_empty():
+		return ""
+	if int(port.get("damage",0)) >= 18:
+		return "피해 상태"
+	return "확장" if int(port.get(entry[1],0)) >= 4 else "기본"
+
 static func harbor_scene(port: Dictionary) -> String:
 	var title: String = str(port.get("name",""))
 	var kind: String = str(port.get("kind",""))
 	if int(port.get("damage",0)) >= 18:
 		return ""
+	var named: Array = NAMED_HARBORS.get(title,[])
+	if not named.is_empty():
+		return named[0]+"-expanded" if named_harbor_stage(port) == "확장" else named[0]
 	if "웨이크" in title:
 		return "wake"
 	if "진주만" in title or "하와이" in title:
@@ -109,6 +132,8 @@ static func harbor(port: Dictionary) -> Texture2D:
 		harbor_cache[key] = _harbor_diagram(port)
 		return harbor_cache[key]
 	var art := load(harbor_painting(plate)) as Texture2D
+	if _is_named_harbor_scene(plate):
+		return art
 	var image: Image = art.get_image()
 	if image.is_compressed() and image.decompress() != OK:
 		return art
