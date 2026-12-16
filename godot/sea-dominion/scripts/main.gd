@@ -1948,6 +1948,26 @@ func _brief_heading(owner: Control, caption: String) -> void:
 func _display_goal_title(title: String, side: String, year: int) -> String:
 	return title.replace("태국 해군","시암 해군") if side == "th" and year == 1939 else title
 
+const CAMPAIGN_HISTORY = preload("res://data/campaign_history.json")
+
+func _brief_historical_context(side: String, year: int) -> Array:
+	var entry: Dictionary = CAMPAIGN_HISTORY.data["briefs"].get(str(year),{}).get(side,{})
+	if entry.is_empty():
+		return []
+	var paragraph := _label(brief_body,str(entry["text"]))
+	paragraph.add_theme_constant_override("line_spacing",4)
+	return entry["sources"]
+
+func _brief_historical_sources(source_ids: Array) -> void:
+	for source_id in source_ids:
+		var source: Array = CAMPAIGN_HISTORY.data["sources"][source_id]
+		var link := LinkButton.new()
+		link.text = "출처: " + str(source[0])
+		link.uri = str(source[1])
+		link.add_theme_font_size_override("font_size",13)
+		link.custom_minimum_size.y = 30
+		brief_body.add_child(link)
+
 func _brief_preview() -> void:
 	if brief_body == null:
 		return
@@ -1976,7 +1996,8 @@ func _brief_preview() -> void:
 		scene = "유럽에서는 전쟁이 확대됐지만 미국은 아직 참전하지 않았습니다. 태평양 전진기지를 지키면서 대서양 연결도 유지하세요."
 	elif side == "jp" and y == 1939:
 		scene = "중일전쟁이 진행 중입니다. 태평양에서 미국·영국과의 전쟁은 아직 시작되지 않았습니다."
-	if not scene.is_empty():
+	var historical_sources := _brief_historical_context(side,y)
+	if historical_sources.is_empty() and not scene.is_empty():
 		_label(brief_body,scene)
 	_brief_heading(brief_body,"엔딩 조건")
 	var trial := CampaignState.new()
@@ -1997,6 +2018,7 @@ func _brief_preview() -> void:
 		_brief_ports(trial,brief.get("ports",[]),y)
 	else:
 		_label(brief_body,"플레이 국가를 포함해 참가국을 두 나라 이상 선택하세요.")
+	_brief_historical_sources(historical_sources)
 
 func _brief_ports(trial, references: Array, year: int) -> void:
 	_brief_heading(brief_body,"주요 항구")
