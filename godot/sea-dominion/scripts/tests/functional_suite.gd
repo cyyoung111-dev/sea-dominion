@@ -20,6 +20,21 @@ func _run() -> void:
 	var saver = Save.new()
 	var scenario := preload("res://scripts/core/scenario_state.gd").new()
 	var world := preload("res://data/world_registry.json")
+	var representative = preload("res://scripts/ui/national_representative.gd")
+	check(nations.size() == 27, "27 playable nations")
+	for nation in nations:
+		for year in Campaign.YEARS:
+			var date_code: int = year*100+scenario.month(year)
+			var row: Array = representative.at_date(nation,date_code)
+			check(row.size() == 3 and not str(row[1]).is_empty() and not str(row[2]).is_empty(),
+				"%s %s national representative" % [nation,date_code])
+	check(representative.at_date("es",193901)[1] == "마누엘 아사냐", "Spanish Republic at opening")
+	check(representative.at_date("es",194007)[1] == "프란시스코 프랑코", "Spanish succession")
+	check(representative.at_date("ar",194401)[1] == "페드로 파블로 라미레스", "Argentina January 1944")
+	check(representative.at_date("cl",194207)[1] == "후안 안토니오 리오스", "Chile July 1942")
+	check(representative.office_mark("dk","국왕") == "royal", "Danish royal office mark")
+	check(not representative.civilian("크리스티안 10세") and representative.civilian("페드로 아기레 세르다"), "portrait dress follows artwork role")
+
 	for y in Campaign.YEARS:
 		var web: Dictionary = scenario.ANCHORS.data[str(y)]
 		var relations := preload("res://scripts/diplomacy/diplomacy_state.gd").new()
@@ -255,7 +270,7 @@ func _run() -> void:
 	check(art.portrait_painting("빌헬미나",true,"nl").ends_with("civil-royal.webp"),"queen uses the role-appropriate dedicated illustration")
 	var documented_people: Dictionary = preload("res://data/named_portrait_gallery.json").data
 	var named_people_hashes: Array[String] = []
-	check(documented_people.size() == 34,"34 documented individual portrait subjects")
+	check(documented_people.size() == 82,"82 documented individual portrait subjects")
 	for name_key: String in documented_people:
 		var entry: Dictionary = documented_people[name_key]
 		var civil_dress: bool = bool(entry["civilian"])
@@ -264,6 +279,20 @@ func _run() -> void:
 		check(not named_file.is_empty() and not named_people_hashes.has(named_file_hash) and entry["reference"].begins_with("https://commons.wikimedia.org/wiki/File:"),"individual portrait pixels and reference "+name_key)
 		check(art.documented_portrait_path(name_key,not civil_dress).is_empty(),"wrong dress never uses historical portrayal "+name_key)
 		named_people_hashes.append(named_file_hash)
+	var representative_names := {}
+	var leader_data: Dictionary = preload("res://data/web_entity_archive.json").data["leaders"]
+	for nation in leader_data:
+		for row in leader_data[nation]:
+			var official: String = row[1]
+			representative_names[official] = true
+			var official_key: String = representative.portrait_key(official)
+			var official_civilian: bool = representative.civilian(official)
+			check(not art.documented_portrait_path(official_key,official_civilian).is_empty(),
+				"individual representative artwork "+official)
+	check(representative_names.size() == 53,"53 national representative identities")
+	check(art.portrait("히로히토",false,0,"royal","jp",false).get_image().get_data() ==
+		art.portrait("히로히토",false,3,"royal","jp",false).get_image().get_data(),
+		"state portrait never receives an invented naval rank")
 	var commissioned: Image = art.portrait("William Halsey",false,0,"","us").get_image()
 	var promoted: Image = art.portrait("William Halsey",false,3,"","us").get_image()
 	var face := Rect2i(0,0,commissioned.get_width(),commissioned.get_height()-40)

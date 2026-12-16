@@ -263,11 +263,11 @@ static func portrait_painting(key: String, civilian: bool, side: String = "") ->
 	var variant: int = 0 if civilian and region in ["med","tropic"] else posmod(key.hash(),2)
 	return "res://assets/portrait-daylight/%s-%s-%d.webp" % [dress,region,variant]
 
-static func portrait(key: String, civilian: bool, rank: int = 0, office: String = "", side: String = "") -> Texture2D:
+static func portrait(key: String, civilian: bool, rank: int = 0, office: String = "", side: String = "", show_rank: bool = true) -> Texture2D:
 	rank = clampi(rank,0,3)
 	var documented := documented_portrait_path(key,civilian)
 	var asset := documented if not documented.is_empty() else portrait_painting(key,civilian,side)
-	var cache_key := "%s:%s:%s" % [asset,rank,office]
+	var cache_key := "%s:%s:%s:%s" % [asset,rank,office,show_rank]
 	if portrait_cache.has(cache_key):
 		return portrait_cache[cache_key]
 	var base := _read_compact_texture(documented) if not documented.is_empty() else load(asset) as Texture2D
@@ -282,7 +282,7 @@ static func portrait(key: String, civilian: bool, rank: int = 0, office: String 
 		image = image.get_region(Rect2i(0,0,image.get_width()/2,image.get_height()))
 	var width: int = image.get_width()
 	var height: int = image.get_height()
-	if not civilian:
+	if not civilian and show_rank:
 		var y: int = height-35
 		var offset: int = width/2-58
 		_rect(image,offset,y-2,116,28,"#a99571")

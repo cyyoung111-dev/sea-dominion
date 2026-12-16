@@ -202,5 +202,293 @@
     "reference": "https://commons.wikimedia.org/wiki/File:Inoue_Shigeyoshi.jpg",
     "credit": "Wikimedia Commons · 이노우에 시게요시 제복 초상",
     "civilian": false
+  },
+  "이즈메트 이뇌뉘": {
+    "slug": "inonu",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Ismet_Inonu_portrait.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "마누엘 아사냐": {
+    "slug": "azana",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:President_Manuel_Aza%C3%B1a.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "프란시스코 프랑코": {
+    "slug": "franco",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Francisco_Franco_1940_%28cropped%29.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "오스카르 카르모나": {
+    "slug": "carmona",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Fotografia_oficial_do_Presidente_da_Rep%C3%BAblica_%C3%93scar_Carmona_%28cropped%29.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "로베르토 마르셀리노 오르티스": {
+    "slug": "ortiz",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Roberto_Marcelino_Ortiz_-_NAC.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "라몬 카스티요": {
+    "slug": "castillo",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Ram%C3%B3n_Castillo.png",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "제임스 배리 헤르초흐": {
+    "slug": "hertzog",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Hertzog_JBM.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "얀 스뮈츠": {
+    "slug": "smuts",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Jan_Christiaan_Smuts.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "크리스티안 10세": {
+    "slug": "christian-x",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Christian_X_-_Peter_Elfelt.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "페드로 아기레 세르다": {
+    "slug": "aguirre-cerda",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Pedro_Aguirre_Cerda.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "후안 안토니오 리오스": {
+    "slug": "juan-rios",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Juan_Antonio_R%C3%ADos.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "히로히토": {
+    "slug": "hirohito",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Emperor_Sh%C5%8Dwa_official_portrait_1_%28cropped2%29.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "네빌 체임벌린": {
+    "slug": "chamberlain",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Neville_Chamberlain_during_the_Second_World_War_in_France_O2170.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "아돌프 히틀러": {
+    "slug": "hitler",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Hitler_portrait_crop.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "베니토 무솔리니": {
+    "slug": "mussolini",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Duce_Benito_Mussolini.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "피에트로 바돌리오": {
+    "slug": "badoglio",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Pietro_Badoglio.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "샤를 드골": {
+    "slug": "de-gaulle",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:De_Gaulle-OWI.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "에두아르 달라디에": {
+    "slug": "daladier",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:%C3%89douard_Daladier%2C_1938.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "이오시프 스탈린": {
+    "slug": "stalin",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Stalin_in_1943.png",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "마이클 조지프 새비지": {
+    "slug": "savage",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Michael_Joseph_Savage_Portrait_%28cropped%29.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "피터 프레이저": {
+    "slug": "peter-fraser",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Peter_Fraser.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "장제스": {
+    "slug": "chiang",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Chiang_Kai-shek_in_1943.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "리스토 뤼티": {
+    "slug": "ryti",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Presidentti_Risto_Ryti.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "퀴외스티 칼리오": {
+    "slug": "kallio",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:President_Kallio.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "미하이 1세": {
+    "slug": "michael-i",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:H.M._King_Michael_of_Romania.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "카롤 2세": {
+    "slug": "carol-ii",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:King_Carol_II_of_Romania.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "제툴리우 바르가스": {
+    "slug": "vargas",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Retrato_de_Get%C3%BAlio_Vargas_%281938%29.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "빌헬미나": {
+    "slug": "wilhelmina",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Queen_Wilhelmina_of_the_Netherlands.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "로버트 멘지스": {
+    "slug": "menzies",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Robert_Menzies_in_1939.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "조지프 라이언스": {
+    "slug": "lyons",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Portrait_of_Joseph_Lyons.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "윌리엄 라이언 매켄지 킹": {
+    "slug": "mackenzie-king",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:William_Lyon_Mackenzie_King_1942.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "브와디스와프 라치키에비치": {
+    "slug": "raczkiewicz",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:W%C5%82adys%C5%82aw_Raczkiewicz.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "이그나치 모시치츠키": {
+    "slug": "moscicki",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Ignacy_Moscicki_portrait_%281930_P%26A_press_photo%29.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "호콘 7세": {
+    "slug": "haakon-vii",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Haakon_VII_FSA.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "요르요스 2세": {
+    "slug": "george-ii",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:George_II_of_Greece%2C_King_of_the_Hellenes.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "쁠랙 피분송크람": {
+    "slug": "phibun",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Plaek_Phibunsongkhram.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "페르 알빈 한손": {
+    "slug": "hansson",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Per_Albin_Hansson%2C_statsminister%2C_portr%C3%A4ttbild_1935.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "페드로 파블로 라미레스": {
+    "slug": "ramirez",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Pedro_Pablo_Ramirez.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "에델미로 파렐": {
+    "slug": "farrell",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Edelmiro_J_Farrell.JPG",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "헤로니모 멘데스": {
+    "slug": "jeronimo-mendez",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Jer%C3%B3nimo_M%C3%A9ndez.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "클레먼트 애틀리": {
+    "slug": "attlee",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Clement_Attlee_Potsdam_1945.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "이바노에 보노미": {
+    "slug": "bonomi",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Ivanoe_Bonomi.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "폴 레노": {
+    "slug": "reynaud",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Portrait_officiel_du_gouvernement_de_Paul_Reynaud.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "아서 패든": {
+    "slug": "fadden",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Arthur_Fadden.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "벤 치플리": {
+    "slug": "chifley",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:StateLibQld_1_80007_Ben_Chifley.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "다마스키노스": {
+    "slug": "damaskinos",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:The_Archbishop_Regent_Damaskinos_of_Greece%2C_15_February_1945_TR2760.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "카를 구스타프 만네르헤임": {
+    "slug": "mannerheim",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Carl_Gustaf_Emil_Mannerheim.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "쿠앙 아파이웡": {
+    "slug": "aphaiwong",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:1952_Echoes_-_%E0%B8%99%E0%B8%B2%E0%B8%A2_%E0%B8%84%E0%B8%A7%E0%B8%87_%E0%B8%AD%E0%B8%A0%E0%B8%B1%E0%B8%A2%E0%B8%A7%E0%B8%87%E0%B8%A8%E0%B9%8C.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
   }
 }

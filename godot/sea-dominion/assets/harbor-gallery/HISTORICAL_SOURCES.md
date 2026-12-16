@@ -88,3 +88,69 @@ These are painted interpretations of the original archive compositions, not hist
 - **usSouth Dakota**: [USS South Dakota in Puget Sound NARA BS 70906.jpg](https://commons.wikimedia.org/wiki/File:USS_South_Dakota_in_Puget_Sound_NARA_BS_70906.jpg), U.S. Navy / NARA BS 70906, 1944. PD-USGov-Military-Navy.
 - **usGato**: [19-N-49790 - The Gato (SS-212).jpg](https://commons.wikimedia.org/wiki/File:19-N-49790_-_The_Gato_%28SS-212%29.jpg), U.S. Navy / NARA 19-N-49790. PD-USGov-Military-Navy.
 - **jpMusashi**: [Musashi battleship in 1942.jpg](https://commons.wikimedia.org/wiki/File:Musashi_battleship_in_1942.jpg), Unknown photographer, August 1942 / WW2DB. PD-Japan-oldphoto; PD-1996.
+
+## National representative coverage
+
+Representative records now cover all playable countries at each of the six scenario starts.
+The timeline resolves changes at game-month precision; it does not model day-by-day appointments or competing governments within a month.
+In the 1939 January scenario Spain displays the republican president rather than treating the civil war as already over.
+Military dress and civilian attire follow the portrait context; the role medallion is a generic class marker, not a reproduction of each state's coat of arms.
+
+- Türkiye: [Presidency · İsmet İnönü](https://www.tccb.gov.tr/cumhurbaskanlarimiz/ismet_inonu/).
+- Spain: [Congress · Second Republic](https://www.congreso.es/en/web/guest/cem/iirepesp); [Official Gazette · head of state](https://www.boe.es/gazeta/dias/1937/09/28/pdfs/BOE-1937-343.pdf).
+- Portugal: [Presidency · Óscar Carmona](https://www.presidencia.pt/en-en/president-of-the-republic/the-presidency/previous-presidents/oscar-carmona/).
+- Argentina: [Casa Rosada · historical presidents](https://www.casarosada.gob.ar/nuestro-pais/presidentes).
+- South Africa: [National Archives · Hertzog and Smuts](https://www.nationalarchives.gov.za/leaders-past-present); [Presidency · historical officeholders](https://www.thepresidency.gov.za/history).
+- Denmark: [Royal House · Christian X](https://www.kongehuset.dk/en/menu/news/the-story-of-king-christian-x).
+- Chile: National Congress Library · [Pedro Aguirre Cerda](https://www.bcn.cl/historiapolitica/resenas_biograficas/wiki/Pedro_Aguirre_Cerda), [Jerónimo Méndez](https://www.bcn.cl/historiapolitica/resenas_parlamentarias/wiki/Jer%C3%B3nimo_M%C3%A9ndez_Arancibia), [Juan Antonio Ríos](https://www.bcn.cl/historiapolitica/resenas_biograficas/wiki/Juan_Antonio_R%C3%ADos_Morales).
+
+### Individual representative paintings
+
+- **이즈메트 이뇌뉘**: [Ismet Inonu portrait.jpg](https://commons.wikimedia.org/wiki/File:Ismet_Inonu_portrait.jpg), illustration reference only.
+- **마누엘 아사냐**: [President Manuel Azaña.jpg](https://commons.wikimedia.org/wiki/File:President_Manuel_Aza%C3%B1a.jpg), illustration reference only.
+- **프란시스코 프랑코**: [Francisco Franco 1940 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Francisco_Franco_1940_%28cropped%29.jpg), illustration reference only.
+- **오스카르 카르모나**: [Fotografia oficial do Presidente da República Óscar Carmona (cropped).jpg](https://commons.wikimedia.org/wiki/File:Fotografia_oficial_do_Presidente_da_Rep%C3%BAblica_%C3%93scar_Carmona_%28cropped%29.jpg), illustration reference only.
+- **로베르토 마르셀리노 오르티스**: [Roberto Marcelino Ortiz - NAC.jpg](https://commons.wikimedia.org/wiki/File:Roberto_Marcelino_Ortiz_-_NAC.jpg), illustration reference only.
+- **라몬 카스티요**: [Ramón Castillo.png](https://commons.wikimedia.org/wiki/File:Ram%C3%B3n_Castillo.png), illustration reference only.
+- **제임스 배리 헤르초흐**: [Hertzog JBM.jpg](https://commons.wikimedia.org/wiki/File:Hertzog_JBM.jpg), illustration reference only.
+- **얀 스뮈츠**: [Jan Christiaan Smuts.jpg](https://commons.wikimedia.org/wiki/File:Jan_Christiaan_Smuts.jpg), illustration reference only.
+- **크리스티안 10세**: [Christian X - Peter Elfelt.jpg](https://commons.wikimedia.org/wiki/File:Christian_X_-_Peter_Elfelt.jpg), illustration reference only.
+- **페드로 아기레 세르다**: [Pedro Aguirre Cerda.jpg](https://commons.wikimedia.org/wiki/File:Pedro_Aguirre_Cerda.jpg), illustration reference only.
+- **후안 안토니오 리오스**: [Juan Antonio Ríos.jpg](https://commons.wikimedia.org/wiki/File:Juan_Antonio_R%C3%ADos.jpg), illustration reference only.
+- **히로히토**: [Emperor Shōwa official portrait 1 (cropped2).jpg](https://commons.wikimedia.org/wiki/File:Emperor_Sh%C5%8Dwa_official_portrait_1_%28cropped2%29.jpg), illustration reference only.
+- **네빌 체임벌린**: [Neville Chamberlain during the Second World War in France O2170.jpg](https://commons.wikimedia.org/wiki/File:Neville_Chamberlain_during_the_Second_World_War_in_France_O2170.jpg), illustration reference only.
+- **아돌프 히틀러**: [Hitler portrait crop.jpg](https://commons.wikimedia.org/wiki/File:Hitler_portrait_crop.jpg), illustration reference only.
+- **베니토 무솔리니**: [Duce Benito Mussolini.jpg](https://commons.wikimedia.org/wiki/File:Duce_Benito_Mussolini.jpg), illustration reference only.
+- **피에트로 바돌리오**: [Pietro Badoglio.jpg](https://commons.wikimedia.org/wiki/File:Pietro_Badoglio.jpg), illustration reference only.
+- **샤를 드골**: [De Gaulle-OWI.jpg](https://commons.wikimedia.org/wiki/File:De_Gaulle-OWI.jpg), illustration reference only.
+- **에두아르 달라디에**: [Édouard Daladier, 1938.jpg](https://commons.wikimedia.org/wiki/File:%C3%89douard_Daladier%2C_1938.jpg), illustration reference only.
+- **이오시프 스탈린**: [Stalin in 1943.png](https://commons.wikimedia.org/wiki/File:Stalin_in_1943.png), illustration reference only.
+- **마이클 조지프 새비지**: [Michael Joseph Savage Portrait (cropped).jpg](https://commons.wikimedia.org/wiki/File:Michael_Joseph_Savage_Portrait_%28cropped%29.jpg), illustration reference only.
+- **피터 프레이저**: [Peter Fraser.jpg](https://commons.wikimedia.org/wiki/File:Peter_Fraser.jpg), illustration reference only.
+- **장제스**: [Chiang Kai-shek in 1943.jpg](https://commons.wikimedia.org/wiki/File:Chiang_Kai-shek_in_1943.jpg), illustration reference only.
+- **리스토 뤼티**: [Presidentti Risto Ryti.jpg](https://commons.wikimedia.org/wiki/File:Presidentti_Risto_Ryti.jpg), illustration reference only.
+- **퀴외스티 칼리오**: [President Kallio.jpg](https://commons.wikimedia.org/wiki/File:President_Kallio.jpg), illustration reference only.
+- **미하이 1세**: [H.M. King Michael of Romania.jpg](https://commons.wikimedia.org/wiki/File:H.M._King_Michael_of_Romania.jpg), illustration reference only.
+- **카롤 2세**: [King Carol II of Romania.jpg](https://commons.wikimedia.org/wiki/File:King_Carol_II_of_Romania.jpg), illustration reference only.
+- **제툴리우 바르가스**: [Retrato de Getúlio Vargas (1938).jpg](https://commons.wikimedia.org/wiki/File:Retrato_de_Get%C3%BAlio_Vargas_%281938%29.jpg), illustration reference only.
+- **빌헬미나**: [Queen Wilhelmina of the Netherlands.jpg](https://commons.wikimedia.org/wiki/File:Queen_Wilhelmina_of_the_Netherlands.jpg), illustration reference only.
+- **로버트 멘지스**: [Robert Menzies in 1939.jpg](https://commons.wikimedia.org/wiki/File:Robert_Menzies_in_1939.jpg), illustration reference only.
+- **조지프 라이언스**: [Portrait of Joseph Lyons.jpg](https://commons.wikimedia.org/wiki/File:Portrait_of_Joseph_Lyons.jpg), illustration reference only.
+- **윌리엄 라이언 매켄지 킹**: [William Lyon Mackenzie King 1942.jpg](https://commons.wikimedia.org/wiki/File:William_Lyon_Mackenzie_King_1942.jpg), illustration reference only.
+- **브와디스와프 라치키에비치**: [Władysław Raczkiewicz.jpg](https://commons.wikimedia.org/wiki/File:W%C5%82adys%C5%82aw_Raczkiewicz.jpg), illustration reference only.
+- **이그나치 모시치츠키**: [Ignacy Moscicki portrait (1930 P&A press photo).jpg](https://commons.wikimedia.org/wiki/File:Ignacy_Moscicki_portrait_%281930_P%26A_press_photo%29.jpg), illustration reference only.
+- **호콘 7세**: [Haakon VII FSA.jpg](https://commons.wikimedia.org/wiki/File:Haakon_VII_FSA.jpg), illustration reference only.
+- **요르요스 2세**: [George II of Greece, King of the Hellenes.jpg](https://commons.wikimedia.org/wiki/File:George_II_of_Greece%2C_King_of_the_Hellenes.jpg), illustration reference only.
+- **쁠랙 피분송크람**: [Plaek Phibunsongkhram.jpg](https://commons.wikimedia.org/wiki/File:Plaek_Phibunsongkhram.jpg), illustration reference only.
+- **페르 알빈 한손**: [Per Albin Hansson, statsminister, porträttbild 1935.jpg](https://commons.wikimedia.org/wiki/File:Per_Albin_Hansson%2C_statsminister%2C_portr%C3%A4ttbild_1935.jpg), illustration reference only.
+- **페드로 파블로 라미레스**: [Pedro Pablo Ramirez.jpg](https://commons.wikimedia.org/wiki/File:Pedro_Pablo_Ramirez.jpg), illustration reference only.
+- **에델미로 파렐**: [Edelmiro J Farrell.JPG](https://commons.wikimedia.org/wiki/File:Edelmiro_J_Farrell.JPG), illustration reference only.
+- **헤로니모 멘데스**: [Jerónimo Méndez.jpg](https://commons.wikimedia.org/wiki/File:Jer%C3%B3nimo_M%C3%A9ndez.jpg), illustration reference only.
+- **클레먼트 애틀리**: [Clement Attlee Potsdam 1945.jpg](https://commons.wikimedia.org/wiki/File:Clement_Attlee_Potsdam_1945.jpg), illustration reference only.
+- **이바노에 보노미**: [Ivanoe Bonomi.jpg](https://commons.wikimedia.org/wiki/File:Ivanoe_Bonomi.jpg), illustration reference only.
+- **폴 레노**: [Portrait officiel du gouvernement de Paul Reynaud.jpg](https://commons.wikimedia.org/wiki/File:Portrait_officiel_du_gouvernement_de_Paul_Reynaud.jpg), illustration reference only.
+- **아서 패든**: [Arthur Fadden.jpg](https://commons.wikimedia.org/wiki/File:Arthur_Fadden.jpg), illustration reference only.
+- **벤 치플리**: [StateLibQld 1 80007 Ben Chifley.jpg](https://commons.wikimedia.org/wiki/File:StateLibQld_1_80007_Ben_Chifley.jpg), illustration reference only.
+- **다마스키노스**: [The Archbishop Regent Damaskinos of Greece, 15 February 1945 TR2760.jpg](https://commons.wikimedia.org/wiki/File:The_Archbishop_Regent_Damaskinos_of_Greece%2C_15_February_1945_TR2760.jpg), illustration reference only.
+- **카를 구스타프 만네르헤임**: [Carl Gustaf Emil Mannerheim.jpg](https://commons.wikimedia.org/wiki/File:Carl_Gustaf_Emil_Mannerheim.jpg), illustration reference only.
+- **쿠앙 아파이웡**: [1952 Echoes - นาย ควง อภัยวงศ์.jpg](https://commons.wikimedia.org/wiki/File:1952_Echoes_-_%E0%B8%99%E0%B8%B2%E0%B8%A2_%E0%B8%84%E0%B8%A7%E0%B8%87_%E0%B8%AD%E0%B8%A0%E0%B8%B1%E0%B8%A2%E0%B8%A7%E0%B8%87%E0%B8%A8%E0%B9%8C.jpg), illustration reference only.
