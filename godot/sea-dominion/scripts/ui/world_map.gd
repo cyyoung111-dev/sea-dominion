@@ -26,6 +26,6 @@ func _draw() -> void:
 		var pos := project(geo[0], geo[1])
 		var owner: String = str(port["owner"])
 		if port.has("owners"):
-			owner = str(port["owners"][campaign_index])
+			owner = str(port["owners"][[0,0,1,2,2,3][campaign_index]])
 		var own: bool = owner == selected_side
 		draw_circle(pos, 4.0 if own else 2.0, Color("#f3cb76") if own else Color("#b7c6c8"))

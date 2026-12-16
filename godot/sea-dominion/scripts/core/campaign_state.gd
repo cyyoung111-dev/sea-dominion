@@ -1,7 +1,9 @@
 extends RefCounted
 const WORLD = preload("res://data/world_registry.json")
 const GOALS = preload("res://data/national_goals.json")
-const YEARS = [1939, 1941, 1943, 1944]
+const YEARS = [1939, 1940, 1941, 1942, 1943, 1944]
+var scenario = preload("res://scripts/core/scenario_state.gd").new()
+var start_month: int = 1
 var side: String = ""
 var year: int = 1939
 var turn: int = 1
@@ -28,15 +30,19 @@ func start(nation: String, year_index: int, active: Array) -> bool:
 	battle_active = false
 	side = nation
 	year = YEARS[year_index]
+	start_month = scenario.month(year)
 	turn = 1
 	participants = active.duplicate()
 	ports = WORLD.data["ports"].duplicate(true)
-	for port in ports:
-		if port.has("owners"):
-			port["owner"] = port["owners"][year_index]
+	scenario.owners(ports, year)
 	economy.initialize(ports, side)
 	government.reset()
 	diplomacy.initialize(participants)
+	scenario.relations(diplomacy, participants, year)
+	if year == 1939:
+		economy.gold = 270
+	elif year == 1944:
+		economy.gold = 480
 	trade.initialize(participants)
 	naval.initialize(participants, year)
 	combat.reports.clear()

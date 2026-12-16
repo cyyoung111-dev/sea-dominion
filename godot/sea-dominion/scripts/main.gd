@@ -93,7 +93,7 @@ func _run_smoke_test() -> void:
 		get_tree().quit(1)
 		return
 	end_turn.pressed.emit()
-	if turn != 2 or campaign.ports.size() != 202 or campaign.side != "jp" or campaign.owned_count() <= 0 or campaign.economy.gold <= 340 or campaign.economy.resources["steel"] <= 90 or status.text != "Godot prototype | Turn 2":
+	if turn != 2 or campaign.ports.size() != 202 or campaign.side != "jp" or campaign.owned_count() <= 0 or campaign.economy.gold <= 270 or campaign.economy.resources["steel"] <= 90 or status.text != "Godot prototype | Turn 2":
 		push_error("Turn button did not update UI")
 		get_tree().quit(1)
 		return
@@ -139,8 +139,8 @@ func _build_campaign_controls() -> void:
 	panel.move_child(map_view, 1)
 	var selector := OptionButton.new()
 	var years := OptionButton.new()
-	for year in [1939, 1941, 1943, 1944]:
-		years.add_item(str(year))
+	for year in CampaignState.YEARS:
+		years.add_item("%d / %02d" % [year, 7 if year in [1940, 1942] else 1])
 	panel.add_child(years)
 	panel.move_child(years, 1)
 	years.item_selected.connect(func(index: int):
