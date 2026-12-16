@@ -40,3 +40,6 @@ Fifteen original, fictional role illustrations distinguish military uniforms and
 
 ### Additional harbor and hull variants
 Dover, Alexandria, Sydney and Hong Kong each have two new daylight development plates, with the threshold one level above their starting facility. Eight new ship paintings add homogeneous-style alternatives across seven hull classes; a stable roster key selects a class illustration, not a historical likeness. The Enterprise named plate and archives are unchanged. Extra portrait palettes are available for Mediterranean and tropical country groups.
+
+### Geographic harbor gallery
+Sixteen named ports use their own original daylight basic/expanded illustrations. The gallery metadata binds each port to its existing facility and one development step above its canonical start. Assets with the `.portart` suffix are standard WebP bytes included in the web export and decoded only on selection. A bounded in-memory gallery cache holds up to 12 decoded plates. Damage still uses the established damaged harbor view. These paintings are not archival photos; neither mechanics nor save fields changed.

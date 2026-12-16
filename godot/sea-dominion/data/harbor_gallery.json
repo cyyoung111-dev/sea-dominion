@@ -1,0 +1,82 @@
+{
+  "미드웨이": [
+    "midway",
+    "port",
+    2
+  ],
+  "트루크": [
+    "truk",
+    "port",
+    4
+  ],
+  "라바울": [
+    "rabaul",
+    "port",
+    3
+  ],
+  "사세보": [
+    "sasebo",
+    "industry",
+    4
+  ],
+  "스캐퍼플로": [
+    "scapa-flow",
+    "port",
+    4
+  ],
+  "베르겐": [
+    "bergen",
+    "industry",
+    3
+  ],
+  "포츠머스": [
+    "portsmouth",
+    "industry",
+    4
+  ],
+  "몰타": [
+    "malta",
+    "port",
+    3
+  ],
+  "상하이": [
+    "shanghai",
+    "commerce",
+    4
+  ],
+  "칭다오": [
+    "qingdao",
+    "port",
+    3
+  ],
+  "싱가포르": [
+    "singapore",
+    "commerce",
+    4
+  ],
+  "부산": [
+    "busan",
+    "commerce",
+    3
+  ],
+  "샌프란시스코": [
+    "san-francisco",
+    "industry",
+    4
+  ],
+  "핼리팩스": [
+    "halifax",
+    "port",
+    3
+  ],
+  "리우데자네이루": [
+    "rio",
+    "commerce",
+    4
+  ],
+  "발파라이소": [
+    "valparaiso",
+    "commerce",
+    4
+  ]
+}
