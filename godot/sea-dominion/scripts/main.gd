@@ -12,6 +12,12 @@ var chosen_side: String = "jp"
 var chosen_year: int = 0
 var finance_label: Label
 var save_status: Label
+var battle_panel: VBoxContainer
+var battle_grid: GridContainer
+var battle_status: Label
+var selected_unit: String = ""
+var attacker_choice: OptionButton
+var defender_choice: OptionButton
 var map_view: Control
 var saver = preload("res://scripts/save/campaign_save.gd").new()
 var turn: int = 1
@@ -39,6 +45,7 @@ func _refresh_campaign() -> void:
 	map_view.selected_side = campaign.side
 	map_view.campaign_index = campaign.YEARS.find(campaign.year)
 	map_view.queue_redraw()
+	_refresh_fleet_choices()
 	finance_label.text = "Treasury: %d | Income: %d | Steel: %d | Food: %d | Oil: %d | Parts: %d" % [campaign.economy.gold, campaign.economy.last_income, campaign.economy.resources["steel"], campaign.economy.resources["food"], campaign.economy.resources["oil"], campaign.economy.resources["parts"]]
 	status.text = "Godot prototype | Turn %d" % turn
 
@@ -169,6 +176,7 @@ func _build_campaign_controls() -> void:
 	save_status = Label.new()
 	save_row.add_child(save_status)
 	panel.add_child(save_row)
+	_build_battle_controls(panel)
 
 func _save_campaign() -> void:
 	save_status.text = "Saved" if saver.save(campaign) else "Save unavailable"
@@ -183,3 +191,105 @@ func _load_campaign() -> void:
 	chosen_year = campaign.YEARS.find(campaign.year)
 	_refresh_campaign()
 	save_status.text = "Loaded"
+
+func _build_battle_controls(panel: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	attacker_choice = OptionButton.new()
+	defender_choice = OptionButton.new()
+	row.add_child(attacker_choice)
+	row.add_child(defender_choice)
+	var start := Button.new()
+	start.text = "Battle"
+	start.pressed.connect(_start_battle)
+	row.add_child(start)
+	panel.add_child(row)
+	battle_panel = VBoxContainer.new()
+	battle_panel.hide()
+	panel.add_child(battle_panel)
+	battle_status = Label.new()
+	battle_panel.add_child(battle_status)
+	battle_grid = GridContainer.new()
+	battle_grid.columns = 12
+	battle_panel.add_child(battle_grid)
+	var phase := Button.new()
+	phase.text = "End phase"
+	phase.pressed.connect(func():
+		if campaign.battle_active:
+			campaign.tactical.end_phase()
+			campaign.tactical.ai_phase()
+			_paint_battle()
+	)
+	battle_panel.add_child(phase)
+	var retreat := Button.new()
+	retreat.text = "Retreat"
+	retreat.pressed.connect(func():
+		if campaign.finish_battle(true):
+			_close_battle()
+	)
+	battle_panel.add_child(retreat)
+
+func _refresh_fleet_choices() -> void:
+	if attacker_choice == null:
+		return
+	attacker_choice.clear()
+	defender_choice.clear()
+	for fleet in campaign.naval.fleets:
+		var choice: OptionButton = attacker_choice if fleet["side"] == campaign.side else defender_choice
+		choice.add_item("%s #%d" % [fleet["side"], fleet["id"]])
+		choice.set_item_metadata(choice.item_count - 1, int(fleet["id"]))
+
+func _start_battle() -> void:
+	if attacker_choice.selected < 0 or defender_choice.selected < 0:
+		return
+	if campaign.begin_battle(int(attacker_choice.get_selected_metadata()), int(defender_choice.get_selected_metadata())):
+		battle_panel.show()
+		end_turn.disabled = true
+		selected_unit = ""
+		_paint_battle()
+	else:
+		save_status.text = "Battle unavailable: check war, range and supply"
+
+func _paint_battle() -> void:
+	if not campaign.tactical.winner().is_empty():
+		campaign.finish_battle()
+		_close_battle()
+		return
+	for child in battle_grid.get_children():
+		battle_grid.remove_child(child)
+		child.queue_free()
+	battle_status.text = "Round %d | AP %d" % [campaign.tactical.round_number, campaign.tactical.points]
+	for y in range(12):
+		for x in range(12):
+			var cell := Vector2i(x, y)
+			var occupant: String = ""
+			for key in campaign.tactical.units:
+				var unit: Dictionary = campaign.tactical.units[key]
+				if unit["hp"] > 0 and unit["cell"] == cell:
+					occupant = key
+					break
+			var button := Button.new()
+			button.custom_minimum_size = Vector2(32, 32)
+			button.text = "." if occupant.is_empty() else ("P" if campaign.tactical.units[occupant]["side"] == campaign.side else "E")
+			button.tooltip_text = occupant
+			button.pressed.connect(_battle_cell.bind(cell, occupant))
+			battle_grid.add_child(button)
+
+func _battle_cell(cell: Vector2i, occupant: String) -> void:
+	if not campaign.battle_active:
+		return
+	if not occupant.is_empty() and campaign.tactical.units[occupant]["side"] == campaign.side:
+		selected_unit = occupant
+		return
+	if selected_unit.is_empty():
+		return
+	if occupant.is_empty():
+		campaign.tactical.move_unit(selected_unit, cell)
+	else:
+		campaign.tactical.fire(selected_unit, occupant)
+	_paint_battle()
+
+func _close_battle() -> void:
+	battle_panel.hide()
+	end_turn.disabled = false
+	_refresh_campaign()
+	_save_campaign()
