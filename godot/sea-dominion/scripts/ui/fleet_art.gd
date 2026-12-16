@@ -63,6 +63,8 @@ const NAMED_HARBORS = {
 	"시드니":["sydney","industry",4],
 	"홍콩":["hong-kong","commerce",3]
 }
+const HARBOR_GALLERY = preload("res://data/harbor_gallery.json")
+const GALLERY_DIR = "res://assets/harbor-gallery/"
 const DAYLIGHT_HULL = ["CV","BB","CA","DD","SS","AO"]
 
 const FLEET_VARIANTS = ["BB","CL","DD","FF","SS","AO"]
@@ -88,6 +90,7 @@ static func harbor_painting(scene: String) -> String:
 	return "res://assets/harbor/"+scene+".webp"
 
 static var harbor_cache: Dictionary = {}
+static var gallery_cache: Dictionary = {}
 static var portrait_cache: Dictionary = {}
 const RANK_NAMES = ["장교","함장","준장","제독"]
 const RANK_INKS = ["#a8bac1","#b5d5e5","#e4c181","#f5d890"]
@@ -98,8 +101,11 @@ static func _is_named_harbor_scene(scene: String) -> bool:
 			return true
 	return false
 
+static func _named_harbor_profile(title: String) -> Array:
+	return HARBOR_GALLERY.data.get(title,NAMED_HARBORS.get(title,[]))
+
 static func named_harbor_stage(port: Dictionary) -> String:
-	var entry: Array = NAMED_HARBORS.get(str(port.get("name","")),[])
+	var entry: Array = _named_harbor_profile(str(port.get("name","")))
 	if entry.is_empty():
 		return ""
 	if int(port.get("damage",0)) >= 18:
@@ -111,7 +117,7 @@ static func harbor_scene(port: Dictionary) -> String:
 	var kind: String = str(port.get("kind",""))
 	if int(port.get("damage",0)) >= 18:
 		return ""
-	var named: Array = NAMED_HARBORS.get(title,[])
+	var named: Array = _named_harbor_profile(title)
 	if not named.is_empty():
 		return named[0]+"-expanded" if named_harbor_stage(port) == "확장" else named[0]
 	if "웨이크" in title:
@@ -142,6 +148,9 @@ static func harbor(port: Dictionary) -> Texture2D:
 	if plate.is_empty():
 		harbor_cache[key] = _harbor_diagram(port)
 		return harbor_cache[key]
+	if HARBOR_GALLERY.data.has(str(port.get("name",""))):
+		var gallery_art := _gallery_texture(plate)
+		return gallery_art if gallery_art != null else _harbor_diagram(port)
 	var art := load(harbor_painting(plate)) as Texture2D
 	if _is_named_harbor_scene(plate):
 		return art
@@ -168,6 +177,21 @@ static func harbor(port: Dictionary) -> Texture2D:
 				_rect(image,x+1,baseline+2,step-4,2,"#c2b49a")
 	harbor_cache[key] = ImageTexture.create_from_image(image)
 	return harbor_cache[key]
+
+# The web export includes these files as compact WebP bytes. Decode only the selected harbor.
+static func _gallery_texture(scene: String) -> Texture2D:
+	if gallery_cache.has(scene):
+		return gallery_cache[scene]
+	var path := GALLERY_DIR + scene + ".portart"
+	if not FileAccess.file_exists(path):
+		return null
+	var image := Image.new()
+	if image.load_webp_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
+		return null
+	if gallery_cache.size() >= 12:
+		gallery_cache.erase(gallery_cache.keys()[0])
+	gallery_cache[scene] = ImageTexture.create_from_image(image)
+	return gallery_cache[scene]
 
 static func portrait_painting(key: String, civilian: bool, side: String = "") -> String:
 	if key == "Chester Nimitz":

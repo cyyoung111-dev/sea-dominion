@@ -178,6 +178,25 @@ func _run() -> void:
 		check(art.harbor_scene(harbor_view) == profile[0]+"-expanded" and art.named_harbor_stage(harbor_view) == "확장" and basic.get_data() != grown.get_data(),"facility development changes the entire painting "+title)
 		harbor_view["damage"] = 18
 		check(art.harbor_scene(harbor_view).is_empty() and art.harbor(harbor_view).get_width() == 144,"damaged view takes priority "+title)
+	var gallery: Dictionary = preload("res://data/harbor_gallery.json").data
+	var registry: Array = preload("res://data/world_registry.json").data["ports"]
+	check(gallery.size() == 16,"16 new geographic harbor pairs")
+	for gallery_name: String in gallery:
+		var match_index: int = registry.find_custom(func(entry): return entry["name"] == gallery_name)
+		check(match_index >= 0,"gallery harbor in canonical registry "+gallery_name)
+		if match_index < 0:
+			continue
+		var gallery_entry: Array = gallery[gallery_name]
+		var gallery_port: Dictionary = registry[match_index].duplicate(true)
+		gallery_port[gallery_entry[1]] = gallery_port["size"]
+		var early: Image = art.harbor(gallery_port).get_image()
+		check(art.named_harbor_stage(gallery_port) == "기본" and early.get_width() >= 400,"gallery starting art decodes "+gallery_name)
+		gallery_port[gallery_entry[1]] += 1
+		var advanced: Image = art.harbor(gallery_port).get_image()
+		check(art.named_harbor_stage(gallery_port) == "확장" and advanced.get_width() >= 400 and early.get_data() != advanced.get_data(),"gallery upgrade uses new art "+gallery_name)
+		gallery_port["damage"] = 18
+		check(art.harbor(gallery_port).get_width() == 144 and art.named_harbor_stage(gallery_port) == "피해 상태","damage takes priority "+gallery_name)
+	check(art.gallery_cache.size() <= 12,"gallery memory bounded after opening 32 plates")
 	var wake := {"name":"웨이크섬","kind":"전초기지","damage":0}
 	var wake_source: Image = preload("res://assets/harbor/wake.webp").get_image()
 	check(art.harbor_scene(wake) == "wake" and art.harbor(wake).get_image().get_pixel(60,30).is_equal_approx(wake_source.get_pixel(60,30)),"Wake retains exact location-specific painting")

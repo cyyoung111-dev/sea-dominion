@@ -113,6 +113,8 @@ var build_port: OptionButton
 var build_ship: OptionButton
 var enemy_choice: OptionButton
 var port_choice: OptionButton
+var development_note: Label
+var development_art_button: Button
 var partner_choice: OptionButton
 var person_choice: OptionButton
 var staff_role: OptionButton
@@ -580,6 +582,7 @@ func _open_port_fleet() -> void:
 
 func _open_port_economy() -> void:
 	if selected_port >= 0 and _select_value(port_choice,selected_port):
+		_refresh_development_note()
 		_open_tab(1)
 	else:
 		quick_status.text = "자국 항구를 선택하세요."
@@ -614,6 +617,7 @@ func _map_port(id: int) -> void:
 			port_choice.select(-1)
 			build_port.select(-1)
 		_build_choices()
+		_refresh_development_note()
 		quick_status.text = "현재 함대의 인접 목적지" if destination_choice.selected >= 0 else "현재 함대에서 이동 불가"
 
 func _show_port(id: int) -> void:
@@ -767,6 +771,9 @@ func _build_economy_tab(panel: VBoxContainer) -> void:
 	port_choice = _option(row, "개발 항구")
 	for entry in [["commerce","상업"],["industry","산업"],["port","항만"],["defense","방어"],["civil","민생"],["repair","시설 복구"]]:
 		_button(row, entry[1], _invest.bind(entry[0]))
+	development_note = _label(panel)
+	development_art_button = _button(panel,"선택 항구 그림 보기",_open_development_art)
+	port_choice.item_selected.connect(func(_i): _refresh_development_note())
 	row = _row(panel)
 	policy_choice = _option(row, "경제 정책")
 	for key in ["balanced", "industry", "security", "trade"]:
@@ -825,6 +832,7 @@ func _refresh_economy() -> void:
 		if side != campaign.side:
 			_item(trade_partner,_nation_name(side),side)
 	_select_value(port_choice,old)
+	_refresh_development_note()
 	_select_value(trade_partner,prev)
 	_select_value(policy_choice,campaign.economy.policy)
 	_trade_ports()
@@ -873,9 +881,45 @@ func _trade_remove() -> void:
 		campaign.trade.last.clear()
 		_finish_command(true,"교역로 폐쇄")
 
+const DEVELOPMENT_LABELS = {"commerce":"상업","industry":"산업","port":"항만"}
+
+func _refresh_development_note() -> void:
+	var id: int = int(_selected(port_choice,-1))
+	development_art_button.disabled = id < 0 or id >= campaign.ports.size()
+	if development_art_button.disabled:
+		development_note.text = "개발할 자국 항구를 선택하세요."
+		return
+	var port: Dictionary = campaign.ports[id]
+	var fields: PackedStringArray = []
+	for field: String in DEVELOPMENT_LABELS:
+		var level: int = int(port[field])
+		var cost: int = campaign.economy.development_cost(port,field)
+		fields.append("%s %d%s" % [DEVELOPMENT_LABELS[field],level,"→%d (%d백만)" % [level+1,cost] if cost >= 0 else " (최대)"])
+	development_note.text = " · ".join(fields)
+	if campaign.government.used.get(str(id),0) == campaign.turn:
+		development_note.text += "\n이 항구의 이번 턴 개발은 끝났습니다."
+
+func _open_development_art() -> void:
+	var id: int = int(_selected(port_choice,-1))
+	if id < 0 or id >= campaign.ports.size():
+		return
+	map_view.focus_port(id)
+	_map_port(id)
+	$Center.ensure_control_visible(port_art)
+
 func _invest(kind: String) -> void:
-	if _action_allowed():
-		_finish_command(campaign.government.invest(campaign,int(_selected(port_choice,-1)),kind),"항구 개발")
+	if not _action_allowed():
+		return
+	var id: int = int(_selected(port_choice,-1))
+	var port: Dictionary = campaign.ports[id] if id >= 0 and id < campaign.ports.size() else {}
+	var level: int = int(port.get(kind,0))
+	var stage: String = ART.named_harbor_stage(port)
+	var ok: bool = campaign.government.invest(campaign,id,kind)
+	_finish_command(ok,"항구 개발")
+	if ok and DEVELOPMENT_LABELS.has(kind):
+		action_feedback.text = "%s · %s %d → %d" % [port["name"],DEVELOPMENT_LABELS[kind],level,port[kind]]
+		if stage == "기본" and ART.named_harbor_stage(port) == "확장":
+			action_feedback.text += " · 확장 삽화 열림"
 
 func _set_policy() -> void:
 	if _action_allowed():

@@ -56,12 +56,18 @@ func settle(ports: Array, side: String, fleet_lengths: Array, production_multipl
 	last_upkeep = ceili(total)
 	gold += last_income - last_upkeep
 
+func development_cost(port: Dictionary, field: String) -> int:
+	if not field in ["commerce", "industry", "port"]:
+		return -1
+	var level: int = int(port[field])
+	return 40 * level if level < 5 else -1
+
 func develop(port: Dictionary, field: String) -> bool:
 	if port["owner"] != nation or not field in ["commerce", "industry", "port"]:
 		return false
 	var level: int = int(port[field])
-	var cost: int = 40 * level
-	if level >= 5 or gold < cost:
+	var cost: int = development_cost(port,field)
+	if cost < 0 or gold < cost:
 		return false
 	gold -= cost
 	port[field] = level + 1
