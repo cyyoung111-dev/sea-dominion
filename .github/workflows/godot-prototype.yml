@@ -3,7 +3,7 @@ on:
   push:
     branches: [godot-prototype]
     paths:
-      - 'godot/**'
+      - 'godot/sea-dominion/**'
       - '.github/workflows/godot-prototype.yml'
   workflow_dispatch:
 
@@ -51,8 +51,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          godot --headless --path godot --import 2>&1 | tee "$RUNNER_TEMP/godot-import.log"
-          godot --headless --path godot --quit-after 120 -- --smoke-test 2>&1 | tee "$RUNNER_TEMP/godot-smoke.log"
+          godot --headless --path godot/sea-dominion --import 2>&1 | tee "$RUNNER_TEMP/godot-import.log"
+          godot --headless --path godot/sea-dominion --quit-after 120 -- --smoke-test 2>&1 | tee "$RUNNER_TEMP/godot-smoke.log"
           if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-import.log" "$RUNNER_TEMP/godot-smoke.log"; then exit 1; fi
           grep -Fx SEA_DOMINION_SMOKE_OK "$RUNNER_TEMP/godot-smoke.log"
       - name: Export standalone Web prototype
@@ -61,7 +61,7 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/sea-dominion-web"
           mkdir -p "$out"
-          godot --headless --path godot --export-release Web "$out/index.html" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
+          godot --headless --path godot/sea-dominion --export-release Web "$out/index.html" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
           if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-export.log"; then exit 1; fi
           for file in index.html index.js index.wasm index.pck; do test -s "$out/$file"; done
       - name: Upload Web build
