@@ -6,10 +6,19 @@ const ECONOMY = preload("res://scripts/economy/economy_state.gd")
 var economies: Dictionary = {}
 var difficulty: String = "normal"
 var last_actions: Array = []
+var adjacency: Dictionary = {}
 
 func initialize(nations: Array, player: String, ports: Array) -> void:
 	economies.clear()
 	last_actions.clear()
+	adjacency.clear()
+	for edge in WORLD.data["edges"]:
+		var a: int = int(edge[0])
+		var b: int = int(edge[1])
+		if not adjacency.has(a): adjacency[a] = []
+		if not adjacency.has(b): adjacency[b] = []
+		adjacency[a].append(b)
+		adjacency[b].append(a)
 	for side in nations:
 		if side == player:
 			continue
@@ -25,7 +34,7 @@ func advance(game) -> void:
 		economy.settle(game.ports, side, game.naval.lengths(side), 0.8 if int(game.government.cabinet.get(side, 0)) > game.turn else 1.0)
 		var acted: int = 0
 		for fleet in game.naval.fleets:
-			if fleet["side"] != side or acted >= int(policy["actorCap"]):
+			if fleet["side"] != side or acted >= int(policy["actorCap"]) or fleet["used"] == game.turn or game.naval.crew_summary(fleet)["count"] == 0:
 				continue
 			if fleet["supply"] < 50 and game.naval.resupply(fleet["id"], side, game.ports, economy):
 				acted += 1
@@ -51,9 +60,17 @@ func advance(game) -> void:
 			var own_strength: float = game.combat.strength(fleet, game.naval.ships)
 			if own_strength <= 0:
 				continue
+			var neighbors: Array = adjacent_ports(int(fleet["port"]))
+			# Withdraw low-readiness fleets to their own ports instead of attacking.
+			if fleet["supply"] < 25 or crew["fatigue"] >= 70 or lowest < 0.35:
+				var refuge: int = route_step(int(fleet["port"]), side, game, true)
+				if refuge >= 0 and game.naval.move(fleet["id"],refuge,side,game.turn,game.ports,game.diplomacy,economy):
+					acted += 1
+					last_actions.append({"side":side,"action":"withdraw","fleet":fleet["id"],"port":refuge})
+				continue
 			var candidates: Array = []
 			for enemy in game.naval.fleets:
-				if game.diplomacy.relation(side, enemy["side"]) != "war":
+				if game.diplomacy.relation(side, enemy["side"]) != "war" or (enemy["port"] != fleet["port"] and not neighbors.has(enemy["port"])):
 					continue
 				var strength: float = game.combat.strength(enemy, game.naval.ships)
 				if strength > 0 and own_strength / strength >= float(policy["threshold"]):
@@ -68,7 +85,6 @@ func advance(game) -> void:
 
 			if fleet["used"] == game.turn or acted >= int(policy["actorCap"]):
 				continue
-			var neighbors: Array = adjacent_ports(int(fleet["port"]))
 			for destination in neighbors:
 				var owner: String = game.ports[destination]["owner"]
 				if owner != "neutral" and game.diplomacy.relation(side, owner) != "war":
@@ -79,48 +95,89 @@ func advance(game) -> void:
 					break
 			if fleet["used"] == game.turn or acted >= int(policy["actorCap"]):
 				continue
-			var current_score: int = frontier_score(int(fleet["port"]), side, game)
-			var best_port: int = -1
-			var best_score: int = current_score
-			for destination in neighbors:
-				if game.ports[destination]["owner"] != side:
-					continue
-				var score: int = frontier_score(destination, side, game)
-				if score > best_score:
-					best_score = score
-					best_port = destination
+			var best_port: int = route_step(int(fleet["port"]),side,game,false)
 			if best_port >= 0 and game.naval.move(fleet["id"], best_port, side, game.turn, game.ports, game.diplomacy, economy):
 				acted += 1
 				last_actions.append({"side": side, "action": "move", "port": best_port})
 
 		if acted < int(policy["actorCap"]) and game.turn % 3 == 0:
-			_reinforce(game,side,economy)
+			if _reinforce(game,side,economy):
+				acted += 1
+		if acted < int(policy["actorCap"]) and game.turn % 4 == 0:
+			_develop(game,side,economy)
 
-func _reinforce(game, side: String, economy) -> void:
-	# A single active order, paid with the AI nation's own budget.
+func _reinforce(game, side: String, economy) -> bool:
 	for order in game.naval.construction:
 		if order["side"] == side:
-			return
-	var living: int = 0
-	for ship in game.naval.ships.values():
-		if ship["side"] == side and ship["hp"] > 0:
-			living += 1
+			return false
+	var living: int = game.naval.lengths(side).size()
 	if living >= 5 or economy.gold < 100:
-		return
-	var home: int = int(WORLD.data["homes"][side])
+		return false
+	var yards: Array = []
+	for port in game.ports:
+		if port["owner"] == side and int(port.get("damage",0)) < 40:
+			yards.append(port)
+	yards.sort_custom(func(a,b): return a["industry"] > b["industry"])
 	for key in ROSTER.data["ships"]:
-		if game.naval.order_ship(key,side,home,game.current_date()[0],game.turn,game.ports,economy):
-			last_actions.append({"side":side,"action":"build","ship":key,"port":home})
+		for yard in yards:
+			if game.naval.order_ship(key,side,int(yard["id"]),game.current_date()[0],game.turn,game.ports,economy):
+				last_actions.append({"side":side,"action":"build","ship":key,"port":yard["id"]})
+				return true
+	return false
+
+func _develop(game, side: String, economy) -> void:
+	if economy.gold < 100:
+		return
+	var owned: Array = []
+	for port in game.ports:
+		if port["owner"] == side:
+			owned.append(port)
+	owned.sort_custom(func(a,b): return a["damage"] > b["damage"])
+	for port in owned:
+		if int(port["damage"]) >= 25 and economy.consume("parts",5):
+			economy.gold -= 35
+			port["damage"] = maxi(0,int(port["damage"])-25)
+			last_actions.append({"side":side,"action":"port_repair","port":port["id"]})
+			return
+	for port in owned:
+		var field: String = "industry" if game.naval.lengths(side).size() < 5 else "commerce"
+		if int(port["damage"]) < 40 and economy.gold >= 40*int(port[field])+60 and economy.develop(port,field):
+			last_actions.append({"side":side,"action":"develop","port":port["id"],"field":field})
 			return
 
 func adjacent_ports(origin: int) -> Array:
+	if adjacency.has(origin):
+		return adjacency[origin]
 	var result: Array = []
 	for edge in WORLD.data["edges"]:
-		if int(edge[0]) == origin:
-			result.append(int(edge[1]))
-		elif int(edge[1]) == origin:
-			result.append(int(edge[0]))
+		if int(edge[0]) == origin: result.append(int(edge[1]))
+		elif int(edge[1]) == origin: result.append(int(edge[0]))
 	return result
+
+# Search through friendly sea routes, not only the immediate frontier gradient.
+func route_step(origin: int, side: String, game, refuge: bool) -> int:
+	if refuge and game.ports[origin]["owner"] == side:
+		return -1
+	if not refuge and frontier_score(origin,side,game) > 0:
+		return -1
+	var queue: Array = [{"port":origin,"first":-1}]
+	var seen: Dictionary = {origin:true}
+	var index: int = 0
+	while index < queue.size():
+		var node: Dictionary = queue[index]
+		index += 1
+		for id in adjacent_ports(int(node["port"])):
+			if seen.has(id):
+				continue
+			seen[id] = true
+			var owner: String = game.ports[id]["owner"]
+			if owner != side and game.diplomacy.relation(side,owner) != "ally":
+				continue
+			var first: int = id if int(node["first"]) < 0 else int(node["first"])
+			if (refuge and owner == side) or (not refuge and owner == side and frontier_score(id,side,game) > 0):
+				return first
+			queue.append({"port":id,"first":first})
+	return -1
 
 func frontier_score(port_id: int, side: String, game) -> int:
 	var score: int = 0

@@ -9,6 +9,8 @@ const NavalRoster = preload("res://scripts/naval_roster.gd")
 const CampaignState = preload("res://scripts/core/campaign_state.gd")
 const WORLD = preload("res://data/world_registry.json")
 const ROSTER = preload("res://data/naval_roster.json")
+const PORTRAITS = preload("res://data/historical_portraits.json")
+const ART = preload("res://scripts/ui/fleet_art.gd")
 const GOALS = preload("res://data/national_goals.json")
 const REL = {"ally":"동맹", "peace":"평화", "war":"전쟁", "truce":"휴전", "neutral":"중립", "self":"자국"}
 const RES = {"steel":"철강", "food":"식량", "oil":"석유", "parts":"부품"}
@@ -30,6 +32,12 @@ var ship_art: TextureRect
 var person_art: TextureRect
 var ship_art_note: Label
 var person_art_note: Label
+var photo_button: Button
+var photo_source: Button
+var photo_request: HTTPRequest
+var photo_cache: Dictionary = {}
+var photo_pending: String = ""
+var tactical_icons: Dictionary = {}
 var trade_info: Label
 var government_info: Label
 var logs: Label
@@ -711,6 +719,14 @@ func _build_government_tab(panel: VBoxContainer) -> void:
 	_button(row,"해임",_appoint.bind(true))
 	person_art = _art_panel(panel)
 	person_art_note = _label(panel)
+	row = _row(panel)
+	photo_button = _button(row,"기록 사진 보기",_load_portrait)
+	photo_source = _button(row,"사진 출처",_open_portrait_source)
+	photo_request = HTTPRequest.new()
+	photo_request.timeout = 12.0
+	photo_request.body_size_limit = 3000000
+	add_child(photo_request)
+	photo_request.request_completed.connect(_portrait_received)
 	person_choice.item_selected.connect(func(_i): _refresh_person_art())
 	government_info = _label(panel)
 
@@ -825,6 +841,9 @@ func _paint_battle() -> void:
 		battle_grid.remove_child(child)
 		child.queue_free()
 	battle_status.text = "라운드 %d | 행동력 %d | 선택: %s" % [campaign.tactical.round_number,campaign.tactical.points,ROSTER.data["ships"][selected_unit]["name"] if ROSTER.data["ships"].has(selected_unit) else "없음"]
+	if campaign.tactical.units.has(selected_unit):
+		battle_status.text += " · HP %d · 사거리 %d" % [campaign.tactical.units[selected_unit]["hp"],campaign.tactical.reach(selected_unit)]
+	battle_status.text += "\n녹색 + 이동 가능 · 붉은 타일 공격 가능"
 	for y in range(12):
 		for x in range(12):
 			var cell := Vector2i(x,y)
@@ -835,24 +854,34 @@ func _paint_battle() -> void:
 					occupant = key
 					break
 			var button := Button.new()
-			button.custom_minimum_size = Vector2(40,40)
+			button.custom_minimum_size = Vector2(34,34)
 			button.add_theme_font_size_override("font_size", 13)
 			button.add_theme_stylebox_override("normal", _cell_style())
-			button.text = "■" if campaign.tactical.terrain.has(cell) else "·"
+			button.text = "▧" if campaign.tactical.terrain.has(cell) else "·"
+			if campaign.tactical.can_move(selected_unit,cell) and occupant.is_empty():
+				button.add_theme_stylebox_override("normal",_cell_style("#32644f","#9cc6a1"))
+				button.text = "+"
 			if not occupant.is_empty():
 				var unit: Dictionary = campaign.tactical.units[occupant]
-				button.text = str(ROSTER.data["ships"][occupant]["abbr"])
+				button.text = ""
+				if not tactical_icons.has(occupant):
+					tactical_icons[occupant] = ART.tactical_icon(ROSTER.data["ships"][occupant])
+				button.icon = tactical_icons[occupant]
+				button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				if campaign.tactical.can_fire(selected_unit,occupant):
+					button.add_theme_stylebox_override("normal",_cell_style("#7a4637","#f4aa81"))
 				button.modulate = Color("#f3cb76") if unit["side"] == campaign.side else Color("#fa8b81")
 				if occupant == selected_unit:
 					button.modulate = Color.WHITE
+					button.add_theme_stylebox_override("normal",_cell_style("#596c7c","#f5efc5"))
 				button.tooltip_text = "%s HP %s" % [ROSTER.data["ships"][occupant]["name"],unit["hp"]]
 			button.pressed.connect(_battle_cell.bind(cell,occupant))
 			battle_grid.add_child(button)
 
-func _cell_style() -> StyleBoxFlat:
+func _cell_style(background: String = "#244959", border: String = "#6b8380") -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#244959")
-	style.border_color = Color("#6b8380")
+	style.bg_color = Color(background)
+	style.border_color = Color(border)
 	style.set_border_width_all(1)
 	style.set_content_margin_all(1)
 	return style
@@ -864,9 +893,9 @@ func _battle_cell(cell: Vector2i, occupant: String) -> void:
 		selected_unit = occupant
 	elif not selected_unit.is_empty():
 		if occupant.is_empty():
-			campaign.tactical.move_unit(selected_unit,cell)
+			action_feedback.text = "함정 이동" if campaign.tactical.move_unit(selected_unit,cell) else "이동 불가: 행동력·거리·장애물 확인"
 		else:
-			campaign.tactical.fire(selected_unit,occupant)
+			action_feedback.text = "공격 완료" if campaign.tactical.fire(selected_unit,occupant) else "공격 불가: 사거리·행동력 확인"
 	_paint_battle()
 
 func _close_battle() -> void:
@@ -882,6 +911,8 @@ func _refresh_logs() -> void:
 			var b: Dictionary = record["before"]
 			lines.append("%d턴 | 세입 %d · 유지비 %d | 자금 %+d · 철강 %+d · 식량 %+d · 석유 %+d · 부품 %+d · 항구 %+d · 함정 %+d" % [record["turn"],record["income"],record["upkeep"],a["gold"]-b["gold"],a["steel"]-b["steel"],a["food"]-b["food"],a["oil"]-b["oil"],a["parts"]-b["parts"],a["ports"]-b["ports"],a["ships"]-b["ships"]])
 		lines.append("작전 기록")
+	for action in campaign.ai.last_actions:
+		lines.append("상대국 %s · %s%s" % [_nation_name(action["side"]),{"resupply":"보급","rest":"휴식","repair":"함정 수리","engage":"교전","capture":"점령","move":"항로 이동","build":"건조","withdraw":"철수","port_repair":"항구 복구","develop":"항구 개발"}.get(action["action"],action["action"]),(" · "+_port_name(int(action["port"]))) if action.has("port") else ""])
 	for order in campaign.naval.construction:
 		lines.append("건조 중: %s · %s · %d턴 완료" % [ROSTER.data["ships"][order["key"]]["name"],_port_name(order["port"]),order["ready"]])
 	for report in campaign.combat.reports.slice(-12):
@@ -1077,6 +1108,10 @@ func _run_smoke_test() -> void:
 		push_error("Quick port management failed")
 		get_tree().quit(1)
 		return
+	if not _portrait_url("Chester Nimitz",true).begins_with("https://commons.wikimedia.org/wiki/Special:FilePath/") or not _portrait_url("unknown",false).is_empty():
+		push_error("Archive source integration failed")
+		get_tree().quit(1)
+		return
 	print("SEA_DOMINION_SMOKE_OK")
 	get_tree().quit(0)
 
@@ -1097,12 +1132,74 @@ func _refresh_ship_art() -> void:
 	ship_art.visible = ship_art.texture != null
 	ship_art_note.text = "USS 엔터프라이즈 CV-6 · 실함 기반 삽화" if key == "usEnterprise" else (str(ROSTER.data["ships"][key]["kind"]) + " · 함종 도해" if ship_art.visible else "")
 
+func _portrait_url(key: String, thumbnail: bool) -> String:
+	var record: Dictionary = PORTRAITS.data.get(key,{})
+	if record.is_empty():
+		return ""
+	var filename: String = str(record["file"]).replace(" ","_").uri_encode()
+	return ("https://commons.wikimedia.org/wiki/Special:FilePath/" + filename + "?width=320") if thumbnail else ("https://commons.wikimedia.org/wiki/File:" + filename)
+
+func _open_portrait_source() -> void:
+	var url: String = _portrait_url(str(_selected(person_choice,"")),false)
+	if not url.is_empty():
+		OS.shell_open(url)
+
+func _load_portrait() -> void:
+	var key: String = str(_selected(person_choice,""))
+	var url: String = _portrait_url(key,true)
+	if url.is_empty() or not photo_pending.is_empty():
+		return
+	if photo_cache.has(key):
+		_refresh_person_art()
+		return
+	photo_pending = key
+	photo_button.disabled = true
+	person_art_note.text = "기록 사진 불러오는 중…"
+	if photo_request.request(url) != OK:
+		photo_pending = ""
+		_refresh_person_art()
+		person_art_note.text += "\n사진 요청 실패: 출처에서 확인하세요."
+
+func _portrait_received(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	var key: String = photo_pending
+	photo_pending = ""
+	var image := Image.new()
+	var ok: bool = result == HTTPRequest.RESULT_SUCCESS and code == 200
+	if ok:
+		if body.size() >= 12 and body[0] == 0xff and body[1] == 0xd8:
+			ok = image.load_jpg_from_buffer(body) == OK
+		elif body.size() >= 12 and body[0] == 0x89 and body[1] == 0x50:
+			ok = image.load_png_from_buffer(body) == OK
+		elif body.size() >= 12 and body.slice(0,4).get_string_from_ascii() == "RIFF" and body.slice(8,12).get_string_from_ascii() == "WEBP":
+			ok = image.load_webp_from_buffer(body) == OK
+		else:
+			ok = false
+	ok = ok and not image.is_empty()
+	if ok:
+		if maxi(image.get_width(),image.get_height()) > 640:
+			var ratio: float = 640.0/maxi(image.get_width(),image.get_height())
+			image.resize(maxi(1,roundi(image.get_width()*ratio)),maxi(1,roundi(image.get_height()*ratio)))
+		photo_cache[key] = ImageTexture.create_from_image(image)
+	_refresh_person_art()
+	if not ok and key == str(_selected(person_choice,"")):
+		person_art_note.text += "\n기록 사진 로드 실패: 출처 링크에서 확인하세요."
+
 func _refresh_person_art() -> void:
-	var key = _selected(person_choice, "")
-	var matched: bool = str(key).to_lower().contains("nimitz")
-	person_art.texture = preload("res://assets/nimitz-panel.webp") if matched else (preload("res://scripts/ui/fleet_art.gd").insignia(str(key),int(campaign.government.staff.get(key,0))) if not str(key).is_empty() else null)
+	var key: String = str(_selected(person_choice,""))
+	var matched: bool = key.to_lower().contains("nimitz")
+	var record: Dictionary = PORTRAITS.data.get(key,{})
+	photo_button.visible = not record.is_empty()
+	photo_source.visible = not record.is_empty()
+	photo_button.disabled = not photo_pending.is_empty()
+	if photo_cache.has(key):
+		person_art.texture = photo_cache[key]
+		person_art_note.text = "기록 사진 · %s | %s" % [record["credit"],record["license"]]
+	else:
+		person_art.texture = preload("res://assets/nimitz-panel.webp") if matched else (ART.insignia(key,int(campaign.government.staff.get(key,0))) if not key.is_empty() else null)
+		person_art_note.text = "체스터 니미츠 · 제복 삽화 (실제 사진 아님)" if matched else ("참모 계급장 도해 · 실제 초상 아님" if person_art.texture != null else "")
+		if not record.is_empty():
+			person_art_note.text += "\n기록 사진 출처: %s | %s" % [record["credit"],record["license"]]
 	person_art.visible = person_art.texture != null
-	person_art_note.text = "체스터 니미츠 · 제복 삽화 (실제 사진 아님)" if matched else ("참모 계급장 도해 · 실제 초상 아님" if person_art.visible else "")
 
 func _setup_theme() -> void:
 	var ui := Theme.new()

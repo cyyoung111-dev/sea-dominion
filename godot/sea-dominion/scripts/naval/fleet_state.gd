@@ -79,7 +79,7 @@ func find_fleet(id: int) -> Dictionary:
 
 func move(id: int, destination: int, side: String, turn: int, ports: Array, diplomacy, economy) -> bool:
 	var fleet := find_fleet(id)
-	if fleet.is_empty() or fleet["side"] != side or fleet["used"] == turn or destination < 0 or destination >= ports.size() or fleet["supply"] < 10:
+	if fleet.is_empty() or fleet["side"] != side or fleet["used"] == turn or crew_summary(fleet)["count"] == 0 or destination < 0 or destination >= ports.size() or fleet["supply"] < 10:
 		return false
 	var origin: int = fleet["port"]
 	var adjacent: bool = false

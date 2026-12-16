@@ -53,25 +53,96 @@ static func ship(spec: Dictionary) -> Texture2D:
 
 static func harbor(port: Dictionary) -> Texture2D:
 	var image := _base()
+	var seed: int = absi(str(port.get("name","")).hash())
+	var kind: String = port.get("kind","")
+	# Distant coastline, layered docks, ripples and individual windows.
+	for x in range(0,144,4):
+		var ridge: int = 8 + int((sin(float(x+seed%31)*0.11)+1)*6)
+		_rect(image,x,24-ridge,4,ridge+8,"#414f4d")
+		_rect(image,x,28-ridge/2,4,ridge/2+5,"#697366")
 	_rect(image,0,32,144,9,"#777c61")
 	_rect(image,0,38,144,3,"#b3a688")
-	var level: int = clampi(int(port.get("port",port.get("size",1))),1,6)
+	_rect(image,0,41,144,2,"#545f55")
+	var level: int = clampi(int(port.get("port",port.get("size",1))),1,5)
 	for i in range(level):
-		var x: int = 7+i*22
-		_rect(image,x,23,17,12,"#8f9782")
-		_rect(image,x-2,20,21,4,"#c3ae84")
-		_rect(image,x+4,27,3,5,"#293e43")
-		_rect(image,x+10,27,3,5,"#293e43")
-		_rect(image,x+7,41,5,15,"#a19b83")
-	# Industry adds shipyard cranes; commercial development adds warehouse roofs.
-	for i in range(clampi(int(port.get("industry",1)),1,5)):
-		var x: int = 12+i*26
-		_rect(image,x,12,2,21,"#bc9d69")
-		_rect(image,x,12,12,2,"#bc9d69")
-		_rect(image,x+10,14,1,8,"#bc9d69")
+		var x: int = 9+i*25
+		var h: int = 8+(seed+i*7)%9
+		_rect(image,x,35-h,18,h,"#abb1a0")
+		_rect(image,x+13,35-h,5,h,"#667b76")
+		_rect(image,x-2,32-h,21,3,"#b9986d")
+		for dx in [3,8]:
+			_rect(image,x+dx,37-h,3,4,"#30474c")
+		_rect(image,x+7,41,5,12,"#aa9c81")
+		_rect(image,x+10,43,1,10,"#dae1c0")
+		_rect(image,x+2,53,15,2,"#566b64")
+	for i in range(clampi(int(port.get("commerce",1)),1,5)):
+		_rect(image,8+i*10,36,7,2,"#c7a577")
+	if kind == "유전":
+		for x in [22,60,100]:
+			_rect(image,x,17,2,19,"#b8a77e")
+			_rect(image,x-5,27,12,2,"#b8a77e")
+			_rect(image,x-2,21,6,2,"#d1c09a")
+			_rect(image,x-6,31,14,4,"#876e50")
+	elif kind == "전초기지":
+		_rect(image,103,13,18,20,"#a5a892")
+		_rect(image,100,12,24,3,"#6f7967")
+		_rect(image,112,6,2,8,"#b8b19b")
+		_rect(image,114,6,8,3,"#c6b177")
+	else:
+		for i in range(clampi(int(port.get("industry",1)),1,5)):
+			var x: int = 12+i*26
+			_rect(image,x,12,2,21,"#bc9d69")
+			_rect(image,x,12,12,2,"#bc9d69")
+			_rect(image,x+10,14,1,8,"#bc9d69")
+		if kind == "조선소":
+			_rect(image,46,45,43,9,"#8e8873")
+			_rect(image,51,46,33,4,"#343f43")
+		if kind == "무역항":
+			for i in range(5):
+				_rect(image,84+i*8,35,6,3,["#a96b52","#b4a776","#687f79"][i%3])
+	for i in range(clampi(int(port.get("fort",0)),0,3)):
+		_rect(image,6+i*12,29,10,6,"#59645e")
+		_rect(image,9+i*12,27,5,3,"#b1aa8b")
+		_rect(image,13+i*12,28,5,1,"#d1c7a5")
+	for i in range(28):
+		var x: int = (i*47+seed%79)%136
+		var y: int = 45+(i*7)%18
+		_rect(image,x,y,4+i%4,1,"#62828a")
 	if int(port.get("damage",0)) >= 40:
-		_rect(image,66,16,12,4,"#a26b53")
-		_rect(image,70,10,8,5,"#6f6459")
+		for i in range(3):
+			var x: int = 23+i*39
+			_rect(image,x,23,10,7,"#504e45")
+			_rect(image,x+2,18,7,6,"#797468")
+			_rect(image,x+4,13,4,5,"#a18b6e")
+	return ImageTexture.create_from_image(image)
+
+# Original overhead naval tokens, with alpha and recognisable class silhouettes.
+static func tactical_icon(spec: Dictionary) -> Texture2D:
+	var image := Image.create_empty(30,18,false,Image.FORMAT_RGBA8)
+	var kind: String = spec["abbr"]
+	var length: int = 14+int(spec["len"])*3
+	var start: int = (30-length)/2
+	_rect(image,start+2,4,length-4,10,"#52656a")
+	_rect(image,start,7,length,4,"#667d83")
+	_rect(image,start+3,5,length-6,8,"#bbc7be")
+	_rect(image,start+4,6,length-8,6,"#8e9d94")
+	if kind == "CV":
+		_rect(image,start+2,4,length-4,10,"#b5a98b")
+		_rect(image,start+3,8,length-6,1,"#fff2b7")
+		_rect(image,start+length-9,4,5,3,"#d1d9c9")
+	elif kind == "SS":
+		_rect(image,start+2,7,length-4,4,"#5e767b")
+		_rect(image,13,6,5,6,"#d2d6c4")
+	elif kind == "AO":
+		for i in range(3):
+			_rect(image,start+3+i*5,6,4,6,"#d8d0a7")
+	else:
+		_rect(image,12,6,6,6,"#eef0c9")
+		for x in [start+5,start+length-8]:
+			_rect(image,x,7,4,4,"#d7dabe")
+			_rect(image,x-2,8,5,1,"#e9eacb")
+		if kind == "BB":
+			_rect(image,8,5,4,3,"#d7dabe")
 	return ImageTexture.create_from_image(image)
 
 static func insignia(key: String, rank: int) -> Texture2D:

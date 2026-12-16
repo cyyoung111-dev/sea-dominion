@@ -49,7 +49,7 @@ func set_posture(kind: String) -> bool:
 func distance(a: Vector2i, b: Vector2i) -> int:
 	return absi(a.x - b.x) + absi(a.y - b.y)
 
-func move_unit(key: String, destination: Vector2i) -> bool:
+func can_move(key: String, destination: Vector2i) -> bool:
 	if not units.has(key) or points <= 0:
 		return false
 	var unit: Dictionary = units[key]
@@ -58,26 +58,41 @@ func move_unit(key: String, destination: Vector2i) -> bool:
 	for other in units.values():
 		if other["hp"] > 0 and other["cell"] == destination:
 			return false
-	unit["cell"] = destination
+	return true
+
+func move_unit(key: String, destination: Vector2i) -> bool:
+	if not can_move(key,destination):
+		return false
+	units[key]["cell"] = destination
 	points -= 1
 	return true
 
-func fire(key: String, target: String) -> bool:
+func reach(key: String) -> int:
+	if not units.has(key):
+		return 0
+	var spec: Dictionary = ROSTER.data["ships"][key]
+	if spec["weapon"] == "supply":
+		return 0
+	var result: int = 6 if spec["weapon"] == "air" else (4 if spec["weapon"] == "heavy" else 3)
+	if round_number == 1 and active_side == sides[0] and posture == "scan":
+		result += 2
+	if round_number == 1 and active_side == sides[0] and posture == "rush":
+		result = maxi(1,result-1)
+	return result
+
+func can_fire(key: String, target: String) -> bool:
 	if not units.has(key) or not units.has(target) or points <= 0:
 		return false
 	var a: Dictionary = units[key]
 	var b: Dictionary = units[target]
-	if a["side"] != active_side or a["side"] == b["side"] or a["hp"] <= 0 or b["hp"] <= 0:
+	return a["side"] == active_side and a["side"] != b["side"] and a["hp"] > 0 and b["hp"] > 0 and reach(key) > 0 and distance(a["cell"],b["cell"]) <= reach(key)
+
+func fire(key: String, target: String) -> bool:
+	if not can_fire(key,target):
 		return false
+	var b: Dictionary = units[target]
 	var spec: Dictionary = ROSTER.data["ships"][key]
 	var enemy: Dictionary = ROSTER.data["ships"][target]
-	var reach: int = 6 if spec["weapon"] == "air" else (4 if spec["weapon"] == "heavy" else 3)
-	if round_number == 1 and active_side == sides[0] and posture == "scan":
-		reach += 2
-	if round_number == 1 and active_side == sides[0] and posture == "rush":
-		reach = maxi(1,reach-1)
-	if distance(a["cell"], b["cell"]) > reach or spec["weapon"] == "supply":
-		return false
 	var damage: int = maxi(10, 25 * int(spec["len"]) - 8 * int(enemy["armor"]))
 	if round_number == 1 and b["side"] == sides[0] and posture == "guard" and not guard_used:
 		damage = maxi(0, damage - 25)
@@ -107,7 +122,7 @@ func ai_phase(action_points: int = 3) -> void:
 			break
 		var acted: bool = false
 		for key in units:
-			if units[key]["side"] != active_side or units[key]["hp"] <= 0:
+			if units[key]["side"] != active_side or units[key]["hp"] <= 0 or reach(key) == 0:
 				continue
 			var targets: Array = []
 			for enemy in units:

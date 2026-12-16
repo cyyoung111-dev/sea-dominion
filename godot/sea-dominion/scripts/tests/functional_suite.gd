@@ -218,6 +218,53 @@ func _run() -> void:
 		ai_game.naval.ships[k]["fatigue"] = 80
 	ai_game.ai.advance(ai_game)
 	check(ai_ship["fatigue"] < 80,"AI crew rest")
+	# Multi-hop strategic planning and recovery without exposing player funds.
+	var routes_game = Campaign.new()
+	routes_game.start("jp",0,nations,"world")
+	routes_game.ai.adjacency = {0:[1],1:[0,2],2:[1,3],3:[2]}
+	for i in range(3):
+		routes_game.ports[i]["owner"] = "jp"
+	routes_game.ports[3]["owner"] = "neutral"
+	check(routes_game.ai.route_step(0,"jp",routes_game,false) == 1,"AI traverses quiet ports toward a frontier")
+	routes_game.ports[0]["owner"] = "us"
+	check(routes_game.ai.route_step(0,"jp",routes_game,true) == 1,"AI withdraws toward friendly port")
+	var own_fleet: Dictionary = {}
+	for f in routes_game.naval.fleets:
+		if f["side"] == "jp":
+			own_fleet = f
+			break
+	for k in own_fleet["ships"]:
+		routes_game.naval.ships[k]["hp"] = 0
+	check(not routes_game.naval.move(own_fleet["id"],1,"jp",1,routes_game.ports,routes_game.diplomacy,routes_game.economy),"sunk fleet cannot move")
+	var portraits: Dictionary = preload("res://data/historical_portraits.json").data
+	check(portraits.size() == 26,"archive portrait catalog")
+	for person in portraits:
+		check(not str(portraits[person]["file"]).is_empty() and not str(portraits[person]["license"]).is_empty(),"portrait provenance "+person)
+	var oil_port: Dictionary = {"name":"Test","kind":"유전","port":2,"industry":2,"commerce":2,"damage":0}
+	var yard_port: Dictionary = oil_port.duplicate(true)
+	yard_port["kind"] = "조선소"
+	check(art.harbor(oil_port).get_image().get_data() != art.harbor(yard_port).get_image().get_data(),"different harbor types have different art")
+	var damaged_port: Dictionary = yard_port.duplicate(true)
+	damaged_port["damage"] = 70
+	check(art.harbor(yard_port).get_image().get_data() != art.harbor(damaged_port).get_image().get_data(),"damage changes harbor art")
+	check(art.tactical_icon(crew_game.naval.ROSTER.data["ships"][crew_key]).get_width()==30,"overhead combat icon")
+	# Long campaigns with no artificial player intervention: 24 monthly turns.
+	for nation in ["jp","us","uk","de","nl"]:
+		var long_game = Campaign.new()
+		long_game.start(nation,0,nations,"world")
+		for month in range(24):
+			check(long_game.advance(),"long advance %s %d" % [nation,month])
+			check(long_game.chronicle.size() <= 12,"bounded chronicle %s %d" % [nation,month])
+			check(long_game.economy.resources.values().all(func(v): return v >= 0),"nonnegative resources")
+			for f in long_game.naval.fleets:
+				if f["supply"] < 0 or f["supply"] > 100:
+					check(false,"fleet supply invalid")
+			if month in [11,23]:
+				var continued = Campaign.new()
+				check(saver.restore(continued,JSON.parse_string(JSON.stringify(saver.snapshot(long_game)))) and continued.turn == long_game.turn,"long save and restore "+nation)
+				if continued.turn == long_game.turn:
+					long_game = continued
+		check(long_game.turn >= 25,"24 turns completed "+nation)
 	game.turn = 13
 	check(game.current_date() == [1940,1],"turn date rollover")
 	saver.save_path = "user://sea_dominion_functional_%d.json" % Time.get_ticks_usec()
