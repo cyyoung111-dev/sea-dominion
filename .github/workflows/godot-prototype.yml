@@ -61,23 +61,7 @@ jobs:
           set -euo pipefail
           godot --headless --path godot/sea-dominion --script res://scripts/tests/functional_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-functional.log"
           if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-functional.log"; then exit 1; fi
-          grep -E '^SEA_DOMINION_FUNCTIONAL_CHECKS [0-9]+ failures 0
-        shell: bash
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/sea-dominion-web"
-          mkdir -p "$out"
-          godot --headless --path godot/sea-dominion --export-release Web "$out/index.html" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
-          if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-export.log"; then exit 1; fi
-          for file in index.html index.js index.wasm index.pck; do test -s "$out/$file"; done
-      - name: Upload Web build
-        uses: actions/upload-artifact@v4
-        with:
-          name: sea-dominion-godot-web
-          path: ${{ runner.temp }}/sea-dominion-web/
-          if-no-files-found: error
-          retention-days: 7
- "$RUNNER_TEMP/godot-functional.log"
+          grep -E '^SEA_DOMINION_FUNCTIONAL_CHECKS [0-9]+ failures 0$' "$RUNNER_TEMP/godot-functional.log"
       - name: Export standalone Web prototype
         shell: bash
         run: |
