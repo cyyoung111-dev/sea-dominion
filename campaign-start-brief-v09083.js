@@ -170,7 +170,7 @@ function paint(key){
  if(vk!==lastRegion){lastRegion=vk;region.replaceChildren(h('h4',startLabel104(y)+' · '+sector.title),more('권역 상황 보기',[(byYear[sector.key]?.[y]??julyRegion[sector.key]?.[y])??'출발 항구는 국가별 지도에서 확인하세요.']))}
  const id=[vk,k,goal,mode,hist,difficulty,count,regional,$('nationCount9').value,pickNations9(k,+$('nationCount9').value).join(',')].join('|');if(id===last)return;last=id;country.dataset.country=k;country.dataset.year=String(y);
  const head=h('h4',titleFor(k)+' · '+startLabel104(y));head.id='sd103CountryTitle';head.tabIndex=-1;
- if(k==='jp'){const emblem=h('img','','sd103TitleFlag');emblem.src=flagData.jp;emblem.alt='';emblem.setAttribute('aria-hidden','true');head.prepend(emblem);}
+ if(k==='jp'||k==='es'){const emblem=h('img','','sd103TitleFlag');emblem.src=sdEraEnsign(k,y).src;emblem.alt='';emblem.setAttribute('aria-hidden','true');head.prepend(emblem);}
  country.replaceChildren(head);
  const record=sd92Regional.profiles[k],facts=h('dl','','sd103Facts');if(Number.isInteger(HOMES[k]))facts.append(line('본토 거점',CITIES[HOMES[k]][0]));
  if(record)facts.append(line('주요 해역',record[0]));country.append(facts);
@@ -198,7 +198,7 @@ function paint(key){
  country.append(block('목표의 배경','sd103Why',h('p',optionalGoalWhy[goal]??strategy[k])));
  const ending=block('엔딩 조건','sd103Ending',h('h6',g.title),list(g.rows));
  if(g.note)ending.querySelector('.sd103BlockBody').append(h('p',g.note,'sd103Note'));
- country.append(ending);
+ country.append(ending);const ensignPanel=sdEraEnsignPanel(k,y);if(ensignPanel)country.append(ensignPanel);
  const legacy=$('sd30Preview');if(legacy)legacy.hidden=true;
 
 }

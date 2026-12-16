@@ -90,3 +90,29 @@ The following files depict the named vessels during or before the campaign perio
 | jpTakao | [IJN cruiser Takao on trial run in 1939.jpg](https://commons.wikimedia.org/wiki/File:IJN_cruiser_Takao_on_trial_run_in_1939.jpg) | Unknown photographer / Kure Maritime Museum, 14 Jul 1939 | PD-Japan-oldphoto; PD-1996 |
 | jpAtago | [Atago trials 1939.jpg](https://commons.wikimedia.org/wiki/File:Atago_trials_1939.jpg) | Japanese Navy, 25 Aug 1939; Lacroix & Wells collection | PD-Japan-oldphoto |
 | jpHaruna | [Haruna 1935.jpg](https://commons.wikimedia.org/wiki/File:Haruna_1935.jpg) | Shizuo Fukui / Kure Maritime Museum, 1935; Commons brightness adjustment | PD-Japan-oldphoto |
+
+## Representative naval ensign redraw: Denmark, Poland, Italy, Argentina
+
+The gallery and map share the same original SVG redraw. These are readable
+identifiers in the existing 100 × 60 game viewport, not certified flag
+manufacturing artwork or a date-by-date reconstruction. No reference image
+is embedded in the game.
+
+| Navy | Implemented distinction | Primary or collection reference |
+| --- | --- | --- |
+| Denmark | White Nordic cross on a red forked field, rather than a rectangular civil flag; fork depth illustrative. | [Royal Museums Greenwich, Danish naval ensign L0166](https://prints.rmg.co.uk/products/danish-naval-ensign-l0166?variant=57016947310974) |
+| Poland | White/red forked field unchanged; state arms in upper stripe now use a crowned white eagle facing the hoist, not a star. | [1937 decree published in 1938, art. 22](https://eli.gov.pl/api/acts/DU/1938/32/text.pdf#page=3) · [Period plate 7](https://eli.gov.pl/api/acts/DU/1938/32/text.pdf#page=11) · [1919 Polish law, original eagle description](https://eli.gov.pl/api/acts/DU/1919/416/text.html) |
+| Kingdom of Italy | Retains tricolor and royal crown, adds the Savoy shield’s azure edging and white cross. Does not substitute the postwar four-emblem naval ensign. This is one faction identifier, not a claim that all 1943–45 factions used identical ensigns. | [Italian Navy, history of the naval ensign and 25 March 1860 decree](https://www.marina.difesa.it/media-cultura/Notiziario-online/Pagine/20191109_La_Bandiera_della_Marina.aspx) |
+| Argentina | May Sun replaces plain disc; 32 alternating straight and wavy rays, simplified face. The earlier decree confirms the sun-bearing flag was already used by naval vessels; 1944 codifies the reference image. | [Decree 1027/1943](https://www.argentina.gob.ar/normativa/nacional/decreto-1027-1943-183508/texto) · [Decree 10302/1944, art. 2](https://www.argentina.gob.ar/normativa/nacional/decreto-10302-1944-59311/texto) |
+
+The British, Australian, Canadian and New Zealand White Ensign SVGs remain
+unchanged and identical; their labels distinguish the nations. Dates and
+the artwork of other ensigns are outside the scope of this redraw.
+
+## 시기별 해군 식별표와 국명 (후속 후보)
+- 날짜는 새 캠페인에서 선택한 시작 연·월과 플레이 중 실제 월을 사용한다. 국가 ID, 외교, 세이브에는 영향을 주지 않는다.
+- 스페인: 1939년 1월에는 단일 게임 국가 ID 'es'로 두 내전 분파를 식별할 수 없어 어느 한 파벌 기도 지도 대표로 쓰지 않는다. 공화파/국민파 군함기는 출처를 곁들인 단순화 도안 둘로 독립 표시. 1940년 7월 이후 시작점은 당시 문장이 들어간 후자의 단순화 도안. 공화파는 [1931 제2·5조](https://www.boe.es/gazeta/dias/1931/04/28/pdfs/GMD-1931-118.pdf#page=3), 국민파는 [1938 군함기 문장 규정, p.415](https://www.boe.es/gazeta/dias/1938/07/28/pdfs/BOE-1938-28.pdf#page=7). 확대 도안은 원본 비율/문장의 완전한 재현이 아니다.
+- 시암/태국: 1939년 1월은 시암, 나머지 시작점은 태국. 1939년 6월 명칭 변경 경위 [태국 의회박물관](https://www.parliamentmuseum.go.th/2564/ar64-siam-thai.html); [태국 해군 설명](https://www.navy.mi.th/840c2d26444f30f539d5e31ff29a9c56)에 따라 코끼리 군함기 유형을 교체하지 않는다.
+- 프랑스: [1940년 자유프랑스 해군 명령의 기록](https://www.france-libre.net/hommage-a-lamiral-emile-henry-muselier/)은 선미 삼색기와 선수기를 구분한다. [프랑스 국방부](https://www.defense.gouv.fr/sites/default/files/bulletin-officiel/Texte-certifie-347815.pdf#page=14)의 분류에 따라 게임이 둘을 나누지 않는 한 로렌 십자를 기본 선미기로 바꾸지 않는다.
+- 이탈리아: 해당 시기의 표시 이름은 이탈리아 왕국. 1943년 휴전 및 연합군 협력은 1946년 공화국 전환·1947년 새 해군기 채택과 구분. [이탈리아 해군](https://www.marina.difesa.it/cosa-facciamo/per-la-cultura/tradizioni/Pagine/LaBandiera.aspx).
+- 일본제국·중화민국·소련·남아프리카 연방을 기존 전시 명칭으로 유지. 역사·공식 자료 확인 없는 시기/진영 변화는 자동으로 추정하지 않는다.

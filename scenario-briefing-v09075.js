@@ -85,16 +85,50 @@ faction.append(factionTitle,scopeLabel,groupBtns,groups);faction.append(html('sm
 const jumpGoals=html('button','sd106Jump','엔딩 조건 보기');jumpGoals.type='button';jumpGoals.onclick=()=>window.sd106Jump?.($('sd103CountryTitle')||$('sd98Overview'));
 const background=html('details','sd106Background');background.append(html('summary','','역사 자료·지도 기준'),intro,modeNote,select,detail);panel.append(title,faction,mapWrap,legend,jumpGoals,background);$('countryPreview8').after(panel);
 // Era labels are presentation only; IDs, sovereignty records and save values remain untouched.
-window.sdPeriodNationName=(k,y=+$('startYear').value)=>{
- const era=Number(y)*100+scenarioMonth(y);
+window.sdPeriodNationName=(k,y=+$('startYear').value,month=scenarioMonth(y))=>{
+ const era=Number(y)*100+month;
  if(k==='jp'&&era>=188902&&era<194705)return '일본제국';
- if(k==='th'&&era<193906)return '시암';
+ if(k==='th'&&era<193907)return '시암';
+ if(k==='it'&&era>=186103&&era<194606)return '이탈리아 왕국';
  if(k==='cn'&&era>=191201&&era<194910)return '중화민국';
  if(k==='su'&&era>=192212&&era<199112)return '소련';
  if(k==='za'&&era>=191005&&era<196105)return '남아프리카 연방';
  return (SIDES[k]||k).replace(/ 해군$/,'');
 };
 const label=k=>sdPeriodNationName(k);
+// The in-game ES seat does not model both civil-war factions. Use a neutral
+// identification badge while two documented naval flags coexist.
+const eraSVG=(body)=>'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60">'+body+'</svg>');
+const esOverlap=eraSVG('<rect width="100" height="60" rx="4" fill="#233943"/><path d="M2 58L98 2" fill="none" stroke="#9a956f" stroke-width="2"/><text x="50" y="39" fill="#f8e0a4" font-size="22" font-family="sans-serif" font-weight="bold" text-anchor="middle">ES</text>');
+// Original miniature silhouettes. The full historical drawings are linked,
+// and the reduced heraldic details are not presented as official replicas.
+const esRepublic=eraSVG(stripes(['#ad2138','#edc24b','#754376'])+'<path d="M43 23h14v11q0 5 -7 10q-7 -5 -7 -10z" fill="#a72032" stroke="#fff4da" stroke-width="1.2"/><path d="M46 22v-4h2v2h2v-2h2v2h2v-2h2v4m-9 5h8m-4 -4v9" fill="none" stroke="#fff4da" stroke-width="1.4"/>');
+const esWar=eraSVG(stripes(['#a91c2e','#e9bd49','#e9bd49','#a91c2e'])+'<path fill="#222725" d="M48 21q-8 -6 -14 -7l3 7 -6 1 7 7 -5 3 9 5 8 6 8 -6 9 -5 -5 -3 7 -7 -6 -1 3 -7q-6 1 -14 7l-2 -4z"/><path d="M43 24h14v8q0 6 -7 10q-7 -4 -7 -10z" fill="#f0c66b" stroke="#b72b38" stroke-width="2"/><path d="M44 29h12m-6 -4v11" fill="none" stroke="#b72b38" stroke-width="2"/>');
+const esRepublicSrc='https://www.boe.es/gazeta/dias/1931/04/28/pdfs/GMD-1931-118.pdf#page=3';
+const esMilitarySrc='https://www.boe.es/gazeta/dias/1938/07/28/pdfs/BOE-1938-28.pdf';
+window.sdEraEnsign=(k,y=+$('startYear').value,month=scenarioMonth(y))=>{
+ const date=Number(y)*100+month,baseline={src:flagData[k]||flagData.neutral,kind:'baseline'};
+ if(k==='es'){
+  if(date<193904)return {src:esOverlap,kind:'civil-overlap',note:'내전기에는 공화파와 국민파가 다른 군함기를 썼습니다. 게임은 두 세력을 따로 두지 않아 지도에 어느 한쪽 기를 대표로 쓰지 않습니다.',variants:[['공화파 군함기',esRepublic,esRepublicSrc],['국민파 군함기',esWar,esMilitarySrc]]};
+  return {src:esWar,kind:'naval-1938',note:'내전 이후에는 당시 군함기 문장을 넣은 적·황·적 도안을 표시합니다. 문장은 작은 화면에 맞춰 단순화했습니다.',variants:[['당시 군함기',esWar,esMilitarySrc]]};
+ }
+ if(k==='th')return {...baseline,note:(date<193906?'선택 시점의 국명은 시암입니다.':'선택 시점의 국명은 태국입니다.')+' 흰 코끼리 군함기는 국명 변경 전후에 같은 유형입니다.'};
+ if(k==='it')return {...baseline,note:'이탈리아 왕국 해군의 도안입니다. 휴전과 진영 변화는 전후 공화국 해군기 채택과 구분합니다.'};
+ if(k==='fr'&&date>=194007)return {...baseline,note:'자유프랑스 해군은 1940년 7월 창설 뒤 로렌 십자 선수기를 별도로 썼습니다. 게임은 자유프랑스와 비시를 별개 플레이 세력으로 나누지 않아 기본 선미기를 바꾸지 않습니다.'};
+ return baseline;
+};
+window.sdEraEnsignPanel=(k,y)=>{
+ const info=sdEraEnsign(k,y);if(!info.note)return null;
+ const details=html('details','sdEraEnsignInfo');details.append(html('summary','','이 시기의 해군기'));
+ details.append(html('p','',info.note));
+ const art=html('div','sdEraEnsignVariants');
+ for(const [label,src,url] of info.variants||[]){
+   const item=html('figure','');const img=html('img','');img.src=src;img.alt=label+' 단순화 도안';
+   const cap=html('figcaption',''),link=html('a','',label+' 원문');link.href=url;link.rel='noopener noreferrer';link.target='_blank';cap.append(link);item.append(img,cap);art.append(item);
+ }
+ if(art.childElementCount)details.append(art);
+ return details;
+};
 window.sdBriefFactionKind=(side,k,pool,get)=>{
  const direct=get(side,k);if(direct==='ally'||direct==='war')return direct;
  const neutral=sd30SetupProfile(k,18,'normal')?.kind==='neutral'&&!pool.some(other=>other!==k&&['ally','war'].includes(get(k,other)));
@@ -256,6 +290,10 @@ function sync(follow=true){
   let name=b.querySelector('[data-era-nation]');
   if(!name){const raw=[...b.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());name=el('span','','');name.dataset.eraNation='';if(raw)raw.replaceWith(name);else b.append(name)}
   if(name.textContent!==label)name.textContent=label;
+  const img=b.querySelector('img'),ensign=sdEraEnsign(b.dataset.country8,year.value);
+  if(img&&img.getAttribute('src')!==ensign.src){img.src=ensign.src;img.alt='';}
+  b.dataset.ensign=ensign.kind;
+
  }
  for(const b of buttons){const active=b.dataset.sector===current;b.setAttribute('aria-pressed',String(active));b.classList.toggle('selected',active)}
  for(const b of yearButtons){const active=b.dataset.year===year.value;b.setAttribute('aria-pressed',String(active));b.classList.toggle('selected',active)}
@@ -271,6 +309,12 @@ const css=el('style','sd98CampaignStyle');css.textContent=`
 #setup8 #sd106Faction{border:1px solid #9a986d;background:#142f3d;padding:7px;margin:8px 0;scroll-margin-top:12px;min-width:0}
 #setup8 .sd106FactionTitle{margin:0 0 4px!important;color:#f2deb2;font-size:14px!important}
 #setup8 .sd106Scope{display:flex;align-items:center;min-height:44px;gap:5px;font-size:12px}
+#setup8 .sdEraEnsignInfo{margin-top:8px;padding:0 6px 5px;border:1px solid #617a78;background:#172e39}
+#setup8 .sdEraEnsignInfo summary{min-height:44px;align-content:center;color:#f2d59f;cursor:pointer;font-size:13px}
+#setup8 .sdEraEnsignVariants{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:5px}
+#setup8 .sdEraEnsignVariants figure{margin:0;min-width:0}
+#setup8 .sdEraEnsignVariants img{display:block;width:min(100%,100px);height:auto}
+#setup8 .sdEraEnsignVariants a{display:inline-block;font-size:12px;line-height:1.35;min-height:44px;align-content:center;color:#f4dda8}
 #setup8 .sd106Scope input{width:17px;height:17px;margin:0}
 #setup8 .sd106GroupBtns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 #setup8 .sd106GroupBtns button{min-height:44px;padding:4px 2px;font-size:12px;white-space:normal;border-bottom:3px solid var(--faction-color);background:#203c48;color:#eaf0df}
