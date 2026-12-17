@@ -199,5 +199,20 @@
     "file": "Jozef Unrug.jpg",
     "credit": "Polish naval archival photograph, Gdynia Sea Days, 1937",
     "license": "Public domain"
+  },
+  "Charles McMorris": {
+    "file": "Charles Horatio McMorris.jpg",
+    "credit": "U.S. War Department historical portrait",
+    "license": "Public domain (U.S. federal government)"
+  },
+  "Robert Ghormley": {
+    "file": "Ghormley;g12864.jpg",
+    "credit": "U.S. Navy, 80-G-12864",
+    "license": "PD-USGov-Military-Navy"
+  },
+  "Daniel Callaghan": {
+    "file": "Callaghan.jpg",
+    "credit": "U.S. Navy, 80-G-20824",
+    "license": "PD-USGov-Military-Navy"
   }
 }

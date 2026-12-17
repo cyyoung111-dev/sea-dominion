@@ -412,5 +412,31 @@
     "reference": "https://commons.wikimedia.org/wiki/File:Amatsukaze_II.jpg",
     "credit": "Historical Japanese Navy photograph",
     "archive_mode": "reference_only"
+  },
+  "plBurza": {
+    "slug": "burza",
+    "reference": "https://commons.wikimedia.org/wiki/File:The_Polish_Navy_during_the_Second_World_War_FL22704.jpg",
+    "credit": "Imperial War Museums, FL 22704"
+  },
+  "caHaida": {
+    "slug": "haida",
+    "reference": "https://commons.wikimedia.org/wiki/File:Hmcs-haida.jpg",
+    "credit": "Canadian wartime photo, 1943–44",
+    "archive_mode": "reference_only"
+  },
+  "auAdelaide": {
+    "slug": "adelaide",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMAS_Adelaide_%28AWM_300081%29.jpg",
+    "credit": "Australian War Memorial, 300081"
+  },
+  "nzLeander": {
+    "slug": "leander",
+    "reference": "https://commons.wikimedia.org/wiki/File:British_light_cruiser_HMS_Leander_%2875%29_underway_at_sea_in_1945.jpg",
+    "credit": "IWM A 31349, Royal Navy official photograph after the ship returned to UK service, 1945"
+  },
+  "nzAchilles": {
+    "slug": "achilles",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMNZS_Achilles_%28AWM_P03626-012%29.jpg",
+    "credit": "Australian War Memorial, P03626.012"
   }
 }

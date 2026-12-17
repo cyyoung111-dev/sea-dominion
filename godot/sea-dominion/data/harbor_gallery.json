@@ -185,7 +185,7 @@
     4
   ],
   "로테르담": [
-    "rotterdam",
+    "rotterdam-archive",
     "commerce",
     4
   ],
@@ -418,6 +418,32 @@
     "bergen",
     "industry",
     3,
+    "reused"
+  ],
+  "리버풀": [
+    "liverpool",
+    "industry",
+    4
+  ],
+  "퀘벡": [
+    "quebec",
+    "commerce",
+    3
+  ],
+  "수다만": [
+    "suda-bay",
+    "port",
+    2
+  ],
+  "사이먼스타운": [
+    "simons-town",
+    "port",
+    4
+  ],
+  "덴헬더": [
+    "den-helder-reused",
+    "industry",
+    4,
     "reused"
   ]
 }
