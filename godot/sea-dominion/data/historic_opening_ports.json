@@ -1,0 +1,10 @@
+{
+  "194112": [],
+  "194208": [
+    {"name":"에스피리투산토","owner":"us","levels":{"port":2},"note":"초기 전진기지 건설 단계.","source":"https://www.history.navy.mil/browse-by-topic/wars-conflicts-and-operations/world-war-ii/1942/building/Seabees-at-75.html"},
+    {"name":"라바울","owner":"jp","levels":{"port":3},"note":"남태평양 전진 거점으로 활용된 수준을 반영.","source":"https://www.history.navy.mil/browse-by-topic/wars-conflicts-and-operations/world-war-ii/1942/guadalcanal/guadalcanal-and-tulagi-landings.html"}
+  ],
+  "194305": [
+    {"name":"에스피리투산토","owner":"us","levels":{"port":3,"industry":2},"note":"보급·저장 시설이 들어선 확장 단계.","source":"https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/b/beans-bullets-black-oil.html"}
+  ]
+}

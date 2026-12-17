@@ -1,0 +1,200 @@
+{
+  "sources": {
+    "lend_lease": [
+      "미 국무부 외교사 · 영국의 물자·식량 조달과 무기대여법",
+      "https://history.state.gov/milestones/1937-1945/lend-lease"
+    ],
+    "japan_embargo": [
+      "미 국무부 외교사료 · 대일 자산 동결과 무역 제한",
+      "https://history.state.gov/historicaldocuments/frus1931-41v02/d184"
+    ],
+    "nagano": [
+      "미 해군 전사 · 나가노 군령부총장과 연합함대 편제",
+      "https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/p/pearl-harbor-why-how.html"
+    ],
+    "kaya": [
+      "일본 국회도서관 · 가야 오키노리 대장대신 재임",
+      "https://ndlsearch.ndl.go.jp/en/rnavi/kensei/kayaokinori"
+    ],
+    "stark": [
+      "미 해군 전사 · 해군작전부장 해럴드 스타크",
+      "https://www.history.navy.mil/research/archives/Collections/personal-donated-collections/pd-s/stark-harold-r.html"
+    ],
+    "king": [
+      "미 해군 전사 · 해군작전부장 어니스트 킹",
+      "https://www.history.navy.mil/browse-by-topic/people/chiefs-of-naval-operations/fleet-admiral-ernest-j--king.html"
+    ],
+    "nimitz": [
+      "미 해군 전사 · 태평양함대 사령관 체스터 니미츠",
+      "https://www.history.navy.mil/research/library/biographical-files/modern-biographical-files-ndl/modern-bios-n/nimitz-chester-william.html"
+    ],
+    "morgenthau": [
+      "미 재무부 · 역대 재무장관",
+      "https://home.treasury.gov/about/history/prior-secretaries"
+    ],
+    "wood": [
+      "영국 정부 · 역대 재무장관",
+      "https://www.gov.uk/government/history/past-chancellors"
+    ]
+  },
+  "starts": {
+    "194112:jp": {
+      "staff": [
+        [
+          "operations",
+          "Osami Nagano",
+          "군령부총장",
+          "nagano"
+        ],
+        [
+          "finance",
+          "Okinori Kaya",
+          "대장대신",
+          "kaya"
+        ]
+      ],
+      "note": "미국과의 교역이 제한된 출발 상황입니다. 미국발 기본 교역로는 없습니다.",
+      "sources": [
+        "japan_embargo"
+      ]
+    },
+    "194208:jp": {
+      "staff": [
+        [
+          "operations",
+          "Osami Nagano",
+          "군령부총장",
+          "nagano"
+        ],
+        [
+          "finance",
+          "Okinori Kaya",
+          "대장대신",
+          "kaya"
+        ]
+      ],
+      "note": "미국발 기본 교역로는 없습니다. 참가국 관계와 항구 사정에 따라 별도 교역을 검토할 수 있습니다.",
+      "sources": [
+        "japan_embargo"
+      ]
+    },
+    "194112:uk": {
+      "staff": [
+        [
+          "finance",
+          "Kingsley Wood",
+          "재무장관",
+          "wood"
+        ]
+      ],
+      "routes": [
+        [
+          "us",
+          "food",
+          "buy",
+          "리버풀",
+          "뉴욕",
+          12
+        ]
+      ],
+      "note": "대서양 보급을 반영한 게임 내 유상 교역로입니다. 실제 무기대여가 유상 매입이었다는 뜻은 아닙니다.",
+      "sources": [
+        "lend_lease"
+      ]
+    },
+    "194112:us": {
+      "staff": [
+        [
+          "operations",
+          "Harold Stark",
+          "해군작전부장",
+          "stark"
+        ],
+        [
+          "finance",
+          "Henry Morgenthau Jr.",
+          "재무장관",
+          "morgenthau"
+        ]
+      ],
+      "routes": [
+        [
+          "uk",
+          "food",
+          "sell",
+          "뉴욕",
+          "리버풀",
+          12
+        ]
+      ],
+      "note": "대서양 보급을 반영한 게임 내 유상 교역로입니다. 실제 무기대여가 유상 매입이었다는 뜻은 아닙니다.",
+      "sources": [
+        "lend_lease"
+      ]
+    },
+    "194208:us": {
+      "staff": [
+        [
+          "operations",
+          "Ernest King",
+          "해군작전부장",
+          "king"
+        ],
+        [
+          "finance",
+          "Henry Morgenthau Jr.",
+          "재무장관",
+          "morgenthau"
+        ],
+        [
+          "admiral:진주만",
+          "Chester Nimitz",
+          "태평양함대 총사령관",
+          "nimitz"
+        ]
+      ],
+      "routes": [
+        [
+          "uk",
+          "food",
+          "sell",
+          "뉴욕",
+          "리버풀",
+          16
+        ]
+      ],
+      "note": "대서양 보급을 반영한 게임 내 유상 교역로입니다. 실제 무기대여가 유상 매입이었다는 뜻은 아닙니다.",
+      "sources": [
+        "lend_lease"
+      ]
+    },
+    "194208:uk": {
+      "staff": [
+        [
+          "finance",
+          "Kingsley Wood",
+          "재무장관",
+          "wood"
+        ]
+      ],
+      "routes": [
+        [
+          "us",
+          "food",
+          "buy",
+          "리버풀",
+          "뉴욕",
+          16
+        ]
+      ],
+      "note": "대서양 보급을 반영한 게임 내 유상 교역로입니다. 실제 무기대여가 유상 매입이었다는 뜻은 아닙니다.",
+      "sources": [
+        "lend_lease"
+      ]
+    }
+  },
+  "display_names": {
+    "Osami Nagano": "나가노 오사미",
+    "Harold Stark": "해럴드 스타크"
+  }
+}
