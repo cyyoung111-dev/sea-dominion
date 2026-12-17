@@ -773,6 +773,31 @@
       "file": "Svenner at Scapa Flow.jpg",
       "credit": "Norwegian Armed Forces collection, photographer unknown; Svenner at Scapa Flow, 1943–44",
       "license": "PD-Norway50"
+    },
+    "usTrigger": {
+      "file": "USS Trigger;0823701.jpg",
+      "credit": "U.S. Navy photo of the first historic USS Trigger (SS-237)",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "plDragon": {
+      "file": "ORP Dragon.jpg",
+      "credit": "Polish naval archive image labeled ORP Dragon",
+      "license": "PD-Poland"
+    },
+    "plConrad": {
+      "file": "HMS Danae (D44).jpg",
+      "credit": "Royal Navy archive: same ship while still named HMS Danae, before transfer as ORP Conrad",
+      "license": "PD-UKGov"
+    },
+    "noSleipner": {
+      "file": "HNoMS Sleipner (H48).jpg",
+      "credit": "Norwegian archival photo, HNoMS Sleipner H48; source catalog public domain in Norway",
+      "license": "PD-Norway50"
+    },
+    "caNew Glasgow": {
+      "file": "Newglasgow.jpg",
+      "credit": "Royal Canadian Navy K320 history; archived wartime River-class photo, not the later refit",
+      "license": "PD-Canada"
     }
   },
   "ports": {
@@ -1172,6 +1197,11 @@
       "file": "Lyttelton Harbour 1890s SLNSW FL1051514.jpg",
       "credit": "State Library of New South Wales FL1051514, c.1895. Historical harbor photograph, not a WWII photograph.",
       "license": "Public Domain"
+    },
+    "트링코말리": {
+      "file": "View Trincomalee harbour, circa in March 1944.jpg",
+      "credit": "U.S. Navy, circa March 1944, official cruise book record",
+      "license": "PD-USGov-Military-Navy"
     }
   },
   "representative_photos": {

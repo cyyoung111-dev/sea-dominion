@@ -1408,5 +1408,89 @@
     "credit": "Official 1942 photograph of Bulkeley (right) wearing khaki, during his Medal of Honor presentation",
     "reference": "https://commons.wikimedia.org/wiki/File:Bulkeley_MOH.jpg",
     "civilian": false
+  },
+  "Samuel G. Fuqua": {
+    "slug": "samuel-fuqua-daylight",
+    "credit": "U.S. Navy official photo NH 92306; official publication halftone",
+    "reference": "https://commons.wikimedia.org/wiki/File:Samuel_G_Fuqua.jpg",
+    "civilian": false
+  },
+  "Howard W. Gilmore": {
+    "slug": "howard-gilmore-daylight",
+    "credit": "U.S. Navy period portrait, caption records a Navy Cross portrait",
+    "reference": "https://commons.wikimedia.org/wiki/File:Howard_Walter_Gilmore.jpg",
+    "civilian": false
+  },
+  "Frederick C. Sherman": {
+    "slug": "frederick-sherman-daylight",
+    "credit": "U.S. Navy official portrait as a tombstone admiral, used for likeness only",
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Frederick_C._Sherman%2C_USN.jpg",
+    "civilian": false
+  },
+  "Roger Keyes": {
+    "slug": "roger-keyes-daylight",
+    "credit": "Russell, 1918 portrait reproduced in The Seafarers (1919); uniform interpretation is later",
+    "reference": "https://commons.wikimedia.org/wiki/File:Sir_Roger_Keyes.jpg",
+    "civilian": false
+  },
+  "John H. D. Cunningham": {
+    "slug": "john-hd-cunningham-daylight",
+    "credit": "Oswald Birleyʼs original official painted portrait; art reference, not a photograph",
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Sir_John_Cunningham_%281885%E2%80%931962%29%2C_GCB.jpg",
+    "civilian": false
+  },
+  "Charles Forbes": {
+    "slug": "charles-forbes-daylight",
+    "credit": "British Government photograph of Admiral of the Fleet Sir Charles Forbes",
+    "reference": "https://commons.wikimedia.org/wiki/File:Charlesforbes1.JPG",
+    "civilian": false
+  },
+  "Robert B. Carney": {
+    "slug": "robert-carney-daylight",
+    "credit": "U.S. Navy postwar portrait; face reference for wartime interpretation",
+    "reference": "https://commons.wikimedia.org/wiki/File:Robert_Bostwick_Carney.jpg",
+    "civilian": false
+  },
+  "John L. Hall Jr.": {
+    "slug": "john-hall-jr-daylight",
+    "credit": "U.S. Navy / NARA 80-G-302404, circa 1942–45",
+    "reference": "https://commons.wikimedia.org/wiki/File:80-G-302404_Rear_Admiral_John_L._Hall_Jr.%2C_USN_%28cropped%29.jpg",
+    "civilian": false
+  },
+  "Theodore S. Wilkinson": {
+    "slug": "theodore-wilkinson-daylight",
+    "credit": "Official U.S. Navy 1944 field portrait",
+    "reference": "https://commons.wikimedia.org/wiki/File:Theodore_Wilkinson_1944_small.jpg",
+    "civilian": false
+  },
+  "Max Leslie": {
+    "slug": "max-leslie-daylight",
+    "credit": "Official U.S. Navy portrait photograph from 1942",
+    "reference": "https://commons.wikimedia.org/wiki/File:LCDR_Max_Leslie_USN_April_1942.jpg",
+    "civilian": false
+  },
+  "Frederick Dalrymple-Hamilton": {
+    "slug": "frederick-dalrymple-hamilton-daylight",
+    "credit": "Royal Navy official photo / Imperial War Museums A 21405",
+    "reference": "https://commons.wikimedia.org/wiki/File:The_Royal_Navy_during_the_Second_World_War_A21405.jpg",
+    "civilian": false
+  },
+  "Bolesław Romanowski": {
+    "slug": "boleslaw-romanowski-daylight",
+    "credit": "Polish archival wartime photograph; photographer uncredited",
+    "reference": "https://commons.wikimedia.org/wiki/File:Romanowski.jpg",
+    "civilian": false
+  },
+  "Pieter Koenraad": {
+    "slug": "pieter-koenraad-daylight",
+    "credit": "Dutch Ministry of Defence photo, Nederlands Instituut voor Militaire Historie; adaptation and original under CC BY-SA 4.0",
+    "reference": "https://commons.wikimedia.org/wiki/File:Pieter_Koenraad_%28crop%29.jpg",
+    "civilian": false
+  },
+  "Frederick J. Harlfinger II": {
+    "slug": "frederick-harlfinger-daylight",
+    "credit": "Official U.S. Navy portrait identifying Harlfinger II",
+    "reference": "https://commons.wikimedia.org/wiki/File:Frederick_J._Harlfinger_II.jpg",
+    "civilian": false
   }
 }
