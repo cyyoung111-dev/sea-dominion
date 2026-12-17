@@ -546,5 +546,20 @@
     "file": "Admiral Mitscher speaking with David McCampbell.jpg",
     "credit": "U.S. Navy official photograph",
     "license": "PD-USGov-Military-Navy"
+  },
+  "Charles A. Pownall": {
+    "file": "Charles Pownal.jpg",
+    "license": "PD-USGov-Military-Navy",
+    "credit": "U.S. Navy / Naval Historical Center; archival crop"
+  },
+  "Augustus Agar": {
+    "file": "Captain Agar VC - IWM Q 114301.jpg",
+    "license": "PD-UKGov",
+    "credit": "British official photographer / Imperial War Museums Q 114301"
+  },
+  "Edward Neville Syfret": {
+    "file": "Vice Admiral Syfret WWII IWM A 21413.jpg",
+    "license": "PD-UKGov",
+    "credit": "Lt C. J. Ware, Royal Navy / Imperial War Museums A 21413"
   }
 }

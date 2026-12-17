@@ -726,6 +726,33 @@
       "file": "ORP \"Sęp\" w doku w stoczni w Vlissingen.jpg",
       "credit": "F. H. van Dijk / Narodowe Archiwum Cyfrowe 1-W-2036a-1; published 1939",
       "license": "Public domain"
+    },
+    "plWilk": {
+      "file": "ORP Wilk NAC 1-W-2063-2.jpg",
+      "license": "Public domain",
+      "credit": "Narodowe Archiwum Cyfrowe 1-W-2063-2; unknown photographer, 1934"
+    },
+    "nlO 24": {
+      "file": "Onderzeeboot Hr.Ms. O 24 (1940-1955) gereed voor de tewaterlating bij de Rotterdamsche Droogdok Maatschappij (2158 015526).jpg",
+      "license": "CC BY-SA 4.0",
+      "credit": "Stadsarchief Rotterdam 2158 015526, 18 March 1940",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+    },
+    "nlDolfijn": {
+      "file": "Hr. Ms. Dolfijn (1942).jpg",
+      "license": "Attribution",
+      "credit": "Koninklijke Marine (Royal Netherlands Navy); original attribution retained"
+    },
+    "nlK XVII": {
+      "file": "Mijnenlegger Hr. Ms. Medusa en de onderzeeboot Hr. Ms. K 17, Bestanddeelnr 935-0255.jpg",
+      "license": "CC0",
+      "credit": "Anefo / Nationaal Archief, 935-0255; K XVII is the foreground vessel",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "auVendetta": {
+      "file": "HMAS Vendetta - Sydney Harbour 1939.jpg",
+      "license": "PD-Australia",
+      "credit": "State Library of New South Wales, FL1285614, 1939"
     }
   },
   "ports": {

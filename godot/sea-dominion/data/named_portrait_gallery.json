@@ -1324,5 +1324,47 @@
     "credit": "U.S. Navy official photograph",
     "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Mitscher_speaking_with_David_McCampbell.jpg",
     "civilian": false
+  },
+  "Charles A. Pownall": {
+    "slug": "charles-a-pownall",
+    "reference": "https://commons.wikimedia.org/wiki/File:Charles_Pownal.jpg",
+    "credit": "U.S. Navy / Naval Historical Center; archival crop",
+    "civilian": false
+  },
+  "Chūichi Hara": {
+    "slug": "chuichi-hara",
+    "reference": "https://commons.wikimedia.org/wiki/File:Chuichi_Hara.jpg",
+    "credit": "Naval History and Heritage Command NH 62799, 1945",
+    "civilian": false
+  },
+  "Aritomo Gotō": {
+    "slug": "aritomo-goto",
+    "reference": "https://commons.wikimedia.org/wiki/File:Rear_Admiral_Aritomo_Got%C5%8D.jpg",
+    "credit": "Historical 1941–42 likeness; scan provenance not fully verified",
+    "civilian": false
+  },
+  "Domenico Cavagnari": {
+    "slug": "domenico-cavagnari",
+    "reference": "https://commons.wikimedia.org/wiki/File:Domenico_Cavagnari_%281876-1966%29.jpg",
+    "credit": "National Digital Archives of Poland; author and exact first publication unconfirmed",
+    "civilian": false
+  },
+  "Antonio Legnani": {
+    "slug": "antonio-legnani",
+    "reference": "https://commons.wikimedia.org/wiki/File:Antonio_Legnani.jpg",
+    "credit": "Italian historical photo; unknown author, before 1943",
+    "civilian": false
+  },
+  "Augustus Agar": {
+    "slug": "augustus-agar",
+    "reference": "https://commons.wikimedia.org/wiki/File:Captain_Agar_VC_-_IWM_Q_114301.jpg",
+    "credit": "British official photographer / Imperial War Museums Q 114301",
+    "civilian": false
+  },
+  "Edward Neville Syfret": {
+    "slug": "edward-syfret",
+    "reference": "https://commons.wikimedia.org/wiki/File:Vice_Admiral_Syfret_WWII_IWM_A_21413.jpg",
+    "credit": "Lt C. J. Ware, Royal Navy / Imperial War Museums A 21413",
+    "civilian": false
   }
 }
