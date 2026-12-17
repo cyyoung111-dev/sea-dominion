@@ -218,7 +218,10 @@ static func _gallery_texture(scene: String) -> Texture2D:
 
 static func named_ship_has_reference(key: String) -> bool:
 	var profile: Variant = NAMED_FLEET.data.get(key,{})
-	return profile is Dictionary and str(profile.get("reference","")).begins_with("https://commons.wikimedia.org/wiki/File:")
+	if not profile is Dictionary:
+		return false
+	var reference := str(profile.get("reference",""))
+	return reference.begins_with("https://commons.wikimedia.org/wiki/File:") or (key == "clAldea" and reference == "https://arhisar.infodi.cl/items/show/16803")
 
 static func named_ship_illustration(key: String) -> Texture2D:
 	var profile: Variant = NAMED_FLEET.data.get(key,"")

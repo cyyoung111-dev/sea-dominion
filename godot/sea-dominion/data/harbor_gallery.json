@@ -75,7 +75,7 @@
     4
   ],
   "발파라이소": [
-    "valparaiso",
+    "valparaiso-period-archive",
     "commerce",
     4
   ],
@@ -452,7 +452,7 @@
     3
   ],
   "푼샬": [
-    "funchal",
+    "funchal-period-archive",
     "commerce",
     2
   ],
@@ -652,6 +652,58 @@
     "diego-suarez-reused",
     "port",
     3,
+    "reused"
+  ],
+  "나탈": [
+    "natal",
+    "port",
+    2
+  ],
+  "포르탈레자": [
+    "fortaleza",
+    "commerce",
+    2
+  ],
+  "벨렝": [
+    "belem",
+    "commerce",
+    2
+  ],
+  "푸에르토벨그라노": [
+    "puerto-belgrano",
+    "port",
+    3
+  ],
+  "마르델플라타": [
+    "mar-del-plata",
+    "commerce",
+    2
+  ],
+  "우수아이아": [
+    "ushuaia",
+    "port",
+    2
+  ],
+  "탈카우아노": [
+    "talcahuano",
+    "port",
+    3
+  ],
+  "안토파가스타": [
+    "antofagasta",
+    "commerce",
+    2
+  ],
+  "이키케": [
+    "iquique-reused",
+    "commerce",
+    2,
+    "reused"
+  ],
+  "폰타델가다": [
+    "ponta-delgada-reused",
+    "commerce",
+    2,
     "reused"
   ]
 }

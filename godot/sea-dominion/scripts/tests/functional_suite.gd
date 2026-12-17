@@ -182,7 +182,7 @@ func _run() -> void:
 	var detail_records: Dictionary = preload("res://data/web_entity_archive.json").data["ships"]
 	var named_assets: Array[String] = []
 	var named_digests: Array[String] = []
-	check(named_hulls.size() == 140,"140 named ships receive sourced art")
+	check(named_hulls.size() == 152,"152 named ships receive sourced art")
 	for named_key: String in named_hulls:
 		var named_slug: String = named_hulls[named_key]["slug"]
 		check(art.named_ship_has_reference(named_key) and not str(named_hulls[named_key].get("credit","")).is_empty(),"archive provenance recorded "+named_key)
@@ -216,7 +216,7 @@ func _run() -> void:
 		check(ResourceLoader.exists("res://assets/menu-daylight/%s.webp" % plate),"campaign menu painting exported "+plate)
 	var gallery: Dictionary = preload("res://data/harbor_gallery.json").data
 	var registry: Array = preload("res://data/world_registry.json").data["ports"]
-	check(gallery.size() == 128,"128 geographic harbor pairs")
+	check(gallery.size() == 138,"138 geographic harbor pairs")
 	for gallery_name: String in gallery:
 		var match_index: int = registry.find_custom(func(entry): return entry["name"] == gallery_name)
 		check(match_index >= 0,"gallery harbor in canonical registry "+gallery_name)
@@ -232,7 +232,7 @@ func _run() -> void:
 		check(art.named_harbor_stage(gallery_port) == "확장" and advanced.get_width() >= 400 and early.get_data() != advanced.get_data(),"gallery upgrade uses new art "+gallery_name)
 		gallery_port["damage"] = 18
 		_check_harbor_damage(gallery_port, advanced, str(gallery_entry[0])+"-expanded", gallery_name)
-	var reused_backgrounds := {"알제":"toulon","트링코말리":"colombo","리틀턴":"wellington","마드라스":"madras-reused","퍼스":"fremantle","베르겐 외항":"bergen","덴헬더":"den-helder-reused","예테보리":"gothenburg-reused","옌타이":"yantai-reused","산투스":"santos-reused","살라미스":"salamis-reused","프레데릭스하운":"frederikshavn-reused","보되":"bodo-reused","이스트런던":"east-london-reused","디에고수아레스":"diego-suarez-reused"}
+	var reused_backgrounds := {"알제":"toulon","트링코말리":"colombo","리틀턴":"wellington","마드라스":"madras-reused","퍼스":"fremantle","베르겐 외항":"bergen","덴헬더":"den-helder-reused","예테보리":"gothenburg-reused","옌타이":"yantai-reused","산투스":"santos-reused","살라미스":"salamis-reused","프레데릭스하운":"frederikshavn-reused","보되":"bodo-reused","이스트런던":"east-london-reused","디에고수아레스":"diego-suarez-reused","이키케":"iquique-reused","폰타델가다":"ponta-delgada-reused"}
 	var port_photo_records: Dictionary = preload("res://data/web_entity_archive.json").data["ports"]
 	for reuse_port_name: String in reused_backgrounds:
 		var reuse_rule: Array = gallery[reuse_port_name]
@@ -240,7 +240,7 @@ func _run() -> void:
 		check(art.uses_repurposed_harbor_art(reuse_sample) and art.harbor_scene(reuse_sample) == reused_backgrounds[reuse_port_name] and not port_photo_records.has(reuse_port_name),"background reuse stays clearly fictional and has no mismatched archive "+reuse_port_name)
 		reuse_sample[reuse_rule[1]] = reuse_rule[2]
 		check(art.harbor_scene(reuse_sample) == reused_backgrounds[reuse_port_name]+"-expanded","reused background preserves an independent development stage "+reuse_port_name)
-	for documented_port_name: String in ["툴롱","콜롬보","웰링턴","봄베이","프리맨틀","베르겐","로테르담","스톡홀름","칭다오","리우데자네이루","피레아스","오슬로","트론헤임","시드니","케이프타운"]:
+	for documented_port_name: String in ["툴롱","콜롬보","웰링턴","봄베이","프리맨틀","베르겐","로테르담","스톡홀름","칭다오","리우데자네이루","피레아스","오슬로","트론헤임","시드니","케이프타운","발파라이소","푼샬"]:
 		check(not art.uses_repurposed_harbor_art({"name":documented_port_name}) and str(gallery[documented_port_name][0]).ends_with("-archive"),"historical art stays on the documented harbor "+documented_port_name)
 	var pearl := {"name":"진주만","kind":"본토 군항","port":4,"damage":0}
 	var pearl_early: Image = art.harbor(pearl).get_image()
@@ -280,14 +280,15 @@ func _run() -> void:
 				check(ResourceLoader.exists("res://assets/portrait-daylight/%s-%s-%d.webp" % [dress,region,variant]),"new role portrait loads")
 	check(art.portrait_painting("빌헬미나",true,"nl").ends_with("civil-royal.webp"),"queen uses the role-appropriate dedicated illustration")
 	var documented_people: Dictionary = preload("res://data/named_portrait_gallery.json").data
+	var institutional_portrait_refs := {"Jorge Dodsworth Martins": "https://www.marinha.mil.br/com1dn/conteudo/contra-almirante-jorge-dodsworth-martins", "Alfredo Carlos Soares Dutra": "https://repositoriodphdm.marinha.mil.br/bitstream/handle/123456789/849673/Alfredo%20Carlos%20Soares%20Dutra%20-%20AE.pdf?isAllowed=y&sequence=3", "Julio Allard Pinto": "https://arhisar.infodi.cl/items/show/10511", "Ary dos Santos Rangel": "https://hotsites.marinha.mil.br/construcao-naval/ary-rongel.html"}
 	var named_people_hashes: Array[String] = []
-	check(documented_people.size() == 157,"157 documented individual portrait subjects")
+	check(documented_people.size() == 165,"165 documented individual portrait subjects")
 	for name_key: String in documented_people:
 		var entry: Dictionary = documented_people[name_key]
 		var civil_dress: bool = bool(entry["civilian"])
 		var named_file: String = art.documented_portrait_path(name_key,civil_dress)
 		var named_file_hash: String = FileAccess.get_sha256(named_file)
-		check(not named_file.is_empty() and not named_people_hashes.has(named_file_hash) and (entry["reference"].begins_with("https://commons.wikimedia.org/wiki/File:") or (name_key == "Gordey Levchenko" and entry["reference"] == "https://esu.com.ua/article-53947") or (name_key == "Emile Dechaineux" and entry["reference"] == "https://www.awm.gov.au/collection/C284666")),"individual portrait pixels and reference "+name_key)
+		check(not named_file.is_empty() and not named_people_hashes.has(named_file_hash) and (entry["reference"].begins_with("https://commons.wikimedia.org/wiki/File:") or (name_key == "Gordey Levchenko" and entry["reference"] == "https://esu.com.ua/article-53947") or (name_key == "Emile Dechaineux" and entry["reference"] == "https://www.awm.gov.au/collection/C284666") or (institutional_portrait_refs.has(name_key) and entry["reference"] == institutional_portrait_refs[name_key])),"individual portrait pixels and reference "+name_key)
 		check(art.documented_portrait_path(name_key,not civil_dress).is_empty(),"wrong dress never uses historical portrayal "+name_key)
 		named_people_hashes.append(named_file_hash)
 	var representative_names := {}
@@ -430,9 +431,9 @@ func _run() -> void:
 	for detail_entity: String in ["무르만스크","블라디보스토크","웰링턴","사이공"]:
 		check(not str(archive["ports"].get(detail_entity,{}).get("file","")).is_empty() and gallery.has(detail_entity),"verified archive photo and separate geographic art "+detail_entity)
 	check(str(portraits["Oskar Kummetz"]["license_url"]) == "https://creativecommons.org/licenses/by-sa/3.0/de/" and str(archive["ports"]["웰링턴"]["license_url"]) == "https://creativecommons.org/licenses/by/2.0/","attribution license links remain explicit")
-	check(portraits.size() == 58 and portraits.has("Chester Nimitz") and portraits.has("Tamon Yamaguchi"),"expanded archive portrait catalog")
-	check(archive["ships"].size() == 95 and archive["ships"].has("jpShigure") and archive["ships"].has("usEnterprise"),"expanded exact hull photo catalog")
-	check(archive["ports"].size() == 39 and archive["ports"].has("몰타") and not archive["ports"].has("비제르테") and archive["ports"].has("웨이크섬") and archive["ports"].has("진주만"),"expanded exact harbor photo catalog")
+	check(portraits.size() == 60 and portraits.has("Chester Nimitz") and portraits.has("Tamon Yamaguchi"),"expanded archive portrait catalog")
+	check(archive["ships"].size() == 101 and archive["ships"].has("jpShigure") and archive["ships"].has("usEnterprise"),"expanded exact hull photo catalog")
+	check(archive["ports"].size() == 40 and archive["ports"].has("몰타") and not archive["ports"].has("비제르테") and archive["ports"].has("웨이크섬") and archive["ports"].has("진주만"),"expanded exact harbor photo catalog")
 	check(archive["ports"].has("퀘벡") and not archive["ports"].has("덴헬더"),"Quebec detail archive is not assigned to fictional Den Helder art")
 	check(archive["ships"]["nzAchilles"]["file"] == "HMS Achilles (70).jpg","new Achilles illustration preserves its distinct existing detail photograph")
 	check(portraits.has("Charles McMorris") and portraits.has("Daniel Callaghan") and portraits.has("Robert Ghormley"),"new licensed portraits have matching archive details")

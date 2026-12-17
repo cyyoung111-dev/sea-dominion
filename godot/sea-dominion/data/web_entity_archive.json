@@ -477,6 +477,38 @@
       "file": "USS Neosho refuel USS Yorktown.jpg",
       "credit": "U.S. Navy, 1 May 1942; USS Neosho appears to the right of USS Yorktown",
       "license": "PD-USGov-Military-Navy"
+    },
+    "brSão Paulo": {
+      "file": "Brazilian battleship São Paulo via MdB Flickr 2.jpg",
+      "credit": "Brazilian Navy historical picture, São Paulo (1910)",
+      "license": "PD-Brazil-Gov (Commons)"
+    },
+    "brBahia": {
+      "file": "Brazilian cruiser Bahia via MdB Flickr.jpg",
+      "credit": "Brazilian Navy period cruiser photo",
+      "license": "PD-Brazil-Gov (Commons)"
+    },
+    "brRio Grande do Sul": {
+      "file": "O Cruzador Rio Grande do Sul na chegada da DNOG (Divisão Naval em Operações de Guerra) ao Rio de Janeiro (52230991552).jpg",
+      "credit": "Brazilian Navy archive; Rio Grande do Sul first cruiser",
+      "license": "CC BY-SA 2.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/2.0/"
+    },
+    "brMariz e Barros": {
+      "file": "040272 Marcílio Dias (26171333784).jpg",
+      "credit": "Marinha do Brasil GLAM; catalogue identifies M-1 Mariz e Barros, despite class-level file title",
+      "license": "CC BY-SA 2.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/2.0/"
+    },
+    "esGalicia": {
+      "file": "Principe Alfonso.jpg",
+      "credit": "Same hull, photographed before the Galicia name",
+      "license": "PD-old (Commons)"
+    },
+    "arVeinticinco de Mayo": {
+      "file": "Navio da Marinha de Guerra Argentina 'Vienticinco de Maio' em 1931 - Google Arts & Culture.jpg",
+      "credit": "Cruiser of 1931, not later carrier",
+      "license": "PD-anon-80-1996 (Commons)"
     }
   },
   "ports": {
@@ -682,6 +714,11 @@
       "file": "HooglyKolkata1945.jpg",
       "credit": "Claude Waddell / U.S. Army, 1945; Hooghly waterfront",
       "license": "PD-USGov-Military-Army"
+    },
+    "푼샬": {
+      "file": "Vista da baía do Funchal, c. 1930.jpg",
+      "credit": "Regional archives, Funchal Bay ca. 1930",
+      "license": "PD-old (Commons)"
     }
   },
   "representative_photos": {
