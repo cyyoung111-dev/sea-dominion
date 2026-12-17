@@ -368,5 +368,49 @@
     "slug": "dunkerque",
     "reference": "https://commons.wikimedia.org/wiki/File:Dunkerque-2.jpg",
     "credit": "Naval Historical Center collection, Dunkerque at Halifax, December 1939"
+  },
+  "jpMyōkō": {
+    "slug": "myoko",
+    "reference": "https://commons.wikimedia.org/wiki/File:Myoko_1931.jpg",
+    "credit": "Historical Japanese Navy photograph, 1931",
+    "archive_mode": "reference_only"
+  },
+  "nlJava": {
+    "slug": "java",
+    "reference": "https://commons.wikimedia.org/wiki/File:Dutch_cruiser_Java_at_Batavia_in_February_1942.jpg",
+    "credit": "Australian War Memorial, Tanjong Priok, Batavia, February 1942"
+  },
+  "nlTromp": {
+    "slug": "tromp",
+    "reference": "https://commons.wikimedia.org/wiki/File:Kruiser_Hr.Ms._Tromp_%281938-1955%29_%282158_004039%29.jpg",
+    "credit": "Dutch maritime archive, 2158 004039",
+    "archive_mode": "reference_only"
+  },
+  "nlIsaac Sweers": {
+    "slug": "isaac-sweers",
+    "reference": "https://commons.wikimedia.org/wiki/File:Hr.Ms._torpedobootjager_Isaac_Sweers_%281941-1942%29_%282158_005293%29.jpg",
+    "credit": "Dutch maritime archive, 2158 005293",
+    "archive_mode": "reference_only"
+  },
+  "frMontcalm": {
+    "slug": "montcalm",
+    "reference": "https://commons.wikimedia.org/wiki/File:French_Cruiser_Montcalm_19-N-48988.jpg",
+    "credit": "U.S. Navy / NARA, 19-N-48988"
+  },
+  "usMorris": {
+    "slug": "morris",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Morris_%28DD-417%29_off_Boston%2C_Massachusetts_%28USA%29%2C_on_3_September_1941_%28NH_94443%29.jpg",
+    "credit": "U.S. Navy / NHHC NH 94443, 1941"
+  },
+  "usO’Bannon": {
+    "slug": "obannon",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_O%27Bannon_%28DD-450%29_in_1942.jpg",
+    "credit": "U.S. Navy / NHHC, 1942"
+  },
+  "jpAmatsukaze": {
+    "slug": "amatsukaze",
+    "reference": "https://commons.wikimedia.org/wiki/File:Amatsukaze_II.jpg",
+    "credit": "Historical Japanese Navy photograph",
+    "archive_mode": "reference_only"
   }
 }

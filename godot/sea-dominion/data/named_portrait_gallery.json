@@ -586,5 +586,47 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:John_Thach.jpg",
     "credit": "U.S. Navy, John S. Thach in flight gear"
+  },
+  "Nikolai Kuznetsov": {
+    "slug": "kuznetsov",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:%D0%9D%D0%B8%D0%BA%D0%BE%D0%BB%D0%B0%D0%B9_%D0%93%D0%B5%D1%80%D0%B0%D1%81%D0%B8%D0%BC%D0%BE%D0%B2%D0%B8%D1%87_%D0%9A%D1%83%D0%B7%D0%BD%D0%B5%D1%86%D0%BE%D0%B2%2C_1939_%D0%B3%D0%BE%D0%B4.jpg",
+    "credit": "Soviet Navy archival image, 1939"
+  },
+  "Arseniy Golovko": {
+    "slug": "golovko",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:%D0%90%D1%80%D1%81%D0%B5%D0%BD%D0%B8%D0%B9_%D0%93%D0%BE%D0%BB%D0%BE%D0%B2%D0%BA%D0%BE%2C_1944_%D0%B3.jpg",
+    "credit": "Soviet Navy archival image, 1944"
+  },
+  "Raizō Tanaka": {
+    "slug": "tanaka",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Raizo_Tanaka.jpg",
+    "credit": "Historical IJN portrait"
+  },
+  "Gunichi Mikawa": {
+    "slug": "mikawa",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Gunichi_Mikawa.jpg",
+    "credit": "Historical IJN portrait"
+  },
+  "Kiyohide Shima": {
+    "slug": "shima",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Shima_Kiyohide.jpg",
+    "credit": "Historical IJN portrait"
+  },
+  "Józef Unrug": {
+    "slug": "unrug",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Jozef_Unrug.jpg",
+    "credit": "Polish naval archival photograph, Gdynia Sea Days, 1937"
+  },
+  "Jerzy Świrski": {
+    "slug": "swirski",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Jerzy_%C5%9Awirski_%28-1939%29.jpg",
+    "credit": "Polish Navy archival portrait, pre-1939"
   }
 }
