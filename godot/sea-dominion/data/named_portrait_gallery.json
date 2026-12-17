@@ -892,5 +892,53 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Ivan_Isakov%2C_March_1945.jpg",
     "credit": "Ogonyok 20–21 (1945); anonymous photograph, March 1945"
+  },
+  "Emile Dechaineux": {
+    "slug": "dechaineux",
+    "civilian": false,
+    "reference": "https://www.awm.gov.au/collection/C284666",
+    "credit": "Australian War Memorial portrait C284666"
+  },
+  "Roy Dowling": {
+    "slug": "dowling",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Roy_Dowling_107003.JPG",
+    "credit": "Australian War Memorial 107003"
+  },
+  "Peter Phipps": {
+    "slug": "phipps",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:LCdr._Peter_Phipps.jpg",
+    "credit": "Period Royal New Zealand Navy portrait of Peter Phipps (unknown photographer)"
+  },
+  "John Stubbs": {
+    "slug": "stubbs",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Lieutenant_Stubbs_of_HMCS_Assiniboine_LAC_3203180.jpg",
+    "credit": "Library and Archives Canada 3203180"
+  },
+  "Arleigh Burke": {
+    "slug": "burke",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:ADM_Burke%2C_Arleigh_%28CNO%29.jpg",
+    "credit": "U.S. Navy official CNO portrait; later career likeness only"
+  },
+  "John H. Towers": {
+    "slug": "towers",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:John_H._Towers.jpg",
+    "credit": "U.S. Navy official photo of Vice Admiral Towers, circa 1943"
+  },
+  "William S. Pye": {
+    "slug": "pye",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:William_Satterlee_Pye.jpg",
+    "credit": "U.S. Navy portrait of William S. Pye"
+  },
+  "William D. Leahy": {
+    "slug": "leahy",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:NH_49841_%2825664950312%29.jpg",
+    "credit": "U.S. Naval History and Heritage Command NH 49841, circa 1945"
   }
 }

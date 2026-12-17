@@ -285,7 +285,7 @@
     3
   ],
   "시드니": [
-    "sydney",
+    "sydney-period-archive",
     "industry",
     4
   ],
@@ -595,6 +595,63 @@
     "bodo-reused",
     "port",
     2,
+    "reused"
+  ],
+  "더니든": [
+    "dunedin",
+    "commerce",
+    2
+  ],
+  "타우랑가": [
+    "tauranga",
+    "commerce",
+    2
+  ],
+  "네이피어": [
+    "napier",
+    "commerce",
+    2
+  ],
+  "케이프타운": [
+    "cape-town-period-archive",
+    "commerce",
+    4
+  ],
+  "더반": [
+    "durban",
+    "port",
+    2
+  ],
+  "포트엘리자베스": [
+    "port-elizabeth",
+    "commerce",
+    2
+  ],
+  "카라치": [
+    "karachi",
+    "port",
+    3
+  ],
+  "캘커타": [
+    "calcutta",
+    "commerce",
+    4
+  ],
+  "코친": [
+    "cochin",
+    "port",
+    2
+  ],
+  "이스트런던": [
+    "east-london-reused",
+    "port",
+    2,
+    "reused"
+  ],
+  "디에고수아레스": [
+    "diego-suarez-reused",
+    "port",
+    3,
     "reused"
   ]
 }
