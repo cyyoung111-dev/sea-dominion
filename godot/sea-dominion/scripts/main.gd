@@ -3615,12 +3615,14 @@ func _trial_management(opening: bool = false) -> void:
 		var order: Dictionary = strategy_trial.directive
 		var text := _label(content)
 		var refresh_order := func():
-			var task := "본거지 방어 강화" if order["kind"]=="fortify" else "교역 예비금 확보"
-			text.text = "상부 지시 · %s · %d턴 시작 전\n%s%s" % [task,order["deadline"],order["reason"],"\n응답 완료" if order["response"]!="" else ""]
+			var task: String = strategy_trial.order_title(order["kind"])
+			text.text = "상부 지시 · %s · %d턴 시작 전\n%s%s" % [task,order["deadline"],strategy_trial.order_explanation(order["kind"],campaign),"\n응답 완료" if order["response"]!="" else ""]
 		refresh_order.call()
 		var answers := _row(utilities)
 		for response: String in ["accept","alternative","extend"]:
-			var wording: String = {"accept":"수용","alternative":"대안 건의","extend":"기한 연장"}[response]
+			if response == "alternative" and str(order.get("alternate","")).is_empty():
+				continue
+			var wording: String = {"accept":"수용","alternative":"대안 건의","extend":"연장 · 보상 감소"}[response]
 			_button(answers,_with_cp(wording,0),func():
 				feedback.text = "상부에 회신했습니다." if strategy_trial.answer(response) else "이번 지시는 이미 회신했습니다."
 				refresh_order.call())
@@ -4280,6 +4282,8 @@ func _priority_card(label: String, role: String, offer: Dictionary, baseline: Di
 		_label(card,"교역에 쓸 수 있는 현금이 줄어듭니다. 수입 물량은 늘지 않습니다.")
 	else:
 		_label(card,BudgetPlan.short_comparison(baseline,BudgetPlan.alternatives(campaign,role,offer)))
+	if role=="administration":
+		_label(card,"인접 교전국 항구 %d곳 · 다음 달부터 세입 +8백만(보유 시)" % int(offer.get("exposure",0)))
 	var review := _button(card,_with_cp("검토",_advisor_points(role,offer)),_open_advisor_role.bind(role,offer))
 	review.autowrap_mode = TextServer.AUTOWRAP_OFF
 
@@ -4291,8 +4295,54 @@ func _direct_commerce(estimate: Dictionary) -> Dictionary:
 		choice["direct"] = true
 	return choice
 
+func _refresh_order_from_council(choice: String) -> void:
+	var ok: bool = strategy_trial.answer(choice)
+	advisor_result = "상부 지시 경로를 선택했습니다. 후속 명령으로 이행하세요." if ok else "이미 답변했거나 가능한 대안이 없습니다."
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",0)
+
+func _commit_council_budget_order(expected_turn: int, expected_kind: String) -> void:
+	var o: Dictionary = strategy_trial.directive
+	if campaign.turn!=expected_turn or o.get("kind","")!=expected_kind or expected_kind not in ["fuel","reserve"] or not _action_allowed():
+		return
+	var target := maxi(int(campaign.trade.cash_reserve),int(o.get("cash_floor",0)))
+	if int(campaign.economy.gold)<target or strategy_trial.order_is_met(campaign):
+		return
+	_set_trade_reserve("liquidity",target)
+	advisor_result = "예비금 정책을 설정했습니다. 완료 여부는 기한에 평가합니다."
+	_finish_command(true,"예비금 정책")
+	_refresh_first_turn()
+
+func _render_directive() -> void:
+	var o: Dictionary = strategy_trial.directive
+	var policy: Dictionary = strategy_trial.board_policy(campaign)
+	if strategy_trial.warning_turn==campaign.turn:
+		var warning := _paper(advisor_details,Color("#553b30"),true)
+		_display_heading(_label(warning,"해임 위험 · 다음 달 재심사"),16)
+		_label(warning,"신임 %d 이상 필요 · 현재 %d" % [int(policy["threshold"])+1,strategy_trial.confidence])
+	if not strategy_trial.review_reason.is_empty():
+		_label(advisor_details,"지난 평가: "+strategy_trial.review_reason)
+	if o.is_empty():
+		return
+	var card := _paper(advisor_details,Color("#303e42"),true)
+	var kind: String = str(o["kind"])
+	var met: bool = strategy_trial.order_is_met(campaign)
+	_display_heading(_label(card,"상부 지시 · %d턴까지" % (int(o["deadline"])-1)),16)
+	_label(card,"%s · %s" % [strategy_trial.order_title(kind),"현재 요건 충족" if met else "미충족"])
+	_label(card,"지금 조건을 유지하면 기한에 인정됩니다." if met else strategy_trial.order_explanation(kind,campaign))
+	_label(card,"기한 평가: 충족 +%d / 미충족 -6 · 다른 전황과 별개" % (3 if o.get("response","")=="extend" else 5))
+	var other: String = str(o.get("alternate",""))
+	if not other.is_empty() and o.get("response","")=="" and not met:
+		_label(card,"대안: "+strategy_trial.order_title(other)+" · "+strategy_trial.order_explanation(other,campaign))
+		_button(card,"대안으로 전환",_refresh_order_from_council.bind("alternative"))
+	if not met and kind in ["fuel","reserve"] and campaign.economy.gold>=int(o["cash_floor"]):
+		_button(card,"예비금 설정 · 지휘점 0",_commit_council_budget_order.bind(campaign.turn,kind))
+	elif not met:
+		_label(card,"항구 관리에서 본거지 방어를 강화하세요." if kind=="fortify" else "함대에서 본거지로 이동시킬 가용 함대를 선택하세요.")
+
 func _render_priorities(proposals: Dictionary) -> void:
 	var estimate := BudgetPlan.forecast(campaign)
+	_render_directive()
 	if not council_month_result.is_empty() and campaign.turn > 1:
 		_label(advisor_details,council_month_result)
 	var future_oil: int = estimate["resources"]["oil"]

@@ -28,6 +28,7 @@ var warning_authority := ""
 var dismissed := false
 var review_reason := ""
 var prior: Dictionary = {}
+var resolved_approaches: Dictionary = {}
 
 func retain(game) -> void:
 	if budget_turn == game.turn:
@@ -178,6 +179,7 @@ func evaluate_review(game) -> bool:
 		return false
 	last_review = game.turn
 	review_reason = ""
+	var fort_already_accounted: bool = not directive.is_empty() and directive.get("kind","") == "fortify"
 	offer_directive(game)
 	var policy := board_policy(game)
 	var now: Dictionary = game.monthly_snapshot()
@@ -204,7 +206,7 @@ func evaluate_review(game) -> bool:
 		elif now["ships"] > prior["ships"]:
 			raw_delta += 4
 			losses.append("보유 함정 증가")
-		if home and bool(prior["home"]) and int(base.get("fort",0)) > int(prior["fort"]) and not review_reason.begins_with("상부 지시 이행"):
+		if home and bool(prior["home"]) and int(base.get("fort",0)) > int(prior["fort"]) and not fort_already_accounted:
 			raw_delta += 7 if policy["focus"] == "거점" else 5
 			losses.append("본거지 방비 강화")
 		var reserve: int = maxi(90,game.economy.last_upkeep*2)
@@ -231,32 +233,107 @@ func evaluate_review(game) -> bool:
 		warning_authority = policy["officer"]
 	return dismissed
 
-func offer_directive(game) -> void:
-	if not directive.is_empty() and game.turn >= int(directive["deadline"]):
-		var home: Dictionary = game.ports[int(game.goal["home"])]
-		var met: bool = (int(home.get("fort",0)) > int(directive["before"]) if directive["kind"]=="fortify" else game.trade.policy=="liquidity")
-		confidence = clampi(confidence + (5 if met else -6),0,100)
-		review_reason = "상부 지시 이행 +5" if met else "기한 내 상부 지시 미이행 −6"
-		directive.clear()
-	if dismissed or not directive.is_empty() or game.turn < 2 or game.turn-last_directive < 3:
-		return
+func home_ready(game) -> int:
+	var home: int = int(game.goal["home"])
+	var ready := 0
+	for fleet: Dictionary in game.naval.fleets:
+		if fleet["side"] == game.side and int(fleet["port"]) == home and int(fleet["supply"]) >= 60 and game.combat.strength(fleet,game.naval.ships)>0:
+			ready += 1
+	return ready
+
+func _approach_possible(game, kind: String, home: Dictionary) -> bool:
+	match kind:
+		"fortify": return home["owner"]==game.side and int(home.get("fort",0))<3
+		"ready":
+			var home_id: int = int(game.goal["home"])
+			for fleet: Dictionary in game.naval.fleets:
+				if fleet["side"] != game.side or int(fleet["port"]) == home_id or game.combat.strength(fleet,game.naval.ships) <= 0:
+					continue
+				if home_id in game.ai.adjacent_ports(int(fleet["port"])) and int(fleet["supply"]) >= 70:
+					return true
+			return false
+		"fuel":
+			return int(game.economy.resources["oil"])>=2 and game.trade.policy!="liquidity"
+		"reserve": return game.trade.policy!="liquidity" or int(game.trade.cash_reserve)<120
+	return false
+
+func _order_met(game, home: Dictionary) -> bool:
+	var cost_floor: int = int(directive.get("cash_floor",0))
+	match str(directive.get("kind","")):
+		"fortify": return home["owner"]==game.side and int(home.get("fort",0))>int(directive.get("before",0))
+		"ready": return home["owner"]==game.side and home_ready(game)>=int(directive["ready_goal"])
+		"fuel": return game.trade.policy=="liquidity" and int(game.trade.cash_reserve)>=cost_floor and int(game.economy.resources["oil"])>=int(directive["oil_floor"])
+		"reserve": return game.trade.policy=="liquidity" and int(game.trade.cash_reserve)>=cost_floor and int(game.economy.gold)>=cost_floor
+	return false
+
+func order_title(kind: String) -> String:
+	return str({"fortify":"본거지 방비 강화","ready":"가용 함대 재배치","fuel":"석유와 구매 여력 보전","reserve":"비상 예비금 확보"}.get(kind,"상부 지시"))
+
+func order_explanation(kind: String, game) -> String:
 	var home: Dictionary = game.ports[int(game.goal["home"])]
-	if home["owner"] != game.side:
+	match kind:
+		"fortify":
+			return "요새 %d단계 필요. 지금 강화하면 자금 %d백만·지휘점 1을 씁니다. 함대는 다른 곳에 쓸 수 있습니다." % [int(directive.get("before",0))+1,60*(int(home.get("fort",0))+1)]
+		"ready":
+			return "본거지에 보급 60%% 이상 함대 %d개 필요(현재 %d개). 추가 배치는 다른 항구의 가용 함대와 석유를 씁니다." % [int(directive.get("ready_goal",0)),home_ready(game)]
+		"fuel":
+			return "석유 %d 이상·예비금 %d백만 필요. 출항을 줄이면 석유는 남지만 외곽에 대응할 기회가 줄어듭니다." % [int(directive.get("oil_floor",0)),int(directive.get("cash_floor",0))]
+		"reserve":
+			return "비축 정책과 예비금 %d백만 유지. 교역에 즉시 쓸 수 있는 자금이 줄어듭니다." % int(directive.get("cash_floor",0))
+	return ""
+
+func order_is_met(game) -> bool:
+	return not directive.is_empty() and _order_met(game,game.ports[int(game.goal["home"])])
+
+func offer_directive(game) -> void:
+	var home: Dictionary = game.ports[int(game.goal["home"])]
+	if not directive.is_empty() and game.turn >= int(directive["deadline"]):
+		var met := _order_met(game,home)
+		var award := 3 if directive.get("response","") == "extend" else 5
+		if met:
+			resolved_approaches[str(directive["kind"])] = true
+		confidence = clampi(confidence + (award if met else -6),0,100)
+		review_reason = "상부 지시 이행 +%d" % award if met else "기한 내 상부 지시 미이행 -6"
+		directive.clear()
+	if dismissed or not directive.is_empty() or game.turn<2 or game.turn-last_directive<3 or home["owner"]!=game.side:
 		return
-	var is_budget: bool = game.economy.gold < maxi(120,game.economy.last_upkeep*3)
-	if (is_budget and game.trade.policy=="liquidity") or (not is_budget and int(home.get("fort",0))>=3):
+	var oil: int = int(game.economy.resources["oil"])
+	var cash_tight: bool = game.economy.gold < maxi(120,game.economy.last_upkeep*3)
+	var kinds: Array
+	var reason: String
+	if cash_tight:
+		kinds = ["reserve","fortify","ready"]
+		reason = "당장 쓸 수 있는 자금이 부족합니다."
+	elif game.side=="jp" and oil<=45:
+		kinds = ["fuel","fortify"]
+		reason = "가용 석유가 빠듯합니다. 출항 여력을 남길지, 본거지를 강화할지 정해야 합니다."
+	else:
+		kinds = ["fortify","ready","reserve"]
+		reason = "상부가 본거지의 대비 태세를 묻고 있습니다. 돈으로 방비할지, 함대를 묶어둘지 선택해야 합니다."
+	var options: Array[String] = []
+	for kind: String in kinds:
+		if not resolved_approaches.has(kind) and _approach_possible(game,kind,home):
+			options.append(kind)
+	if options.is_empty():
 		return
-	directive = {"kind":"reserve" if is_budget else "fortify","deadline":game.turn+2,"before":int(home.get("fort",0)),"response":"","reason":"보유 자금이 부족해졌습니다." if is_budget else "본거지 방어를 우선 검토하라는 요청입니다."}
+	var own_fleets: int = game.naval.fleets.filter(func(f): return f["side"]==game.side and game.combat.strength(f,game.naval.ships)>0).size()
+	var floor_cash: int = maxi(90,int(game.trade.cash_reserve)+30)
+	directive = {"kind":options[0],"alternate":options[1] if options.size()>1 else "","deadline":game.turn+2,"before":int(home.get("fort",0)),
+		"issued":game.turn,"cash_floor":floor_cash,"oil_floor":maxi(1,oil-maxi(2,own_fleets)),"ready_goal":home_ready(game)+1,
+		"response":"","reason":reason}
 	last_directive = game.turn
 
 func answer(choice: String) -> bool:
 	if directive.is_empty() or directive["response"] != "" or not choice in ["accept","alternative","extend"]:
 		return false
+	var alternate: String = str(directive.get("alternate",""))
+	if choice == "alternative" and alternate.is_empty():
+		return false
 	directive["response"] = choice
 	if choice == "extend":
 		directive["deadline"] += 1
 	elif choice == "alternative":
-		directive["kind"] = "reserve" if directive["kind"]=="fortify" else "fortify"
+		directive["kind"] = alternate
 	return true
 
 func coordinated_move(game, moves: Array, reviewed_turn: int) -> bool:

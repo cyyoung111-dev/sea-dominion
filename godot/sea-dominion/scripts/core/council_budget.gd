@@ -61,8 +61,13 @@ static func commerce(game, budget: Dictionary, points: int) -> Dictionary:
 		var cost: int = game.economy.development_cost(port,"commerce")
 		if cost<0 or int(budget["cash_now"])-cost<int(budget["reserve"]):
 			continue
-		if best.is_empty() or cost < int(best["cost"]) or (cost == int(best["cost"]) and id == int(game.goal["home"])):
-			best = {"port":id,"cost":cost}
+		var exposure := 0
+		for neighbor: int in game.ai.adjacent_ports(id):
+			var holder: String = game.ports[neighbor]["owner"]
+			if holder != game.side and game.diplomacy.relation(game.side,holder) == "war":
+				exposure += 1
+		if best.is_empty() or exposure < int(best["exposure"]) or (exposure == int(best["exposure"]) and (cost < int(best["cost"]) or (cost == int(best["cost"]) and id == int(game.goal["home"])))):
+			best = {"port":id,"cost":cost,"exposure":exposure}
 	return best
 
 static func support_hint(budget: Dictionary) -> String:
