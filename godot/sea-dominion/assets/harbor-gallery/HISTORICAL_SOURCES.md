@@ -600,3 +600,29 @@ Original art is shown normally; usable archival photographs are details-only and
 - **망갈리아** — old Constanța art inspired a separately repainted fictional coastal scene; no Constanța photo or historical claim moved.
 - **랑군(양곤)** — [source](https://commons.wikimedia.org/wiki/File:Rangoon_Harbour_1930.jpg) · Myanma Port Authority, 1930 · Public domain. Historical photo available in details only. Period layout interpreted; the archive date is not the game date.
 - **송클라** — old Rangoon art inspired a separately repainted fictional coastal scene; no Rangoon photo or historical claim moved.
+
+## Nordic, Mediterranean and regional archival illustrations
+
+Original art is shown normally; usable archival photographs are details-only and are not bundled. Source credits and applicable ShareAlike terms are retained.
+
+- **Percy Noble** — [source](https://commons.wikimedia.org/wiki/File:The_Royal_Navy_during_the_Second_World_War_A17165.jpg) · Royal Navy official photographer Harold Tomlin / IWM A 17165 · PD-UKGov. Historical photo available in details only.
+- **Harold Burrough** — [source](https://commons.wikimedia.org/wiki/File:Vice_Admiral_Sir_Harold_Martin_Burrough_A20779.jpg) · Royal Navy official photographer Smith Wales / IWM A 20779 · PD-UKGov. Historical photo available in details only.
+- **Edward H. O’Hare** — [source](https://commons.wikimedia.org/wiki/File:Edward_Ohare.jpg) · U.S. Navy, Edward H. O’Hare, 1942 · PD-USGov-Military-Navy. Historical photo available in details only.
+- **Alexander Vraciu** — [source](https://commons.wikimedia.org/wiki/File:Alexander_Vraciu_June_1944_80-G-236841.jpeg) · U.S. Navy, 80-G-236841; Vraciu, June 1944 · PD-USGov-Military-Navy. Historical photo available in details only.
+- **Richard H. Best** — [source](https://commons.wikimedia.org/wiki/File:Richard_H._Best_1932.jpg) · U.S. Naval Academy Lucky Bag, 1932; NHHC 201932 · PD-USGov-Military-Navy. Historical photo available in details only.
+- **Samuel D. Dealey** — [source](https://commons.wikimedia.org/wiki/File:Samuel_D._Dealey.jpg) · U.S. Navy official portrait, Samuel D. Dealey · PD-USGov-Military-Navy. Historical photo available in details only.
+- **ukUpholder** — [source](https://commons.wikimedia.org/wiki/File:HMS_Upholder.jpg) · Royal Navy / Imperial War Museums FL 3803, 1940 · PD-UKGov. Historical photo available in details only.
+- **ukJanus** — [source](https://commons.wikimedia.org/wiki/File:HMS_Janus_%28F53%29_IWM_FL_003695.jpg) · Royal Navy / Imperial War Museums FL 3695 · PD-UKGov. Historical photo available in details only.
+- **roRechinul** — [source](https://commons.wikimedia.org/wiki/File:NMS_Rechinul_%28Romanian_submarine%29.01.jpg) · S.M.P., archived photograph of NMS Rechinul; by 1943 · Public domain, Romanian historical photograph. Historical photo available in details only.
+- **ukJervis** — [source](https://commons.wikimedia.org/wiki/File:HMS_Jervis_on_sea_trials.jpg) · Tyne & Wear Archives & Museums, Hawthorn Leslie album DS.HL/2/100/17, 1939 · No known copyright restrictions. Historical photo available in details only.
+- **usTautog** — [source](https://commons.wikimedia.org/wiki/File:USS_Tautog_%28SS-199%29.jpg) · U.S. Navy photograph of SS-199 · PD-USGov-Military-Navy. Historical photo available in details only.
+- **예테보리** — [source](https://commons.wikimedia.org/wiki/File:G%C3%B6teborgs_hamn%2C_G%C3%B6taverken%2C_ca_1930.jpg) · Unknown author · Public domain. Historical photo available in details only. Period layout interpreted; the archive date is not the game date.
+- **바사** — [source](https://commons.wikimedia.org/wiki/File:Vaasa_from_air_pre-1937.jpg) · Veljekset Karhumäki · Public domain. Historical photo available in details only. Period layout interpreted; the archive date is not the game date.
+- **말뫼** — [source](https://commons.wikimedia.org/wiki/File:Amalthea%2C_Malm%C3%B6_hamn.JPG) · Unknown author · Public domain. Historical photo available in details only. Period layout interpreted; the archive date is not the game date.
+- **라오마** — [source](https://commons.wikimedia.org/wiki/File:Rauma%2C_a_bend_in_the_Canal.png) · Trond Hedström · Public domain. No new detail photograph. Period layout interpreted; the archive date is not the game date.
+- **룰레오** — old Gothenburg art inspired a separately repainted fictional coastal scene; no Gothenburg photo or historical claim moved.
+- **트리폴리** — [source](https://commons.wikimedia.org/wiki/File:The_Italian_Army_landing_at_the_Port_in_Tripoli.jpg) · Historical Tripoli, Libya harbor postcard, 1911 · Public domain. Historical photo available in details only. Period layout interpreted; the archive date is not the game date.
+- **루안다** — [source](https://commons.wikimedia.org/wiki/File:211_Lo_port_de_Saint-Paul-de-Loanda.jpg) · Historical photographic postcard, port of Saint-Paul-de-Loanda · Public domain. Historical photo available in details only. Period layout interpreted; the archive date is not the game date.
+- **칼라마타** — [source](https://commons.wikimedia.org/wiki/File:Calamate._Le_Port_LCCN2017658112.jpg) · Library of Congress, LCCN 2017658112; photochrom view of Kalamata port · Public domain. Historical photo available in details only. Period layout interpreted; the archive date is not the game date.
+- **차나칼레** — [source](https://commons.wikimedia.org/wiki/File:%C3%87anakkale_eski_foto%C4%9Fraflar%C4%B1.png) · Ergun.wiki · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). No new detail photograph. Period layout interpreted; the archive date is not the game date.
+- **트라브존** — [source](https://commons.wikimedia.org/wiki/File:Port_of_Trabzon_by_Ivan_Mikhailovich_Grabovsky.jpg) · Ivan Mikhailovich Grabovsky (1878-1922) · Public domain. No new detail photograph. Period layout interpreted; the archive date is not the game date.

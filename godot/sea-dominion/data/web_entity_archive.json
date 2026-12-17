@@ -666,6 +666,31 @@
       "credit": "Fotoafdrukken Koninklijke Marine",
       "license": "CC BY-SA 4.0",
       "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+    },
+    "ukUpholder": {
+      "file": "HMS Upholder.jpg",
+      "credit": "Royal Navy / Imperial War Museums FL 3803, 1940",
+      "license": "PD-UKGov"
+    },
+    "ukJanus": {
+      "file": "HMS Janus (F53) IWM FL 003695.jpg",
+      "credit": "Royal Navy / Imperial War Museums FL 3695",
+      "license": "PD-UKGov"
+    },
+    "roRechinul": {
+      "file": "NMS Rechinul (Romanian submarine).01.jpg",
+      "credit": "S.M.P., archived photograph of NMS Rechinul; by 1943",
+      "license": "Public domain, Romanian historical photograph"
+    },
+    "ukJervis": {
+      "file": "HMS Jervis on sea trials.jpg",
+      "credit": "Tyne & Wear Archives & Museums, Hawthorn Leslie album DS.HL/2/100/17, 1939",
+      "license": "No known copyright restrictions"
+    },
+    "usTautog": {
+      "file": "USS Tautog (SS-199).jpg",
+      "credit": "U.S. Navy photograph of SS-199",
+      "license": "PD-USGov-Military-Navy"
     }
   },
   "ports": {
@@ -1004,6 +1029,36 @@
     "랑군(양곤)": {
       "file": "Rangoon Harbour 1930.jpg",
       "credit": "Myanma Port Authority, 1930",
+      "license": "Public domain"
+    },
+    "예테보리": {
+      "file": "Göteborgs hamn, Götaverken, ca 1930.jpg",
+      "credit": "Unknown author",
+      "license": "Public domain"
+    },
+    "바사": {
+      "file": "Vaasa from air pre-1937.jpg",
+      "credit": "Veljekset Karhumäki",
+      "license": "Public domain"
+    },
+    "말뫼": {
+      "file": "Amalthea, Malmö hamn.JPG",
+      "credit": "Unknown author",
+      "license": "Public domain"
+    },
+    "트리폴리": {
+      "file": "The Italian Army landing at the Port in Tripoli.jpg",
+      "credit": "Historical Tripoli, Libya harbor postcard, 1911",
+      "license": "Public domain"
+    },
+    "루안다": {
+      "file": "211 Lo port de Saint-Paul-de-Loanda.jpg",
+      "credit": "Historical photographic postcard, port of Saint-Paul-de-Loanda",
+      "license": "Public domain"
+    },
+    "칼라마타": {
+      "file": "Calamate. Le Port LCCN2017658112.jpg",
+      "credit": "Library of Congress, LCCN 2017658112; photochrom view of Kalamata port",
       "license": "Public domain"
     }
   },

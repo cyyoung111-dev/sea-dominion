@@ -486,5 +486,35 @@
     "credit": "Speck",
     "license": "CC BY-SA 3.0 de",
     "license_url": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  "Percy Noble": {
+    "file": "The Royal Navy during the Second World War A17165.jpg",
+    "credit": "Royal Navy official photographer Harold Tomlin / IWM A 17165",
+    "license": "PD-UKGov"
+  },
+  "Harold Burrough": {
+    "file": "Vice Admiral Sir Harold Martin Burrough A20779.jpg",
+    "credit": "Royal Navy official photographer Smith Wales / IWM A 20779",
+    "license": "PD-UKGov"
+  },
+  "Edward H. O’Hare": {
+    "file": "Edward Ohare.jpg",
+    "credit": "U.S. Navy, Edward H. O’Hare, 1942",
+    "license": "PD-USGov-Military-Navy"
+  },
+  "Alexander Vraciu": {
+    "file": "Alexander Vraciu June 1944 80-G-236841.jpeg",
+    "credit": "U.S. Navy, 80-G-236841; Vraciu, June 1944",
+    "license": "PD-USGov-Military-Navy"
+  },
+  "Richard H. Best": {
+    "file": "Richard H. Best 1932.jpg",
+    "credit": "U.S. Naval Academy Lucky Bag, 1932; NHHC 201932",
+    "license": "PD-USGov-Military-Navy"
+  },
+  "Samuel D. Dealey": {
+    "file": "Samuel D. Dealey.jpg",
+    "credit": "U.S. Navy official portrait, Samuel D. Dealey",
+    "license": "PD-USGov-Military-Navy"
   }
 }

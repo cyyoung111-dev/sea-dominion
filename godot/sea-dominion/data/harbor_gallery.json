@@ -472,10 +472,9 @@
     4
   ],
   "예테보리": [
-    "gothenburg-reused",
+    "gothenburg-yard-archive",
     "commerce",
-    2,
-    "reused"
+    2
   ],
   "다카오(가오슝)": [
     "takao",
@@ -878,5 +877,51 @@
     "commerce",
     2,
     "reused"
+  ],
+  "바사": [
+    "vaasa-archive",
+    "commerce",
+    2
+  ],
+  "말뫼": [
+    "malmo-archive",
+    "commerce",
+    2
+  ],
+  "라오마": [
+    "rauma-period",
+    "commerce",
+    2
+  ],
+  "룰레오": [
+    "lulea-reused",
+    "industry",
+    2,
+    "reused"
+  ],
+  "트리폴리": [
+    "tripoli-archive",
+    "port",
+    3
+  ],
+  "루안다": [
+    "luanda-archive",
+    "commerce",
+    2
+  ],
+  "칼라마타": [
+    "kalamata-archive",
+    "commerce",
+    2
+  ],
+  "차나칼레": [
+    "canakkale-period",
+    "commerce",
+    2
+  ],
+  "트라브존": [
+    "trabzon-period",
+    "commerce",
+    2
   ]
 }
