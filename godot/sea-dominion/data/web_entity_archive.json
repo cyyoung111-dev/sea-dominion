@@ -430,6 +430,12 @@
       "file": "HMS Javelin 1941 IWM FL 10524.jpg",
       "credit": "Imperial War Museums, FL 10524",
       "license": "PD-UKGov"
+    },
+    "fiVesikko": {
+      "file": "Sukellusvene Vesikko vauhdissa. (sa-kuva.sa-kuva-81184).jpg",
+      "credit": "Eino Itänen / Finnish Defence Forces, SA-kuva 81184",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/"
     }
   },
   "ports": {
@@ -565,6 +571,11 @@
       "file": "Port de Quebec, vers 1900.jpg",
       "credit": "Bibliothèque et Archives nationales du Québec, Nelson Cazeils collection, 03Q_P903P3, c.1900",
       "license": "Public domain (published c.1900)"
+    },
+    "마카오": {
+      "file": "View of Praia Grande Bay circa 1925.jpg",
+      "credit": "Tai Woo (Hong Kong), postcard reproduced in Postais Antigos de Macau, c.1925",
+      "license": "Public domain (published c.1925)"
     }
   },
   "representative_photos": {
