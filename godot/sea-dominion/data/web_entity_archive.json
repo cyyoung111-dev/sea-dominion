@@ -814,6 +814,26 @@
       "credit": "Armas Jokinen / SA-kuva 30218, 1941; adapted game illustration, archive thumbnail resized",
       "license": "CC BY 4.0",
       "license_url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "noOdin": {
+      "file": "HNoMS Odin (1939).jpg",
+      "credit": "HNoMS Odin, 1939, Norwegian period photograph, photographer unconfirmed",
+      "license": "Public domain (Norway)"
+    },
+    "dkPeder Skram": {
+      "file": "Peder Skram (1908).jpg",
+      "credit": "Danish naval photograph, 1939; the 1908 coastal defence ship, not the namesake frigate",
+      "license": "Public domain (Denmark)"
+    },
+    "dkNiels Juel": {
+      "file": "Niels Juel (1918).jpg",
+      "credit": "Danish naval photograph, 1939; the 1918-launched coastal defence ship",
+      "license": "Public domain (Denmark)"
+    },
+    "deU-47": {
+      "file": "German submarine U-47, in 1939-1940 (NH 102539).jpg",
+      "credit": "U.S. NHHC NH 102539, German U-47, c.1939–40; photographer unconfirmed",
+      "license": "Public domain"
     }
   },
   "ports": {
@@ -1235,6 +1255,22 @@
       "credit": "Aarne Pietinen / Helsinki City Museum, South Harbour, 1934; original photo thumbnail resized",
       "license": "CC BY 4.0",
       "license_url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "올레순": {
+      "file": "DS Nordalsfjord i Aalesund havn.jpg",
+      "credit": "Anders Beer Wilse / Norwegian Museum of Cultural History, 1920s; DS Nordalsfjord and historic waterfront",
+      "license": "Public domain"
+    },
+    "보되": {
+      "file": "Molo, Bodø - fo30141510160019.jpg",
+      "credit": "National Archives of Norway / Harbour Directorate, RA/S-1604/2/U/Ua, c.1900–1910; geographic reference only",
+      "license": "Public domain"
+    },
+    "산투스": {
+      "file": "Brazil. Harbor at Santos from which (...) of copper are shipped LCCN2016820922.jpg",
+      "credit": "Library of Congress / National Photo Company, LCCN 2016820922, c.1909–1919; estuary, not a wartime photograph",
+      "license": "Public Domain Mark 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/"
     }
   },
   "representative_photos": {

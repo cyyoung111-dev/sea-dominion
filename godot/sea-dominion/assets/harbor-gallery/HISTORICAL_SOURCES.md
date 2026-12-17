@@ -758,3 +758,25 @@ Original art is shown normally; usable archival photographs are details-only and
 - **헬싱키** (helsinki-expanded): [source](https://commons.wikimedia.org/wiki/File:Chymos_products_are_shipped_in_Helsinki%27s_Etel%C3%A4satama_on_April_13%2C_1944_%28JOKAVIU2B010-1%29.tif) · Aarne Pietinen and Vilho Uomala / Finnish Heritage Agency and Helsinki City Museum, archive-based view; fictional extra facilities.
 
 The basic and expanded Helsinki scenes use historical skyline references; the expansion facilities are fictional. All replaced Helsinki, Madras and Den Helder plates remain in the game resources, byte-for-byte. Previous generic fallback pairs already adapted from Mumbai and Rotterdam remain available to rework without copying geography. No city-specific landmark is reassigned. No archival photo was reused for a different place or namesake.
+
+
+## Northern Atlantic and global ports, sourced illustration batch
+
+- William Whitworth: [record](https://commons.wikimedia.org/wiki/File:Admiral_Sir_William_Jock_Whitworth_A27653_%28cropped%29.jpg); D. W. Cooksey / Royal Navy official photographer, IWM A27653, c. 1944–45 (detail crop). PD-UKGov.
+- Odd Isaachsen Willoch: [record](https://commons.wikimedia.org/wiki/File:Odd_Isaachsen_Willoch_Captain_of_HNoMS_Eidsvold.png); Unknown photographer, Eidsvold captain, photograph taken before 9 April 1940. CC0 1.0.
+- Tameichi Hara: [record](https://commons.wikimedia.org/wiki/File:TameichiHara.jpg); Japanese naval portrait, photographer and exact sitting date unconfirmed. Public domain (Japan).
+- Robert R. Rankin: [record](https://commons.wikimedia.org/wiki/File:Robert_William_Rankin.jpg); Australian War Memorial, P00871.004, official portrait of Royal Australian Navy officer. Public domain (Australia).
+- Sadamichi Kajioka: [record](https://commons.wikimedia.org/wiki/File:Kajioka_Sadamichi.jpg); Sadamichi Kajioka, wartime portrait (1944); photographer unconfirmed. Public domain (Japan).
+- Kōsaku Aruga: [record](https://commons.wikimedia.org/wiki/File:K%C5%8Dsaku_Aruga.jpg); Kōsaku Aruga, Japanese period portrait; unidentified photographer. Public domain (Japan).
+- Sergey Gorshkov: [record](https://commons.wikimedia.org/wiki/File:Sergey_Gorshkov.jpg); Russian Ministry of Defence archive, 1942–43; portrait digitally reillustrated. CC BY 4.0. Resized archive preview and newly painted derivative are attributed to that reference under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); colors/composition were adapted.
+- Hjalmar Rechnitzer: [record](https://commons.wikimedia.org/wiki/File:Hjalmar_Rechnitzer_-_Julie_Laurberg.jpg); Julie Laurberg / Royal Danish Library, before 1925; earlier career likeness, not a wartime portrait. Public domain.
+- noOdin: [record](https://commons.wikimedia.org/wiki/File:HNoMS_Odin_%281939%29.jpg); HNoMS Odin, 1939, Norwegian period photograph, photographer unconfirmed. Public domain (Norway).
+- dkPeder Skram: [record](https://commons.wikimedia.org/wiki/File:Peder_Skram_%281908%29.jpg); Danish naval photograph, 1939; the 1908 coastal defence ship, not the namesake frigate. Public domain (Denmark).
+- dkNiels Juel: [record](https://commons.wikimedia.org/wiki/File:Niels_Juel_%281918%29.jpg); Danish naval photograph, 1939; the 1918-launched coastal defence ship. Public domain (Denmark).
+- deU-47: [record](https://commons.wikimedia.org/wiki/File:German_submarine_U-47%2C_in_1939-1940_%28NH_102539%29.jpg); U.S. NHHC NH 102539, German U-47, c.1939–40; photographer unconfirmed. Public domain.
+- 올레순: [record](https://commons.wikimedia.org/wiki/File:DS_Nordalsfjord_i_Aalesund_havn.jpg); Anders Beer Wilse / Norwegian Museum of Cultural History, 1920s; DS Nordalsfjord and historic waterfront. Public domain.
+- 보되: [record](https://commons.wikimedia.org/wiki/File:Molo%2C_Bod%C3%B8_-_fo30141510160019.jpg); National Archives of Norway / Harbour Directorate, RA/S-1604/2/U/Ua, c.1900–1910; geographic reference only. Public domain.
+- 산투스: [record](https://commons.wikimedia.org/wiki/File:Brazil._Harbor_at_Santos_from_which_%28...%29_of_copper_are_shipped_LCCN2016820922.jpg); Library of Congress / National Photo Company, LCCN 2016820922, c.1909–1919; estuary, not a wartime photograph. Public Domain Mark 1.0. Marc Ferrez’s [older Santos quay photograph](https://commons.wikimedia.org/wiki/File:Porto_de_Santos_marc-ferrez1_cais.jpg) informed generic period warehouses; expansion elements are fictional.
+- 다윈: [record](https://www.awm.gov.au/collection/C44900); Australian War Memorial, P00092.002 (A. Connor donation), 1940 Darwin harbour and wharf. Public domain (Australia). AWM is linked as the illustration reference, not added to the Commons-only in-game archive player.
+
+Belém now reuses the displaced generic Santos estuary pair (basic and expanded) as illustrative tropical shore scenery. No documentary photograph was reassigned. Belém’s earlier pair and all four prior harbor pairs remain byte-for-byte in the repository. The developed variants are period-appropriate gameplay interpretations, not records of actual enlargement.

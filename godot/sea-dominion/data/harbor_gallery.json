@@ -275,7 +275,7 @@
     4
   ],
   "다윈": [
-    "darwin-reused",
+    "darwin-awm-1940-archive",
     "port",
     3
   ],
@@ -290,7 +290,7 @@
     4
   ],
   "올레순": [
-    "alesund-reused",
+    "alesund-nordalsfjord-archive",
     "port",
     2
   ],
@@ -517,10 +517,9 @@
     4
   ],
   "산투스": [
-    "santos-reused",
+    "santos-loc-estuary-archive",
     "commerce",
-    2,
-    "reused"
+    2
   ],
   "이즈미르": [
     "izmir",
@@ -585,10 +584,9 @@
     "reused"
   ],
   "보되": [
-    "bodo-reused",
+    "bodo-breakwater-archive",
     "port",
-    2,
-    "reused"
+    2
   ],
   "더니든": [
     "dunedin",
@@ -658,9 +656,10 @@
     2
   ],
   "벨렝": [
-    "belem",
+    "santos-reused",
     "commerce",
-    2
+    2,
+    "reused"
   ],
   "푸에르토벨그라노": [
     "puerto-belgrano",

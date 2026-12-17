@@ -1158,5 +1158,25 @@
     "slug": "ilmarinen-30218-daylight",
     "credit": "Armas Jokinen / SA-kuva 30218, 1941; adapted game illustration, archive thumbnail resized",
     "reference": "https://commons.wikimedia.org/wiki/File:Panssarilaiva_Ilmarinen_%28SA-kuva_30218%29.jpg"
+  },
+  "noOdin": {
+    "slug": "hnoms-odin-1939-daylight",
+    "credit": "HNoMS Odin, 1939, Norwegian period photograph, photographer unconfirmed",
+    "reference": "https://commons.wikimedia.org/wiki/File:HNoMS_Odin_%281939%29.jpg"
+  },
+  "dkPeder Skram": {
+    "slug": "peder-skram-1908-daylight",
+    "credit": "Danish naval photograph, 1939; the 1908 coastal defence ship, not the namesake frigate",
+    "reference": "https://commons.wikimedia.org/wiki/File:Peder_Skram_%281908%29.jpg"
+  },
+  "dkNiels Juel": {
+    "slug": "niels-juel-1918-daylight",
+    "credit": "Danish naval photograph, 1939; the 1918-launched coastal defence ship",
+    "reference": "https://commons.wikimedia.org/wiki/File:Niels_Juel_%281918%29.jpg"
+  },
+  "deU-47": {
+    "slug": "u47-nh102539-daylight",
+    "credit": "U.S. NHHC NH 102539, German U-47, c.1939–40; photographer unconfirmed",
+    "reference": "https://commons.wikimedia.org/wiki/File:German_submarine_U-47%2C_in_1939-1940_%28NH_102539%29.jpg"
   }
 }
