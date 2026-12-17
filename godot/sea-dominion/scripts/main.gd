@@ -29,6 +29,9 @@ var opening_staff_confirmed := false
 var opening_network: Dictionary = {}
 var tactical_cost_buttons: Array[Dictionary] = []
 var advisor_execute_button: Button
+var advisor_back_button: Button
+var advisor_priority_button: Button
+var council_month_result := ""
 var council_budget_button: Button
 var chart_art_button: Button
 var chart_art_id := -1
@@ -617,6 +620,7 @@ func _start_campaign() -> void:
 	trial_merits.clear()
 	trial_merit_events.clear()
 	opening_staff_confirmed = false
+	council_month_result = ""
 	opening_network.clear()
 	if playtest_session:
 		campaign.naval.add_trial_detachments(campaign.side,campaign.year,campaign.ports)
@@ -703,8 +707,16 @@ func _confirm_turn() -> void:
 
 func _advance_turn() -> void:
 	message.show()
-	if (playtest_session and strategy_trial.dismissed) or campaign.side.is_empty() or not campaign.advance():
+	if (playtest_session and strategy_trial.dismissed) or campaign.side.is_empty():
 		return
+	var last_cash: int = campaign.economy.gold
+	var last_oil: int = campaign.economy.resources["oil"]
+	var last_parts: int = campaign.economy.resources["parts"]
+	if not campaign.advance():
+		return
+	if playtest_session:
+		council_month_result = "지난달 정산: 자금 %+d백만 · 석유 %+d · 부품 %+d" % [
+			campaign.economy.gold-last_cash,campaign.economy.resources["oil"]-last_oil,campaign.economy.resources["parts"]-last_parts]
 	if playtest_session:
 		OpeningNetwork.lapse(campaign)
 		strategy_trial.evaluate_review(campaign)
@@ -1185,9 +1197,12 @@ func _build_fleet_tab(panel: VBoxContainer) -> void:
 	fleet_choice = _roomy_option(commands, "작전 함대")
 	destination_choice = _roomy_option(commands, "인접 항구")
 	var row := _row(commands)
-	_mark(_cost_button(row, "이동 · 석유 2", _fleet_command.bind("move")),"next",true)
-	_cost_button(row, "점령 (석유 3)", _fleet_command.bind("capture"))
-	_cost_button(row, "보급 (부품 2)", _fleet_command.bind("supply"))
+	var move_button := _cost_button(row, "이동 · 석유 2", _fleet_command.bind("move"))
+	_mark(move_button,"next",true)
+	var occupy_button := _cost_button(row, "점령 (석유 3)", _fleet_command.bind("capture"))
+	var supply_button := _cost_button(row, "보급 (부품 2)", _fleet_command.bind("supply"))
+	for command: Button in [move_button,occupy_button,supply_button]:
+		command.autowrap_mode = TextServer.AUTOWRAP_OFF
 	fleet_info = _label(commands)
 	var management := _game_section(panel,"2. 함정·승조원 관리")
 	row = _row(management)
@@ -3698,6 +3713,10 @@ func _build_first_turn(parent: Control) -> void:
 	var lanes := HBoxContainer.new()
 	lanes.add_theme_constant_override("separation",4)
 	council.add_child(lanes)
+	advisor_priority_button = _button(lanes,"우선 과제",_choose_advisor_category.bind("priority"))
+	advisor_priority_button.toggle_mode = true
+	advisor_priority_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	advisor_priority_button.clip_text = true
 	for category: String in COUNCIL_TABS:
 		var button := _button(lanes,"",_choose_advisor_category.bind(category))
 		button.toggle_mode = true
@@ -3712,16 +3731,21 @@ func _build_first_turn(parent: Control) -> void:
 	advisor_details.add_theme_constant_override("separation",5)
 	advisor_scroll.add_child(advisor_details)
 	_meeting_scroll_buttons(council,advisor_scroll)
+	# AcceptDialog owns this bottom bar. It never scrolls with the debate or grows with multiline labels.
 	advisor_decision = HBoxContainer.new()
 	council.add_child(advisor_decision)
-	var back := _button(advisor_decision,"다른 안 검토",_reconsider_advice)
-	var execute := _button(advisor_decision,"그대로 실행",_execute_advice)
-	advisor_execute_button = execute
-	execute.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	for button in [back,execute]:
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.custom_minimum_size.y = UI_TAP_HEIGHT
-	_mark(execute,"next",true)
+	advisor_back_button = advisor_dialog.add_button("다른 안",true,"back")
+	advisor_execute_button = advisor_dialog.add_button("실행",false,"execute")
+	advisor_dialog.custom_action.connect(func(action):
+		if action == "back":
+			_reconsider_advice()
+		elif action == "execute":
+			_execute_advice())
+	for button in [advisor_back_button,advisor_execute_button,advisor_dialog.get_ok_button()]:
+		button.custom_minimum_size.y = maxf(32,UI_TAP_HEIGHT)
+		button.add_theme_font_size_override("font_size",UI_CONTROL_SIZE)
+	advisor_back_button.hide()
+	advisor_execute_button.hide()
 	advisor_decision.hide()
 	first_panel.hide()
 
@@ -3889,6 +3913,8 @@ func _toggle_advisors() -> void:
 		if _category_roles(category).any(func(role): return not proposed.get(role,{}).is_empty()):
 			advisor_category = category
 			break
+	if playtest_session:
+		advisor_category = "priority"
 	_refresh_first_turn()
 	if not first_panel.visible:
 		advisor_details_open = false
@@ -3896,7 +3922,7 @@ func _toggle_advisors() -> void:
 	var area := get_viewport_rect().size
 	var portrait := get_window().size.x < get_window().size.y
 	if advisor_banner != null:
-		advisor_banner.visible = not portrait and area.y >= 465
+		advisor_banner.visible = advisor_category != "priority" and not portrait and area.y >= 465
 		advisor_banner.custom_minimum_size.y = 85 if portrait else 102
 	var available := Vector2i(int(minf(720,area.x-12)),int(minf(720,area.y-55))) if portrait else Vector2i(int(minf(690,area.x-24)),int(minf(555,area.y-45)))
 	advisor_dialog.popup_centered(available)
@@ -4036,7 +4062,14 @@ func _render_advice() -> void:
 		var candor: String = strategy_trial.candor(strategy_trial.posting(campaign,seat))
 		if not candor.is_empty():
 			voice += " "+candor
-	_council_reply(role,_with_cp(_advisor_title(role,p),_advisor_points(role,p))+"\n"+voice)
+	if p.get("direct",false):
+		_display_heading(_label(advisor_details,"직접 명령 · 내정 보직 공석"),15)
+		_label(advisor_details,_with_cp(_advisor_title(role,p),_advisor_points(role,p)))
+	else:
+		_council_reply(role,_with_cp(_advisor_title(role,p),_advisor_points(role,p))+"\n"+voice)
+	if playtest_session:
+		var baseline := BudgetPlan.forecast(campaign)
+		_label(advisor_details,BudgetPlan.short_comparison(baseline,BudgetPlan.alternatives(campaign,role,p)))
 	if role == "operations":
 		var low: bool = int(p["supply"]) <= 30
 		if playtest_session:
@@ -4062,8 +4095,13 @@ func _execute_advice() -> bool:
 	var p: Dictionary = entry["proposal"]
 	var r: Dictionary = campaign.economy.resources
 	var current: Dictionary = _first_move_offer(int(p.get("fleet",-1))) if playtest_session and role == "operations" else _staff_proposals().get(role,{})
+	if playtest_session and role == "finance" and p.get("action","") != "oil_route":
+		current = _finance_offer()
+	var direct: bool = p.get("direct",false) and playtest_session and role == "administration"
+	if direct:
+		current = _direct_commerce(BudgetPlan.forecast(campaign))
 	var points := _advisor_points(role,p)
-	if not _action_allowed() or entry["turn"] != campaign.turn or entry["side"] != campaign.side or entry["gold"] != campaign.economy.gold or entry["oil"] != r["oil"] or entry["parts"] != r["parts"] or entry["steel"] != r["steel"] or p != current or (playtest_session and strategy_trial.posting(campaign,role).is_empty()) or points>strategy_trial.remaining():
+	if not _action_allowed() or entry["turn"] != campaign.turn or entry["side"] != campaign.side or entry["gold"] != campaign.economy.gold or entry["oil"] != r["oil"] or entry["parts"] != r["parts"] or entry["steel"] != r["steel"] or p != current or (playtest_session and strategy_trial.posting(campaign,role).is_empty() and not direct) or points>strategy_trial.remaining():
 		advisor_result = "조건이 바뀌었습니다. 새 제안을 검토하세요."
 		_refresh_first_turn()
 		return false
@@ -4158,8 +4196,13 @@ func _refresh_first_turn() -> void:
 			strategy_resources.text += "\n해임 경고 · 다음 월말에 재심사"
 	advisor_note.text = "참모 의견을 듣고 결정하세요." if debating else ("오늘의 제안 %d건 · 분야별로 검토" % count if advisor_result.is_empty() else advisor_result)
 	advisor_decision.visible = debating
+	advisor_back_button.visible = debating
+	advisor_execute_button.visible = debating
+	advisor_dialog.get_ok_button().visible = not debating
+	advisor_priority_button.visible = playtest_session and not debating
+	advisor_priority_button.set_pressed_no_signal(advisor_category == "priority")
 	if advisor_banner != null:
-		advisor_banner.visible = not debating and get_window().size.x >= get_window().size.y and get_viewport_rect().size.y >= 465
+		advisor_banner.visible = not debating and advisor_category != "priority" and get_window().size.x >= get_window().size.y and get_viewport_rect().size.y >= 465
 	for category: String in COUNCIL_TABS:
 		var total := additional_moves if category == "fleets" else 0
 		for role: String in _category_roles(category):
@@ -4173,10 +4216,16 @@ func _refresh_first_turn() -> void:
 		child.queue_free()
 	if debating:
 		var cost := _advisor_points(advisor_terms["role"],advisor_terms["proposal"])
-		advisor_execute_button.text = _with_cp("그대로 실행",cost)
+		advisor_execute_button.text = "실행 · 지휘점 %d" % cost if playtest_session else "그대로 실행"
 		advisor_execute_button.disabled = playtest_session and cost > strategy_trial.remaining()
 		_render_advice()
 		_enable_setup_touch_scroll(advisor_details,false)
+		_fit_advisor_frame.call_deferred()
+		return
+	if playtest_session and advisor_category == "priority":
+		_render_priorities(proposals)
+		_enable_setup_touch_scroll(advisor_details,false)
+		_fit_advisor_frame.call_deferred()
 		return
 	var quiet: Array[String] = []
 	for role: String in _category_roles(advisor_category):
@@ -4211,6 +4260,69 @@ func _refresh_first_turn() -> void:
 	if not quiet.is_empty():
 		_label(advisor_details,"보고 없음 · "+", ".join(quiet))
 	_enable_setup_touch_scroll(advisor_details,false)
+	_fit_advisor_frame.call_deferred()
+
+func _fit_advisor_frame() -> void:
+	if not advisor_dialog.visible:
+		return
+	var area := get_viewport_rect().size
+	var portrait := get_window().size.x < get_window().size.y
+	var desired := Vector2i(int(minf(690,area.x-18)),int(minf(640,area.y-45))) if not portrait else Vector2i(int(minf(720,area.x-12)),int(minf(700,area.y-56)))
+	advisor_dialog.size = desired
+	advisor_dialog.move_to_center()
+
+func _priority_card(label: String, role: String, offer: Dictionary, baseline: Dictionary) -> void:
+	var card := _paper(advisor_details,Color("#234048"),true)
+	_display_heading(_label(card,label),15)
+	var actor := "직접 명령 · 내정 공석" if offer.get("direct",false) else _advisor_office(role)
+	_label(card,actor+" · "+_advisor_title(role,offer))
+	if role=="finance" and offer.get("action","")!="oil_route":
+		_label(card,"교역에 쓸 수 있는 현금이 줄어듭니다. 수입 물량은 늘지 않습니다.")
+	else:
+		_label(card,BudgetPlan.short_comparison(baseline,BudgetPlan.alternatives(campaign,role,offer)))
+	var review := _button(card,_with_cp("검토",_advisor_points(role,offer)),_open_advisor_role.bind(role,offer))
+	review.autowrap_mode = TextServer.AUTOWRAP_OFF
+
+func _direct_commerce(estimate: Dictionary) -> Dictionary:
+	if not strategy_trial.posting(campaign,"administration").is_empty() or strategy_trial.remaining() < _cp("commerce"):
+		return {}
+	var choice := BudgetPlan.commerce(campaign,estimate,_cp("commerce"))
+	if not choice.is_empty():
+		choice["direct"] = true
+	return choice
+
+func _render_priorities(proposals: Dictionary) -> void:
+	var estimate := BudgetPlan.forecast(campaign)
+	if not council_month_result.is_empty() and campaign.turn > 1:
+		_label(advisor_details,council_month_result)
+	var future_oil: int = estimate["resources"]["oil"]
+	var need: int = estimate["fleet_oil"]
+	var heading := "이번 달, 무엇을 우선할까요?"
+	_display_heading(_label(advisor_details,heading),17)
+	_label(advisor_details,"보류 기준: 다음 달 자금 %d백만 · 석유 %d · 부품 %d" % [estimate["cash_due"],future_oil,estimate["resources"]["parts"]])
+	if need>0 and int(estimate["delta"]["oil"])<need:
+		_label(advisor_details,"현재 함대가 한 번씩 움직이려면 석유 %d. 정산 때 석유 순유입 %+d." % [need,estimate["delta"]["oil"]])
+	var count := 0
+	var finance: Dictionary = proposals.get("finance",{})
+	if not finance.is_empty():
+		_priority_card("석유 수입 확보" if finance.get("action","")=="oil_route" else "교역 예비금 지키기","finance",finance,estimate)
+		count += 1
+		if finance.get("action","") == "oil_route":
+			var reserve := _finance_offer()
+			if not reserve.is_empty():
+				_priority_card("현금 비축: 새 수입로는 열지 않기","finance",reserve,estimate)
+				count += 1
+	for role: String in ["logistics","administration","shipyard"]:
+		var p: Dictionary = proposals.get(role,{})
+		if role == "administration" and p.is_empty():
+			p = _direct_commerce(estimate)
+		if count >= 3 or p.is_empty():
+			continue
+		_priority_card({"logistics":"보급을 먼저","administration":"항구 수익에 투자","shipyard":"함대 정비·건조"}[role],role,p,estimate)
+		count += 1
+	if count == 0:
+		_label(advisor_details,"지금은 집행할 만한 재정·보급 안건이 없습니다. 함대·외교 탭을 보거나 이번 달은 보류하세요.")
+	_label(advisor_details,"예상치는 현재 생산과 교역 기준입니다. 전황과 새 명령은 반영하지 않습니다.")
 
 func _smoke_council() -> bool:
 	var snapshot := JSON.stringify(saver.snapshot(campaign))
