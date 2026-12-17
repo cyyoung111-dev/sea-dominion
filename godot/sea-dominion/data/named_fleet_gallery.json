@@ -513,5 +513,50 @@
     "reference": "https://commons.wikimedia.org/wiki/File:Vetehinen-Crichton-Vulcan-1930.jpg",
     "credit": "Finnish historical archival photograph, 1930",
     "archive_mode": "reference_only"
+  },
+  "frAlgérie": {
+    "slug": "algerie",
+    "reference": "https://commons.wikimedia.org/wiki/File:CroiseurAlg%C3%A9rieAuMouillageDeBr%C3%A9gan%C3%A7on-081941.jpg",
+    "credit": "French heavy cruiser historical photograph",
+    "archive_mode": "reference_only"
+  },
+  "frLe Terrible": {
+    "slug": "le-terrible",
+    "reference": "https://commons.wikimedia.org/wiki/File:French_destroyer_Le_Terrible.jpg",
+    "credit": "French destroyer historical photograph",
+    "archive_mode": "reference_only"
+  },
+  "frLe Fantasque": {
+    "slug": "le-fantasque",
+    "reference": "https://commons.wikimedia.org/wiki/File:French_destroyer_Le_Fantasque_underway_during_exercises_in_the_Atlantic_in_June_1939.jpg",
+    "credit": "U.S. Navy / NHHC, NH 86559, June 1939"
+  },
+  "arAlmirante Brown": {
+    "slug": "almirante-brown",
+    "reference": "https://commons.wikimedia.org/wiki/File:ARA_Almirante_Brown_%28C-1%29.jpg",
+    "credit": "Argentine cruiser historical photograph",
+    "archive_mode": "reference_only"
+  },
+  "arLa Argentina": {
+    "slug": "la-argentina",
+    "reference": "https://commons.wikimedia.org/wiki/File:ARA_La_Argentina_%28C-3%29.jpg",
+    "credit": "Argentine cruiser historical photograph",
+    "archive_mode": "reference_only"
+  },
+  "ptDão": {
+    "slug": "dao",
+    "reference": "https://commons.wikimedia.org/wiki/File:Contratorpedeiro_D%C3%A3o_%28D%29_%28D331%29_%281934%29.jpg",
+    "credit": "Arquivo Histórico da Marinha Portuguesa; original photographer unknown"
+  },
+  "ptVouga": {
+    "slug": "vouga",
+    "reference": "https://commons.wikimedia.org/wiki/File:Contratorpedeiro_NRP._%22Vouga%22_%28D334%29.jpg",
+    "credit": "Arquivo Histórico da Marinha Portuguesa; original photographer unknown"
+  },
+  "esAlmirante Cervera": {
+    "slug": "almirante-cervera",
+    "reference": "https://commons.wikimedia.org/wiki/File:Pruebas_de_mar_cervera.jpg",
+    "credit": "Spanish cruiser historic sea trial photograph",
+    "archive_mode": "reference_only"
   }
 }
