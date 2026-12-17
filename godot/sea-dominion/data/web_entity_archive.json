@@ -451,6 +451,17 @@
       "file": "Contratorpedeiro NRP. \"Vouga\" (D334).jpg",
       "credit": "Arquivo Histórico da Marinha Portuguesa; original photographer unknown",
       "license": "Public domain (Portugal and United States)"
+    },
+    "nlKortenaer": {
+      "file": "Dutch destroyer Kortenaer at anchor at Batavia in 1931.jpg",
+      "credit": "U.S. Navy / NHHC, NH 51891, 1931",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "nlO 21": {
+      "file": "Onderzeeboot Hr.Ms. O 21 (1940-1957) Gereed voor de proefvaart (2158 015383).jpg",
+      "credit": "Fotoafdrukken Koninklijke Marine / Netherlands Ministry of Defence NIMH, 23 October 1939",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
     }
   },
   "ports": {
@@ -601,6 +612,11 @@
       "file": "Porto do Rio de Janeiro, Acervo do Instituto Moreira Salles.jpg",
       "credit": "Public domain / Instituto Moreira Salles Collection, 013RJ002001",
       "license": "Public domain / IMS Collection"
+    },
+    "테살로니키": {
+      "file": "Quai de Salonique.jpg",
+      "credit": "Anonymous historical Quai de Salonique postcard, postmarked November 1915",
+      "license": "Public domain (anonymous postcard postmarked 1915)"
     }
   },
   "representative_photos": {

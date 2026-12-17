@@ -802,5 +802,47 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:Le_vice-amiral_de_Laborde.jpg",
     "credit": "French historical press photograph"
+  },
+  "Şükür Okan": {
+    "slug": "sukur-okan",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Amiral_okan_sukru.jpg",
+    "credit": "Historical Turkish admiral portrait"
+  },
+  "Mehmet Ali Ülgen": {
+    "slug": "mehmet-ulgen",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Mehmet_Ali_%C3%9Clgen.jpg",
+    "credit": "Historical Turkish admiral portrait"
+  },
+  "Johannes Furstner": {
+    "slug": "furstner",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Johan_Furstner.jpg",
+    "credit": "Netherlands Ministry of Defence / NIMH"
+  },
+  "Anton Bussemaker": {
+    "slug": "bussemaker",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Anton_Bussemaker.jpg",
+    "credit": "Netherlands Ministry of Defence / Royal Netherlands Navy"
+  },
+  "Jan van Dulm": {
+    "slug": "van-dulm",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Onderzeeboot_Hr._Ms._O21._Commandant_luitenant_ter_zee_J.F._van_Dulm%2C_op_de_br%2C_Bestanddeelnr_935-0308.jpg",
+    "credit": "Nationaal Archief, Bestanddeelnr 935-0308"
+  },
+  "Filipp Oktyabrsky": {
+    "slug": "oktyabrsky",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:%D0%A4%D0%B8%D0%BB%D0%B8%D0%BF%D0%BF_%D0%A1%D0%B5%D1%80%D0%B3%D0%B5%D0%B5%D0%B2%D0%B8%D1%87_%D0%9E%D0%BA%D1%82%D1%8F%D0%B1%D1%80%D1%8C%D1%81%D0%BA%D0%B8%D0%B9.jpg",
+    "credit": "Historical Soviet naval portrait"
+  },
+  "Ivan Yumashev": {
+    "slug": "yumashev",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:%D0%90%D0%B4%D0%BC%D0%B8%D1%80%D0%B0%D0%BB_%D0%98%D0%B2%D0%B0%D0%BD_%D0%A1%D1%82%D0%B5%D0%BF%D0%B0%D0%BD%D0%BE%D0%B2%D0%B8%D1%87_%D0%AE%D0%BC%D0%B0%D1%88%D0%B5%D0%B2.jpg",
+    "credit": "Historical Soviet naval portrait"
   }
 }

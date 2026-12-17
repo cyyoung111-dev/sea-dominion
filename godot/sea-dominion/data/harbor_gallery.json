@@ -150,7 +150,7 @@
     4
   ],
   "피레아스": [
-    "piraeus",
+    "piraeus-new-archive",
     "commerce",
     4
   ],
@@ -527,6 +527,32 @@
     "santos-reused",
     "commerce",
     2,
+    "reused"
+  ],
+  "이즈미르": [
+    "izmir",
+    "commerce",
+    2
+  ],
+  "테살로니키": [
+    "thessaloniki",
+    "commerce",
+    2
+  ],
+  "볼로스": [
+    "volos",
+    "commerce",
+    2
+  ],
+  "파트라": [
+    "patras",
+    "commerce",
+    2
+  ],
+  "살라미스": [
+    "salamis-reused",
+    "port",
+    3,
     "reused"
   ]
 }

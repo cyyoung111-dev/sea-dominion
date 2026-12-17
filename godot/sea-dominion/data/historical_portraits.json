@@ -250,5 +250,23 @@
     "file": "Admiral Muselier-Le Courrier de l'Air.jpg",
     "credit": "Le Courrier de l’Air, UK Crown publication",
     "license": "PD-UKGov"
+  },
+  "Johannes Furstner": {
+    "file": "Johan Furstner.jpg",
+    "credit": "Netherlands Ministry of Defence / NIMH",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "Anton Bussemaker": {
+    "file": "Anton Bussemaker.jpg",
+    "credit": "Netherlands Ministry of Defence / Royal Netherlands Navy",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "Jan van Dulm": {
+    "file": "Onderzeeboot Hr. Ms. O21. Commandant luitenant ter zee J.F. van Dulm, op de br, Bestanddeelnr 935-0308.jpg",
+    "credit": "Nationaal Archief, Bestanddeelnr 935-0308",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
   }
 }
