@@ -558,5 +558,51 @@
     "reference": "https://commons.wikimedia.org/wiki/File:Pruebas_de_mar_cervera.jpg",
     "credit": "Spanish cruiser historic sea trial photograph",
     "archive_mode": "reference_only"
+  },
+  "trYavuz": {
+    "slug": "yavuz",
+    "reference": "https://commons.wikimedia.org/wiki/File:Yavuz_in_Malta_1936.jpg",
+    "credit": "Historical Yavuz photograph, Malta, 1936",
+    "archive_mode": "reference_only"
+  },
+  "trKocatepe": {
+    "slug": "kocatepe",
+    "reference": "https://commons.wikimedia.org/wiki/File:Turkish_destroyer_Kocatepe.jpg",
+    "credit": "Historical Turkish destroyer photograph",
+    "archive_mode": "reference_only"
+  },
+  "trAdatepe": {
+    "slug": "adatepe",
+    "reference": "https://commons.wikimedia.org/wiki/File:Turkish_destroyer_Adatepe.jpg",
+    "credit": "Historical Turkish destroyer photograph",
+    "archive_mode": "reference_only"
+  },
+  "trTınaztepe": {
+    "slug": "tinaztepe",
+    "reference": "https://commons.wikimedia.org/wiki/File:Turkish_destroyer_Tinaztepe.jpg",
+    "credit": "Historical Turkish destroyer photograph",
+    "archive_mode": "reference_only"
+  },
+  "nlVan Galen": {
+    "slug": "van-galen",
+    "reference": "https://commons.wikimedia.org/wiki/File:Hr._Ms._Van_Galen_%281929%29.jpg",
+    "credit": "Historical Dutch destroyer photograph",
+    "archive_mode": "reference_only"
+  },
+  "nlKortenaer": {
+    "slug": "kortenaer",
+    "reference": "https://commons.wikimedia.org/wiki/File:Dutch_destroyer_Kortenaer_at_anchor_at_Batavia_in_1931.jpg",
+    "credit": "U.S. Navy / NHHC, NH 51891, 1931"
+  },
+  "nlO 21": {
+    "slug": "o21",
+    "reference": "https://commons.wikimedia.org/wiki/File:Onderzeeboot_Hr.Ms._O_21_%281940-1957%29_Gereed_voor_de_proefvaart_%282158_015383%29.jpg",
+    "credit": "Fotoafdrukken Koninklijke Marine / Netherlands Ministry of Defence NIMH, 23 October 1939"
+  },
+  "trZafer": {
+    "slug": "zafer",
+    "reference": "https://commons.wikimedia.org/wiki/File:Turkish_destroyer_Zafer_1932.jpg",
+    "credit": "Turkish destroyer at launch period, 1932",
+    "archive_mode": "reference_only"
   }
 }
