@@ -1,6 +1,10 @@
 extends VBoxContainer
 
 signal back_to_home
+signal lesson_changed
+const CampaignState = preload("res://scripts/core/campaign_state.gd")
+const BODY_SIZE := 15
+const HEADING_SIZE := 17
 const LESSONS = preload("res://data/web_academy.json")
 const PRACTICE_CELLS = [8,9,15]
 var topics: OptionButton
@@ -10,6 +14,14 @@ var progress: Label
 var back: Button
 var next: Button
 var practice: VBoxContainer
+var first_turn: VBoxContainer
+var first_status: Label
+var first_move: Button
+var first_next: Button
+var training = null
+var training_fleet := -1
+var training_port := -1
+var training_step := 0
 var drill_status: Label
 var board: GridContainer
 var cells: Array[Button] = []
@@ -23,11 +35,13 @@ var course := 0
 func _ready() -> void:
 	add_theme_constant_override("separation",10)
 	title = _text("")
-	title.add_theme_font_size_override("font_size",26)
+	title.add_theme_font_size_override("font_size",HEADING_SIZE)
 	title.add_theme_color_override("font_color",Color("#f3d393"))
 	progress = _text("")
 	topics = OptionButton.new()
-	topics.custom_minimum_size.y = 48
+	topics.custom_minimum_size.y = 42
+	topics.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
+	topics.add_theme_font_size_override("font_size",BODY_SIZE)
 	topics.fit_to_longest_item = false
 	topics.clip_text = true
 	add_child(topics)
@@ -35,7 +49,18 @@ func _ready() -> void:
 		topics.add_item(topic[0])
 	topics.item_selected.connect(_select_course)
 	explanation = _text("")
-	explanation.add_theme_constant_override("line_spacing",6)
+	explanation.add_theme_constant_override("line_spacing",4)
+	first_turn = VBoxContainer.new()
+	add_child(first_turn)
+	first_status = Label.new()
+	first_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	first_turn.add_child(first_status)
+	var commands := HFlowContainer.new()
+	first_turn.add_child(commands)
+	_button(commands,"첫 이동 준비",_prepare_move)
+	first_move = _button(commands,"이동 (석유 2)",_move_training_fleet)
+	first_next = _button(commands,"턴 종료",_advance_training)
+	_button(commands,"다시 실습",_reset_training)
 	practice = VBoxContainer.new()
 	add_child(practice)
 	drill_status = Label.new()
@@ -72,7 +97,9 @@ func _text(value: String) -> Label:
 func _button(parent: Control, caption: String, go: Callable) -> Button:
 	var b := Button.new()
 	b.text = caption
-	b.custom_minimum_size.y = 45
+	b.custom_minimum_size.y = 42
+	b.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
+	b.add_theme_font_size_override("font_size",BODY_SIZE)
 	b.pressed.connect(go)
 	parent.add_child(b)
 	return b
@@ -91,7 +118,58 @@ func _select_course(index: int) -> void:
 	back.disabled = course == 0
 	next.text = "훈련 완료" if course == lessons.size()-1 else "다음"
 	practice.visible = row[2] == "practice"
+	first_turn.visible = row[2] == "first_turn"
+	if first_turn.visible and training == null:
+		_reset_training()
 	_draw_drill()
+	lesson_changed.emit()
+
+func _reset_training() -> void:
+	training = CampaignState.new()
+	training.ai.difficulty = "easy"
+	training_step = 0
+	training_fleet = -1
+	training_port = -1
+	training.start("jp",0,["jp","cn","us","uk"],"national")
+	for fleet in training.naval.fleets:
+		if str(fleet["side"]) != training.side or int(fleet["supply"]) < 10:
+			continue
+		for destination in training.ai.adjacent_ports(int(fleet["port"])):
+			if training.ports[destination]["owner"] == training.side:
+				training_fleet = int(fleet["id"])
+				training_port = int(destination)
+				break
+		if training_fleet >= 0:
+			break
+	first_status.text = "1단계 · ‘첫 이동 준비’로 연습 함대와 목적지를 확인하십시오."
+	first_move.disabled = true
+	first_next.disabled = true
+
+func _prepare_move() -> void:
+	if training_step != 0 or training_fleet < 0:
+		return
+	training_step = 1
+	first_status.text = "2단계 · 함대 #%d → %s. 항로를 확인했으면 이동을 명령하십시오." % [training_fleet,training.ports[training_port]["name"]]
+	first_move.disabled = false
+
+func _move_training_fleet() -> void:
+	if training_step != 1:
+		return
+	if not training.naval.move(training_fleet,training_port,training.side,training.turn,training.ports,training.diplomacy,training.economy):
+		first_status.text = "이동할 수 없습니다. ‘다시 실습’에서 처음부터 확인하십시오."
+		return
+	training_step = 2
+	first_move.disabled = true
+	first_next.disabled = false
+	first_status.text = "3단계 · %s 도착. 같은 함대에 두 번 이동을 명령할 수 없습니다. ‘턴 종료’로 다음 달을 확인하십시오." % training.ports[training_port]["name"]
+
+func _advance_training() -> void:
+	if training_step != 2 or not training.advance():
+		return
+	training_step = 3
+	first_next.disabled = true
+	var date: Array = training.current_date()
+	first_status.text = "훈련 완료 · %d년 %d월, %d턴. 실습 결과는 캠페인에 저장되지 않습니다." % [date[0],date[1],training.turn]
 
 func _mode(selected: String) -> void:
 	drill_mode = selected

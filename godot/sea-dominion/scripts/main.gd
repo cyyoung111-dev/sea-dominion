@@ -46,14 +46,20 @@ var first_dismissed: bool = false
 const BuildStamp = preload("res://scripts/ui/build_stamp.gd")
 const SETUP_FOOTER_HEIGHT := 49.0
 const UI_BODY_SIZE := 15
-const UI_CONTROL_SIZE := 14
-const UI_DETAIL_SIZE := 13
+const UI_CONTROL_SIZE := UI_BODY_SIZE
+const UI_DETAIL_SIZE := UI_BODY_SIZE
 const UI_SECTION_SIZE := 17
 const UI_TAP_HEIGHT := 42
 const UI_COMPACT_HEIGHT := 38
 var setup_frame: MarginContainer
 var setup_footer: PanelContainer
 var setup_section: String = "settings"
+var briefing_touch := -1
+var briefing_touch_origin := Vector2.ZERO
+var briefing_scroll_origin := 0
+var briefing_last_point := Vector2.ZERO
+var briefing_dragged := false
+var briefing_link: LinkButton
 var setup_section_buttons: Dictionary = {}
 var setup_settings: Array[Control] = []
 var setup_selection: Label
@@ -327,7 +333,7 @@ func _build_campaign_controls() -> void:
 	country_panel.add_child(nation_pages)
 	brief_body = _paper(setup,Color("#172b37"),true)
 	faction_panel = _paper(setup,Color("#1a313c"))
-	_display_heading(_label(faction_panel,"캠페인 규모 · 참가국"),16)
+	_display_heading(_label(faction_panel,"캠페인 규모 · 참가국"),UI_SECTION_SIZE)
 	var scope_options := _row(faction_panel)
 	start_scope = _option(scope_options,"참가국 수")
 	for count in [4,8,12,27]:
@@ -344,7 +350,7 @@ func _build_campaign_controls() -> void:
 	faction_panel.add_child(faction_filters)
 	for key in ["active","all","war","ally","neutral","other"]:
 		var choice := _button(faction_filters,{"active":"참가","all":"전체","war":"교전","ally":"동맹","neutral":"중립","other":"그 외"}[key],func(): selected_group = key; faction_page = 0; _preview())
-		_compact_setup_button(choice,42,13)
+		_compact_setup_button(choice,42,UI_CONTROL_SIZE)
 		choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		choice.toggle_mode = true
 		faction_chips[key] = choice
@@ -1393,6 +1399,19 @@ func _run_smoke_test() -> void:
 		push_error("Web academy not fully listed")
 		get_tree().quit(1)
 		return
+	academy._select_course(3)
+	academy._prepare_move()
+	var training_oil: int = academy.training.economy.resources["oil"]
+	academy._move_training_fleet()
+	if academy.training_step != 2 or int(academy.training.economy.resources["oil"]) != training_oil-2 or not campaign.side.is_empty():
+		push_error("First-turn tutorial must use real movement without touching the campaign")
+		get_tree().quit(1)
+		return
+	academy._advance_training()
+	if academy.training_step != 3 or academy.training.turn != 2 or not campaign.side.is_empty():
+		push_error("First-turn tutorial failed to advance its isolated campaign")
+		get_tree().quit(1)
+		return
 	academy._select_course(6)
 	academy._mode("shell")
 	academy._fire(8)
@@ -1454,7 +1473,7 @@ func _run_smoke_test() -> void:
 	_open_setup_section("brief")
 	var goal_reason := false
 	for child in brief_body.get_children():
-		if child is Label and child.text == "엔딩 목표가 필요한 이유":
+		if child is Label and child.text == "해군본부의 지령":
 			goal_reason = true
 	if not brief_body.is_visible_in_tree() or not goal_reason or map_view.is_visible_in_tree() or "시암" in setup_selection.text or brief_body.get_parent().mouse_filter != Control.MOUSE_FILTER_PASS:
 		push_error("Campaign briefing must show goal reasons and September country names")
@@ -1966,6 +1985,8 @@ func _build_home(panel: VBoxContainer) -> void:
 	academy = preload("res://scripts/ui/academy.gd").new()
 	panel.add_child(academy)
 	academy.back_to_home.connect(_home)
+	academy.lesson_changed.connect(func(): call_deferred("_scroll_top"))
+	_enable_setup_touch_scroll(academy,false)
 	academy.hide()
 
 func _home() -> void:
@@ -2024,6 +2045,7 @@ func _show_setup() -> void:
 	_open_setup_section("settings")
 
 func _open_setup_section(section: String) -> void:
+	briefing_touch = -1
 	setup_section = section
 	call_deferred("_refresh_setup_scroll_shortcut")
 	for key in setup_section_buttons:
@@ -2085,14 +2107,14 @@ func _phase_context(y: int) -> String:
 	var period: Dictionary = ScenarioState.period(y)
 	return str(period["context"].get(browse_sector,_theater_info()["wartime" if y >= 1942 else "early"]))
 
-func _why_ending(trial, side: String) -> String:
+func _campaign_orders(trial, side: String) -> String:
 	match str(trial.goal["mode"]):
 		"world":
-			return "전 해역의 항구를 직접 운영하는 것이 목표입니다. 일부 전역의 우세나 동맹국의 소유만으로는 세계 해양패권이 완성되지 않습니다."
+			return "어느 바다에서도 함대가 기항을 거절당하지 않도록, 전 해역의 항구를 우리 깃발 아래 두십시오. 동맹국 항구는 작전을 돕지만 우리 관할에는 들지 않습니다."
 		"sea":
-			return "선택한 해역 전체를 자국 또는 동맹 항구로 연결해야 합니다. 기항과 보급을 지속할 수 있어야 일시적인 우세가 제해권으로 이어집니다."
+			return "함대가 정박과 보급을 이어갈 수 있도록 선택 해역에 우리 편의 항구망을 구축하십시오. 자국과 동맹의 거점이 모두 그 항로를 뒷받침합니다."
 		"survival":
-			return "새 항구를 빼앗기보다 시작 항구를 보전하고 상업·재정을 키우는 것이 목표입니다. 지원이 끊겨도 버틸 수 있는 국가 기반을 만드는 조건입니다."
+			return "함대를 먼 바다로 보내기에 앞서, 지금 가진 항구부터 지키십시오. 부두와 시장이 제 역할을 해야 외부의 지원이 끊겨도 함대가 출항할 수 있습니다."
 	return str(COUNTRY_CONTEXT.data[side][1])
 
 func _opening_balance(trial, y: int) -> String:
@@ -2127,7 +2149,9 @@ func _brief_historical_sources(source_ids: Array) -> void:
 		link.text = "출처: " + str(source[0])
 		link.uri = str(source[1])
 		link.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
-		link.custom_minimum_size.y = 30
+		link.custom_minimum_size.y = 38
+		link.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		link.tooltip_text = str(source[0])
 		brief_body.add_child(link)
 
 func _brief_preview() -> void:
@@ -2148,7 +2172,7 @@ func _brief_preview() -> void:
 	badge.add_child(flag)
 	var name_label := _label(badge,str(brief.get("title",_nation_name(side))))
 	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_display_heading(name_label,20)
+	_display_heading(name_label,UI_SECTION_SIZE)
 	_brief_heading(brief_body,"현재 상황")
 	var opening: Dictionary = ScenarioState.period(y)
 	var local: Dictionary = opening.get("country",{})
@@ -2166,13 +2190,13 @@ func _brief_preview() -> void:
 	trial.ai.difficulty = str(_selected(start_difficulty,"normal"))
 	if trial.start(side,CampaignState.YEARS.find(y),_active_participants(),str(_selected(start_goal,"national"))):
 		_label(brief_body,_opening_balance(trial,y)).add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
-		_brief_heading(brief_body,"엔딩 목표가 필요한 이유")
-		_label(brief_body,_why_ending(trial,side))
+		_brief_heading(brief_body,"해군본부의 지령")
+		_label(brief_body,_campaign_orders(trial,side))
 		_brief_heading(brief_body,"엔딩 조건")
 		_label(brief_body,_display_goal_title(str(trial.outcome.get("title","")),side,y))
 		var units := {"본토 유지":"개 항구","자국 항구":"개","경과 턴":"턴","해역 확보":"개 항구","보유 자금":"백만","본토 상업":"단계","국가 발전 과제":"개"}
 		var goals := GridContainer.new()
-		goals.columns = 2
+		goals.columns = 1 if get_viewport_rect().size.x < 500.0 else 2
 		goals.add_theme_constant_override("h_separation",6)
 		goals.add_theme_constant_override("v_separation",4)
 		brief_body.add_child(goals)
@@ -2514,6 +2538,47 @@ func _enable_setup_touch_scroll(control: Control, compact: bool = true) -> void:
 		if child is Control:
 			_enable_setup_touch_scroll(child,compact)
 
+func _briefing_source_at(point: Vector2) -> LinkButton:
+	for control in brief_body.get_children():
+		if control is LinkButton and control.get_global_rect().has_point(point):
+			return control
+	return null
+
+func _input(event: InputEvent) -> void:
+	if not is_instance_valid(brief_body) or not brief_body.is_visible_in_tree():
+		briefing_touch = -1
+		return
+	var scroller: ScrollContainer = $Center
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			var body_rect: Rect2 = brief_body.get_parent().get_global_rect().intersection(scroller.get_global_rect())
+			if briefing_touch != -1 or not body_rect.has_point(event.position):
+				return
+			briefing_touch = event.index
+			briefing_touch_origin = event.position
+			briefing_last_point = event.position
+			briefing_scroll_origin = scroller.scroll_vertical
+			briefing_dragged = false
+			briefing_link = _briefing_source_at(event.position)
+		elif event.index == briefing_touch:
+			briefing_touch = -1
+			if not event.canceled and not briefing_dragged and is_instance_valid(briefing_link) and _briefing_source_at(event.position) == briefing_link:
+				OS.shell_open(briefing_link.uri)
+			briefing_link = null
+		else:
+			return
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag and event.index == briefing_touch:
+		briefing_last_point = event.position
+		var distance := briefing_touch_origin.y - briefing_last_point.y
+		if briefing_dragged or absf(distance) >= 6.0:
+			briefing_dragged = true
+			var limit := maxi(0,floori(scroller.get_v_scroll_bar().max_value-scroller.get_v_scroll_bar().page))
+			scroller.scroll_vertical = clampi(briefing_scroll_origin+roundi(distance),0,limit)
+		get_viewport().set_input_as_handled()
+	elif event.device == InputEvent.DEVICE_ID_EMULATION and event is InputEventMouse and (briefing_touch != -1 or brief_body.get_parent().get_global_rect().intersection(scroller.get_global_rect()).has_point(event.position)):
+		get_viewport().set_input_as_handled()
+
 func _refresh_setup_scroll_shortcut() -> void:
 	if not is_instance_valid(setup_jump):
 		return
@@ -2649,7 +2714,7 @@ func _setup_card(grid: GridContainer, caption: String, active: bool, event: Call
 	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	b.clip_text = true
 	b.custom_minimum_size = Vector2(0,50 if get_viewport_rect().size.x <= 360 else 44)
-	b.add_theme_font_size_override("font_size",14)
+	b.add_theme_font_size_override("font_size",UI_CONTROL_SIZE)
 	b.add_theme_stylebox_override("normal",_command_style(Color("#6b5436") if active else Color("#2d4843"),Color("#d3b57d") if active else Color("#758277")))
 	return b
 
