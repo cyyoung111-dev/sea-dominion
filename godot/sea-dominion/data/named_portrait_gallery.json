@@ -1606,5 +1606,29 @@
     "credit": "Julie Laurberg / Royal Danish Library, before 1925; earlier career likeness, not a wartime portrait",
     "reference": "https://commons.wikimedia.org/wiki/File:Hjalmar_Rechnitzer_-_Julie_Laurberg.jpg",
     "civilian": false
+  },
+  "Harold Showers": {
+    "slug": "harold-showers-awm-daylight",
+    "civilian": false,
+    "reference": "https://www.awm.gov.au/collection/C358723",
+    "credit": "Harry Turner / Australian War Memorial 017385, 3 July 1944"
+  },
+  "Frederick Wake-Walker": {
+    "slug": "frederic-wake-walker-daylight",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:The_Third_Sea_Lord._January_1944%2C_Admiralty._Vice_Admiral_Sir_W_Frederic_Wake-walker%2C_Kcb%2C_Cbe%2C_Third_Sea_Lord_and_Controller._A23581.jpg",
+    "credit": "Chris Ware / Imperial War Museums A 23581, January 1944. Historical spelling: Frederic; existing roster identifier retained"
+  },
+  "Geoffrey Layton": {
+    "slug": "geoffrey-layton-daylight",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Geoffrey_Layton_E13Layton_1915.jpg",
+    "credit": "Royal Danish Naval Museum portrait, 1915. Earlier likeness; age progressed for gameplay"
+  },
+  "Shunsaku Kudō": {
+    "slug": "shunsaku-kudo-daylight",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Shunsaku_Kudo.jpg",
+    "credit": "Imperial Japanese Navy period photograph, before 1945, photographer unknown. Working dress is an interpretation"
   }
 }

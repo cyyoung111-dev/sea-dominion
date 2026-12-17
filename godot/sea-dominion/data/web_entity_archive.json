@@ -834,6 +834,11 @@
       "file": "German submarine U-47, in 1939-1940 (NH 102539).jpg",
       "credit": "U.S. NHHC NH 102539, German U-47, c.1939–40; photographer unconfirmed",
       "license": "Public domain"
+    },
+    "noDraug": {
+      "file": "HNoMS Draug (destroyer).jpg",
+      "license": "Public domain",
+      "credit": "Before UK refit, photographer unknown / Lillesand sjøhistorie archive"
     }
   },
   "ports": {
@@ -1271,6 +1276,17 @@
       "credit": "Library of Congress / National Photo Company, LCCN 2016820922, c.1909–1919; estuary, not a wartime photograph",
       "license": "Public Domain Mark 1.0",
       "license_url": "https://creativecommons.org/publicdomain/mark/1.0/"
+    },
+    "헤시피": {
+      "file": "Navios no Porto do Recife (c. 1880).jpg",
+      "license": "Public domain",
+      "credit": "Moritz Lamberg / Instituto Moreira Salles, Recife harbor c. 1880; geographic reference only. Later steamer and developed quays are game illustrations"
+    },
+    "포르투": {
+      "file": "Ribeira do Porto apr6497 (9289534189).jpg",
+      "license": "CC BY-SA 2.0",
+      "credit": "Aurélio da Paz dos Reis / Photographia Portuense apr6497, early Douro waterfront. New stage illustrations are adapted under CC BY-SA 2.0; added infrastructure is fictional",
+      "license_url": "https://creativecommons.org/licenses/by-sa/2.0/"
     }
   },
   "representative_photos": {
