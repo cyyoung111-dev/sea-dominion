@@ -745,5 +745,71 @@
     "slug": "neosho",
     "reference": "https://commons.wikimedia.org/wiki/File:USS_Neosho_refuel_USS_Yorktown.jpg",
     "credit": "U.S. Navy, 1 May 1942; USS Neosho appears to the right of USS Yorktown"
+  },
+  "brSão Paulo": {
+    "slug": "sao-paulo-1910",
+    "reference": "https://commons.wikimedia.org/wiki/File:Brazilian_battleship_S%C3%A3o_Paulo_via_MdB_Flickr_2.jpg",
+    "credit": "Brazilian Navy historical picture, São Paulo (1910)"
+  },
+  "brBahia": {
+    "slug": "bahia-1910",
+    "reference": "https://commons.wikimedia.org/wiki/File:Brazilian_cruiser_Bahia_via_MdB_Flickr.jpg",
+    "credit": "Brazilian Navy period cruiser photo"
+  },
+  "brRio Grande do Sul": {
+    "slug": "rio-grande-do-sul",
+    "reference": "https://commons.wikimedia.org/wiki/File:O_Cruzador_Rio_Grande_do_Sul_na_chegada_da_DNOG_%28Divis%C3%A3o_Naval_em_Opera%C3%A7%C3%B5es_de_Guerra%29_ao_Rio_de_Janeiro_%2852230991552%29.jpg",
+    "credit": "Brazilian Navy archive; Rio Grande do Sul first cruiser"
+  },
+  "brMariz e Barros": {
+    "slug": "mariz-e-barros",
+    "reference": "https://commons.wikimedia.org/wiki/File:040272_Marc%C3%ADlio_Dias_%2826171333784%29.jpg",
+    "credit": "Marinha do Brasil GLAM; catalogue identifies M-1 Mariz e Barros, despite class-level file title"
+  },
+  "esCanarias": {
+    "slug": "canarias",
+    "reference": "https://commons.wikimedia.org/wiki/File:Canarias_C21_2.jpg",
+    "credit": "Canarias C21 same vessel in 1977, silhouette reference only; period fit interpreted",
+    "archive_mode": "reference_only"
+  },
+  "esGalicia": {
+    "slug": "galicia-1925",
+    "reference": "https://commons.wikimedia.org/wiki/File:Principe_Alfonso.jpg",
+    "credit": "Same hull, photographed before the Galicia name"
+  },
+  "esMiguel de Cervantes": {
+    "slug": "miguel-de-cervantes",
+    "reference": "https://commons.wikimedia.org/wiki/File:Miguel_de_Cervantes_Cruiser.jpg",
+    "credit": "Spanish naval archive reference",
+    "archive_mode": "reference_only"
+  },
+  "arVeinticinco de Mayo": {
+    "slug": "veinticinco-de-mayo-1931",
+    "reference": "https://commons.wikimedia.org/wiki/File:Navio_da_Marinha_de_Guerra_Argentina_%27Vienticinco_de_Maio%27_em_1931_-_Google_Arts_%26_Culture.jpg",
+    "credit": "Cruiser of 1931, not later carrier"
+  },
+  "arBuenos Aires": {
+    "slug": "buenos-aires-d6",
+    "reference": "https://commons.wikimedia.org/wiki/File:ARA_Buenos_Aires.jpg",
+    "credit": "Argentine destroyer photograph",
+    "archive_mode": "reference_only"
+  },
+  "arEntre Ríos": {
+    "slug": "entre-rios",
+    "reference": "https://commons.wikimedia.org/wiki/File:ARA_Entre_Rios_1940.jpg",
+    "credit": "Argentine destroyer historical view, 1940",
+    "archive_mode": "reference_only"
+  },
+  "arSanta Fe": {
+    "slug": "santa-fe-s1",
+    "reference": "https://commons.wikimedia.org/wiki/File:ARA_Santa_Fe_%28S-1%29.jpg",
+    "credit": "Argentine S-1 submarine, first namesake",
+    "archive_mode": "reference_only"
+  },
+  "clAldea": {
+    "slug": "aldea-1928",
+    "reference": "https://arhisar.infodi.cl/items/show/16803",
+    "credit": "Chilean Navy archive item 16803; Aldea historical photograph",
+    "archive_mode": "reference_only"
   }
 }
