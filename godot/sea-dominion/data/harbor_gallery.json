@@ -165,12 +165,12 @@
     3
   ],
   "트론헤임": [
-    "trondheim",
+    "trondheim-period-archive",
     "port",
     3
   ],
   "오슬로": [
-    "oslo",
+    "oslo-period-archive",
     "port",
     4
   ],
@@ -553,6 +553,48 @@
     "salamis-reused",
     "port",
     3,
+    "reused"
+  ],
+  "트롬쇠": [
+    "tromso",
+    "commerce",
+    2
+  ],
+  "스타방에르": [
+    "stavanger",
+    "commerce",
+    2
+  ],
+  "크리스티안산": [
+    "kristiansand",
+    "commerce",
+    2
+  ],
+  "크론슈타트": [
+    "kronstadt",
+    "port",
+    4
+  ],
+  "오데사": [
+    "odesa",
+    "industry",
+    3
+  ],
+  "세바스토폴": [
+    "sevastopol",
+    "port",
+    4
+  ],
+  "프레데릭스하운": [
+    "frederikshavn-reused",
+    "port",
+    2,
+    "reused"
+  ],
+  "보되": [
+    "bodo-reused",
+    "port",
+    2,
     "reused"
   ]
 }
