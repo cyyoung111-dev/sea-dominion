@@ -498,10 +498,9 @@
     2
   ],
   "옌타이": [
-    "yantai-reused",
+    "yantai-archive",
     "commerce",
-    2,
-    "reused"
+    2
   ],
   "헤시피": [
     "recife",
@@ -785,6 +784,42 @@
     "rosyth-reused",
     "port",
     3,
+    "reused"
+  ],
+  "바타비아": [
+    "batavia-archive",
+    "commerce",
+    3
+  ],
+  "발릭파판": [
+    "balikpapan-archive",
+    "commerce",
+    3
+  ],
+  "닝보": [
+    "ningbo-archive",
+    "commerce",
+    2
+  ],
+  "방콕": [
+    "bangkok-river",
+    "commerce",
+    3
+  ],
+  "푸저우": [
+    "fuzhou-arsenal",
+    "port",
+    2
+  ],
+  "포트블레어": [
+    "port-blair-bay",
+    "port",
+    2
+  ],
+  "난퉁": [
+    "nantong-reused",
+    "commerce",
+    2,
     "reused"
   ]
 }

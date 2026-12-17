@@ -549,6 +549,92 @@
       "file": "The Polish Navy during the Second World War A14797.jpg",
       "license": "Public domain",
       "credit": "Claude Henry Parnall"
+    },
+    "jpMogami": {
+      "file": "Mogami running trials in 1935.jpg",
+      "credit": "Unknown author Unknown author",
+      "license": "Public domain"
+    },
+    "jpKagerō": {
+      "file": "Kagero.jpg",
+      "credit": "Unknown author Unknown author",
+      "license": "Public domain"
+    },
+    "jpKongō": {
+      "file": "Kongo on sea trials 1936.jpg",
+      "credit": "Unknown author Unknown author ; assumed official photographer as this a high-quality photo unlikely to be taken by an amateur and the IJN severely restricted professional photography of its ships after World War I.",
+      "license": "Public domain"
+    },
+    "jpI-26": {
+      "file": "I-26 Japanese submarine.jpg",
+      "credit": "http://army-news.ru/2013/12/najdeny-ostanki-yaponskoj-podlodki-avianosca/",
+      "license": "Public domain"
+    },
+    "jpShinano": {
+      "file": "Shinano.jpg",
+      "credit": "Unknown author Unknown author",
+      "license": "Public domain"
+    },
+    "nlJacob van Heemskerck": {
+      "file": "Jacob van heemskerk light cruiser.jpg",
+      "credit": "Koninklijke Marine",
+      "license": "Attribution"
+    },
+    "nlSumatra": {
+      "file": "Hr.Ms. kruiser Sumatra (1926-1944) (2158 005544).jpg",
+      "credit": "Fotoafdrukken Koninklijke Marine",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
+    },
+    "nlWitte de With": {
+      "file": "Vertrek van torpedobootjager Hr.Ms. Witte de With (1929-1942) met veel toeschouwers aan wal, mogelijk op - RAA003012920 - RAA DenHelder.jpg",
+      "credit": "Unknown Unknown",
+      "license": "CC0"
+    },
+    "jpI-19": {
+      "file": "HMIJN19sub.jpg",
+      "credit": "Unknown author Unknown author",
+      "license": "Public domain"
+    },
+    "jpI-21": {
+      "file": "Japanese Submarine I-21.jpg",
+      "credit": "Unknown author Unknown author",
+      "license": "Public domain"
+    },
+    "jpJunyō": {
+      "file": "Japanese aircraft carrier Junyō moored at Sasebo, Japan, in 1945 (80-G-701429).jpg",
+      "credit": "U.S. Naval History and Heritage Command photo 80-G-701429",
+      "license": "Public domain"
+    },
+    "thSri Ayudhya": {
+      "file": "HTMS Sri Ayudhya with crew on deck.png",
+      "credit": "Royal Thai Navy",
+      "license": "Public domain"
+    },
+    "thMatchanu": {
+      "file": "เรือหลวงมัจฉาณุ HTMS Matchanu.jpg",
+      "credit": "Unknown author Unknown author",
+      "license": "Public domain"
+    },
+    "thWirun": {
+      "file": "Thai Submarines HTMS Matchanu and Wirun 1938.png",
+      "credit": "Royal Thai Navy (probably)",
+      "license": "Public domain"
+    },
+    "cnHai Yung": {
+      "file": "Hai Yung 2.jpg",
+      "credit": "Unknown author Unknown author",
+      "license": "Public domain"
+    },
+    "cnChao Ho": {
+      "file": "Chinese Cruiser Chao Ho.jpg",
+      "credit": "Unknown. Reverse image search on Google has provided no leads.",
+      "license": "Public domain"
+    },
+    "cnYing Jui": {
+      "file": "Chinese cruiser Ying Rui.jpg",
+      "credit": "Unknown author Unknown author",
+      "license": "Public domain"
     }
   },
   "ports": {
@@ -802,6 +888,34 @@
       "file": "Admiralty Pier, Dover, England-LCCN2002696720.jpg",
       "license": "Public domain",
       "credit": "Photochrom Print Collection"
+    },
+    "바타비아": {
+      "file": "COLLECTIE TROPENMUSEUM De eerste en tweede binnenhaven van Tandjoengpriok Batavia Java TMnr 10007980.jpg",
+      "credit": "Collectie Wereldmuseum (v/h Tropenmuseum), part of the National Museum of World Cultures",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/"
+    },
+    "발릭파판": {
+      "file": "COLLECTIE TROPENMUSEUM Gezicht over de Baai van Balikpapan met olietanks en steigers van de Bataafsche Petroleum Maatschappij (BPM) TMnr 60018717.jpg",
+      "credit": "Unknown author Unknown author",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0"
+    },
+    "닝보": {
+      "file": "甯波碼頭-亜東印画輯 第5冊.jpg",
+      "credit": "亜東印画協会, 1930",
+      "license": "Public domain"
+    },
+    "푸저우": {
+      "file": "Foochow Arsenal.jpg",
+      "credit": "Unknown author Unknown author",
+      "license": "Public domain"
+    },
+    "옌타이": {
+      "file": "Chefoo, from 'Hillside', with signal station stays, c.1900.jpg",
+      "credit": "Andy Wang 1215",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
     }
   },
   "representative_photos": {
