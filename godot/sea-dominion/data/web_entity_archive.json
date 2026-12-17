@@ -405,6 +405,21 @@
       "file": "USS O'Bannon (DD-450) in 1942.jpg",
       "credit": "U.S. Navy / NHHC, 1942",
       "license": "PD-USGov-Military-Navy"
+    },
+    "plBurza": {
+      "file": "The Polish Navy during the Second World War FL22704.jpg",
+      "credit": "Imperial War Museums, FL 22704",
+      "license": "PD-UKGov"
+    },
+    "auAdelaide": {
+      "file": "HMAS Adelaide (AWM 300081).jpg",
+      "credit": "Australian War Memorial, 300081",
+      "license": "PD-Australia"
+    },
+    "nzLeander": {
+      "file": "British light cruiser HMS Leander (75) underway at sea in 1945.jpg",
+      "credit": "IWM A 31349, Royal Navy official photograph after the ship returned to UK service, 1945",
+      "license": "PD-UKGov"
     }
   },
   "ports": {
@@ -535,6 +550,11 @@
       "file": "Aerial view of the US Charleston Naval Shiyard in 1941.jpg",
       "credit": "U.S. naval yard aerial view, 1941",
       "license": "PD-USGov-Military-Navy"
+    },
+    "퀘벡": {
+      "file": "Port de Quebec, vers 1900.jpg",
+      "credit": "Bibliothèque et Archives nationales du Québec, Nelson Cazeils collection, 03Q_P903P3, c.1900",
+      "license": "Public domain (published c.1900)"
     }
   },
   "representative_photos": {

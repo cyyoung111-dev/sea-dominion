@@ -628,5 +628,47 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:Jerzy_%C5%9Awirski_%28-1939%29.jpg",
     "credit": "Polish Navy archival portrait, pre-1939"
+  },
+  "Charles McMorris": {
+    "slug": "mcmorris",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Charles_Horatio_McMorris.jpg",
+    "credit": "U.S. War Department historical portrait"
+  },
+  "Robert Ghormley": {
+    "slug": "ghormley",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Ghormley%3Bg12864.jpg",
+    "credit": "U.S. Navy, 80-G-12864"
+  },
+  "Daniel Callaghan": {
+    "slug": "callaghan",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Callaghan.jpg",
+    "credit": "U.S. Navy, 80-G-20824"
+  },
+  "Masatomi Kimura": {
+    "slug": "kimura",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Masatomi_Kimura.jpg",
+    "credit": "Historical Japanese naval photograph"
+  },
+  "Takeo Takagi": {
+    "slug": "takagi",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Takagi_Takeo.jpg",
+    "credit": "Historical Japanese naval photograph"
+  },
+  "Shigetarō Shimada": {
+    "slug": "shimada",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Shimada_Shigetaro.jpg",
+    "credit": "Historical Japanese naval photograph"
+  },
+  "John Crace": {
+    "slug": "crace",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:John_Gregory_Crace.jpg",
+    "credit": "Australian War Memorial historical photograph"
   }
 }

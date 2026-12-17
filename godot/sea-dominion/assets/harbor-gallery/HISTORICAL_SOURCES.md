@@ -235,3 +235,25 @@ Interpretive paintings of archival subjects, not reproductions or original photo
 - **찰스턴**: [Aerial view of the US Charleston Naval Shiyard in 1941.jpg](https://commons.wikimedia.org/wiki/File:Aerial_view_of_the_US_Charleston_Naval_Shiyard_in_1941.jpg), U.S. naval yard aerial view, 1941 · PD-USGov-Military-Navy.
 - **베르겐**: [13068 Bergen, Havnen - no-nb digifoto 20160219 00026 bldsa PK20739.jpg](https://commons.wikimedia.org/wiki/File:13068_Bergen%2C_Havnen_-_no-nb_digifoto_20160219_00026_bldsa_PK20739.jpg), National Library of Norway, PK20739 · artwork reference only; not a displayed archive photo.
 - **아덴**: [Aden. Steamer's Point custom's quay.jpg](https://commons.wikimedia.org/wiki/File:Aden._Steamer%27s_Point_custom%27s_quay.jpg), Historical Steamer Point quay photograph · artwork reference only; not a displayed archive photo.
+
+## Additional Atlantic and regional research
+
+Seven period uniform interpretations, five named vessel paintings, five port pairs, and a relocated fictional pair. The Den Helder pair is reworked from the retired Rotterdam artwork: the Rotterdam bridge and specific skyline were removed. The original assets remain intact; no archive record was reassigned. Rotterdam and contemporary Simon’s Town references inform broad terrain only; new textures are not photographic derivatives. The optional facility expansions are fictional. No source photographs are bundled.
+
+- **Charles McMorris**: [Charles Horatio McMorris.jpg](https://commons.wikimedia.org/wiki/File:Charles_Horatio_McMorris.jpg) · U.S. War Department historical portrait · Public domain (U.S. federal government).
+- **Robert Ghormley**: [Ghormley;g12864.jpg](https://commons.wikimedia.org/wiki/File:Ghormley%3Bg12864.jpg) · U.S. Navy, 80-G-12864 · PD-USGov-Military-Navy.
+- **Daniel Callaghan**: [Callaghan.jpg](https://commons.wikimedia.org/wiki/File:Callaghan.jpg) · U.S. Navy, 80-G-20824 · PD-USGov-Military-Navy.
+- **Masatomi Kimura**: [Masatomi Kimura.jpg](https://commons.wikimedia.org/wiki/File:Masatomi_Kimura.jpg) · Historical Japanese naval photograph · artwork reference only.
+- **Takeo Takagi**: [Takagi Takeo.jpg](https://commons.wikimedia.org/wiki/File:Takagi_Takeo.jpg) · Historical Japanese naval photograph · artwork reference only.
+- **Shigetarō Shimada**: [Shimada Shigetaro.jpg](https://commons.wikimedia.org/wiki/File:Shimada_Shigetaro.jpg) · Historical Japanese naval photograph · artwork reference only.
+- **John Crace**: [John Gregory Crace.jpg](https://commons.wikimedia.org/wiki/File:John_Gregory_Crace.jpg) · Australian War Memorial historical photograph · artwork reference only.
+- **plBurza**: [The Polish Navy during the Second World War FL22704.jpg](https://commons.wikimedia.org/wiki/File:The_Polish_Navy_during_the_Second_World_War_FL22704.jpg) · Imperial War Museums, FL 22704 · PD-UKGov.
+- **caHaida**: [Hmcs-haida.jpg](https://commons.wikimedia.org/wiki/File:Hmcs-haida.jpg) · Canadian wartime photo, 1943–44 · artwork reference only.
+- **auAdelaide**: [HMAS Adelaide (AWM 300081).jpg](https://commons.wikimedia.org/wiki/File:HMAS_Adelaide_%28AWM_300081%29.jpg) · Australian War Memorial, 300081 · PD-Australia.
+- **nzLeander**: [British light cruiser HMS Leander (75) underway at sea in 1945.jpg](https://commons.wikimedia.org/wiki/File:British_light_cruiser_HMS_Leander_%2875%29_underway_at_sea_in_1945.jpg) · IWM A 31349, Royal Navy official photograph after the ship returned to UK service, 1945 · PD-UKGov.
+- **nzAchilles**: [HMNZS Achilles (AWM P03626-012).jpg](https://commons.wikimedia.org/wiki/File:HMNZS_Achilles_%28AWM_P03626-012%29.jpg) · Australian War Memorial, P03626.012 · retains the independent previously documented detail photo.
+- **리버풀**: [Aerial Reconnaissance View of Liverpool, Great Britain C5428.jpg](https://commons.wikimedia.org/wiki/File:Aerial_Reconnaissance_View_of_Liverpool%2C_Great_Britain_C5428.jpg) · Imperial War Museums, C 5428; waterfront reference · terrain and historical context reference only; not the source of in-game expansion facilities.
+- **퀘벡**: [Port de Quebec, vers 1900.jpg](https://commons.wikimedia.org/wiki/File:Port_de_Quebec%2C_vers_1900.jpg) · Bibliothèque et Archives nationales du Québec, Nelson Cazeils collection, 03Q_P903P3, c.1900 · Public domain (published c.1900).
+- **수다만**: [Smoke hanging over the habour in Suda Bay.jpg](https://commons.wikimedia.org/wiki/File:Smoke_hanging_over_the_habour_in_Suda_Bay.jpg) · Imperial War Museums, E 3039E; bay terrain reference · terrain and historical context reference only; not the source of in-game expansion facilities.
+- **사이먼스타운**: [Simon's Town naval base.jpg](https://commons.wikimedia.org/wiki/File:Simon%27s_Town_naval_base.jpg) · Contemporary annotated terrain reference only; period buildings and quays are interpretive · terrain and historical context reference only; not the source of in-game expansion facilities.
+- **로테르담**: [Port of Rotterdam around 1900.jpg](https://commons.wikimedia.org/wiki/File:Port_of_Rotterdam_around_1900.jpg) · Historical port view around 1900, basin reference · terrain and historical context reference only; not the source of in-game expansion facilities.
