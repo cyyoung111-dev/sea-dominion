@@ -39,9 +39,9 @@ func _run() -> void:
 		var web: Dictionary = scenario.ANCHORS.data[str(y)]
 		var relations := preload("res://scripts/diplomacy/diplomacy_state.gd").new()
 		relations.initialize(nations)
-		scenario.relations(relations,nations,y)
+		scenario.relations(relations,nations,y,true)
 		var ports: Array = world.data["ports"].duplicate(true)
-		scenario.owners(ports,y)
+		scenario.owners(ports,y,true)
 		for a in nations:
 			for b in nations:
 				if str(a) < str(b):
@@ -56,7 +56,7 @@ func _run() -> void:
 			var active: Array = Regional.participants(nation,4,nations)
 			var context: String = "%s %s" % [nation,Campaign.YEARS[index]]
 			check(game.start(nation,index,active),context + " start")
-			check(game.current_date()[0] == Campaign.YEARS[index],context + " calendar")
+			check(game.current_date() == [Campaign.YEARS[index],scenario.month(Campaign.YEARS[index])],context + " calendar")
 			check(game.ports.size() == 202 and game.owned_count() > 0,context + " territory")
 			check(game.ports[game.goal["home"]]["owner"] == nation,context + " home")
 			var fleet_count := 0
@@ -73,7 +73,7 @@ func _run() -> void:
 			check(game.advance() and game.turn == 2,context + " turn")
 			var restored = Campaign.new()
 			check(saver.restore(restored,JSON.parse_string(JSON.stringify(saver.snapshot(game)))),context + " restore")
-			check(restored.turn == game.turn and restored.naval.fleets.size() == game.naval.fleets.size() and restored.outcome == game.outcome,context + " roundtrip")
+			check(restored.current_date() == game.current_date() and restored.turn == game.turn and restored.naval.fleets.size() == game.naval.fleets.size() and restored.outcome == game.outcome,context + " roundtrip")
 	var game = Campaign.new()
 	for mode in ["national","sea","world","survival"]:
 		for level in ["easy","normal","hard","expert"]:
@@ -499,8 +499,31 @@ func _run() -> void:
 				if continued.turn == long_game.turn:
 					long_game = continued
 		check(long_game.turn >= 25,"24 turns completed "+nation)
+		game.turn = 5
+	check(game.current_date() == [1940,1],"September calendar rollover")
+	var legacy = Campaign.new()
+	check(legacy.start("jp",0,["jp","cn"],"national",true),"prepare original January campaign")
+	legacy.turn = 13
+	var legacy_save: Dictionary = saver.snapshot(legacy)
+	legacy_save.erase("start_month")
+	var restored_old = Campaign.new()
+	check(saver.restore(restored_old,legacy_save) and restored_old.current_date() == [1940,1],"old saves retain original calendar")
+	var launched = Campaign.new()
+	check(launched.start("us",2,["us","jp","de","uk"]),"December opening")
+	check(launched.current_date() == [1941,12] and launched.diplomacy.relation("us","jp") == "war" and launched.diplomacy.relation("us","de") == "war","actual Pacific opening belligerents")
+	check(not launched.naval.ships.has("deBismarck"),"Bismarck not deployed after its loss")
+	var selected_ports: Dictionary = {}
+	for port in launched.ports:
+		selected_ports[port["name"]] = port["owner"]
+	check(selected_ports["홍콩"] == "jp" and selected_ports["마닐라"] == "us" and selected_ports["싱가포르"] == "uk","December captured and held ports")
+	check(launched.start("jp",5,["us","jp","de","uk"]),"October opening")
+	for port in launched.ports:
+		selected_ports[port["name"]] = port["owner"]
+	check(launched.current_date() == [1944,10] and selected_ports["사이판"] == "us" and selected_ports["마닐라"] == "jp","October start territorial anchors")
+	check(not launched.naval.ships.has("deScharnhorst"),"a ship lost before October does not spawn")
+	var country_copy: Dictionary = preload("res://data/campaign_country_context.json").data
+	check(country_copy.size() == nations.size() and nations.all(func(k): return country_copy.has(k) and country_copy[k].size() == 2 and str(country_copy[k][1]).length() > 35),"every playable country has a specific historical goal rationale")
 	game.turn = 13
-	check(game.current_date() == [1940,1],"turn date rollover")
 	saver.save_path = "user://sea_dominion_functional_%d.json" % Time.get_ticks_usec()
 	check(saver.save(game),"initial disk save")
 	game.turn += 1

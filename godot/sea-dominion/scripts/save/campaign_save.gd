@@ -11,7 +11,7 @@ func snapshot(game) -> Dictionary:
 	for side in game.ai.economies:
 		var e = game.ai.economies[side]
 		ai_economies[side] = {"gold": e.gold, "resources": e.resources, "policy": e.policy}
-	return {"schema": SCHEMA, "chronicle": game.chronicle, "alternate_history": game.alternate_history, "government": game.government.snapshot(), "side": game.side, "year": game.year, "turn": game.turn, "participants": game.participants, "ports": game.ports, "goal": game.goal, "targets": game.victory.targets, "baseline": game.victory.baseline, "outcome": game.outcome, "economy": {"gold": game.economy.gold, "resources": game.economy.resources, "policy": game.economy.policy, "last_income": game.economy.last_income, "last_upkeep": game.economy.last_upkeep}, "relations": game.diplomacy.relations, "trade": {"routes": game.trade.routes, "policy": game.trade.policy, "cash_reserve": game.trade.cash_reserve, "foreign": game.trade.foreign, "treasury": game.trade.treasury, "last": game.trade.last}, "naval": {"ships": game.naval.ships, "fleets": game.naval.fleets, "construction": game.naval.construction, "next_id": game.naval.next_id}, "difficulty": game.ai.difficulty, "ai_economies": ai_economies, "combat_reports": game.combat.reports, "ai_actions": game.ai.last_actions}.duplicate(true)
+	return {"schema": SCHEMA, "chronicle": game.chronicle, "alternate_history": game.alternate_history, "government": game.government.snapshot(), "side": game.side, "year": game.year, "start_month": game.start_month, "turn": game.turn, "participants": game.participants, "ports": game.ports, "goal": game.goal, "targets": game.victory.targets, "baseline": game.victory.baseline, "outcome": game.outcome, "economy": {"gold": game.economy.gold, "resources": game.economy.resources, "policy": game.economy.policy, "last_income": game.economy.last_income, "last_upkeep": game.economy.last_upkeep}, "relations": game.diplomacy.relations, "trade": {"routes": game.trade.routes, "policy": game.trade.policy, "cash_reserve": game.trade.cash_reserve, "foreign": game.trade.foreign, "treasury": game.trade.treasury, "last": game.trade.last}, "naval": {"ships": game.naval.ships, "fleets": game.naval.fleets, "construction": game.naval.construction, "next_id": game.naval.next_id}, "difficulty": game.ai.difficulty, "ai_economies": ai_economies, "combat_reports": game.combat.reports, "ai_actions": game.ai.last_actions}.duplicate(true)
 
 func save(game) -> bool:
 	if game.side.is_empty() or game.battle_active:
@@ -186,8 +186,15 @@ func restore(game, data: Dictionary) -> bool:
 	if not _valid_snapshot(data):
 		return false
 	var year_index: int = game.YEARS.find(int(data["year"]))
+	var loaded_month = data.get("start_month",game.scenario.legacy_month(int(data["year"])))
+	if not (loaded_month is int or loaded_month is float) or not is_finite(float(loaded_month)) or loaded_month != int(loaded_month):
+		return false
+	var month_value: int = int(loaded_month)
+	var legacy: bool = month_value == game.scenario.legacy_month(int(data["year"]))
+	if not legacy and month_value != game.scenario.month(int(data["year"])):
+		return false
 	game.ai.difficulty = str(data["difficulty"])
-	if not game.start(str(data["side"]), year_index, data["participants"], str(data["goal"].get("mode","national"))):
+	if not game.start(str(data["side"]), year_index, data["participants"], str(data["goal"].get("mode","national")), legacy):
 		return false
 	game.turn = int(data["turn"])
 	game.chronicle = data.get("chronicle",[]).duplicate(true)

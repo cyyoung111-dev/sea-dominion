@@ -53,14 +53,14 @@ var setup_settings: Array[Control] = []
 var setup_selection: Label
 var setup_title: Label
 var faction_filters: GridContainer
-var mobile_region: OptionButton
 var time_cards: GridContainer
 var theater_cards: GridContainer
 var nation_cards: GridContainer
 var nation_pages: HBoxContainer
 var nation_page: int = 0
+var expanded_choices: bool = false
 var sector_context_row: Label
-var browse_sector: String = "asia"
+var browse_sector: String = "atlantic"
 var setup_theme: Theme
 var dossier_art: TextureRect
 var dossier_header: Control
@@ -181,9 +181,12 @@ func _ready() -> void:
 
 func _nation_name(side: String) -> String:
 	var y: int = _country_preview_year()
-	if not campaign.side.is_empty():
-		y = int(campaign.current_date()[0])
-	return WebBrief.name_for(side,y,str(WORLD.data["nations"].get(side,side)))
+	var m: int = campaign.scenario.month(y)
+	if not campaign.side.is_empty() and not setup.is_visible_in_tree():
+		var moment: Array = campaign.current_date()
+		y = int(moment[0])
+		m = int(moment[1])
+	return WebBrief.name_for(side,y,str(WORLD.data["nations"].get(side,side)),m)
 
 func _port_name(id: int) -> String:
 	return str(WORLD.data["ports"][id]["name"]) if id >= 0 and id < WORLD.data["ports"].size() else "—"
@@ -291,15 +294,6 @@ func _build_campaign_controls() -> void:
 	time_panel.add_child(time_cards)
 	var theater_panel := _paper(setup,Color("#172b37"),true)
 	_display_heading(_label(theater_panel,"해전 권역"),16)
-	mobile_region = _option(theater_panel,"권역 선택")
-	mobile_region.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mobile_region.custom_minimum_size.y = 44
-	mobile_region.clip_text = true
-	mobile_region.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	for sector in CAMPAIGN_THEATERS.data["theaters"]:
-		_item(mobile_region,str(sector["title"]),sector["key"])
-	_select_value(mobile_region,browse_sector)
-	mobile_region.item_selected.connect(func(_index): _theater_card(str(_selected(mobile_region,"asia"))))
 	theater_cards = GridContainer.new()
 	theater_panel.add_child(theater_cards)
 	sector_context_row = _label(theater_panel)
@@ -461,12 +455,14 @@ func _filter_nations() -> void:
 	start_nation.clear()
 	var y: int = _country_preview_year()
 	for side in _theater_info()["keys"]:
-		_item(start_nation,WebBrief.name_for(side,y,side),side)
-		var texture := WebBrief.flag(side,y)
+		_item(start_nation,WebBrief.name_for(side,y,side,campaign.scenario.month(y)),side)
+		var texture := WebBrief.flag(side,y,campaign.scenario.month(y))
 		if texture != null:
 			start_nation.set_item_icon(start_nation.item_count-1,texture)
 	if not _select_value(start_nation,previous):
-		start_nation.select(0)
+		var ranked: Array = ScenarioState.period(y)["theaters"].get(browse_sector,[])
+		if ranked.is_empty() or not _select_value(start_nation,ranked[0]):
+			start_nation.select(0)
 
 func _preview() -> void:
 	chosen_side = str(_selected(start_nation, "jp"))
@@ -483,7 +479,7 @@ func _preview() -> void:
 	map_view.set_state(chosen_side, preview_ports, preview_relations)
 	map_view.preview_participants = active.duplicate()
 	var year: int = CampaignState.YEARS[chosen_year]
-	setup_selection.text = "%d년 %d월 · %s  /  %s" % [year,campaign.scenario.month(year),campaign.scenario.TITLES[year],WebBrief.name_for(chosen_side,year,chosen_side)]
+	setup_selection.text = "%d년 %d월 · %s  /  %s" % [year,campaign.scenario.month(year),campaign.scenario.TITLES[year],WebBrief.name_for(chosen_side,year,chosen_side,campaign.scenario.month(year))]
 	map_view.set_fleets([],{},-1,[])
 	map_view.select_port(-1)
 	_update_chart_caption()
@@ -1417,6 +1413,19 @@ func _run_smoke_test() -> void:
 			push_error("Campaign date card is missing its subtitle")
 			get_tree().quit(1)
 			return
+	var expand: Button
+	for card in theater_cards.get_children():
+		if (card as Button).text == "다른 국가·전역":
+			expand = card
+	if expand == null or theater_cards.get_child_count() > 5:
+		push_error("Recommended setup must not display all theater cards")
+		get_tree().quit(1)
+		return
+	expand.pressed.emit()
+	if not expanded_choices or theater_cards.get_child_count() != CAMPAIGN_THEATERS.data["theaters"].size() + 1:
+		push_error("All existing theaters must remain available on demand")
+		get_tree().quit(1)
+		return
 	var theater_members: Dictionary = {}
 	for theater in CAMPAIGN_THEATERS.data["theaters"]:
 		for country in theater["keys"]:
@@ -1433,17 +1442,17 @@ func _run_smoke_test() -> void:
 	_theater_card("asia")
 	_country_card("th")
 	_open_setup_section("brief")
-	var siam_context := false
+	var goal_reason := false
 	for child in brief_body.get_children():
-		if child is Label and child.text.begins_with("시암은 오늘날 태국"):
-			siam_context = true
-	if not brief_body.is_visible_in_tree() or not siam_context or map_view.is_visible_in_tree() or _display_goal_title("태국 해군의 자립","th",1939) != "시암 해군의 자립":
-		push_error("Campaign briefing isolate and Siam historical clarification")
+		if child is Label and child.text == "엔딩 목표가 필요한 이유":
+			goal_reason = true
+	if not brief_body.is_visible_in_tree() or not goal_reason or map_view.is_visible_in_tree() or "시암" in setup_selection.text:
+		push_error("Campaign briefing must show goal reasons and September country names")
 		get_tree().quit(1)
 		return
 	_date_card(1)
-	if chosen_side != "th" or not "태국" in setup_selection.text or "시암" in setup_selection.text:
-		push_error("Historical Siam to Thailand display without resetting player choice")
+	if browse_sector != "med" or not "1940년 6월" in setup_selection.text:
+		push_error("Theater recommendations must follow the new opening")
 		get_tree().quit(1)
 		return
 	_open_setup_section("factions")
@@ -1452,6 +1461,7 @@ func _run_smoke_test() -> void:
 		get_tree().quit(1)
 		return
 	_date_card(0)
+	_theater_card("asia")
 	_country_card("jp")
 	_open_setup_section("map")
 	if not map_view.is_visible_in_tree() or not map_view.setup_preview or faction_body.is_visible_in_tree():
@@ -1927,7 +1937,7 @@ func _build_home(panel: VBoxContainer) -> void:
 	home_actions.columns = 4
 	home_screen.add_child(home_actions)
 	if playtest_session:
-		_home_tile(home_actions,"추천 캠페인 테스트","1942년 7월 · 미국", "compass",_show_playtest_setup,true)
+		_home_tile(home_actions,"추천 캠페인 테스트","1942년 8월 · 미국", "compass",_show_playtest_setup,true)
 		_home_tile(home_actions,"다른 캠페인 테스트","국가·연월 선택", "flag",_show_setup)
 	else:
 		_home_tile(home_actions,"새 게임","국가·연월·규모", "compass",_show_setup,true)
@@ -1963,7 +1973,7 @@ func _home() -> void:
 	home_note.text = "이 기기에 저장된 Godot 캠페인이 없습니다."
 	if not snapshot.is_empty():
 		var year: int = int(snapshot["year"])
-		home_note.text = "%s · %d년 · %d턴" % [WebBrief.name_for(snapshot["side"],year,snapshot["side"]),year,int(snapshot["turn"])]
+		home_note.text = "%s · %d년 · %d턴" % [WebBrief.name_for(snapshot["side"],year,snapshot["side"],int(snapshot.get("start_month",ScenarioState.legacy_month(year)))),year,int(snapshot["turn"])]
 	call_deferred("_scroll_top")
 
 func _scroll_top() -> void:
@@ -2053,9 +2063,41 @@ func _brief_heading(owner: Control, caption: String) -> void:
 	_display_heading(label,17)
 
 func _display_goal_title(title: String, side: String, year: int) -> String:
-	return title.replace("태국 해군","시암 해군") if side == "th" and year == 1939 else title
+	return title.replace("태국 해군","시암 해군") if side == "th" and year == 1939 and campaign.start_month == 1 and not campaign.side.is_empty() else title
 
 const CAMPAIGN_HISTORY = preload("res://data/campaign_history.json")
+const COUNTRY_CONTEXT = preload("res://data/campaign_country_context.json")
+
+func _phase_context(y: int) -> String:
+	var period: Dictionary = ScenarioState.period(y)
+	return str(period["context"].get(browse_sector,_theater_info()["wartime" if y >= 1942 else "early"]))
+
+func _why_ending(trial, side: String) -> String:
+	match str(trial.goal["mode"]):
+		"world":
+			return "전 해역의 항구를 직접 운영하는 것이 목표입니다. 일부 전역의 우세나 동맹국의 소유만으로는 세계 해양패권이 완성되지 않습니다."
+		"sea":
+			return "선택한 해역 전체를 자국 또는 동맹 항구로 연결해야 합니다. 기항과 보급을 지속할 수 있어야 일시적인 우세가 제해권으로 이어집니다."
+		"survival":
+			return "새 항구를 빼앗기보다 시작 항구를 보전하고 상업·재정을 키우는 것이 목표입니다. 지원이 끊겨도 버틸 수 있는 국가 기반을 만드는 조건입니다."
+	return str(COUNTRY_CONTEXT.data[side][1])
+
+func _opening_balance(trial, y: int) -> String:
+	var enemies: PackedStringArray = []
+	var allies: PackedStringArray = []
+	var m: int = trial.start_month
+	for nation in trial.participants:
+		if nation == trial.side:
+			continue
+		var title := WebBrief.name_for(nation,y,nation,m)
+		match trial.diplomacy.relation(trial.side,nation):
+			"war": enemies.append(title)
+			"ally": allies.append(title)
+	var fleet_count: int = 0
+	for fleet in trial.naval.fleets:
+		fleet_count += int(fleet["side"] == trial.side)
+	return "시작 전력 · 보유 항구 %d곳 / 함대 %d개\n참가국 중 교전: %s\n참가국 중 동맹: %s" % [
+		trial.owned_count(),fleet_count,", ".join(enemies) if not enemies.is_empty() else "없음",", ".join(allies) if not allies.is_empty() else "없음"]
 
 func _brief_historical_context(side: String, year: int) -> Array:
 	var entry: Dictionary = CAMPAIGN_HISTORY.data["briefs"].get(str(year),{}).get(side,{})
@@ -2083,33 +2125,37 @@ func _brief_preview() -> void:
 		child.queue_free()
 	var y: int = _country_preview_year()
 	var side: String = str(_selected(start_nation,"jp"))
-	var brief: Dictionary = WebBrief.country(side,y)
+	var brief: Dictionary = WebBrief.country(side,y,campaign.scenario.month(y))
 	var badge := _row(brief_body)
 	var flag := TextureRect.new()
 	flag.custom_minimum_size = Vector2(40,26)
 	flag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	flag.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	flag.texture = WebBrief.flag(side,y)
+	flag.texture = WebBrief.flag(side,y,campaign.scenario.month(y))
 	badge.add_child(flag)
 	var name_label := _label(badge,str(brief.get("title",_nation_name(side))))
 	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_display_heading(name_label,20)
-	if side == "th" and y == 1939:
-		_label(brief_body,"시암은 오늘날 태국입니다. 1939년 1월 시작 시점에는 ‘시암’이라는 국명을 사용했습니다.")
 	_brief_heading(brief_body,"현재 상황")
-	var context: Array = brief.get("context",[])
-	var scene: String = str(context[0]) if not context.is_empty() else ""
-	if side == "us" and y == 1940:
-		scene = "유럽에서는 전쟁이 확대됐지만 미국은 아직 참전하지 않았습니다. 태평양 전진기지를 지키면서 대서양 연결도 유지하세요."
-	elif side == "jp" and y == 1939:
-		scene = "중일전쟁이 진행 중입니다. 태평양에서 미국·영국과의 전쟁은 아직 시작되지 않았습니다."
-	var historical_sources := _brief_historical_context(side,y)
-	if historical_sources.is_empty() and not scene.is_empty():
-		_label(brief_body,scene)
-	_brief_heading(brief_body,"엔딩 조건")
+	var opening: Dictionary = ScenarioState.period(y)
+	var local: Dictionary = opening.get("country",{})
+	if local.has(side):
+		_label(brief_body,str(local[side]))
+	else:
+		_label(brief_body,_phase_context(y))
+	_label(brief_body,str(COUNTRY_CONTEXT.data[side][0]))
+	var historical_sources: Array = [ScenarioState.period(y)["source"]]
+	if y == 1942 or (y == 1943 and side == "cn") or (y == 1940 and not opening.get("country",{}).has(side)):
+		for source_id in _brief_historical_context(side,y):
+			if not source_id in historical_sources:
+				historical_sources.append(source_id)
 	var trial := CampaignState.new()
 	trial.ai.difficulty = str(_selected(start_difficulty,"normal"))
 	if trial.start(side,CampaignState.YEARS.find(y),_active_participants(),str(_selected(start_goal,"national"))):
+		_label(brief_body,_opening_balance(trial,y)).add_theme_font_size_override("font_size",13)
+		_brief_heading(brief_body,"엔딩 목표가 필요한 이유")
+		_label(brief_body,_why_ending(trial,side))
+		_brief_heading(brief_body,"엔딩 조건")
 		_label(brief_body,_display_goal_title(str(trial.outcome.get("title","")),side,y))
 		var units := {"본토 유지":"개 항구","자국 항구":"개","경과 턴":"턴","해역 확보":"개 항구","보유 자금":"백만","본토 상업":"단계","국가 발전 과제":"개"}
 		var goals := GridContainer.new()
@@ -2119,7 +2165,14 @@ func _brief_preview() -> void:
 		brief_body.add_child(goals)
 		for condition in trial.outcome.get("conditions",[]):
 			var measure: String = str(condition[0])
-			var label := _label(goals,"%s  %s%s" % [measure,str(condition[2]),units.get(measure,"")])
+			var target := "%s  %s%s" % [measure,str(condition[2]),units.get(measure,"")]
+			if measure == "본토 유지":
+				target = "본항 유지 · " + _port_name(int(trial.goal["home"]))
+			elif measure == "비교전 상태":
+				target = "비교전 유지"
+			elif measure in ["자국 항구","해역 확보","보유 자금","본토 상업","국가 발전 과제"]:
+				target = "%s  %s → %s%s" % [measure,str(condition[1]),str(condition[2]),units.get(measure,"")]
+			var label := _label(goals,target)
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			label.add_theme_font_size_override("font_size",13)
 		_brief_ports(trial,brief.get("ports",[]),y)
@@ -2130,7 +2183,7 @@ func _brief_preview() -> void:
 func _brief_ports(trial, references: Array, year: int) -> void:
 	_brief_heading(brief_body,"주요 항구")
 	var groups: Dictionary = CampaignPortBrief.groups(trial,references)
-	var names := {"own":"자국 항구","enemy":"적국 항구","recapture":"탈환 대상","other":"동맹·기타"}
+	var names := {"own":"보유 항구","enemy":"교전국 거점","recapture":"탈환 대상","other":"동맹·기타"}
 	var palette := {"own":Color("#9fe0d1"),"enemy":Color("#ff9d91"),"recapture":Color("#f2c777"),"other":Color("#c0d4df")}
 	for key in ["own","enemy","recapture","other"]:
 		if groups[key].is_empty():
@@ -2171,7 +2224,7 @@ func _brief_ports(trial, references: Array, year: int) -> void:
 		for entry in groups[key]:
 			var port: Dictionary = entry["port"]
 			var owner: String = str(port["owner"])
-			var qualifier: String = str(port["kind"]) if key == "own" else (WebBrief.name_for(owner,year,_nation_name(owner)) if owner != "neutral" else "미소속")
+			var qualifier: String = str(port["kind"]) if key == "own" else (WebBrief.name_for(owner,year,_nation_name(owner),campaign.scenario.month(year)) if owner != "neutral" else "미소속")
 			if entry["required"]:
 				qualifier += " / 필수"
 			else:
@@ -2243,7 +2296,7 @@ func _refresh_faction_choices(relations) -> void:
 	for index in range(faction_page*per_page,mini((faction_page+1)*per_page,choices.size())):
 		var key: String = choices[index][0]
 		var kind: String = choices[index][1]
-		var title: String = WebBrief.name_for(key,y,key)
+		var title: String = WebBrief.name_for(key,y,key,campaign.scenario.month(y))
 		var edit: bool = participant_toggle.button_pressed and not fixed_world
 		var action: Callable = _toggle_participant.bind(key) if edit else _view_setup_country.bind(key)
 		var relation_label: String = name_map[kind] + (" · 참가" if selected.has(key) and edit else "")
@@ -2265,7 +2318,7 @@ func _refresh_faction_choices(relations) -> void:
 		card.offset_right = -5
 		var flag := TextureRect.new()
 		flag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		flag.texture = WebBrief.flag(key,y)
+		flag.texture = WebBrief.flag(key,y,campaign.scenario.month(y))
 		flag.custom_minimum_size.x = 23
 		flag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		flag.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -2336,6 +2389,11 @@ func _automatic_participants() -> Array:
 	return ScenarioState.ANCHORS.data[str(_country_preview_year())]["defaults"][chosen_side][str(count)].duplicate()
 
 func _year_changed(_unused: int) -> void:
+	expanded_choices = false
+	nation_page = 0
+	var opening := ScenarioState.period(_country_preview_year())
+	if not opening["theaters"].has(browse_sector):
+		browse_sector = opening["lead"]
 	_filter_nations()
 	_preview()
 
@@ -2478,16 +2536,14 @@ func _setup_columns() -> void:
 	start_year.hide()
 	time_cards.show()
 	time_cards.columns = 1
-	mobile_region.visible = width < 700.0
-	theater_cards.visible = width >= 700.0
+	theater_cards.show()
 	start_nation.hide()
 	nation_cards.show()
 	map_view.custom_minimum_size.y = 215 if is_setup and width < 700.0 else 325 if is_setup else 290
 
 func _date_card(yi: int) -> void:
 	start_year.select(yi)
-	_filter_nations()
-	_preview()
+	_year_changed(yi)
 
 func _theater_card(key: String) -> void:
 	browse_sector = key
@@ -2505,7 +2561,6 @@ func _country_list_changed(_unused: int) -> void:
 func _render_setup_cards() -> void:
 	var y: int = _country_preview_year()
 	var scope: Dictionary = {}
-	_select_value(mobile_region,browse_sector)
 	for item in CAMPAIGN_THEATERS.data["theaters"]:
 		if item["key"] == browse_sector:
 			scope = item
@@ -2520,20 +2575,40 @@ func _render_setup_cards() -> void:
 		var date := "%d년 %d월" % [yr,campaign.scenario.month(yr)]
 		var b := _setup_card(time_cards,date+" · "+campaign.scenario.TITLES[yr],yi == start_year.selected,_date_card.bind(yi))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.tooltip_text = campaign.scenario.TITLES[yr]
+		b.tooltip_text = "%d년 %d월 %d일 기준 · %s" % [yr,campaign.scenario.month(yr),int(ScenarioState.period(yr)["day"]),campaign.scenario.TITLES[yr]]
 		_compact_setup_button(b,42 if small else 36,13 if small else 14)
-	for item in CAMPAIGN_THEATERS.data["theaters"]:
-		var button := _setup_card(theater_cards,"%s (%d)" % [item["title"],item["keys"].size()],item["key"]==browse_sector,_theater_card.bind(str(item["key"])))
-		button.add_theme_font_size_override("font_size",14)
+	var recommended: Dictionary = ScenarioState.period(y)["theaters"]
+	var theater_view: Array = CAMPAIGN_THEATERS.data["theaters"].duplicate()
+	var lead: String = str(ScenarioState.period(y)["lead"])
+	theater_view.sort_custom(func(a,b): return a["key"] == lead and b["key"] != lead)
+	for item in theater_view:
+		if not expanded_choices and not recommended.has(item["key"]) and item["key"] != browse_sector:
+			continue
+		var button := _setup_card(theater_cards,str(item["title"]),item["key"]==browse_sector,_theater_card.bind(str(item["key"])))
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var keys: Array = scope.get("keys",[])
+		_compact_setup_button(button,44 if small else 38,12 if small else 13)
+	_setup_card(theater_cards,"추천만 보기" if expanded_choices else "다른 국가·전역",false,func():
+		expanded_choices = not expanded_choices
+		nation_page = 0
+		_render_setup_cards())
+	var keys: Array = scope.get("keys",[]).duplicate()
+	if not expanded_choices and recommended.has(browse_sector):
+		keys = recommended[browse_sector].duplicate()
+		var selected: String = str(_selected(start_nation,""))
+		if not selected.is_empty() and selected not in keys:
+			keys.append(selected)
+	elif not expanded_choices:
+		keys = keys.slice(0,4)
+		var selected: String = str(_selected(start_nation,""))
+		if not selected.is_empty() and selected not in keys:
+			keys.append(selected)
 	var per_page: int = 6 if small else 8
 	var page_count: int = maxi(1,ceili(float(keys.size())/per_page))
 	nation_page = clampi(nation_page,0,page_count-1)
 	for i in range(nation_page*per_page,mini((nation_page+1)*per_page,keys.size())):
 		var key: String = str(keys[i])
-		var b := _setup_card(nation_cards,WebBrief.name_for(key,y,key),key==str(_selected(start_nation,"jp")),_country_card.bind(key))
-		b.icon = WebBrief.flag(key,y)
+		var b := _setup_card(nation_cards,WebBrief.name_for(key,y,key,campaign.scenario.month(y)),key==str(_selected(start_nation,"jp")),_country_card.bind(key))
+		b.icon = WebBrief.flag(key,y,campaign.scenario.month(y))
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT if small else HORIZONTAL_ALIGNMENT_CENTER
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER if small else VERTICAL_ALIGNMENT_TOP
 		b.add_theme_constant_override("icon_max_width",21 if small else 32)
@@ -2552,13 +2627,7 @@ func _render_setup_cards() -> void:
 		var next := _button(nation_pages,"다음",func(): nation_page += 1; _render_setup_cards())
 		next.disabled = nation_page >= page_count-1
 		_enable_setup_touch_scroll(nation_pages)
-	var period: String = "wartime" if y >= 1942 else "early"
-	var note: String = str(scope.get(period,""))
-	if y == 1940 and browse_sector == "med":
-		note = "이탈리아가 참전하면서 몰타와 수에즈를 잇는 항로의 중요성이 커졌습니다."
-	elif y in [1940,1941] and browse_sector == "atlantic":
-		note = str(scope["wartime"])
-	sector_context_row.text = note
+	sector_context_row.text = _phase_context(y)
 
 func _setup_card(grid: GridContainer, caption: String, active: bool, event: Callable) -> Button:
 	var b := _button(grid,caption,event)
@@ -2690,7 +2759,7 @@ func _font_settings() -> void:
 		choice.add_item(caption)
 	choice.select(type_choice)
 	var sample := _label(sheet,"해양패권 · 작전 지도
-항구 12개 · 석유 45 · 1942년 7월")
+항구 12개 · 석유 45 · 1942년 8월")
 	sample.add_theme_font_size_override("font_size",19)
 	var actions := _row(sheet)
 	_mark(_button(actions,"적용",func():
