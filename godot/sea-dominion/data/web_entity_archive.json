@@ -436,6 +436,21 @@
       "credit": "Eino Itänen / Finnish Defence Forces, SA-kuva 81184",
       "license": "CC BY 4.0",
       "license_url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "frLe Fantasque": {
+      "file": "French destroyer Le Fantasque underway during exercises in the Atlantic in June 1939.jpg",
+      "credit": "U.S. Navy / NHHC, NH 86559, June 1939",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "ptDão": {
+      "file": "Contratorpedeiro Dão (D) (D331) (1934).jpg",
+      "credit": "Arquivo Histórico da Marinha Portuguesa; original photographer unknown",
+      "license": "Public domain (Portugal and United States)"
+    },
+    "ptVouga": {
+      "file": "Contratorpedeiro NRP. \"Vouga\" (D334).jpg",
+      "credit": "Arquivo Histórico da Marinha Portuguesa; original photographer unknown",
+      "license": "Public domain (Portugal and United States)"
     }
   },
   "ports": {
@@ -576,6 +591,16 @@
       "file": "View of Praia Grande Bay circa 1925.jpg",
       "credit": "Tai Woo (Hong Kong), postcard reproduced in Postais Antigos de Macau, c.1925",
       "license": "Public domain (published c.1925)"
+    },
+    "살바도르": {
+      "file": "Porto de Salvador-1917.jpg",
+      "credit": "Bahia Illustrada no. 1, p. 24, 1917 / Biblioteca Nacional (Brazil)",
+      "license": "Public domain (published 1917)"
+    },
+    "리우데자네이루": {
+      "file": "Porto do Rio de Janeiro, Acervo do Instituto Moreira Salles.jpg",
+      "credit": "Public domain / Instituto Moreira Salles Collection, 013RJ002001",
+      "license": "Public domain / IMS Collection"
     }
   },
   "representative_photos": {

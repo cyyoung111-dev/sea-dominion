@@ -70,7 +70,7 @@
     3
   ],
   "리우데자네이루": [
-    "rio",
+    "rio-renewed-archive",
     "commerce",
     4
   ],
@@ -499,6 +499,32 @@
   ],
   "옌타이": [
     "yantai-reused",
+    "commerce",
+    2,
+    "reused"
+  ],
+  "헤시피": [
+    "recife",
+    "commerce",
+    3
+  ],
+  "살바도르": [
+    "salvador",
+    "commerce",
+    2
+  ],
+  "포르투": [
+    "porto",
+    "commerce",
+    3
+  ],
+  "에스콰이몰트": [
+    "esquimalt",
+    "port",
+    4
+  ],
+  "산투스": [
+    "santos-reused",
     "commerce",
     2,
     "reused"

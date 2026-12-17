@@ -760,5 +760,47 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:Raffaele_de_Courten.jpg",
     "credit": "Italian naval historical portrait"
+  },
+  "Henry Diesen": {
+    "slug": "diesen",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Henry_Diesen_in_1940.jpg",
+    "credit": "Norwegian historical naval portrait, 1940"
+  },
+  "Jean Decoux": {
+    "slug": "decoux",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Portrait_of_Squadron_vice-admiral_Jean_Decoux.png",
+    "credit": "Historical French naval portrait"
+  },
+  "Victor Crutchley": {
+    "slug": "crutchley",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Sir_Victor_Crutchley_AWM.jpeg",
+    "credit": "Australian War Memorial, 305286"
+  },
+  "Émile Muselier": {
+    "slug": "muselier",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Muselier-Le_Courrier_de_l%27Air.jpg",
+    "credit": "Le Courrier de l’Air, UK Crown publication"
+  },
+  "Rolf Carls": {
+    "slug": "carls",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Rolf_Carls.jpg",
+    "credit": "German historical naval portrait"
+  },
+  "Giuseppe Fioravanzo": {
+    "slug": "fioravanzo",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Giuseppe_Fioravanzo_Official.png",
+    "credit": "Italian Navy official portrait"
+  },
+  "Jean de Laborde": {
+    "slug": "de-laborde",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Le_vice-amiral_de_Laborde.jpg",
+    "credit": "French historical press photograph"
   }
 }
