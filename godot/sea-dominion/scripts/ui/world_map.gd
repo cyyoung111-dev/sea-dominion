@@ -1,5 +1,7 @@
 extends Control
 signal port_selected(id: int)
+signal nearby_ports_requested(ids: Array[int])
+const MAX_ZOOM: float = 12.0
 const WORLD = preload("res://data/world_registry.json")
 const DAYLIGHT_ATLAS = preload("res://assets/chart/daylight-atlas.webp")
 const CampaignGoals = preload("res://data/national_goals.json")
@@ -57,7 +59,7 @@ func select_port(id: int) -> void:
 func focus_port(id: int, scale: float = 2.5) -> void:
 	if id < 0 or id >= current_ports.size():
 		return
-	zoom = clampf(scale,1.0,4.0)
+	zoom = clampf(scale,1.0,MAX_ZOOM)
 	pan = Vector2.ZERO
 	var geo: Array = current_ports[id]["geo"]
 	pan = size / 2.0 - project(geo[0],geo[1])
@@ -65,7 +67,7 @@ func focus_port(id: int, scale: float = 2.5) -> void:
 	queue_redraw()
 
 func focus_geography(lon: float, lat: float, scale: float) -> void:
-	zoom = clampf(scale,1.0,4.0)
+	zoom = clampf(scale,1.0,MAX_ZOOM)
 	pan = Vector2.ZERO
 	pan = size / 2.0 - project(lon,lat)
 	_clamp_pan()
@@ -94,7 +96,7 @@ func change_zoom(factor: float) -> void:
 
 func _zoom_at(factor: float, anchor: Vector2) -> void:
 	var previous := zoom
-	zoom = clampf(zoom * factor, 1.0, 4.0)
+	zoom = clampf(zoom * factor, 1.0, MAX_ZOOM)
 	var offset := anchor - size / 2.0
 	pan = offset + (pan - offset) * zoom / previous
 	_clamp_pan()
@@ -193,21 +195,35 @@ func _passes(port: Dictionary) -> bool:
 		return int(WORLD.data["homes"].get(owner,-1)) == id
 	return true
 
-func _pick(position: Vector2) -> void:
-	var distance: float = 18.0
-	var nearest: int = -1
+func _ports_at(position: Vector2) -> Array[Dictionary]:
+	var picks: Array[Dictionary] = []
+	var bounds := Rect2(Vector2.ZERO,size)
 	for port in current_ports:
 		if not _passes(port):
 			continue
 		var geo: Array = port["geo"]
-		var d: float = position.distance_to(project(geo[0],geo[1]))
-		if d < distance:
-			distance = d
-			nearest = int(port["id"])
-	if nearest >= 0:
-		selected_port = nearest
-		port_selected.emit(nearest)
-		queue_redraw()
+		var point := project(geo[0],geo[1])
+		var distance: float = position.distance_to(point)
+		if bounds.has_point(point) and distance < 18.0:
+			picks.append({"id":int(port["id"]),"distance":distance,"point":point})
+	picks.sort_custom(func(a,b): return a["distance"] < b["distance"])
+	return picks
+
+func _pick(position: Vector2) -> void:
+	var picks := _ports_at(position)
+	if picks.is_empty():
+		return
+	# Dense markers aren't guessable on a phone. Give the player the final choice.
+	if not setup_preview and picks.size() > 1 and Vector2(picks[0]["point"]).distance_to(picks[1]["point"]) < 13.0:
+		var choices: Array[int] = []
+		for entry in picks:
+			if choices.size() >= 9:
+				break
+			choices.append(int(entry["id"]))
+		nearby_ports_requested.emit(choices)
+		return
+	select_port(int(picks[0]["id"]))
+	port_selected.emit(selected_port)
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("#17374a"))
@@ -236,11 +252,18 @@ func _draw() -> void:
 			var dest: Array = current_ports[id]["geo"]
 			if absf(float(origin[0])-float(dest[0])) < 180:
 				draw_dashed_line(project(origin[0],origin[1]),project(dest[0],dest[1]),Color("#e8c76c"),1.5,5.0)
+	var name_slots: Array[Rect2] = []
+	if selected_port >= 0 and selected_port < current_ports.size():
+		var selected_geo: Array = current_ports[selected_port]["geo"]
+		var selected_point := project(selected_geo[0],selected_geo[1])
+		name_slots.append(Rect2(selected_point-Vector2(19,22),Vector2(128,39)))
 	for port in current_ports:
 		if not _passes(port):
 			continue
 		var geo: Array = port["geo"]
 		var pos := project(geo[0], geo[1])
+		if not Rect2(Vector2.ZERO,size).grow(16).has_point(pos):
+			continue
 		var owner: String = str(port["owner"])
 		var own: bool = owner == selected_side
 		var relation: String = relation_kind(owner)
@@ -267,6 +290,20 @@ func _draw() -> void:
 			draw_rect(Rect2(point-Vector2(4,15),Vector2(label_width+8,21)),Color(0.05,0.13,0.21,0.92))
 			draw_string(chart_font,point,label,HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("#f5e6cb"))
 		var id: int = int(port["id"])
+		if zoom >= 5.5 and not setup_preview and id != selected_port and (level > 1 or own):
+			var name: String = str(port["name"])
+			var baseline := pos + Vector2(7,-5)
+			var label_width := chart_font.get_string_size(name,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
+			var label_rect := Rect2(baseline-Vector2(3,12),Vector2(label_width+6,16))
+			var free := Rect2(Vector2.ZERO,size).grow(-3).encloses(label_rect)
+			for prior in name_slots:
+				if prior.intersects(label_rect):
+					free = false
+					break
+			if free:
+				name_slots.append(label_rect)
+				draw_rect(label_rect,Color(0.055,0.14,0.19,0.85))
+				draw_string(chart_font,baseline,name,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#e9f1e7"))
 		if fleet_ports.has(id):
 			draw_circle(pos + Vector2(0,8),4.5,Color("#122631"))
 			draw_circle(pos + Vector2(0,8),3.1,Color("#f7d98a"))
