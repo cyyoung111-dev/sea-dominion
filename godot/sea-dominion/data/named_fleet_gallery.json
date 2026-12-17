@@ -1240,5 +1240,21 @@
     "reference": "https://commons.wikimedia.org/wiki/File:HNoMS_Ula.jpg",
     "credit": "Reference: historical Ula (1943) image on Wikimedia Commons; it is not the 1991 namesake. Original painterly illustration.",
     "archive_mode": "reference_only"
+  },
+  "frLe Malin": {
+    "slug": "le-malin-x82-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:French_destroyer_Le_Malin_underway_c1940.jpg",
+    "credit": "U.S. Navy Office of Naval Intelligence NH 86555, Le Malin (X82) underway c.1940; original painting based on the archive."
+  },
+  "nzKiwi": {
+    "slug": "kiwi-late-war-daylight",
+    "reference": "https://nzhistory.govt.nz/media/photo/hmnzs-kiwi",
+    "credit": "Manatū Taonga / National Museum of the Royal New Zealand Navy documents late-war Kiwi with lattice mast. Original painting; no reuse of museum image.",
+    "archive_mode": "reference_only"
+  },
+  "grAdrias": {
+    "slug": "adrias-l67-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:HHMS_Adrias_IWM_FL192.jpg",
+    "credit": "Imperial War Museums FL 192; intact HHMS Adrias. Original game illustration."
   }
 }
