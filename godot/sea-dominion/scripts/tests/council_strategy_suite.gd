@@ -77,6 +77,7 @@ func _initialize() -> void:
 	check(Leader.leadership("us",194112)["cabinet"].is_empty(),"US no invented dual role")
 	check(c.quality(game,"finance","Okinori Kaya")>0 and c.quality(game,"admiral","Okinori Kaya")==0,"verified specialist eligibility is limited by office")
 	_review_suite(game)
+	_tradeoff_suite()
 	print("COUNCIL_STRATEGY_CHECKS ",total," failures ",fails)
 	quit(1 if fails else 0)
 
@@ -146,3 +147,64 @@ func _review_suite(game) -> void:
 	check(not recovered.evaluate_review(game) and recovered.warning_turn==0 and recovered.confidence==39 and recovered.review_reason.contains("방비 강화"),"fortification can actually recover a warned commission")
 	var fresh := Game.new()
 	check(fresh.start("jp",2,["jp","us","uk","cn","nl"]) and not fresh.outcome.has("failure_reason"),"fresh regular run has no dismissal state")
+
+func _tradeoff_suite() -> void:
+	var g := Game.new()
+	check(g.start("us",2,["us","jp","uk","au","nl"]),"US tradeoff fixture loads")
+	g.turn=3
+	var chief := Council.new()
+	chief.seed_review(g)
+	chief.offer_directive(g)
+	check(chief.directive["kind"]=="fortify" and chief.directive["alternate"]=="ready","US can choose fixed investment or extra home fleet")
+	var home: int = int(g.goal["home"])
+	var gold: int = g.economy.gold
+	check(g.government.invest(g,home,"defense") and gold-g.economy.gold==60,"fixing base trades cash for defense")
+	g.turn=4
+	chief.evaluate_review(g)
+	check(chief.confidence==50,"active order does not also grant generic fortification trust")
+	g.turn=5
+	chief.evaluate_review(g)
+	check(chief.confidence==55 and chief.resolved_approaches.has("fortify"),"timely fulfillment credits only once")
+	g.turn=6
+	chief.offer_directive(g)
+	check(chief.directive.get("kind","")!="fortify","no repetitive credit on the same approach")
+	var fleetgame := Game.new()
+	fleetgame.start("us",2,["us","jp","uk","au","nl"])
+	var c := Council.new()
+	fleetgame.turn=3
+	c.seed_review(fleetgame)
+	c.offer_directive(fleetgame)
+	check(c.answer("alternative") and c.directive["kind"]=="ready" and not c.order_is_met(fleetgame),"selecting a fleet plan alone has no score")
+	var gid: int = int(fleetgame.goal["home"])
+	var fn: int = -1
+	for f: Dictionary in fleetgame.naval.fleets:
+		if f["side"]=="us" and int(f["port"])!=gid and gid in fleetgame.ai.adjacent_ports(int(f["port"])):
+			fn=int(f["id"])
+			break
+	var oil: int = fleetgame.economy.resources["oil"]
+	var cash: int = fleetgame.economy.gold
+	check(fn>=0 and fleetgame.naval.move(fn,gid,"us",3,fleetgame.ports,fleetgame.diplomacy,fleetgame.economy),"actual positioning can meet alternative")
+	check(c.order_is_met(fleetgame) and fleetgame.economy.resources["oil"]==oil-2 and fleetgame.economy.gold==cash,"fleets instead of cash, no magical payout")
+	fleetgame.turn=5
+	c.evaluate_review(fleetgame)
+	check(c.confidence==55 and c.resolved_approaches.has("ready"),"alternative scores equally when actually met")
+	var jp := Game.new()
+	jp.start("jp",2,["jp","us","uk","cn","nl"])
+	jp.turn=3
+	jp.economy.resources["oil"]=42
+	var j := Council.new()
+	j.seed_review(jp)
+	j.offer_directive(jp)
+	check(j.directive["kind"]=="fuel" and j.directive["alternate"]=="fortify","fuel-poor Japan has a different strategic choice")
+	check(j.answer("extend") and j.directive["deadline"]==6,"extension costs part of award instead of being a free default")
+	var floor_amount:int=j.directive["oil_floor"]
+	jp.trade.policy="liquidity"
+	check(not j.order_is_met(jp),"policy setting alone cannot fulfill a fuel directive")
+	jp.trade.cash_reserve=int(j.directive["cash_floor"])
+	jp.economy.resources["oil"]=floor_amount-1
+	check(not j.order_is_met(jp),"cash cannot substitute for actual fuel")
+	jp.economy.resources["oil"]=floor_amount
+	check(j.order_is_met(jp),"actual oil threshold is checked")
+	jp.turn=6
+	j.evaluate_review(jp)
+	check(j.confidence==53 and j.resolved_approaches.has("fuel"),"deferred fulfillment credits three")
