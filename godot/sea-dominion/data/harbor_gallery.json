@@ -175,7 +175,7 @@
     4
   ],
   "스톡홀름": [
-    "stockholm",
+    "stockholm-free-port-archive",
     "commerce",
     3
   ],
@@ -444,6 +444,37 @@
     "den-helder-reused",
     "industry",
     4,
+    "reused"
+  ],
+  "랑군(양곤)": [
+    "rangoon",
+    "commerce",
+    3
+  ],
+  "푼샬": [
+    "funchal",
+    "commerce",
+    2
+  ],
+  "수라바야": [
+    "surabaya",
+    "industry",
+    3
+  ],
+  "콘스탄차": [
+    "constanta",
+    "industry",
+    4
+  ],
+  "킬": [
+    "kiel",
+    "port",
+    4
+  ],
+  "예테보리": [
+    "gothenburg-reused",
+    "commerce",
+    2,
     "reused"
   ]
 }

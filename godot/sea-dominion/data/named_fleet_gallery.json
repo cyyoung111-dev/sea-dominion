@@ -438,5 +438,33 @@
     "slug": "achilles",
     "reference": "https://commons.wikimedia.org/wiki/File:HMNZS_Achilles_%28AWM_P03626-012%29.jpg",
     "credit": "Australian War Memorial, P03626.012"
+  },
+  "ukNorfolk": {
+    "slug": "norfolk",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Norfolk_FL1864.jpg",
+    "credit": "Imperial War Museums, FL 1864"
+  },
+  "ukJavelin": {
+    "slug": "javelin",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Javelin_1941_IWM_FL_10524.jpg",
+    "credit": "Imperial War Museums, FL 10524"
+  },
+  "jpSendai": {
+    "slug": "sendai",
+    "reference": "https://commons.wikimedia.org/wiki/File:Sendai-19390226-1.jpg",
+    "credit": "Historical Japanese Navy photograph",
+    "archive_mode": "reference_only"
+  },
+  "jpHamakaze": {
+    "slug": "hamakaze",
+    "reference": "https://commons.wikimedia.org/wiki/File:HamakazeII.jpg",
+    "credit": "Historical Japanese Navy photograph",
+    "archive_mode": "reference_only"
+  },
+  "jpAgano": {
+    "slug": "agano",
+    "reference": "https://commons.wikimedia.org/wiki/File:Japanese_cruiser_Agano.jpg",
+    "credit": "Historical Japanese Navy photograph",
+    "archive_mode": "reference_only"
   }
 }

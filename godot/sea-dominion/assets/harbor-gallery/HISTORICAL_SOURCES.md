@@ -257,3 +257,27 @@ Seven period uniform interpretations, five named vessel paintings, five port pai
 - **수다만**: [Smoke hanging over the habour in Suda Bay.jpg](https://commons.wikimedia.org/wiki/File:Smoke_hanging_over_the_habour_in_Suda_Bay.jpg) · Imperial War Museums, E 3039E; bay terrain reference · terrain and historical context reference only; not the source of in-game expansion facilities.
 - **사이먼스타운**: [Simon's Town naval base.jpg](https://commons.wikimedia.org/wiki/File:Simon%27s_Town_naval_base.jpg) · Contemporary annotated terrain reference only; period buildings and quays are interpretive · terrain and historical context reference only; not the source of in-game expansion facilities.
 - **로테르담**: [Port of Rotterdam around 1900.jpg](https://commons.wikimedia.org/wiki/File:Port_of_Rotterdam_around_1900.jpg) · Historical port view around 1900, basin reference · terrain and historical context reference only; not the source of in-game expansion facilities.
+
+## Free ports and period service portraits
+
+Eight reference-based service portraits, five ships, and six port pairs. Stockholm uses the documented Free Port geography. The retiring Stockholm background pair has been reinterpreted for Gothenburg, with distinctive spires and city landmarks removed. No historical record moves to the reused scenery. Facility expansions are gameplay illustrations, and no source photograph is bundled.
+
+- **Tom Phillips**: [Tom-phillips.jpg](https://commons.wikimedia.org/wiki/File:Tom-phillips.jpg) · Royal Navy historical photograph · artwork reference only.
+- **Max Horton**: [Admiral Sir Max K Horton A17422.jpg](https://commons.wikimedia.org/wiki/File:Admiral_Sir_Max_K_Horton_A17422.jpg) · IWM A 17422 · PD-UKGov.
+- **Philip Vian**: [Philip Louis Vian.png](https://commons.wikimedia.org/wiki/File:Philip_Louis_Vian.png) · Royal Navy historical photograph · artwork reference only.
+- **Eugene Fluckey**: [RAdm Eugene B Fluckey color.jpg](https://commons.wikimedia.org/wiki/File:RAdm_Eugene_B_Fluckey_color.jpg) · U.S. Navy, Photographer’s Mate Second Class Moiz; later-career reference, illustration represents wartime dress · PD-USGov-Military-Navy.
+- **Conrad Helfrich**: [Conrad Helfrich colourized.jpg](https://commons.wikimedia.org/wiki/File:Conrad_Helfrich_colourized.jpg) · Dutch naval historical photograph colorized · artwork reference only.
+- **Edward Parry**: [Edward Parry of HMS Achilles.jpg](https://commons.wikimedia.org/wiki/File:Edward_Parry_of_HMS_Achilles.jpg) · Auckland Libraries Heritage Collections AWNS-19391220-47-01 · artwork reference only.
+- **Arthur Power**: [Sir Arthur John Power, 9 December 1944 IWM A 26998.jpg](https://commons.wikimedia.org/wiki/File:Sir_Arthur_John_Power%2C_9_December_1944_IWM_A_26998.jpg) · Imperial War Museums A 26998 · PD-UKGov.
+- **John Collins**: [John Collins 28AWM P00444 093 29.jpg](https://commons.wikimedia.org/wiki/File:John_Collins_28AWM_P00444_093_29.jpg) · Australian War Memorial P00444.093 · artwork reference only.
+- **ukNorfolk**: [HMS Norfolk FL1864.jpg](https://commons.wikimedia.org/wiki/File:HMS_Norfolk_FL1864.jpg) · Imperial War Museums, FL 1864 · PD-UKGov.
+- **ukJavelin**: [HMS Javelin 1941 IWM FL 10524.jpg](https://commons.wikimedia.org/wiki/File:HMS_Javelin_1941_IWM_FL_10524.jpg) · Imperial War Museums, FL 10524 · PD-UKGov.
+- **jpSendai**: [Sendai-19390226-1.jpg](https://commons.wikimedia.org/wiki/File:Sendai-19390226-1.jpg) · Historical Japanese Navy photograph · artwork reference only.
+- **jpHamakaze**: [HamakazeII.jpg](https://commons.wikimedia.org/wiki/File:HamakazeII.jpg) · Historical Japanese Navy photograph · artwork reference only.
+- **jpAgano**: [Japanese cruiser Agano.jpg](https://commons.wikimedia.org/wiki/File:Japanese_cruiser_Agano.jpg) · Historical Japanese Navy photograph · artwork reference only.
+- **랑군(양곤)**: [Rangoon Harbour 1930.jpg](https://commons.wikimedia.org/wiki/File:Rangoon_Harbour_1930.jpg) · Rangoon harbor, 1930 · terrain and historical context only; game expansions fictional.
+- **푼샬**: [Vista da baía do Funchal, c. 1930.jpg](https://commons.wikimedia.org/wiki/File:Vista_da_ba%C3%ADa_do_Funchal%2C_c._1930.jpg) · Historic Funchal bay, circa 1930 · terrain and historical context only; game expansions fictional.
+- **수라바야**: [COLLECTIE TROPENMUSEUM Panorama in twee delen van een deel van de haven Tandjong Perak Soerabaja Java. TMnr 60008000.jpg](https://commons.wikimedia.org/wiki/File:COLLECTIE_TROPENMUSEUM_Panorama_in_twee_delen_van_een_deel_van_de_haven_Tandjong_Perak_Soerabaja_Java._TMnr_60008000.jpg) · Tropenmuseum, TMnr 60008000 · terrain and historical context only; game expansions fictional.
+- **콘스탄차**: [Rumänien. Landschaft, Bauten, Volksleben Constanța – portul de petrol.jpg](https://commons.wikimedia.org/wiki/File:Rum%C3%A4nien._Landschaft%2C_Bauten%2C_Volksleben_Constan%C8%9Ba_%E2%80%93_portul_de_petrol.jpg) · Historical Constanța oil harbor photograph · terrain and historical context only; game expansions fictional.
+- **킬**: [The harbor I. Kiel Schleswig-Holstein Germany.jpg](https://commons.wikimedia.org/wiki/File:The_harbor_I._Kiel_Schleswig-Holstein_Germany.jpg) · Historic Kiel harbor photograph: terrain and coastline only · terrain and historical context only; game expansions fictional.
+- **스톡홀름**: [Stockholms frihamn 1930.jpg](https://commons.wikimedia.org/wiki/File:Stockholms_frihamn_1930.jpg) · Stockholm free port, 1930 · terrain and historical context only; game expansions fictional.
