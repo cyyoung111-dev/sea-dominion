@@ -509,6 +509,46 @@
       "file": "Navio da Marinha de Guerra Argentina 'Vienticinco de Maio' em 1931 - Google Arts & Culture.jpg",
       "credit": "Cruiser of 1931, not later carrier",
       "license": "PD-anon-80-1996 (Commons)"
+    },
+    "caUganda": {
+      "file": "Hmcs uganda c66.jpg",
+      "license": "Public domain",
+      "credit": "Royal Navy official photographer"
+    },
+    "caOntario": {
+      "file": "HMCS Ontario (C53) underway c1946.jpg",
+      "license": "Public domain",
+      "credit": "U.S. Navy"
+    },
+    "plŚlązak": {
+      "file": "ORP Slazak-1942.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    "seGotland": {
+      "file": "HMS Gotland during WW2.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    "seSverige": {
+      "file": "HMS Sverige during WW2.jpg",
+      "license": "Public domain",
+      "credit": "Marcusroos"
+    },
+    "fiVesihiisi": {
+      "file": "Vesihiisi.jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    "plSokół": {
+      "file": "ORP Sokol (N97).jpg",
+      "license": "Public domain",
+      "credit": "Historical collection"
+    },
+    "plKrakowiak": {
+      "file": "The Polish Navy during the Second World War A14797.jpg",
+      "license": "Public domain",
+      "credit": "Claude Henry Parnall"
     }
   },
   "ports": {
@@ -719,6 +759,49 @@
       "file": "Vista da baía do Funchal, c. 1930.jpg",
       "credit": "Regional archives, Funchal Bay ca. 1930",
       "license": "PD-old (Commons)"
+    },
+    "헬": {
+      "file": "Hel - port 1924-1939 (70938740).jpg",
+      "license": "Public domain",
+      "credit": "Unknown author Unknown author"
+    },
+    "함부르크": {
+      "file": "Hamburg- Hafen, Blick von Bismarckwarte auf Landungsbrücken - LABW - Staatsarchiv Freiburg W 134 Nr. 016751.jpg",
+      "license": "CC BY 4.0",
+      "credit": "Willy Pragher",
+      "license_url": "https://creativecommons.org/licenses/by/4.0"
+    },
+    "브레머하펜": {
+      "file": "Bundesarchiv Bild 102-09397, Bremerhaven, Schiffe \"Europa\" und \"Bremen\".jpg",
+      "license": "CC BY-SA 3.0 de",
+      "credit": "Georg Pahl",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en"
+    },
+    "아르한겔스크": {
+      "file": "Archangel LCCN2014708469.jpg",
+      "license": "Public domain",
+      "credit": "Bain News Service, publisher"
+    },
+    "세인트존": {
+      "file": "The Saint John waterfront and harbor scene during low tide.jpg",
+      "license": "Public domain",
+      "credit": "Isaac Erb"
+    },
+    "팔레르모": {
+      "file": "Palermo - Porto e Monte Pellegrino (26506565929).jpg",
+      "license": "CC BY-SA 2.0",
+      "credit": "Biblioteca comunale Palermo from Palermo, Italia",
+      "license_url": "https://creativecommons.org/licenses/by-sa/2.0"
+    },
+    "카르타헤나": {
+      "file": "Cartagena 16.06.1936.jpg",
+      "license": "Public domain",
+      "credit": "AGA"
+    },
+    "도버": {
+      "file": "Admiralty Pier, Dover, England-LCCN2002696720.jpg",
+      "license": "Public domain",
+      "credit": "Photochrom Print Collection"
     }
   },
   "representative_photos": {

@@ -705,5 +705,86 @@
     "commerce",
     2,
     "reused"
+  ],
+  "에스비에르": [
+    "esbjerg",
+    "commerce",
+    2
+  ],
+  "헬": [
+    "hel-port",
+    "port",
+    2
+  ],
+  "오르후스": [
+    "aarhus",
+    "commerce",
+    3
+  ],
+  "올보르": [
+    "aalborg",
+    "commerce",
+    2
+  ],
+  "함부르크": [
+    "hamburg",
+    "commerce",
+    4
+  ],
+  "브레머하펜": [
+    "bremerhaven",
+    "commerce",
+    3
+  ],
+  "아르한겔스크": [
+    "arkhangelsk",
+    "port",
+    3
+  ],
+  "세인트존": [
+    "saint-john",
+    "commerce",
+    3
+  ],
+  "라스페치아": [
+    "la-spezia",
+    "port",
+    4
+  ],
+  "팔레르모": [
+    "palermo",
+    "commerce",
+    3
+  ],
+  "비고": [
+    "vigo",
+    "commerce",
+    2
+  ],
+  "페롤": [
+    "ferrol",
+    "port",
+    2
+  ],
+  "카르타헤나": [
+    "cartagena",
+    "port",
+    3
+  ],
+  "비스뷔": [
+    "visby-real",
+    "commerce",
+    2
+  ],
+  "도버": [
+    "dover-period-archive",
+    "port",
+    3
+  ],
+  "로사이스": [
+    "rosyth-reused",
+    "port",
+    3,
+    "reused"
   ]
 }

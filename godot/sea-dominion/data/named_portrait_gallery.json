@@ -988,5 +988,77 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:Fotografia_oficial_do_Presidente_da_Rep%C3%BAblica_Am%C3%A9rico_Tom%C3%A1s.jpg",
     "credit": "Manuel Alves de San Payo / Museu da Presidência da República, 1958–1960 photograph (later career)"
+  },
+  "Harold Stark": {
+    "slug": "harold-stark",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Harold_Rainsford_Stark.jpg",
+    "credit": "US Navy"
+  },
+  "Alan G. Kirk": {
+    "slug": "alan-kirk",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Rear_Admiral_Alan_G._Kirk_%28cropped%29.jpg",
+    "credit": "U.S. Navy"
+  },
+  "George D. Murray": {
+    "slug": "george-murray",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:VADM_George_D._Murray.jpg",
+    "credit": "US Navy"
+  },
+  "Harry DeWolf": {
+    "slug": "dewolf",
+    "civilian": false,
+    "reference": "https://www.canada.ca/en/navy/services/history/leaders/commanders-list/harry-george-dewolf.html",
+    "credit": "Royal Canadian Navy official biography portrait"
+  },
+  "Percy W. Nelles": {
+    "slug": "percy-nelles",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Percy_W_Nelles_Halifax_1940_PA-096505.jpg",
+    "credit": "Photographer not identified. Part of the Canadian Department of National Defence collection. Credit National Defence."
+  },
+  "Włodzimierz Steyer": {
+    "slug": "steyer",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Wlodzimierz_Steyer.jpg",
+    "credit": "Unknown author Unknown author"
+  },
+  "Fabian Tamm": {
+    "slug": "fabian-tamm",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:C.F._Tamm.jpg",
+    "credit": "Unknown author Unknown author"
+  },
+  "Helge Strömbäck": {
+    "slug": "helge-stromback",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Helge_Str%C3%B6mb%C3%A4ck_D_15096_80.jpg",
+    "credit": "Unknown author Unknown author"
+  },
+  "Daniel E. Barbey": {
+    "slug": "barbey-solo",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Vice_Admiral_Daniel_E._Barbey%2C_US_Navy%2C_on_23_July_1945.jpg",
+    "credit": "U.S. Navy"
+  },
+  "Desmond Piers": {
+    "slug": "piers-solo",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Desmond_Piers.png",
+    "credit": "Lt John Daniel Mahoney / Canada. Dept. of National Defence"
+  },
+  "Charles de Champs": {
+    "slug": "de-champs",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Charles_de_Champs_in_1929.jpg",
+    "credit": "Flottans porträttsamling, KrA"
+  },
+  "Henry K. Hewitt": {
+    "slug": "hewitt",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:80-G-220689_Vice_Admiral_H._Kent_Hewitt%2C_U.S._Navy.jpg",
+    "credit": "U.S. Navy"
   }
 }

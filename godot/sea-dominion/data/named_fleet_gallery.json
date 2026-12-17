@@ -811,5 +811,50 @@
     "reference": "https://arhisar.infodi.cl/items/show/16803",
     "credit": "Chilean Navy archive item 16803; Aldea historical photograph",
     "archive_mode": "reference_only"
+  },
+  "caUganda": {
+    "slug": "uganda",
+    "reference": "https://commons.wikimedia.org/wiki/File:Hmcs_uganda_c66.jpg",
+    "credit": "Royal Navy official photographer"
+  },
+  "caOntario": {
+    "slug": "ontario",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMCS_Ontario_%28C53%29_underway_c1946.jpg",
+    "credit": "U.S. Navy"
+  },
+  "plŚlązak": {
+    "slug": "slazak",
+    "reference": "https://commons.wikimedia.org/wiki/File:ORP_Slazak-1942.jpg",
+    "credit": "Unknown author Unknown author"
+  },
+  "seGotland": {
+    "slug": "gotland",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Gotland_during_WW2.jpg",
+    "credit": "Unknown author Unknown author"
+  },
+  "seSverige": {
+    "slug": "sverige-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Sverige_during_WW2.jpg",
+    "credit": "Marcusroos"
+  },
+  "fiVesihiisi": {
+    "slug": "vesihiisi",
+    "reference": "https://commons.wikimedia.org/wiki/File:Vesihiisi.jpg",
+    "credit": "Unknown author Unknown author"
+  },
+  "plPiorun": {
+    "slug": "piorun-1942",
+    "reference": "https://commons.wikimedia.org/wiki/File:The_Polish_Navy_during_the_Second_World_War_FL789.jpg",
+    "credit": "Historical collection"
+  },
+  "plSokół": {
+    "slug": "sokol",
+    "reference": "https://commons.wikimedia.org/wiki/File:ORP_Sokol_%28N97%29.jpg",
+    "credit": "Historical collection"
+  },
+  "plKrakowiak": {
+    "slug": "krakowiak",
+    "reference": "https://commons.wikimedia.org/wiki/File:The_Polish_Navy_during_the_Second_World_War_A14797.jpg",
+    "credit": "Claude Henry Parnall"
   }
 }
