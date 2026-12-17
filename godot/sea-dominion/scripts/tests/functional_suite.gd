@@ -182,7 +182,7 @@ func _run() -> void:
 	var detail_records: Dictionary = preload("res://data/web_entity_archive.json").data["ships"]
 	var named_assets: Array[String] = []
 	var named_digests: Array[String] = []
-	check(named_hulls.size() == 234,"234 named ships receive sourced art")
+	check(named_hulls.size() == 235 and named_hulls.has("fiIku-Turso"),"235 named ships receive sourced art")
 	for named_key: String in named_hulls:
 		var named_slug: String = named_hulls[named_key]["slug"]
 		check(art.named_ship_has_reference(named_key) and not str(named_hulls[named_key].get("credit","")).is_empty(),"archive provenance recorded "+named_key)
@@ -196,6 +196,7 @@ func _run() -> void:
 		named_assets.append(named_slug)
 		named_digests.append(image_hash)
 	check(art.ship_gallery_cache.size() <= 12,"named ship cache remains bounded")
+	check(art.named_ship_illustration("fiIku-Turso").get_size() == Vector2(650,406),"Iku-Turso standard ship plate")
 	check(art.named_ship_illustration("usEnterprise") == null and art.named_ship_illustration("unknown") == null,"named art preserves Enterprise and class fallback")
 	var harbor_pairs: Dictionary = {"요코스카":["yokosuka","port"],"구레":["kure","industry"],"지브롤터":["gibraltar","port"],"케이프타운":["cape-town-period-archive","commerce",4],"도버":["dover-period-archive","port",3],"알렉산드리아":["alexandria","port",4],"시드니":["sydney-period-archive","industry",4],"홍콩":["hong-kong","commerce",3]}
 	var early_images: Array[PackedByteArray] = []
@@ -295,9 +296,9 @@ func _run() -> void:
 				check(ResourceLoader.exists("res://assets/portrait-daylight/%s-%s-%d.webp" % [dress,region,variant]),"new role portrait loads")
 	check(art.portrait_painting("빌헬미나",true,"nl").ends_with("civil-royal.webp"),"queen uses the role-appropriate dedicated illustration")
 	var documented_people: Dictionary = preload("res://data/named_portrait_gallery.json").data
-	var institutional_portrait_refs := {"Harold Showers": "https://www.awm.gov.au/collection/C358723","Harry DeWolf": "https://www.canada.ca/en/navy/services/history/leaders/commanders-list/harry-george-dewolf.html", "Jorge Dodsworth Martins": "https://www.marinha.mil.br/com1dn/conteudo/contra-almirante-jorge-dodsworth-martins", "Alfredo Carlos Soares Dutra": "https://repositoriodphdm.marinha.mil.br/bitstream/handle/123456789/849673/Alfredo%20Carlos%20Soares%20Dutra%20-%20AE.pdf?isAllowed=y&sequence=3", "Julio Allard Pinto": "https://arhisar.infodi.cl/items/show/10511", "Ary dos Santos Rangel": "https://hotsites.marinha.mil.br/construcao-naval/ary-rongel.html"}
+	var institutional_portrait_refs := {"Frederick Getting": "https://collection.awm.gov.au/C324532", "Harold Showers": "https://www.awm.gov.au/collection/C358723","Harry DeWolf": "https://www.canada.ca/en/navy/services/history/leaders/commanders-list/harry-george-dewolf.html", "Jorge Dodsworth Martins": "https://www.marinha.mil.br/com1dn/conteudo/contra-almirante-jorge-dodsworth-martins", "Alfredo Carlos Soares Dutra": "https://repositoriodphdm.marinha.mil.br/bitstream/handle/123456789/849673/Alfredo%20Carlos%20Soares%20Dutra%20-%20AE.pdf?isAllowed=y&sequence=3", "Julio Allard Pinto": "https://arhisar.infodi.cl/items/show/10511", "Ary dos Santos Rangel": "https://hotsites.marinha.mil.br/construcao-naval/ary-rongel.html"}
 	var named_people_hashes: Array[String] = []
-	check(documented_people.size() == 279,"279 documented individual portrait subjects")
+	check(documented_people.size() == 280 and documented_people.has("Frederick Getting"),"280 documented individual portrait subjects")
 	for name_key: String in documented_people:
 		var entry: Dictionary = documented_people[name_key]
 		var civil_dress: bool = bool(entry["civilian"])
@@ -306,6 +307,7 @@ func _run() -> void:
 		check(not named_file.is_empty() and not named_people_hashes.has(named_file_hash) and (entry["reference"].begins_with("https://commons.wikimedia.org/wiki/File:") or (name_key == "Gordey Levchenko" and entry["reference"] == "https://esu.com.ua/article-53947") or (name_key == "Emile Dechaineux" and entry["reference"] == "https://www.awm.gov.au/collection/C284666") or (institutional_portrait_refs.has(name_key) and entry["reference"] == institutional_portrait_refs[name_key])),"individual portrait pixels and reference "+name_key)
 		check(art.documented_portrait_path(name_key,not civil_dress).is_empty(),"wrong dress never uses historical portrayal "+name_key)
 		named_people_hashes.append(named_file_hash)
+	check(art.portrait("Frederick Getting",false,0,"","au",false).get_size() == Vector2(500,625),"Getting standard portrait plate")
 	var representative_names := {}
 	var leader_data: Dictionary = preload("res://data/web_entity_archive.json").data["leaders"]
 	for nation in leader_data:
@@ -447,9 +449,14 @@ func _run() -> void:
 		check(not str(archive["ports"].get(detail_entity,{}).get("file","")).is_empty() and gallery.has(detail_entity),"verified archive photo and separate geographic art "+detail_entity)
 	check(str(portraits["Oskar Kummetz"]["license_url"]) == "https://creativecommons.org/licenses/by-sa/3.0/de/" and str(archive["ports"]["웰링턴"]["license_url"]) == "https://creativecommons.org/licenses/by/2.0/","attribution license links remain explicit")
 	check(portraits.size() == 158 and portraits.has("Chester Nimitz") and portraits.has("Tamon Yamaguchi"),"expanded archive portrait catalog")
-	check(archive["ships"].size() == 174 and archive["ships"].has("jpShigure") and archive["ships"].has("usEnterprise"),"expanded exact hull photo catalog")
+	check(archive["ships"].size() == 175 and archive["ships"]["fiIku-Turso"]["file"] == "Iku-Turso.jpg" and archive["ships"].has("jpShigure") and archive["ships"].has("usEnterprise"),"expanded exact hull photo catalog")
 	check(archive["ports"].size() == 86 and archive["ports"].has("몰타") and not archive["ports"].has("비제르테") and archive["ports"].has("웨이크섬") and archive["ports"].has("진주만"),"expanded exact harbor photo catalog")
 	check(archive["ports"]["폰타델가다"]["file"] != archive["ports"]["푼샬"]["file"] and archive["ports"]["폰타델가다"]["credit"].contains("1949"),"Ponta Delgada detail is its own archive and labelled by date")
+	var cadiz_basic := {"name":"카디스","kind":"상업항","port":3,"commerce":3,"industry":3,"damage":0}
+	var cadiz_expanded := cadiz_basic.duplicate()
+	cadiz_expanded["port"] = 4
+	check(art.harbor_scene(cadiz_basic) == "cadiz-1930-archive" and art.harbor_scene(cadiz_expanded) == "cadiz-1930-archive-expanded","Cádiz keeps same-place development pair for the new archive-based treatment")
+	check(FileAccess.file_exists("res://assets/harbor-gallery/cadiz.portart") and FileAccess.file_exists("res://assets/harbor-gallery/cadiz-expanded.portart"),"old Cádiz plates preserved")
 	check(archive["ports"].has("퀘벡") and str(archive["ports"]["덴헬더"]["file"]).contains("RAA003012925") and archive["ports"]["퀘벡"]["file"] != archive["ports"]["덴헬더"]["file"],"Den Helder and Quebec use their own independent archive photos")
 	check(archive["ships"]["nzAchilles"]["file"] == "HMS Achilles (70).jpg","new Achilles illustration preserves its distinct existing detail photograph")
 	check(portraits.has("Charles McMorris") and portraits.has("Daniel Callaghan") and portraits.has("Robert Ghormley"),"new licensed portraits have matching archive details")
@@ -512,6 +519,22 @@ func _run() -> void:
 	legacy_save.erase("start_month")
 	var restored_old = Campaign.new()
 	check(saver.restore(restored_old,legacy_save) and restored_old.current_date() == [1940,1],"old saves retain original calendar")
+	for opening in [["fi",0,1,3],["uk",1,3,8],["us",5,3,9]]:
+		var opening_game = Campaign.new()
+		var side: String = opening[0]
+		var peers: Array = ["us","jp","de","uk","fi"]
+		check(opening_game.start(side,opening[1],peers),"initial-power scenario starts "+side)
+		var own_groups: Array = opening_game.naval.fleets.filter(func(f): return f["side"] == side)
+		var assigned: Array = []
+		var owned_ports: Array = []
+		for f: Dictionary in own_groups:
+			assigned.append_array(f["ships"])
+			owned_ports.append(f["port"])
+			check(opening_game.ports[int(f["port"])]["owner"] == side,"opening formation starts in an owned port "+side)
+		check(own_groups.size() == opening[2] and assigned.size() == opening[3],"country/date formation count and strength "+side)
+		check(assigned.all(func(key): return assigned.count(key) == 1),"opening never duplicates a hull "+side)
+		if own_groups.size() == 3:
+			check(owned_ports.all(func(key): return owned_ports.count(key) == 1),"three opening groups have distinct ports "+side)
 	var launched = Campaign.new()
 	check(launched.start("us",2,["us","jp","de","uk"]),"December opening")
 	check(launched.current_date() == [1941,12] and launched.diplomacy.relation("us","jp") == "war" and launched.diplomacy.relation("us","de") == "war","actual Pacific opening belligerents")
