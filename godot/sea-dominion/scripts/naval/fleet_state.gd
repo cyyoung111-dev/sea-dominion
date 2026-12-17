@@ -38,8 +38,11 @@ func initialize(nations: Array, year: int, player: String, ports: Array, legacy:
 			var front: int = int(WORLD.data["fronts"][nation])
 			if ports[front]["owner"] != nation:
 				front = home
-			_add_starting_fleet(nation, front, [_take([light]), _take([medium,light]), _take([light])])
-			_add_starting_fleet(nation, home, [_take([big,medium,light]), _take([light]), _take([support,light])])
+			if legacy:
+				_add_starting_fleet(nation, front, [_take([light]), _take([medium,light]), _take([light])])
+				_add_starting_fleet(nation, home, [_take([big,medium,light]), _take([light]), _take([support,light])])
+			else:
+				_seed_player_formation(nation,year,home,front,ports,light,medium,big,support)
 		else:
 			for port in ports:
 				if port["owner"] != nation:
@@ -50,6 +53,86 @@ func initialize(nations: Array, year: int, player: String, ports: Array, legacy:
 				if int(port["size"]) >= 3:
 					keys.append(_take([big]))
 				_add_starting_fleet(nation, int(port["id"]), keys)
+
+# Candidate for playtesting. Strategic group counts, not a claim of literal
+# historical order of battle. Always choose from the filtered in-service roster.
+func _seed_player_formation(nation: String, year: int, home: int, front: int, ports: Array, light: Array, medium: Array, big: Array, support: Array) -> void:
+	var detachments: int = 2
+	var ship_cap: int = 6
+	match nation:
+		"us":
+			detachments = 2 if year < 1942 else 3
+			ship_cap = 6 if year < 1942 else (8 if year < 1944 else 9)
+		"jp":
+			detachments = 3 if year >= 1941 and year <= 1943 else 2
+			ship_cap = 8 if detachments == 3 else 6
+		"uk":
+			detachments = 2 if year == 1939 else 3
+			ship_cap = 6 if year == 1939 else 8
+		"de":
+			ship_cap = 6
+		"fi","dk","th","nz":
+			detachments = 1 if year < 1941 else 2
+			ship_cap = 3 if detachments == 1 else 4
+		"no","pl","gr","ro","pt","za":
+			ship_cap = 4
+		"br","ar","cl","tr","es","se":
+			ship_cap = 5
+	var forward := [_take([light]),_take([medium,light]),_take([light])]
+	var home_group := [_take([big,medium,light]),_take([light]),_take([support,light])]
+	if detachments == 1:
+		var one: Array = []
+		# Keep the player’s only fleet on a commandable owned route.
+		var entry := front
+		for port in [front,home]:
+			if _owned_opening_routes(port,nation,ports) > _owned_opening_routes(entry,nation,ports):
+				entry = port
+		for ship in [home_group[0],forward[1],forward[0],home_group[1],forward[2],home_group[2]]:
+			if not str(ship).is_empty() and one.size()<ship_cap:
+				one.append(ship)
+		_add_starting_fleet(nation,entry,one)
+		return
+	# Preserve the base game’s two key formations for major powers. An added
+	# group uses the remaining in-service roster instead of weakening either.
+	var count: int = forward.filter(func(k):return not k.is_empty()).size()+home_group.filter(func(k):return not k.is_empty()).size()
+	if count > ship_cap:
+		for slot in [home_group,forward]:
+			for k in [2,1]:
+				if count <= ship_cap:
+					break
+				if not str(slot[k]).is_empty():
+					slot[k] = ""
+					count -= 1
+	_add_starting_fleet(nation,front,forward)
+	_add_starting_fleet(nation,home,home_group)
+	if detachments < 3 or count >= ship_cap:
+		return
+	var reserve: Array = []
+	for port in ports:
+		var id: int = int(port["id"])
+		if port["owner"] == nation and id not in [home,front] and _owned_opening_routes(id,nation,ports)>0:
+			reserve.append(id)
+	reserve.sort_custom(func(a:int,b:int):
+		if int(ports[a]["size"])!=int(ports[b]["size"]):
+			return int(ports[a]["size"])>int(ports[b]["size"])
+		return a<b)
+	if reserve.size() == 0:
+		return
+	var keys: Array = []
+	for slot in range(mini(3,ship_cap-count)):
+		var key := _take([medium,light,big]) if slot == 0 else _take([light,medium,support,big])
+		if not key.is_empty():
+			keys.append(key)
+	_add_starting_fleet(nation,int(reserve[0]),keys)
+
+func _owned_opening_routes(origin: int,nation: String,ports: Array) -> int:
+	var result: int = 0
+	for edge in WORLD.data["edges"]:
+		var a: int = int(edge[0])
+		var b: int = int(edge[1])
+		if a==origin and ports[b]["owner"]==nation or b==origin and ports[a]["owner"]==nation:
+			result+=1
+	return result
 
 func _take(groups: Array) -> String:
 	for group in groups:

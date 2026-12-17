@@ -1672,5 +1672,11 @@
     "reference": "https://commons.wikimedia.org/wiki/File:80-G-202065_%2825532970537%29.jpg",
     "credit": "U.S. Navy / National Archives, 80-G-202065, October 1943",
     "civilian": false
+  },
+  "Frederick Getting": {
+    "slug": "frank-getting-awm",
+    "civilian": false,
+    "reference": "https://collection.awm.gov.au/C324532",
+    "credit": "Australian War Memorial, 019436. Public domain; service identity cross-checked with official Royal Australian Navy biography."
   }
 }
