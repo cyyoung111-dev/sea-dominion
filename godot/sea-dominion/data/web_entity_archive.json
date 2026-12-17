@@ -385,6 +385,26 @@
       "file": "Dunkerque-2.jpg",
       "credit": "Naval Historical Center collection, Dunkerque at Halifax, December 1939",
       "license": "Public Domain Mark 1.0"
+    },
+    "nlJava": {
+      "file": "Dutch cruiser Java at Batavia in February 1942.jpg",
+      "credit": "Australian War Memorial, Tanjong Priok, Batavia, February 1942",
+      "license": "PD-Australia"
+    },
+    "frMontcalm": {
+      "file": "French Cruiser Montcalm 19-N-48988.jpg",
+      "credit": "U.S. Navy / NARA, 19-N-48988",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usMorris": {
+      "file": "USS Morris (DD-417) off Boston, Massachusetts (USA), on 3 September 1941 (NH 94443).jpg",
+      "credit": "U.S. Navy / NHHC NH 94443, 1941",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "usO’Bannon": {
+      "file": "USS O'Bannon (DD-450) in 1942.jpg",
+      "credit": "U.S. Navy / NHHC, 1942",
+      "license": "PD-USGov-Military-Navy"
     }
   },
   "ports": {
@@ -505,6 +525,16 @@
       "file": "Saigon Naval Shipyard prior to USAF attacks on 23 and 25 April 1945.jpg",
       "credit": "U.S. National Archives 204834449, 20 April 1945",
       "license": "PD-USGov-Military-Air Force"
+    },
+    "브리즈번": {
+      "file": "StateLibQld 1 158944 View of Queen Street and the wharves on the Brisbane River, Brisbane, Queensland, ca.1943.jpg",
+      "credit": "State Library of Queensland, 1/158944, c.1943",
+      "license": "PD-Australia"
+    },
+    "찰스턴": {
+      "file": "Aerial view of the US Charleston Naval Shiyard in 1941.jpg",
+      "credit": "U.S. naval yard aerial view, 1941",
+      "license": "PD-USGov-Military-Navy"
     }
   },
   "representative_photos": {

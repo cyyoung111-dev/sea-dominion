@@ -25,7 +25,7 @@
     4
   ],
   "베르겐": [
-    "bergen",
+    "bergen-archive",
     "industry",
     3
   ],
@@ -130,7 +130,7 @@
     3
   ],
   "프리맨틀": [
-    "fremantle",
+    "fremantle-archive",
     "port",
     3
   ],
@@ -385,6 +385,38 @@
   "마드라스": [
     "madras-reused",
     "commerce",
+    3,
+    "reused"
+  ],
+  "하코다테": [
+    "hakodate",
+    "port",
+    3
+  ],
+  "브리즈번": [
+    "brisbane",
+    "port",
+    3
+  ],
+  "찰스턴": [
+    "charleston",
+    "port",
+    3
+  ],
+  "아덴": [
+    "aden",
+    "port",
+    3
+  ],
+  "퍼스": [
+    "fremantle",
+    "port",
+    3,
+    "reused"
+  ],
+  "베르겐 외항": [
+    "bergen",
+    "industry",
     3,
     "reused"
   ]

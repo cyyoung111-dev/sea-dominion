@@ -182,12 +182,13 @@ func _run() -> void:
 	var detail_records: Dictionary = preload("res://data/web_entity_archive.json").data["ships"]
 	var named_assets: Array[String] = []
 	var named_digests: Array[String] = []
-	check(named_hulls.size() == 74,"74 named ships receive sourced art")
+	check(named_hulls.size() == 82,"82 named ships receive sourced art")
 	for named_key: String in named_hulls:
 		var named_slug: String = named_hulls[named_key]["slug"]
 		check(art.named_ship_has_reference(named_key) and not str(named_hulls[named_key].get("credit","")).is_empty(),"archive provenance recorded "+named_key)
 		var record: Dictionary = detail_records.get(named_key,{})
-		check(not str(record.get("file","")).is_empty() and not str(record.get("license","")).is_empty(),"details-only archival photo "+named_key)
+		var reference_only: bool = named_hulls[named_key].get("archive_mode","") == "reference_only"
+		check(record.is_empty() if reference_only else (not str(record.get("file","")).is_empty() and not str(record.get("license","")).is_empty()),"details-only licensed archive or reference-only art "+named_key)
 		var named_path: String = "res://assets/named-fleet-gallery/%s.shipart" % named_slug
 		var image_hash: String = FileAccess.get_sha256(named_path)
 		var named_tex: Texture2D = art.named_ship_illustration(named_key)
@@ -215,7 +216,7 @@ func _run() -> void:
 		check(ResourceLoader.exists("res://assets/menu-daylight/%s.webp" % plate),"campaign menu painting exported "+plate)
 	var gallery: Dictionary = preload("res://data/harbor_gallery.json").data
 	var registry: Array = preload("res://data/world_registry.json").data["ports"]
-	check(gallery.size() == 77,"77 geographic harbor pairs")
+	check(gallery.size() == 83,"83 geographic harbor pairs")
 	for gallery_name: String in gallery:
 		var match_index: int = registry.find_custom(func(entry): return entry["name"] == gallery_name)
 		check(match_index >= 0,"gallery harbor in canonical registry "+gallery_name)
@@ -231,7 +232,7 @@ func _run() -> void:
 		check(art.named_harbor_stage(gallery_port) == "확장" and advanced.get_width() >= 400 and early.get_data() != advanced.get_data(),"gallery upgrade uses new art "+gallery_name)
 		gallery_port["damage"] = 18
 		_check_harbor_damage(gallery_port, advanced, str(gallery_entry[0])+"-expanded", gallery_name)
-	var reused_backgrounds := {"알제":"toulon","트링코말리":"colombo","리틀턴":"wellington","마드라스":"madras-reused"}
+	var reused_backgrounds := {"알제":"toulon","트링코말리":"colombo","리틀턴":"wellington","마드라스":"madras-reused","퍼스":"fremantle","베르겐 외항":"bergen"}
 	var port_photo_records: Dictionary = preload("res://data/web_entity_archive.json").data["ports"]
 	for reuse_port_name: String in reused_backgrounds:
 		var reuse_rule: Array = gallery[reuse_port_name]
@@ -239,7 +240,7 @@ func _run() -> void:
 		check(art.uses_repurposed_harbor_art(reuse_sample) and art.harbor_scene(reuse_sample) == reused_backgrounds[reuse_port_name] and not port_photo_records.has(reuse_port_name),"background reuse stays clearly fictional and has no mismatched archive "+reuse_port_name)
 		reuse_sample[reuse_rule[1]] = reuse_rule[2]
 		check(art.harbor_scene(reuse_sample) == reused_backgrounds[reuse_port_name]+"-expanded","reused background preserves an independent development stage "+reuse_port_name)
-	for documented_port_name: String in ["툴롱","콜롬보","웰링턴","봄베이"]:
+	for documented_port_name: String in ["툴롱","콜롬보","웰링턴","봄베이","프리맨틀","베르겐"]:
 		check(not art.uses_repurposed_harbor_art({"name":documented_port_name}) and str(gallery[documented_port_name][0]).ends_with("-archive"),"historical art stays on the documented harbor "+documented_port_name)
 	var pearl := {"name":"진주만","kind":"본토 군항","port":4,"damage":0}
 	var pearl_early: Image = art.harbor(pearl).get_image()
@@ -280,7 +281,7 @@ func _run() -> void:
 	check(art.portrait_painting("빌헬미나",true,"nl").ends_with("civil-royal.webp"),"queen uses the role-appropriate dedicated illustration")
 	var documented_people: Dictionary = preload("res://data/named_portrait_gallery.json").data
 	var named_people_hashes: Array[String] = []
-	check(documented_people.size() == 98,"98 documented individual portrait subjects")
+	check(documented_people.size() == 105,"105 documented individual portrait subjects")
 	for name_key: String in documented_people:
 		var entry: Dictionary = documented_people[name_key]
 		var civil_dress: bool = bool(entry["civilian"])
@@ -429,9 +430,9 @@ func _run() -> void:
 	for detail_entity: String in ["무르만스크","블라디보스토크","웰링턴","사이공"]:
 		check(not str(archive["ports"].get(detail_entity,{}).get("file","")).is_empty() and gallery.has(detail_entity),"verified archive photo and separate geographic art "+detail_entity)
 	check(str(portraits["Oskar Kummetz"]["license_url"]) == "https://creativecommons.org/licenses/by-sa/3.0/de/" and str(archive["ports"]["웰링턴"]["license_url"]) == "https://creativecommons.org/licenses/by/2.0/","attribution license links remain explicit")
-	check(portraits.size() == 39 and portraits.has("Chester Nimitz") and portraits.has("Tamon Yamaguchi"),"expanded archive portrait catalog")
-	check(archive["ships"].size() == 77 and archive["ships"].has("jpShigure") and archive["ships"].has("usEnterprise"),"expanded exact hull photo catalog")
-	check(archive["ports"].size() == 23 and archive["ports"].has("몰타") and not archive["ports"].has("비제르테") and archive["ports"].has("웨이크섬") and archive["ports"].has("진주만"),"expanded exact harbor photo catalog")
+	check(portraits.size() == 40 and portraits.has("Chester Nimitz") and portraits.has("Tamon Yamaguchi"),"expanded archive portrait catalog")
+	check(archive["ships"].size() == 81 and archive["ships"].has("jpShigure") and archive["ships"].has("usEnterprise"),"expanded exact hull photo catalog")
+	check(archive["ports"].size() == 25 and archive["ports"].has("몰타") and not archive["ports"].has("비제르테") and archive["ports"].has("웨이크섬") and archive["ports"].has("진주만"),"expanded exact harbor photo catalog")
 	check(archive["ports"].has("그디니아") and archive["ports"].has("타란토") and not archive["ports"].has("카디스"),"historical photos attach only to verified port records, not Cádiz engraving")
 	for named_port: String in ["라바울","타라와","트루크","누메아","포트모르즈비","에스피리투산토","스캐퍼플로","포츠머스"]:
 		check(archive["ports"].has(named_port) and str(archive["ports"][named_port]["license"]).begins_with("PD-"),"documented port photo source "+named_port)
