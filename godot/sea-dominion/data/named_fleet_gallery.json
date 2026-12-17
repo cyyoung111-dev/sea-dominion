@@ -604,5 +604,76 @@
     "reference": "https://commons.wikimedia.org/wiki/File:Turkish_destroyer_Zafer_1932.jpg",
     "credit": "Turkish destroyer at launch period, 1932",
     "archive_mode": "reference_only"
+  },
+  "suMaxim Gorky": {
+    "slug": "maxim-gorky",
+    "reference": "https://commons.wikimedia.org/wiki/File:MaksimGor%27kiy1941.jpg",
+    "credit": "Soviet cruiser historical photograph, 1941",
+    "archive_mode": "reference_only"
+  },
+  "suMolotov": {
+    "slug": "molotov",
+    "reference": "https://commons.wikimedia.org/wiki/File:Molotov1940-1941.jpg",
+    "credit": "Soviet cruiser historical photograph, 1940–41",
+    "archive_mode": "reference_only"
+  },
+  "suVoroshilov": {
+    "slug": "voroshilov",
+    "reference": "https://commons.wikimedia.org/wiki/File:Voroshilov1941.jpg",
+    "credit": "Soviet cruiser historical photograph, 1941",
+    "archive_mode": "reference_only"
+  },
+  "suTashkent": {
+    "slug": "tashkent",
+    "reference": "https://commons.wikimedia.org/wiki/File:Tashkent_02.jpg",
+    "credit": "Soviet destroyer leader historical photograph",
+    "archive_mode": "reference_only"
+  },
+  "plGrom": {
+    "slug": "grom",
+    "reference": "https://commons.wikimedia.org/wiki/File:ORP_Grom.jpg",
+    "credit": "Polish destroyer historical photograph",
+    "archive_mode": "reference_only"
+  },
+  "plWicher": {
+    "slug": "wicher",
+    "reference": "https://commons.wikimedia.org/wiki/File:ORP_Wicher.jpg",
+    "credit": "Polish destroyer historical photograph",
+    "archive_mode": "reference_only"
+  },
+  "plGarland": {
+    "slug": "garland",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMSGarlandFL_008921.jpg",
+    "credit": "RAF official photographer / Imperial War Museums FL 8921, 7 April 1945, in Polish service"
+  },
+  "plOrzeł": {
+    "slug": "orzel",
+    "reference": "https://commons.wikimedia.org/wiki/File:ORP_Orzel.jpg",
+    "credit": "Polish submarine historical photograph",
+    "archive_mode": "reference_only"
+  },
+  "caIroquois": {
+    "slug": "iroquois",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMCS_Iroquois_%28G89%29_underway%2C_circa_in_1942.jpg",
+    "credit": "Historical Royal Canadian Navy photograph, circa 1942",
+    "archive_mode": "reference_only"
+  },
+  "caAthabaskan": {
+    "slug": "athabaskan",
+    "reference": "https://commons.wikimedia.org/wiki/File:Hmcs_athabaskan_g07.jpg",
+    "credit": "Historical Royal Canadian Navy photograph, G07",
+    "archive_mode": "reference_only"
+  },
+  "caAssiniboine": {
+    "slug": "assiniboine",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMCS_Assiniboine_IKMD-03388.jpg",
+    "credit": "Royal Canadian Navy photo archive IKMD-03388, circa 1943–44; D18/I18 first of name",
+    "archive_mode": "reference_only"
+  },
+  "caSaguenay": {
+    "slug": "saguenay",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMCS_Saguenay_E-80027.jpg",
+    "credit": "Historical Royal Canadian Navy photograph, E-80027",
+    "archive_mode": "reference_only"
   }
 }

@@ -462,6 +462,11 @@
       "credit": "Fotoafdrukken Koninklijke Marine / Netherlands Ministry of Defence NIMH, 23 October 1939",
       "license": "CC BY-SA 4.0",
       "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+    },
+    "plGarland": {
+      "file": "HMSGarlandFL 008921.jpg",
+      "credit": "RAF official photographer / Imperial War Museums FL 8921, 7 April 1945, in Polish service",
+      "license": "PD-UKGov"
     }
   },
   "ports": {
@@ -617,6 +622,30 @@
       "file": "Quai de Salonique.jpg",
       "credit": "Anonymous historical Quai de Salonique postcard, postmarked November 1915",
       "license": "Public domain (anonymous postcard postmarked 1915)"
+    },
+    "트롬쇠": {
+      "file": "Tromsø havn (1930-tallet).jpg",
+      "credit": "Andreas Moe / Trondheim byarkiv, Tor.Hx.Bx.F4494, 1930s",
+      "license": "CC BY 2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/"
+    },
+    "크리스티안산": {
+      "file": "Kristiansand havn - L0023 379Fo30141605130080.jpg",
+      "credit": "Finn Norstrøm / Riksarkivet, RA/PA-0797/U/Ua/L0023/0379, 15 August 1953; postwar reference",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+    },
+    "오슬로": {
+      "file": "Oslo Havnelager 1930-1940.png",
+      "credit": "Unknown photographer / Oslo Museum OB.F23563, circa 1930–40",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+    },
+    "트론헤임": {
+      "file": "Trondhjem (1930) (40537111901).jpg",
+      "credit": "Mittet & Co. / Trondheim byarkiv, Tor.H49.B10.F30582, 1930",
+      "license": "CC BY 2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/"
     }
   },
   "representative_photos": {
