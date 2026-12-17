@@ -923,5 +923,35 @@
     "trabzon-period",
     "commerce",
     2
+  ],
+  "노보로시스크": [
+    "novorossiysk-archive",
+    "commerce",
+    3
+  ],
+  "슈테틴": [
+    "stettin-archive",
+    "commerce",
+    3
+  ],
+  "팔마": [
+    "palma-archive",
+    "commerce",
+    2
+  ],
+  "빌헬름스하펜": [
+    "wilhelmshaven-archive",
+    "industry",
+    4
+  ],
+  "진해": [
+    "jinhae-period",
+    "port",
+    3
+  ],
+  "바스라": [
+    "basra-archive",
+    "commerce",
+    3
   ]
 }

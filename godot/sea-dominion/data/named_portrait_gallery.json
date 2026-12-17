@@ -1264,5 +1264,47 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:Samuel_D._Dealey.jpg",
     "credit": "U.S. Navy official portrait, Samuel D. Dealey"
+  },
+  "Saburō Sakai": {
+    "slug": "saburo-sakai",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Saburo_Sakai_in_flight_suit_at_Hankow_Airfield.jpg",
+    "credit": "Imperial Japanese Navy era; wartime Hankow image"
+  },
+  "Hiroyoshi Nishizawa": {
+    "slug": "hiroyoshi-nishizawa",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Hiroyoshi_Nishizawa.jpg",
+    "credit": "Historical Japanese wartime portrait; first publication uncertain"
+  },
+  "Minoru Genda": {
+    "slug": "minoru-genda",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Minoru_Genda.jpg",
+    "credit": "Imperial Japanese Navy official photo; first publication uncertain"
+  },
+  "Mitsuo Fuchida": {
+    "slug": "mitsuo-fuchida",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Mitsuo_Fuchida_as_a_Captain.jpg",
+    "credit": "Historical Japanese uniform photograph; reuse status unclear"
+  },
+  "Frederic John Walker": {
+    "slug": "frederic-walker",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:The_Battle_of_the_Atlantic_1939-1945_A21313.jpg",
+    "credit": "C. H. Parnall / Royal Navy official photograph, IWM A21313"
+  },
+  "John P. Cromwell": {
+    "slug": "john-cromwell",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:JohnPCromwell.jpg",
+    "credit": "U.S. Navy / Naval History and Heritage Command, NH 51723"
+  },
+  "George L. Street III": {
+    "slug": "george-street",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:George_Levick_Street_III.jpg",
+    "credit": "U.S. Navy wartime portrait of George Levick Street III"
   }
 }

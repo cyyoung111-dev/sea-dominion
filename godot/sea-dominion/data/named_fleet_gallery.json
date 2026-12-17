@@ -996,5 +996,36 @@
     "slug": "tautog",
     "reference": "https://commons.wikimedia.org/wiki/File:USS_Tautog_%28SS-199%29.jpg",
     "credit": "U.S. Navy photograph of SS-199"
+  },
+  "frSurcouf": {
+    "slug": "surcouf",
+    "reference": "https://commons.wikimedia.org/wiki/File:Surcouf_FRA.jpg",
+    "credit": "Unknown historical photographer, c.1934–35"
+  },
+  "frCasabianca": {
+    "slug": "casabianca",
+    "reference": "https://commons.wikimedia.org/wiki/File:CASABIANCA_%28French_submarine%29.tif",
+    "credit": "U.S. Navy / National Archives 80-G-253640, 23 Jun 1944"
+  },
+  "frDuquesne": {
+    "slug": "duquesne-1943",
+    "reference": "https://commons.wikimedia.org/wiki/File:French_heavy_cruiser_Duquesne_in_1943_%28cropped%29.jpg",
+    "credit": "U.S. Navy archival exterior photograph, 1943"
+  },
+  "frLa Galissonnière": {
+    "slug": "la-galissonniere",
+    "reference": "https://commons.wikimedia.org/wiki/File:LaGalissonniere-2.jpg",
+    "credit": "Unknown period photographer; aerial historic photo"
+  },
+  "itDuca degli Abruzzi": {
+    "slug": "duca-degli-abruzzi",
+    "reference": "https://commons.wikimedia.org/wiki/File:Duca_degli_Abruzzi_2.jpg",
+    "credit": "Historical Italian Navy visual reference; source reuse not established",
+    "archive_mode": "reference_only"
+  },
+  "deNürnberg": {
+    "slug": "nuernberg",
+    "reference": "https://commons.wikimedia.org/wiki/File:Cruiser_Nuernberg_underway_May_1945.jpg",
+    "credit": "Royal Air Force / Imperial War Museums, May 1945"
   }
 }
