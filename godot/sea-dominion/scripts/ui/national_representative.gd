@@ -35,3 +35,19 @@ static func office_mark(side: String, title: String) -> String:
 		return "state-us" if side == "us" else "state"
 	# This is a role symbol, not a claim to reproduce the historic coat of arms.
 	return "government"
+
+const CABINET = preload("res://data/cabinet_leadership.json")
+
+static func leadership(side: String, date_code: int) -> Dictionary:
+	var representative: Array = at_date(side,date_code)
+	var cabinet: Array = []
+	if date_code >= 193901 and date_code <= 194512:
+		var fixed: Array = CABINET.data["fixed_head"].get(side,[])
+		if not fixed.is_empty():
+			representative = [193901,fixed[0],fixed[1]]
+		for row: Array in CABINET.data["cabinet"].get(side,[]):
+			if date_code >= int(row[0]):
+				cabinet = row
+	if not cabinet.is_empty() and not representative.is_empty() and cabinet[1] == representative[1]:
+		cabinet = []
+	return {"head":representative,"cabinet":cabinet}

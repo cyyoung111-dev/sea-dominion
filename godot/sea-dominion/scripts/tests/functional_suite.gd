@@ -182,7 +182,7 @@ func _run() -> void:
 	var detail_records: Dictionary = preload("res://data/web_entity_archive.json").data["ships"]
 	var named_assets: Array[String] = []
 	var named_digests: Array[String] = []
-	check(named_hulls.size() == 235 and named_hulls.has("fiIku-Turso"),"235 named ships receive sourced art")
+	check(named_hulls.size() == 236 and named_hulls.has("fiIku-Turso") and named_hulls.has("noUla"),"236 named ships receive sourced art")
 	for named_key: String in named_hulls:
 		var named_slug: String = named_hulls[named_key]["slug"]
 		check(art.named_ship_has_reference(named_key) and not str(named_hulls[named_key].get("credit","")).is_empty(),"archive provenance recorded "+named_key)
@@ -298,7 +298,7 @@ func _run() -> void:
 	var documented_people: Dictionary = preload("res://data/named_portrait_gallery.json").data
 	var institutional_portrait_refs := {"Frederick Getting": "https://collection.awm.gov.au/C324532", "Harold Showers": "https://www.awm.gov.au/collection/C358723","Harry DeWolf": "https://www.canada.ca/en/navy/services/history/leaders/commanders-list/harry-george-dewolf.html", "Jorge Dodsworth Martins": "https://www.marinha.mil.br/com1dn/conteudo/contra-almirante-jorge-dodsworth-martins", "Alfredo Carlos Soares Dutra": "https://repositoriodphdm.marinha.mil.br/bitstream/handle/123456789/849673/Alfredo%20Carlos%20Soares%20Dutra%20-%20AE.pdf?isAllowed=y&sequence=3", "Julio Allard Pinto": "https://arhisar.infodi.cl/items/show/10511", "Ary dos Santos Rangel": "https://hotsites.marinha.mil.br/construcao-naval/ary-rongel.html"}
 	var named_people_hashes: Array[String] = []
-	check(documented_people.size() == 280 and documented_people.has("Frederick Getting"),"280 documented individual portrait subjects")
+	check(documented_people.size() == 281 and documented_people.has("Frederick Getting") and documented_people.has("André Lemonnier"),"281 documented individual portrait subjects")
 	for name_key: String in documented_people:
 		var entry: Dictionary = documented_people[name_key]
 		var civil_dress: bool = bool(entry["civilian"])

@@ -319,3 +319,35 @@ func recover_crews() -> void:
 	for ship in ships.values():
 		if int(ship["hp"]) > 0:
 			ship["fatigue"] = maxi(0,int(ship.get("fatigue",0))-5)
+
+# Optional local campaign balance test: scale Japan's 1941 opening only.
+# This is not an historical order of battle.
+func add_trial_detachments(side: String, year: int, ports: Array) -> int:
+	if side != "jp" or year != 1941:
+		return 0
+	var occupied: Dictionary = {}
+	for fleet: Dictionary in fleets:
+		if fleet["side"] == side:
+			occupied[int(fleet["port"])] = true
+	if occupied.size() < 2:
+		return 0
+	var added := 0
+	for port: Dictionary in ports:
+		var id: int = int(port["id"])
+		if port["owner"] != side or occupied.has(id) or int(port["size"]) < 2 or _owned_opening_routes(id,side,ports) == 0:
+			continue
+		var reserve: Array = []
+		for key: String in ROSTER.data["ships"]:
+			var spec: Dictionary = ROSTER.data["ships"][key]
+			var dates: Array = ROSTER.data["ship_dates"].get(key,[1939,9999])
+			if spec["side"] == side and int(spec["len"]) == 2 and not ships.has(key) and year >= int(dates[0]) and year <= int(dates[1]):
+				reserve.append(key)
+				if reserve.size() == 2:
+					break
+		if reserve.size() < 2:
+			break
+		_add_starting_fleet(side,id,reserve)
+		added += 1
+		if added >= 2:
+			break
+	return added

@@ -1,0 +1,148 @@
+extends SceneTree
+const Game = preload("res://scripts/core/campaign_state.gd")
+const Council = preload("res://scripts/core/council_strategy.gd")
+const Leader = preload("res://scripts/ui/national_representative.gd")
+const People = preload("res://data/naval_roster.json")
+var total := 0
+var fails := 0
+
+func check(condition:bool, name:String) -> void:
+	total+=1
+	if not condition:
+		fails+=1
+		push_error(name)
+
+func _initialize() -> void:
+	var game := Game.new()
+	check(game.start("jp",2,["jp","us","uk","cn","nl"]),"Japan scenario loads")
+	var before: Array = game.naval.fleets.filter(func(f):return f["side"]=="jp")
+	check(before.size()==3 and game.naval.lengths("jp").size()==8,"production baseline stays 3 groups / 8 hulls")
+	check(game.naval.add_trial_detachments(game.side,game.year,game.ports)==2,"two additional owned station groups")
+	var after: Array = game.naval.fleets.filter(func(f):return f["side"]=="jp")
+	check(after.size()==5 and game.naval.lengths("jp").size()==12,"trial grouping 5 / 12")
+	var unique: Dictionary = {}
+	for fleet: Dictionary in after:
+		check(game.ports[fleet["port"]]["owner"]=="jp","station owned")
+		for ship: String in fleet["ships"]:
+			check(not unique.has(ship),"no duplicate hull "+ship)
+			unique[ship]=true
+	var people: Array = People.data["people"].filter(func(p):
+		return p["side"]=="jp" and not game.government.person_entry(p["en"],"jp",1941).is_empty())
+	var p1: String = people[0]["en"]
+	var p2: String = people[1]["en"]
+	var p3: String = people[2]["en"]
+	var c := Council.new()
+	check(c.remaining()==5,"base command points")
+	var fleet: int = int(after[0]["id"])
+	var seating: String = "fleet:%d:admiral" % fleet
+	check(c.post(game,seating,p1) and c.remaining()==5,"free appointment")
+	check(not c.post(game,seating,p2) and not c.post(game,"logistics",p1),"same-turn locks and no duplicate assignments")
+	check(c.post(game,"fleet:%d:deputy" % fleet,p2) and c.post(game,"logistics",p3),"different seats available in same month")
+	check(c.compatibility(game,fleet).contains("형"),"compatibility comes from active pairing")
+	check(c.reward(game,p1,false,1) and c.loyalty[p1]==54,"observed merit permits medal and loyalty change")
+	check(not c.reward(game,p2,false,1),"one reward per turn")
+	var moves: Array = []
+	for f: Dictionary in after:
+		for port: int in game.ai.adjacent_ports(f["port"]):
+			if game.ports[port]["owner"]=="jp":
+				moves.append({"fleet":f["id"],"origin":f["port"],"port":port})
+				break
+		if moves.size()==2:
+			break
+	var oil: int = game.economy.resources["oil"]
+	var invalid := moves.duplicate(true)
+	invalid[1]["port"]=-1
+	check(not c.coordinated_move(game,invalid,1) and game.economy.resources["oil"]==oil and c.remaining()==5,"invalid pair never spends or moves first fleet")
+	check(c.coordinated_move(game,moves,1) and c.remaining()==3 and game.economy.resources["oil"]==oil-4 and game.turn==1,"confirmed pair moves both and costs exactly two CP")
+	check(not c.coordinated_move(game,moves,1) and c.remaining()==3,"cannot dispatch duplicate")
+	for m: Dictionary in moves:
+		check(game.naval.find_fleet(m["fleet"])["port"]==m["port"],"target fleet exactly moved")
+	var home: Dictionary = game.ports[game.goal["home"]]
+	home["port"]=5
+	game.turn=2
+	c.retain(game)
+	check(c.remaining()==7,"upgraded home increases cap")
+	check(not c.reward(game,p1,false,1),"same merit not repeated across turns")
+	check(c.reward(game,p1,true,2) and c.loyalty[p1]==61,"promotion raises rank and separate loyalty")
+	check(c.candor(p1).contains("경고") and c.candor(p2).is_empty(),"earned loyalty changes advisory candor, not command cost")
+	game.turn=3
+	c.retain(game)
+	c.offer_directive(game)
+	check(not c.directive.is_empty(),"contextual government directive on cadence")
+	check(c.answer("extend") and not c.answer("accept") and c.directive["deadline"]==6,"one response and defined extension")
+	var jp := Leader.leadership("jp",194112)
+	check(jp["head"][1]=="히로히토" and jp["cabinet"][1]=="도조 히데키","correct Japanese dual role")
+	check(Leader.leadership("jp",194410)["cabinet"][1]=="고이소 구니아키","dated cabinet change")
+	check(Leader.leadership("uk",193909)["cabinet"][1]=="네빌 체임벌린","UK starting cabinet")
+	check(Leader.leadership("us",194112)["cabinet"].is_empty(),"US no invented dual role")
+	check(c.quality(game,"finance","Okinori Kaya")>0 and c.quality(game,"admiral","Okinori Kaya")==0,"verified specialist eligibility is limited by office")
+	_review_suite(game)
+	print("COUNCIL_STRATEGY_CHECKS ",total," failures ",fails)
+	quit(1 if fails else 0)
+
+func _review_suite(game) -> void:
+	var cp := Council.new()
+	game.turn = 1
+	var policy1: Dictionary = cp.board_policy(game)
+	check(policy1["officer"]=="도조 히데키" and policy1["threshold"]==34, "named wartime policy")
+	game.turn = 30
+	check(cp.board_policy(game)["threshold"]==37, "same leader increases threshold in later phase")
+	game.turn = 36
+	check(cp.board_policy(game)["officer"]=="고이소 구니아키" and cp.board_policy(game)["threshold"]==32, "same war phase, different cabinet standard")
+	game.turn = 2
+	cp.seed_review(game)
+	cp.confidence = 34
+	check(not cp.evaluate_review(game) and cp.warning_turn==2 and not game.outcome["defeat"], "first low rating warns")
+	check(not cp.evaluate_review(game) and cp.warning_turn==2, "duplicate review cannot dismiss")
+	game.turn = 3
+	cp.confidence = 35
+	check(not cp.evaluate_review(game) and cp.warning_turn==0, "recovery clears warning")
+	game.turn = 4
+	cp.confidence = 34
+	check(not cp.evaluate_review(game) and cp.warning_turn==4, "renewed decline requires fresh warning")
+	game.turn = 5
+	check(cp.evaluate_review(game) and game.outcome["defeat"] and game.outcome["failure_reason"].contains("보직 해임"), "second low evaluation fails mission")
+	check(not game.advance(), "failed mission cannot advance")
+	game.outcome = game.victory.evaluate(game)
+	game.turn=32
+	var shift := Council.new()
+	shift.seed_review(game)
+	shift.confidence=20
+	check(not shift.evaluate_review(game) and shift.warning_authority=="도조 히데키", "outgoing leader warns")
+	game.turn+=1
+	check(not shift.evaluate_review(game) and shift.warning_authority=="고이소 구니아키", "incoming leader recalibrates warning")
+	game.turn=2
+	var staffed: Array = game.naval.fleets.filter(func(f): return f["side"]=="jp")
+	for launch: Dictionary in staffed.slice(0,2):
+		for role: String in ["admiral","deputy"]:
+			var seat: String = "fleet:%d:%s" % [launch["id"],role]
+			for person: Dictionary in People.data["people"]:
+				if cp.post(game,seat,person["en"]):
+					break
+	for seat: String in ["shipyard","finance","diplomacy","intelligence","operations","logistics","administration"]:
+		for person: Dictionary in People.data["people"] + cp.people_for(game):
+			if cp.quality(game,seat,person["en"]) >= 75 and cp.post(game,seat,person["en"]):
+				break
+	game.ports[game.goal["home"]]["port"]=5
+	cp.confidence=75
+	cp.retain(game)
+	check(cp.capacity==10 and cp.remaining()==10,"ten points attainable via home facilities, fitting staff, fleet officers and confidence")
+	game.turn=3
+	cp.confidence=74
+	cp.retain(game)
+	check(cp.capacity==9,"confidence gate removes its own single point")
+	var ignored := Council.new()
+	ignored.seed_review(game)
+	ignored.directive={"kind":"fortify","deadline":3,"before":int(game.ports[game.goal["home"]].get("fort",0)),"response":""}
+	ignored.evaluate_review(game)
+	check(ignored.confidence==44 and ignored.review_reason.contains("미이행"),"unanswered unmet directive cannot avoid review")
+	var recovered := Council.new()
+	recovered.seed_review(game)
+	recovered.confidence=34
+	recovered.evaluate_review(game)
+	game.turn+=1
+	var base: Dictionary = game.ports[game.goal["home"]]
+	base["fort"]=int(base.get("fort",0))+1
+	check(not recovered.evaluate_review(game) and recovered.warning_turn==0 and recovered.confidence==39 and recovered.review_reason.contains("방비 강화"),"fortification can actually recover a warned commission")
+	var fresh := Game.new()
+	check(fresh.start("jp",2,["jp","us","uk","cn","nl"]) and not fresh.outcome.has("failure_reason"),"fresh regular run has no dismissal state")
