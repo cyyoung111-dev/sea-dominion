@@ -26,7 +26,7 @@ var diplomacy = preload("res://scripts/diplomacy/diplomacy_state.gd").new()
 var trade = preload("res://scripts/economy/trade_state.gd").new()
 var economy = preload("res://scripts/economy/economy_state.gd").new()
 
-func start(nation: String, year_index: int, active: Array, goal_mode: String = "national") -> bool:
+func start(nation: String, year_index: int, active: Array, goal_mode: String = "national", legacy: bool = false) -> bool:
 	if not GOALS.data.has(nation) or year_index < 0 or year_index >= YEARS.size() or not active.has(nation) or not goal_mode in ["national","sea","world","survival"]:
 		return false
 	if active.size() < 2:
@@ -37,22 +37,22 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	battle_active = false
 	side = nation
 	year = YEARS[year_index]
-	start_month = scenario.month(year)
+	start_month = scenario.legacy_month(year) if legacy else scenario.month(year)
 	turn = 1
 	participants = active.duplicate()
 	ports = WORLD.data["ports"].duplicate(true)
-	scenario.owners(ports, year)
+	scenario.owners(ports, year, legacy)
 	economy.initialize(ports, side)
 	government.reset()
 	chronicle.clear()
 	diplomacy.initialize(participants)
-	scenario.relations(diplomacy, participants, year)
+	scenario.relations(diplomacy, participants, year, legacy)
 	if year == 1939:
 		economy.gold = 270
 	elif year == 1944:
 		economy.gold = 480
 	trade.initialize(participants)
-	naval.initialize(participants, year, side, ports)
+	naval.initialize(participants, year, side, ports, legacy)
 	combat.reports.clear()
 	ai.initialize(participants, side, ports)
 	var profile: Array = GOALS.data[side]

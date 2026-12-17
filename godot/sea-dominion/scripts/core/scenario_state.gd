@@ -2,6 +2,7 @@ extends RefCounted
 const ANCHORS = preload("res://data/web_scenario_anchors.json")
 const WORLD = preload("res://data/world_registry.json")
 const YEARS = [1939, 1940, 1941, 1942, 1943, 1944]
+const TIMELINE = preload("res://data/campaign_timeline.json")
 const OWNER_INDEX = [0, 0, 1, 2, 2, 3]
 # Port anchors and July corrections ported from scenario-briefing-v09075.js.
 # Non-anchor ports retain the game's baseline rather than inventing historical records.
@@ -19,10 +20,17 @@ const JULY = {
 	1940: {"브레스트":"de","트론헤임":"de","베르겐":"de","웨이크섬":"us","마닐라":"us","싱가포르":"uk","라바울":"au","사이판":"jp","콰잘레인":"jp"},
 	1942: {"브레스트":"de","트론헤임":"de","웨이크섬":"jp","마닐라":"jp","싱가포르":"jp","라바울":"jp","과달카날":"jp","바타비아":"jp","수라바야":"jp","암본":"jp","발릭파판":"jp","사이판":"jp","콰잘레인":"jp"}
 }
-const TITLES = {1939:"전운이 감도는 바다",1940:"서유럽의 분기점",1941:"폭풍 전야",1942:"미드웨이 이후",1943:"반격의 물결",1944:"제해권의 전환"}
+const TITLES = {1939:"유럽 전쟁 발발",1940:"이탈리아 참전과 지중해 전선",1941:"태평양 전쟁 개전",1942:"미드웨이 이후, 과달카날 반격",1943:"대서양 호송전의 분기점",1944:"레이테만과 필리핀 탈환"}
+static func period(year: int) -> Dictionary:
+	return TIMELINE.data[str(year)]
+
 func month(year: int) -> int:
+	return int(period(year)["month"])
+
+static func legacy_month(year: int) -> int:
 	return 7 if year in [1940,1942] else 1
-func owners(ports: Array, year: int) -> void:
+
+func owners(ports: Array, year: int, legacy: bool = false) -> void:
 	var index: int = OWNER_INDEX[YEARS.find(year)]
 	var homes: Array = WORLD.data["homes"].values()
 	var verified: Dictionary = ANCHORS.data[str(year)]["owners"]
@@ -39,9 +47,17 @@ func owners(ports: Array, year: int) -> void:
 			port["owner"] = JULY[year][name]
 		if verified.has(name):
 			port["owner"] = verified[name]
-func relations(diplomacy, nations: Array, year: int) -> void:
+		if not legacy and period(year)["owners"].has(name):
+			port["owner"] = period(year)["owners"][name]
+
+func relations(diplomacy, nations: Array, year: int, legacy: bool = false) -> void:
 	var source: Dictionary = ANCHORS.data[str(year)]["rel"]
 	for pair in source:
 		var sides := str(pair).split("|")
 		if sides[0] in nations and sides[1] in nations:
 			diplomacy.change(sides[0],sides[1],source[pair])
+	if not legacy:
+		var opening := period(year)
+		for state in ["war","ally","peace"]:
+			for sides in opening.get(state,[]):
+				diplomacy.change(sides[0],sides[1],state)

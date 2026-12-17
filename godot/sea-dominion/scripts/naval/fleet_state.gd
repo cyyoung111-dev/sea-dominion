@@ -5,7 +5,12 @@ var fleets: Array = []
 var ships: Dictionary = {}
 var next_id: int = 1
 
-func initialize(nations: Array, year: int, player: String, ports: Array) -> void:
+# Verified fixes for the new opening dates. The rest of the roster uses year-level availability.
+# Bismarck: https://www.rmg.co.uk/collections/objects/rmgc-object-66120
+# Scharnhorst: https://www.iwm.org.uk/file-download/download/public/2703
+const NOT_AT_OPENING = {1940:["deBismarck"],1941:["deBismarck"],1942:["deBismarck"],1944:["deScharnhorst"]}
+
+func initialize(nations: Array, year: int, player: String, ports: Array, legacy: bool = false) -> void:
 	fleets.clear()
 	construction.clear()
 	ships.clear()
@@ -18,7 +23,7 @@ func initialize(nations: Array, year: int, player: String, ports: Array) -> void
 		for key in ROSTER.data["ships"]:
 			var spec: Dictionary = ROSTER.data["ships"][key]
 			var dates: Array = ROSTER.data["ship_dates"].get(key, [1939, 9999])
-			if spec["side"] != nation or year < int(dates[0]) or year > int(dates[1]):
+			if spec["side"] != nation or year < int(dates[0]) or year > int(dates[1]) or (not legacy and key in NOT_AT_OPENING.get(year,[])):
 				continue
 			if spec["abbr"] == "AO":
 				support.append(key)
