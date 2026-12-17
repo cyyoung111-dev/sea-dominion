@@ -466,5 +466,52 @@
     "reference": "https://commons.wikimedia.org/wiki/File:Japanese_cruiser_Agano.jpg",
     "credit": "Historical Japanese Navy photograph",
     "archive_mode": "reference_only"
+  },
+  "cnNing Hai": {
+    "slug": "ning-hai",
+    "reference": "https://commons.wikimedia.org/wiki/File:Chinese_cruiser_NING-HAI_in_1932.jpg",
+    "credit": "Historic Chinese cruiser photograph, 1932",
+    "archive_mode": "reference_only"
+  },
+  "cnPing Hai": {
+    "slug": "ping-hai",
+    "reference": "https://commons.wikimedia.org/wiki/File:Chinese_cruiser_PING-HAI_in_1938.jpg",
+    "credit": "Historic photograph of the Chinese-built ship after salvage, 1938",
+    "archive_mode": "reference_only"
+  },
+  "cnHai Chen": {
+    "slug": "hai-chen",
+    "reference": "https://commons.wikimedia.org/wiki/File:Hai_Chen.jpg",
+    "credit": "Historical Chinese naval photograph",
+    "archive_mode": "reference_only"
+  },
+  "fiVäinämöinen": {
+    "slug": "vainamoinen",
+    "reference": "https://commons.wikimedia.org/wiki/File:V%C3%A4in%C3%A4m%C3%B6inen_1938.jpg",
+    "credit": "Finnish historical naval photograph, 1938",
+    "archive_mode": "reference_only"
+  },
+  "cnYat Sen": {
+    "slug": "yat-sen",
+    "reference": "https://commons.wikimedia.org/wiki/File:Yat_Sen_1930.png",
+    "credit": "Historical Chinese naval photo, circa 1930",
+    "archive_mode": "reference_only"
+  },
+  "fiVesikko": {
+    "slug": "vesikko",
+    "reference": "https://commons.wikimedia.org/wiki/File:Sukellusvene_Vesikko_vauhdissa._%28sa-kuva.sa-kuva-81184%29.jpg",
+    "credit": "Eino Itänen / Finnish Defence Forces, SA-kuva 81184"
+  },
+  "fiSaukko": {
+    "slug": "saukko",
+    "reference": "https://commons.wikimedia.org/wiki/File:Saukko-1930.jpg",
+    "credit": "Finnish historical naval photograph, 1930",
+    "archive_mode": "reference_only"
+  },
+  "fiVetehinen": {
+    "slug": "vetehinen",
+    "reference": "https://commons.wikimedia.org/wiki/File:Vetehinen-Crichton-Vulcan-1930.jpg",
+    "credit": "Finnish historical archival photograph, 1930",
+    "archive_mode": "reference_only"
   }
 }

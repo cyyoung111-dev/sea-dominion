@@ -45,7 +45,7 @@
     4
   ],
   "칭다오": [
-    "qingdao",
+    "qingdao-new-archive",
     "port",
     3
   ],
@@ -473,6 +473,32 @@
   ],
   "예테보리": [
     "gothenburg-reused",
+    "commerce",
+    2,
+    "reused"
+  ],
+  "다카오(가오슝)": [
+    "takao",
+    "commerce",
+    3
+  ],
+  "마카오": [
+    "macao",
+    "commerce",
+    2
+  ],
+  "광저우": [
+    "guangzhou",
+    "commerce",
+    2
+  ],
+  "샤먼": [
+    "xiamen",
+    "port",
+    2
+  ],
+  "옌타이": [
+    "yantai-reused",
     "commerce",
     2,
     "reused"

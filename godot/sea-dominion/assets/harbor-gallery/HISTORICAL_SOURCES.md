@@ -281,3 +281,28 @@ Eight reference-based service portraits, five ships, and six port pairs. Stockho
 - **콘스탄차**: [Rumänien. Landschaft, Bauten, Volksleben Constanța – portul de petrol.jpg](https://commons.wikimedia.org/wiki/File:Rum%C3%A4nien._Landschaft%2C_Bauten%2C_Volksleben_Constan%C8%9Ba_%E2%80%93_portul_de_petrol.jpg) · Historical Constanța oil harbor photograph · terrain and historical context only; game expansions fictional.
 - **킬**: [The harbor I. Kiel Schleswig-Holstein Germany.jpg](https://commons.wikimedia.org/wiki/File:The_harbor_I._Kiel_Schleswig-Holstein_Germany.jpg) · Historic Kiel harbor photograph: terrain and coastline only · terrain and historical context only; game expansions fictional.
 - **스톡홀름**: [Stockholms frihamn 1930.jpg](https://commons.wikimedia.org/wiki/File:Stockholms_frihamn_1930.jpg) · Stockholm free port, 1930 · terrain and historical context only; game expansions fictional.
+
+## Chinese and Finnish fleet coverage, East Asian harbors
+
+Seven service portraits, eight named hull paintings and five sourced port pairs. The Yantai pair is explicitly fictional and reuses elements of the retired Qingdao artwork with distinctive church spires removed. The archival Qingdao reference stays in Qingdao. No archive record has been moved to a different subject. The listed CC BY archives link the original photographer/collection and the license; original photographs are never bundled. The Xiamen reference is for terrain, not a period scene.
+
+- **Chen Shaokuan**: [Chen Shaokuan in 1935.jpg](https://commons.wikimedia.org/wiki/File:Chen_Shaokuan_in_1935.jpg) · Chinese naval portrait, 1935 · artwork reference only.
+- **Chen Ce**: [Chen Chak.jpg](https://commons.wikimedia.org/wiki/File:Chen_Chak.jpg) · Historical Chinese naval portrait · artwork reference only.
+- **Alexandros Sakellariou**: [Alexandros Sakellariou.jpg](https://commons.wikimedia.org/wiki/File:Alexandros_Sakellariou.jpg) · Royal Navy official photographer, IWM A15198 (cropped in the archival source), 1943 · PD-UKGov.
+- **Vasileios Laskos**: [LASKOS-1.jpg](https://commons.wikimedia.org/wiki/File:LASKOS-1.jpg) · Greek naval historical portrait · artwork reference only.
+- **Väinö Valve**: [Väinö Valve in the Finnish Navy Headquarters in October 1941 (SA-kuva 54459).jpg](https://commons.wikimedia.org/wiki/File:V%C3%A4in%C3%B6_Valve_in_the_Finnish_Navy_Headquarters_in_October_1941_%28SA-kuva_54459%29.jpg) · Sot.virk. Suomela / Finnish Defence Forces, SA-kuva 54459, 1941 · CC BY 4.0.
+- **Arturo Riccardi**: [Admiraal Arturo Riccardi.jpg](https://commons.wikimedia.org/wiki/File:Admiraal_Arturo_Riccardi.jpg) · Historical Italian photograph in Dutch archival collection · artwork reference only.
+- **Raffaele de Courten**: [Raffaele de Courten.jpg](https://commons.wikimedia.org/wiki/File:Raffaele_de_Courten.jpg) · Italian naval historical portrait · artwork reference only.
+- **cnNing Hai**: [Chinese cruiser NING-HAI in 1932.jpg](https://commons.wikimedia.org/wiki/File:Chinese_cruiser_NING-HAI_in_1932.jpg) · Historic Chinese cruiser photograph, 1932 · artwork reference only.
+- **cnPing Hai**: [Chinese cruiser PING-HAI in 1938.jpg](https://commons.wikimedia.org/wiki/File:Chinese_cruiser_PING-HAI_in_1938.jpg) · Historic photograph of the Chinese-built ship after salvage, 1938 · artwork reference only.
+- **cnHai Chen**: [Hai Chen.jpg](https://commons.wikimedia.org/wiki/File:Hai_Chen.jpg) · Historical Chinese naval photograph · artwork reference only.
+- **fiVäinämöinen**: [Väinämöinen 1938.jpg](https://commons.wikimedia.org/wiki/File:V%C3%A4in%C3%A4m%C3%B6inen_1938.jpg) · Finnish historical naval photograph, 1938 · artwork reference only.
+- **cnYat Sen**: [Yat Sen 1930.png](https://commons.wikimedia.org/wiki/File:Yat_Sen_1930.png) · Historical Chinese naval photo, circa 1930 · artwork reference only.
+- **fiVesikko**: [Sukellusvene Vesikko vauhdissa. (sa-kuva.sa-kuva-81184).jpg](https://commons.wikimedia.org/wiki/File:Sukellusvene_Vesikko_vauhdissa._%28sa-kuva.sa-kuva-81184%29.jpg) · Eino Itänen / Finnish Defence Forces, SA-kuva 81184 · CC BY 4.0.
+- **fiSaukko**: [Saukko-1930.jpg](https://commons.wikimedia.org/wiki/File:Saukko-1930.jpg) · Finnish historical naval photograph, 1930 · artwork reference only.
+- **fiVetehinen**: [Vetehinen-Crichton-Vulcan-1930.jpg](https://commons.wikimedia.org/wiki/File:Vetehinen-Crichton-Vulcan-1930.jpg) · Finnish historical archival photograph, 1930 · artwork reference only.
+- **다카오(가오슝)**: [Takao port around 1933.jpg](https://commons.wikimedia.org/wiki/File:Takao_port_around_1933.jpg) · Kaohsiung colonial-period port, circa 1933 · terrain and source context only; in-game expansions are fictional.
+- **마카오**: [View of Praia Grande Bay circa 1925.jpg](https://commons.wikimedia.org/wiki/File:View_of_Praia_Grande_Bay_circa_1925.jpg) · Tai Woo (Hong Kong), postcard reproduced in Postais Antigos de Macau, c.1925 · Public domain (published c.1925).
+- **광저우**: [West Bund Canton 1930s.jpg](https://commons.wikimedia.org/wiki/File:West_Bund_Canton_1930s.jpg) · Canton waterfront in the 1930s · terrain and source context only; in-game expansions are fictional.
+- **샤먼**: [古老的厦门港 old Xiamen Harbor - panoramio.jpg](https://commons.wikimedia.org/wiki/File:%E5%8F%A4%E8%80%81%E7%9A%84%E5%8E%A6%E9%97%A8%E6%B8%AF_old_Xiamen_Harbor_-_panoramio.jpg) · Real Xiamen waterfront, broadly geographic reference only; not a period image · terrain and source context only; in-game expansions are fictional.
+- **칭다오**: [青岛栈桥1935年.jpg](https://commons.wikimedia.org/wiki/File:%E9%9D%92%E5%B2%9B%E6%A0%88%E6%A1%A51935%E5%B9%B4.jpg) · Historic Zhanqiao, Qingdao, 1935 · terrain and source context only; in-game expansions are fictional.

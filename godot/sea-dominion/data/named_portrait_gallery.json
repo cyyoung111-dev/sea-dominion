@@ -718,5 +718,47 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:John_Collins_28AWM_P00444_093_29.jpg",
     "credit": "Australian War Memorial P00444.093"
+  },
+  "Chen Shaokuan": {
+    "slug": "chen-shaokuan",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Chen_Shaokuan_in_1935.jpg",
+    "credit": "Chinese naval portrait, 1935"
+  },
+  "Chen Ce": {
+    "slug": "chen-ce",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Chen_Chak.jpg",
+    "credit": "Historical Chinese naval portrait"
+  },
+  "Alexandros Sakellariou": {
+    "slug": "sakellariou",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Alexandros_Sakellariou.jpg",
+    "credit": "Royal Navy official photographer, IWM A15198 (cropped in the archival source), 1943"
+  },
+  "Vasileios Laskos": {
+    "slug": "laskos",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:LASKOS-1.jpg",
+    "credit": "Greek naval historical portrait"
+  },
+  "Väinö Valve": {
+    "slug": "valve",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:V%C3%A4in%C3%B6_Valve_in_the_Finnish_Navy_Headquarters_in_October_1941_%28SA-kuva_54459%29.jpg",
+    "credit": "Sot.virk. Suomela / Finnish Defence Forces, SA-kuva 54459, 1941"
+  },
+  "Arturo Riccardi": {
+    "slug": "riccardi",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiraal_Arturo_Riccardi.jpg",
+    "credit": "Historical Italian photograph in Dutch archival collection"
+  },
+  "Raffaele de Courten": {
+    "slug": "de-courten",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Raffaele_de_Courten.jpg",
+    "credit": "Italian naval historical portrait"
   }
 }
