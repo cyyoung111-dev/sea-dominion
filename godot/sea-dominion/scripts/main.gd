@@ -159,6 +159,7 @@ var action_feedback: Label
 var mobile_turn: Button
 var intel_other: OptionButton
 var history_choice: CheckButton
+var setup_jump: Button
 @onready var status: Label = $Center/Panel/Status
 @onready var end_turn: Button = $Center/Panel/EndTurn
 
@@ -367,6 +368,8 @@ func _build_campaign_controls() -> void:
 	for option in [start_scope,start_goal,start_difficulty]:
 		option.item_selected.connect(func(_index): _preview())
 	setup_settings.assign([time_panel.get_parent(),theater_panel.get_parent(),country_panel.get_parent(),modifiers.get_parent()])
+	for card in setup_settings:
+		_enable_setup_touch_scroll(card)
 	_setup_footer()
 	save_controls = _row(panel)
 	var save_row := save_controls
@@ -1979,6 +1982,7 @@ func _show_setup() -> void:
 
 func _open_setup_section(section: String) -> void:
 	setup_section = section
+	call_deferred("_refresh_setup_scroll_shortcut")
 	for key in setup_section_buttons:
 		setup_section_buttons[key].set_pressed_no_signal(key == section)
 	for card in setup_settings:
@@ -2378,10 +2382,44 @@ func _setup_footer() -> void:
 	controls.alignment = BoxContainer.ALIGNMENT_END
 	controls.add_theme_constant_override("separation",8)
 	setup_footer.add_child(controls)
+	setup_jump = _button(controls,"아래 ↓",_setup_scroll_shortcut)
+	setup_jump.custom_minimum_size.y = 44
+	setup_jump.add_theme_font_size_override("font_size",13)
+	setup_jump.hide()
+	$Center.get_v_scroll_bar().value_changed.connect(func(_value): _refresh_setup_scroll_shortcut())
+	$Center.get_v_scroll_bar().changed.connect(_refresh_setup_scroll_shortcut)
 	_button(controls,"취소",_home)
 	start_button = _button(controls,"캠페인 시작",_start_campaign)
 	_mark(start_button,"next",true)
 	setup_footer.hide()
+
+# Let touch events reach the ScrollContainer instead of ending at a card.
+# Release activation prevents opening a drop-down on the first pixel of a swipe.
+func _enable_setup_touch_scroll(control: Control) -> void:
+	if control.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		control.mouse_filter = Control.MOUSE_FILTER_PASS
+	if control is BaseButton:
+		control.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
+	for child in control.get_children():
+		if child is Control:
+			_enable_setup_touch_scroll(child)
+
+func _refresh_setup_scroll_shortcut() -> void:
+	if not is_instance_valid(setup_jump):
+		return
+	var bar: VScrollBar = $Center.get_v_scroll_bar()
+	var limit := maxf(0.0,bar.max_value-bar.page)
+	setup_jump.visible = setup_frame.visible and setup_section == "settings" and get_viewport_rect().size.x < 700.0 and limit > 8.0
+	if not setup_jump.visible:
+		return
+	var down: bool = bar.value < limit/2.0
+	setup_jump.text = "아래 ↓" if down else "위로 ↑"
+	setup_jump.tooltip_text = "국가·난이도 설정으로 이동" if down else "시작 시점으로 이동"
+
+func _setup_scroll_shortcut() -> void:
+	var bar: VScrollBar = $Center.get_v_scroll_bar()
+	var limit := maxf(0.0,bar.max_value-bar.page)
+	$Center.scroll_vertical = roundi(limit) if bar.value < limit/2.0 else 0
 
 func _setup_columns() -> void:
 	var is_setup: bool = setup_frame.visible and not home_screen.visible
@@ -2392,6 +2430,8 @@ func _setup_columns() -> void:
 	$Center.offset_left = padding
 	$Center.offset_right = -padding
 	$Center.offset_bottom = -60 if is_setup else 0.0
+	$Center.scroll_deadzone = 8 if is_setup and width < 700.0 else 0
+	call_deferred("_refresh_setup_scroll_shortcut")
 	setup_footer.offset_left = padding
 	setup_footer.offset_right = -padding
 	for grid in [time_cards,theater_cards]:
@@ -2473,6 +2513,7 @@ func _render_setup_cards() -> void:
 		_page_label(nation_pages,nation_page+1,page_count)
 		var next := _button(nation_pages,"다음",func(): nation_page += 1; _render_setup_cards())
 		next.disabled = nation_page >= page_count-1
+		_enable_setup_touch_scroll(nation_pages)
 	var period: String = "wartime" if y >= 1942 else "early"
 	var note: String = str(scope.get(period,""))
 	if y == 1940 and browse_sector == "med":
@@ -2483,6 +2524,7 @@ func _render_setup_cards() -> void:
 
 func _setup_card(grid: GridContainer, caption: String, active: bool, event: Callable) -> Button:
 	var b := _button(grid,caption,event)
+	_enable_setup_touch_scroll(b)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	b.clip_text = true

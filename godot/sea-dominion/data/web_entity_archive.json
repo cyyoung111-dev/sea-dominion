@@ -798,6 +798,22 @@
       "file": "Newglasgow.jpg",
       "credit": "Royal Canadian Navy K320 history; archived wartime River-class photo, not the later refit",
       "license": "PD-Canada"
+    },
+    "plDzik": {
+      "file": "ORP Dzik.jpg",
+      "credit": "Royal Navy official photographer / IWM FL 11020, 1942; identifies the same Polish ORP Dzik hull",
+      "license": "PD-UKGov"
+    },
+    "plKujawiak": {
+      "file": "ORPKujawiak1.jpg",
+      "credit": "Photographer unknown, 1942; identified as the 1941 L72 hull in Jerzy Pertek’s Wielkie dni małej floty",
+      "license": "PD-Poland"
+    },
+    "fiIlmarinen": {
+      "file": "Panssarilaiva Ilmarinen (SA-kuva 30218).jpg",
+      "credit": "Armas Jokinen / SA-kuva 30218, 1941; adapted game illustration, archive thumbnail resized",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/"
     }
   },
   "ports": {
@@ -1202,6 +1218,23 @@
       "file": "View Trincomalee harbour, circa in March 1944.jpg",
       "credit": "U.S. Navy, circa March 1944, official cruise book record",
       "license": "PD-USGov-Military-Navy"
+    },
+    "덴헬더": {
+      "file": "Haven met aangemeerde marineschepen, loodsschoeners en de Wijsmuller sleepbopen Drenthe en de kleine - RAA003012925 - RAA DenHelder.jpg",
+      "credit": "Regional Archive Alkmaar, RAA003012925, Den Helder glass negative, 1930",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "마드라스": {
+      "file": "03Madras Harbor.jpg",
+      "credit": "Messrs. Nicholas & Co., Madras Harbour, 1913; regional layout reference predating the campaign",
+      "license": "PD-India / PD-1923"
+    },
+    "헬싱키": {
+      "file": "South Harbour in Helsinki, Finland; 1934.jpg",
+      "credit": "Aarne Pietinen / Helsinki City Museum, South Harbour, 1934; original photo thumbnail resized",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/"
     }
   },
   "representative_photos": {

@@ -1143,5 +1143,20 @@
     "slug": "new-glasgow-k320-daylight",
     "credit": "Royal Canadian Navy K320 history; archived wartime River-class photo, not the later refit",
     "reference": "https://commons.wikimedia.org/wiki/File:Newglasgow.jpg"
+  },
+  "plDzik": {
+    "slug": "orp-dzik-p52-daylight",
+    "credit": "Royal Navy official photographer / IWM FL 11020, 1942; identifies the same Polish ORP Dzik hull",
+    "reference": "https://commons.wikimedia.org/wiki/File:ORP_Dzik.jpg"
+  },
+  "plKujawiak": {
+    "slug": "orp-kujawiak-l72-daylight",
+    "credit": "Photographer unknown, 1942; identified as the 1941 L72 hull in Jerzy Pertek’s Wielkie dni małej floty",
+    "reference": "https://commons.wikimedia.org/wiki/File:ORPKujawiak1.jpg"
+  },
+  "fiIlmarinen": {
+    "slug": "ilmarinen-30218-daylight",
+    "credit": "Armas Jokinen / SA-kuva 30218, 1941; adapted game illustration, archive thumbnail resized",
+    "reference": "https://commons.wikimedia.org/wiki/File:Panssarilaiva_Ilmarinen_%28SA-kuva_30218%29.jpg"
   }
 }

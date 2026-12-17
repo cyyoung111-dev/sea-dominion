@@ -1492,5 +1492,71 @@
     "credit": "Official U.S. Navy portrait identifying Harlfinger II",
     "reference": "https://commons.wikimedia.org/wiki/File:Frederick_J._Harlfinger_II.jpg",
     "civilian": false
+  },
+  "Leonard W. Murray": {
+    "slug": "leonard-murray-daylight",
+    "credit": "Royal Canadian Navy / DND Archives CA ON00093 2004/51, 1943",
+    "reference": "https://commons.wikimedia.org/wiki/File:Rear_Admiral_Leonard_Murray_1943.jpg",
+    "civilian": false
+  },
+  "George C. Jones": {
+    "slug": "george-c-jones-daylight",
+    "credit": "Lt. Gerald M. Moses / Canada Department of National Defence, 1944",
+    "reference": "https://commons.wikimedia.org/wiki/File:Rear-Admiral_G.C._Jones.jpg",
+    "civilian": false
+  },
+  "Gerald F. Bogan": {
+    "slug": "gerald-bogan-daylight",
+    "credit": "U.S. Navy / USNI, c. 1947, postwar likeness only",
+    "reference": "https://commons.wikimedia.org/wiki/File:Vice_Admiral_Gerald_F._Bogan.jpg",
+    "civilian": false
+  },
+  "Harry W. Hill": {
+    "slug": "harry-wilbur-hill-daylight",
+    "credit": "U.S. War Department; unidentified official photographer, historical sitting date unconfirmed",
+    "reference": "https://commons.wikimedia.org/wiki/File:Harry_W._Hill.jpg",
+    "civilian": false
+  },
+  "Thomas Sprague": {
+    "slug": "thomas-lamison-sprague-daylight",
+    "credit": "U.S. Navy, Thomas Lamison Sprague, 1949 official portrait, not Clifton Sprague",
+    "reference": "https://commons.wikimedia.org/wiki/File:Thomas_L._Sprague_%28cropped%29.jpg",
+    "civilian": false
+  },
+  "David W. Bagley": {
+    "slug": "david-worth-bagley-daylight",
+    "credit": "E. D. Ashton, U.S. Navy official portrait (1944)",
+    "reference": "https://commons.wikimedia.org/wiki/File:VADM_David_Worth_Bagley%2C_USN.jpg",
+    "civilian": false
+  },
+  "Ralph A. Ofstie": {
+    "slug": "ralph-ofstie-daylight",
+    "credit": "U.S. Navy portrait, 1950s; postwar likeness, not a wartime photograph",
+    "reference": "https://commons.wikimedia.org/wiki/File:Vice_Adm._Ralph_A._Ofstie_%281%29_%28cropped%29.jpg",
+    "civilian": false
+  },
+  "Felix B. Stump": {
+    "slug": "felix-stump-daylight",
+    "credit": "U.S. Navy NH 83118, postwar portrait; later rank and ribbons not copied",
+    "reference": "https://commons.wikimedia.org/wiki/File:NH_83118_Admiral_Felix_B._Stump%2C_USN_%28cropped%29.jpg",
+    "civilian": false
+  },
+  "Robert L. Dennison": {
+    "slug": "robert-dennison-daylight",
+    "credit": "U.S. Navy / Harry S. Truman Presidential Library, c. 1950; postwar portrait",
+    "reference": "https://commons.wikimedia.org/wiki/File:Robert_L_Dennison.jpg",
+    "civilian": false
+  },
+  "Oscar C. Badger": {
+    "slug": "oscar-badger-ii-daylight",
+    "credit": "U.S. Navy portrait of Oscar C. Badger II; date unconfirmed",
+    "reference": "https://commons.wikimedia.org/wiki/File:Badger_OscarC2_USN_cropped.jpg",
+    "civilian": false
+  },
+  "Martin Dunbar-Nasmith": {
+    "slug": "martin-dunbar-nasmith-daylight",
+    "credit": "Ambrose McEvoy, IWM Art.IWM ART 1335 (1918); portrait painting for likeness, not a photograph",
+    "reference": "https://commons.wikimedia.org/wiki/File:Captain_M_E_Nasmith%2C_Vc%2C_Rn_-_1918_Art.IWMART1335.jpg",
+    "civilian": false
   }
 }

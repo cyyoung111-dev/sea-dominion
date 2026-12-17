@@ -180,7 +180,7 @@
     3
   ],
   "헬싱키": [
-    "helsinki",
+    "helsinki-south-harbour-archive",
     "port",
     4
   ],
@@ -380,10 +380,9 @@
     2
   ],
   "마드라스": [
-    "madras-reused",
+    "madras-harbour-archive",
     "commerce",
-    3,
-    "reused"
+    3
   ],
   "하코다테": [
     "hakodate",
@@ -438,10 +437,9 @@
     4
   ],
   "덴헬더": [
-    "den-helder-reused",
+    "den-helder-nieuwediep-archive",
     "industry",
-    4,
-    "reused"
+    4
   ],
   "랑군(양곤)": [
     "rangoon-archive",
