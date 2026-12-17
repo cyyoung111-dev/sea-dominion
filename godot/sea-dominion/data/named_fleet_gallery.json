@@ -971,5 +971,30 @@
     "slug": "tjerk-hiddes",
     "reference": "https://commons.wikimedia.org/wiki/File:Torpedobootjager_Hr.Ms_Tjerk_Hiddes_%28ex_Non_Pareil%29_met_het_Britse_kenteken_G16_te_Amsterdam_%282158_012340%29.jpg",
     "credit": "Fotoafdrukken Koninklijke Marine"
+  },
+  "ukUpholder": {
+    "slug": "upholder",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Upholder.jpg",
+    "credit": "Royal Navy / Imperial War Museums FL 3803, 1940"
+  },
+  "ukJanus": {
+    "slug": "janus",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Janus_%28F53%29_IWM_FL_003695.jpg",
+    "credit": "Royal Navy / Imperial War Museums FL 3695"
+  },
+  "roRechinul": {
+    "slug": "rechinul",
+    "reference": "https://commons.wikimedia.org/wiki/File:NMS_Rechinul_%28Romanian_submarine%29.01.jpg",
+    "credit": "S.M.P., archived photograph of NMS Rechinul; by 1943"
+  },
+  "ukJervis": {
+    "slug": "jervis",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Jervis_on_sea_trials.jpg",
+    "credit": "Tyne & Wear Archives & Museums, Hawthorn Leslie album DS.HL/2/100/17, 1939"
+  },
+  "usTautog": {
+    "slug": "tautog",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Tautog_%28SS-199%29.jpg",
+    "credit": "U.S. Navy photograph of SS-199"
   }
 }

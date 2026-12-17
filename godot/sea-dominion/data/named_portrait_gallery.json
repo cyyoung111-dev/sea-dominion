@@ -1228,5 +1228,41 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:Theodor_Krancke_%28cropped%29.jpg",
     "credit": "Speck"
+  },
+  "Percy Noble": {
+    "slug": "percy-noble",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:The_Royal_Navy_during_the_Second_World_War_A17165.jpg",
+    "credit": "Royal Navy official photographer Harold Tomlin / IWM A 17165"
+  },
+  "Harold Burrough": {
+    "slug": "harold-burrough",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Vice_Admiral_Sir_Harold_Martin_Burrough_A20779.jpg",
+    "credit": "Royal Navy official photographer Smith Wales / IWM A 20779"
+  },
+  "Edward H. O’Hare": {
+    "slug": "edward-ohare",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Edward_Ohare.jpg",
+    "credit": "U.S. Navy, Edward H. O’Hare, 1942"
+  },
+  "Alexander Vraciu": {
+    "slug": "alexander-vraciu",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Alexander_Vraciu_June_1944_80-G-236841.jpeg",
+    "credit": "U.S. Navy, 80-G-236841; Vraciu, June 1944"
+  },
+  "Richard H. Best": {
+    "slug": "richard-best",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Richard_H._Best_1932.jpg",
+    "credit": "U.S. Naval Academy Lucky Bag, 1932; NHHC 201932"
+  },
+  "Samuel D. Dealey": {
+    "slug": "samuel-dealey",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Samuel_D._Dealey.jpg",
+    "credit": "U.S. Navy official portrait, Samuel D. Dealey"
   }
 }
