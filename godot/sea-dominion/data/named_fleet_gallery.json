@@ -70,9 +70,9 @@
     "credit": "B. Weyer, Taschenbuch der Kriegsflotten, 1905"
   },
   "thThonburi": {
-    "slug": "thonburi",
-    "reference": "https://commons.wikimedia.org/wiki/File:HTMS_Thonburi_in_Yokohama.jpg",
-    "credit": "촬영자 미상 · 요코하마, 1938-09-12"
+    "slug": "thonburi-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:HTMS_Thonburi_in_Bangkok_29_July_1938.png",
+    "credit": "Unknown author Unknown author"
   },
   "clAlmirante Latorre": {
     "slug": "almirante-latorre",
@@ -856,5 +856,90 @@
     "slug": "krakowiak",
     "reference": "https://commons.wikimedia.org/wiki/File:The_Polish_Navy_during_the_Second_World_War_A14797.jpg",
     "credit": "Claude Henry Parnall"
+  },
+  "jpMogami": {
+    "slug": "mogami-1935",
+    "reference": "https://commons.wikimedia.org/wiki/File:Mogami_running_trials_in_1935.jpg",
+    "credit": "Unknown author Unknown author"
+  },
+  "jpKagerō": {
+    "slug": "kagero-1939",
+    "reference": "https://commons.wikimedia.org/wiki/File:Kagero.jpg",
+    "credit": "Unknown author Unknown author"
+  },
+  "jpKongō": {
+    "slug": "kongo-1936",
+    "reference": "https://commons.wikimedia.org/wiki/File:Kongo_on_sea_trials_1936.jpg",
+    "credit": "Unknown author Unknown author ; assumed official photographer as this a high-quality photo unlikely to be taken by an amateur and the IJN severely restricted professional photography of its ships after World War I."
+  },
+  "jpI-26": {
+    "slug": "i-26",
+    "reference": "https://commons.wikimedia.org/wiki/File:I-26_Japanese_submarine.jpg",
+    "credit": "http://army-news.ru/2013/12/najdeny-ostanki-yaponskoj-podlodki-avianosca/"
+  },
+  "jpShinano": {
+    "slug": "shinano",
+    "reference": "https://commons.wikimedia.org/wiki/File:Shinano.jpg",
+    "credit": "Unknown author Unknown author"
+  },
+  "nlJacob van Heemskerck": {
+    "slug": "jacob-van-heemskerck-c803",
+    "reference": "https://commons.wikimedia.org/wiki/File:Jacob_van_heemskerk_light_cruiser.jpg",
+    "credit": "Koninklijke Marine"
+  },
+  "nlSumatra": {
+    "slug": "sumatra-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:Hr.Ms._kruiser_Sumatra_%281926-1944%29_%282158_005544%29.jpg",
+    "credit": "Fotoafdrukken Koninklijke Marine"
+  },
+  "nlWitte de With": {
+    "slug": "witte-de-with",
+    "reference": "https://commons.wikimedia.org/wiki/File:Vertrek_van_torpedobootjager_Hr.Ms._Witte_de_With_%281929-1942%29_met_veel_toeschouwers_aan_wal%2C_mogelijk_op_-_RAA003012920_-_RAA_DenHelder.jpg",
+    "credit": "Unknown Unknown"
+  },
+  "jpI-19": {
+    "slug": "i-19-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMIJN19sub.jpg",
+    "credit": "Unknown author Unknown author"
+  },
+  "jpI-21": {
+    "slug": "i-21-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:Japanese_Submarine_I-21.jpg",
+    "credit": "Unknown author Unknown author"
+  },
+  "jpJunyō": {
+    "slug": "junyo-1945",
+    "reference": "https://commons.wikimedia.org/wiki/File:Japanese_aircraft_carrier_Juny%C5%8D_moored_at_Sasebo%2C_Japan%2C_in_1945_%2880-G-701429%29.jpg",
+    "credit": "U.S. Naval History and Heritage Command photo 80-G-701429"
+  },
+  "thSri Ayudhya": {
+    "slug": "sri-ayudhya",
+    "reference": "https://commons.wikimedia.org/wiki/File:HTMS_Sri_Ayudhya_with_crew_on_deck.png",
+    "credit": "Royal Thai Navy"
+  },
+  "thMatchanu": {
+    "slug": "matchanu",
+    "reference": "https://commons.wikimedia.org/wiki/File:%E0%B9%80%E0%B8%A3%E0%B8%B7%E0%B8%AD%E0%B8%AB%E0%B8%A5%E0%B8%A7%E0%B8%87%E0%B8%A1%E0%B8%B1%E0%B8%88%E0%B8%89%E0%B8%B2%E0%B8%93%E0%B8%B8_HTMS_Matchanu.jpg",
+    "credit": "Unknown author Unknown author"
+  },
+  "thWirun": {
+    "slug": "wirun",
+    "reference": "https://commons.wikimedia.org/wiki/File:Thai_Submarines_HTMS_Matchanu_and_Wirun_1938.png",
+    "credit": "Royal Thai Navy (probably)"
+  },
+  "cnHai Yung": {
+    "slug": "hai-yung",
+    "reference": "https://commons.wikimedia.org/wiki/File:Hai_Yung_2.jpg",
+    "credit": "Unknown author Unknown author"
+  },
+  "cnChao Ho": {
+    "slug": "chao-ho",
+    "reference": "https://commons.wikimedia.org/wiki/File:Chinese_Cruiser_Chao_Ho.jpg",
+    "credit": "Unknown. Reverse image search on Google has provided no leads."
+  },
+  "cnYing Jui": {
+    "slug": "ying-jui",
+    "reference": "https://commons.wikimedia.org/wiki/File:Chinese_cruiser_Ying_Rui.jpg",
+    "credit": "Unknown author Unknown author"
   }
 }

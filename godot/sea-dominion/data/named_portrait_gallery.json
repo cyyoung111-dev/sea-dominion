@@ -1060,5 +1060,107 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:80-G-220689_Vice_Admiral_H._Kent_Hewitt%2C_U.S._Navy.jpg",
     "credit": "U.S. Navy"
+  },
+  "Osami Nagano": {
+    "slug": "osami-nagano",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Osami_Nagano_Official_Portrait_c1940.png",
+    "credit": "Unknown author Unknown author"
+  },
+  "Koshirō Oikawa": {
+    "slug": "koshiro-oikawa",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Oikawa_koshir%C5%8D_%28cropped%29.JPG",
+    "credit": "The Navy Ministry of Japan (海軍省, Kaigunshō)"
+  },
+  "Soemu Toyoda": {
+    "slug": "soemu-toyoda",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Toyoda_Soemu.JPG",
+    "credit": "The Navy Ministry of Japan (海軍省, Kaigunshō)"
+  },
+  "Kiyoshi Hasegawa": {
+    "slug": "kiyoshi-hasegawa",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Kiyoshi_Hasegawa.jpg",
+    "credit": "Unknown author Unknown author"
+  },
+  "Kakuji Kakuta": {
+    "slug": "kakuji-kakuta",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Kakuji_kakuta.jpg",
+    "credit": "Unknown author Unknown author"
+  },
+  "Ryūnosuke Kusaka": {
+    "slug": "ryunosuke-kusaka",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:RyunosukeKusaka.jpg",
+    "credit": "https://books.google.com/books?id=iFhB7fDrnTsC&pg=PA4&lpg=PA4&dq=sentaro+omori&source=web&ots=oBM05O3C-j&sig=U6q-Ikv8Sj2uk7oE0Fki9b7DWtI#PPA3,M1 Transferred from en.wikipedia to Commons by User:BanyanTree using CommonsHelper ."
+  },
+  "Shigeru Fukudome": {
+    "slug": "shigeru-fukudome",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Fukudome_Shigeru.jpg",
+    "credit": "http://ww2db.com/person_bio.php?person_id=174"
+  },
+  "Seiichi Itō": {
+    "slug": "seiichi-ito",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Vice_Admiral_Seiichi_Ito.png",
+    "credit": "Unknown author Unknown author"
+  },
+  "Shōji Nishimura": {
+    "slug": "shoji-nishimura",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:ShojiNishimura.jpg",
+    "credit": "Unknown photographer"
+  },
+  "Susumu Kimura": {
+    "slug": "susumu-kimura",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Susumu_Kimura.jpg",
+    "credit": "Unknown author Unknown author"
+  },
+  "Masafumi Arima": {
+    "slug": "masafumi-arima",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Arima_Masafumi.jpg",
+    "credit": "Chiran Kamikaze Peace Museum ( http://www.town.chiran.kagoshima.jp//cgi-bin/hpViewContents.cgi?pID=20041215093148 )"
+  },
+  "Zengo Yoshida": {
+    "slug": "zengo-yoshida",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Yoshida_Zengo.jpg",
+    "credit": "The Navy Ministry of Japan (海軍省, Kaigunshō)"
+  },
+  "Kichisaburō Nomura": {
+    "slug": "kichisaburo-nomura",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Kichisaburo_Nomura_01.jpg",
+    "credit": "Unknown author Unknown author"
+  },
+  "Mochitsura Hashimoto": {
+    "slug": "mochitsura-hashimoto",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Mochitsura_Hashimoto.jpg",
+    "credit": "Y. Oohashi"
+  },
+  "Shirō Takasu": {
+    "slug": "shiro-takasu",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Takasu_Shir%C5%8D.JPG",
+    "credit": "The Navy Ministry of Japan (海軍省, Kaigunshō)"
+  },
+  "Teijirō Toyoda": {
+    "slug": "teijiro-toyoda",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Toyoda_Teijir%C5%8D.JPG",
+    "credit": "The Navy Ministry of Japan (海軍省, Kaigunshō)"
+  },
+  "Shigeyoshi Miwa": {
+    "slug": "shigeyoshi-miwa",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:ShigeyoskiMiwa.jpg",
+    "credit": "https://books.google.com/books?id=iFhB7fDrnTsC&pg=PA4&lpg=PA4&dq=sentaro+omori&source=web&ots=oBM05O3C-j&sig=U6q-Ikv8Sj2uk7oE0Fki9b7DWtI Transferred from en.wikipedia to Commons by BanyanTree using CommonsHelper ."
   }
 }
