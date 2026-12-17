@@ -467,6 +467,16 @@
       "file": "HMSGarlandFL 008921.jpg",
       "credit": "RAF official photographer / Imperial War Museums FL 8921, 7 April 1945, in Polish service",
       "license": "PD-UKGov"
+    },
+    "caSnowberry": {
+      "file": "HMCS Snowberry (K166) IWM FL 5516.jpg",
+      "credit": "Royal Navy official photographer / Imperial War Museums FL 5516",
+      "license": "PD-UKGov"
+    },
+    "usNeosho": {
+      "file": "USS Neosho refuel USS Yorktown.jpg",
+      "credit": "U.S. Navy, 1 May 1942; USS Neosho appears to the right of USS Yorktown",
+      "license": "PD-USGov-Military-Navy"
     }
   },
   "ports": {
@@ -646,6 +656,32 @@
       "credit": "Mittet & Co. / Trondheim byarkiv, Tor.H49.B10.F30582, 1930",
       "license": "CC BY 2.0",
       "license_url": "https://creativecommons.org/licenses/by/2.0/"
+    },
+    "더니든": {
+      "file": "Dunedin harbor at sunset LCCN2004707435.jpg",
+      "credit": "Library of Congress, LCCN 2004707435; historic gelatin silver print",
+      "license": "Public domain (Library of Congress)"
+    },
+    "타우랑가": {
+      "file": "Wharf at Tauranga, 1924 ATLIB 293860.png",
+      "credit": "Alexander Turnbull Library ATLIB 293860, 1924",
+      "license": "Public domain (New Zealand / United States)"
+    },
+    "케이프타운": {
+      "file": "Reede von Kapstadt mit Tafelberg 1920-50.jpg",
+      "credit": "Unknown photographer / archival Table Bay photo, c. 1920–1950",
+      "license": "Public domain (archival record)"
+    },
+    "포트엘리자베스": {
+      "file": "Gezicht op Port Elizabeth Port Elizabeth and bay (titel op object), RP-F-2001-7-1128-28.jpg",
+      "credit": "Rijksmuseum RP-F-2001-7-1128-28; bay photograph appears in the lower portion of the album page",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "캘커타": {
+      "file": "HooglyKolkata1945.jpg",
+      "credit": "Claude Waddell / U.S. Army, 1945; Hooghly waterfront",
+      "license": "PD-USGov-Military-Army"
     }
   },
   "representative_photos": {

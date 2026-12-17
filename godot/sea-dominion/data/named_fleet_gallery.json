@@ -675,5 +675,75 @@
     "reference": "https://commons.wikimedia.org/wiki/File:HMCS_Saguenay_E-80027.jpg",
     "credit": "Historical Royal Canadian Navy photograph, E-80027",
     "archive_mode": "reference_only"
+  },
+  "auStuart": {
+    "slug": "stuart",
+    "reference": "https://commons.wikimedia.org/wiki/File:H.M.A.S._STUART_%289916490323607636%29.jpg",
+    "credit": "Allan C. Green / State Library Victoria, 9916490323607636",
+    "archive_mode": "reference_only"
+  },
+  "auVampire": {
+    "slug": "vampire",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMAS_Vampire_%28AWM_012563%29.jpg",
+    "credit": "Australian War Memorial 012563, first HMAS Vampire only",
+    "archive_mode": "reference_only"
+  },
+  "auVoyager": {
+    "slug": "voyager",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMAS_Voyager_%28AWM_301643%29.jpg",
+    "credit": "Australian War Memorial 301643; historic D31 namesake",
+    "archive_mode": "reference_only"
+  },
+  "auWaterhen": {
+    "slug": "waterhen",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMAS_Waterhen_%28AWM_044789%29.jpg",
+    "credit": "Australian War Memorial 044789",
+    "archive_mode": "reference_only"
+  },
+  "auArunta": {
+    "slug": "arunta",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMAS_Arunta_I30_July_1943.jpg",
+    "credit": "Historic RAN photo, July 1943",
+    "archive_mode": "reference_only"
+  },
+  "auWarramunga": {
+    "slug": "warramunga",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMAS_Warramunga_%28I44%29_underway_off_New_Guinea_on_22_May_1944.jpg",
+    "credit": "Australian wartime photo, 1944",
+    "archive_mode": "reference_only"
+  },
+  "nzMonowai": {
+    "slug": "monowai",
+    "reference": "https://commons.wikimedia.org/wiki/File:Monowai_In_Milford_Sound_Feb_1933.jpg",
+    "credit": "1933 photograph of the vessel before New Zealand naval service",
+    "archive_mode": "reference_only"
+  },
+  "nzTui": {
+    "slug": "tui",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMNZS_Tui_%28T234%29_1944.png",
+    "credit": "HMNZS Tui T234, 1944",
+    "archive_mode": "reference_only"
+  },
+  "caSkeena": {
+    "slug": "skeena",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMCS_Skeena_IKMD-04292.jpg",
+    "credit": "Royal Canadian Navy IKMD-04292; D59 namesake",
+    "archive_mode": "reference_only"
+  },
+  "caSackville": {
+    "slug": "sackville",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMCS_Sackville.jpg",
+    "credit": "Mafue; preserved vessel, 2011, CC BY-SA 2.0",
+    "archive_mode": "reference_only"
+  },
+  "caSnowberry": {
+    "slug": "snowberry",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMCS_Snowberry_%28K166%29_IWM_FL_5516.jpg",
+    "credit": "Royal Navy official photographer / Imperial War Museums FL 5516"
+  },
+  "usNeosho": {
+    "slug": "neosho",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Neosho_refuel_USS_Yorktown.jpg",
+    "credit": "U.S. Navy, 1 May 1942; USS Neosho appears to the right of USS Yorktown"
   }
 }
