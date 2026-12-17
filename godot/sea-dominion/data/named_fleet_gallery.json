@@ -1043,5 +1043,42 @@
     "slug": "orp-sep",
     "credit": "F. H. van Dijk / Narodowe Archiwum Cyfrowe 1-W-2036a-1; published 1939",
     "reference": "https://commons.wikimedia.org/wiki/File:ORP_%22S%C4%99p%22_w_doku_w_stoczni_w_Vlissingen.jpg"
+  },
+  "plWilk": {
+    "slug": "orp-wilk",
+    "reference": "https://commons.wikimedia.org/wiki/File:ORP_Wilk_NAC_1-W-2063-2.jpg",
+    "credit": "Narodowe Archiwum Cyfrowe 1-W-2063-2; unknown photographer, 1934"
+  },
+  "nlO 24": {
+    "slug": "o24-launch",
+    "reference": "https://commons.wikimedia.org/wiki/File:Onderzeeboot_Hr.Ms._O_24_%281940-1955%29_gereed_voor_de_tewaterlating_bij_de_Rotterdamsche_Droogdok_Maatschappij_%282158_015526%29.jpg",
+    "credit": "Stadsarchief Rotterdam 2158 015526, 18 March 1940"
+  },
+  "deLeipzig": {
+    "slug": "leipzig-1936",
+    "reference": "https://commons.wikimedia.org/wiki/File:Leipzig_Cruiser.jpg",
+    "credit": "U.S. Naval Historical Center photograph collection NH 50396; attribution provided, wider original rights uncertain",
+    "archive_mode": "reference_only"
+  },
+  "itMaestrale": {
+    "slug": "maestrale",
+    "reference": "https://commons.wikimedia.org/wiki/File:Maestral_1.jpg",
+    "credit": "Historical maritime image, original publication date unconfirmed",
+    "archive_mode": "reference_only"
+  },
+  "nlDolfijn": {
+    "slug": "dolfijn-1942",
+    "reference": "https://commons.wikimedia.org/wiki/File:Hr._Ms._Dolfijn_%281942%29.jpg",
+    "credit": "Koninklijke Marine (Royal Netherlands Navy); original attribution retained"
+  },
+  "nlK XVII": {
+    "slug": "k-xvii",
+    "reference": "https://commons.wikimedia.org/wiki/File:Mijnenlegger_Hr._Ms._Medusa_en_de_onderzeeboot_Hr._Ms._K_17%2C_Bestanddeelnr_935-0255.jpg",
+    "credit": "Anefo / Nationaal Archief, 935-0255; K XVII is the foreground vessel"
+  },
+  "auVendetta": {
+    "slug": "vendetta-sydney",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMAS_Vendetta_-_Sydney_Harbour_1939.jpg",
+    "credit": "State Library of New South Wales, FL1285614, 1939"
   }
 }
