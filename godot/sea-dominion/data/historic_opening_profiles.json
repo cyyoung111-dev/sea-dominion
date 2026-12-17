@@ -1,0 +1,27 @@
+{
+  "194112:jp": {
+    "gold":320, "steel":90, "food":107, "oil":42, "parts":66, "stations":[],
+    "challenge":"연료 수입 제약 · 전초기지 전력을 함부로 모두 움직이기보다 순환 배치와 비축 관리가 중요합니다.",
+    "sources":[["미 국무부 외교사료 · 대일 수출·자산 동결","https://history.state.gov/milestones/1937-1945/pearl-harbor"]]
+  },
+  "194112:us": {
+    "gold":390, "steel":128, "food":115, "oil":82, "parts":83, "stations":[{"port":"노퍽","kind":"detach"}],
+    "challenge":"양대양 전력 배분 · 본토 산업 여력은 크지만 태평양에 모든 함대를 몰아넣지는 않습니다.",
+    "sources":[["미 해군 전사 · 1941년 대서양·태평양·아시아 함대 체제","https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/o/our-navy-at-war.html"]]
+  },
+  "194112:uk": {
+    "gold":335, "steel":103, "food":72, "oil":60, "parts":91, "stations":[],
+    "challenge":"해상 수입 의존 · 본토·대서양과 지중해의 항구를 나눠 지키고 수입선과 예비금을 챙겨야 합니다.",
+    "sources":[["제국전쟁박물관 · 대서양 호송과 수입 의존","https://www.iwm.org.uk/sites/default/files/Transforming_IWM_London_Phase_2.pdf#page=9"]]
+  },
+  "194208:us": {
+    "gold":440, "steel":158, "food":138, "oil":104, "parts":108, "stations":[{"port":"에스피리투산토","kind":"reserve_move"}],
+    "challenge":"전시 생산 확대 · 자원과 예비 전력이 늘었지만 남태평양의 전진 거점까지 보급을 이어야 합니다.",
+    "sources":[["미 국립문서기록관리청 · 1942년 전시생산위원회","https://www.archives.gov/research/guide-fed-records/groups/179.html"],["미 해군 전사 · 1942년 8월 남태평양 전선","https://www.history.navy.mil/browse-by-topic/wars-conflicts-and-operations/world-war-ii/1942/guadalcanal/guadalcanal-and-tulagi-landings.html"]]
+  },
+  "194208:jp": {
+    "gold":300, "steel":101, "food":118, "oil":56, "parts":58, "stations":[{"port":"라바울","kind":"reserve_move"}],
+    "challenge":"전진 거점 증가 · 항구가 많아져도 수송과 수리 수요가 함께 늘어납니다. 전진 거점과 본거지 중 어디에 먼저 보낼지 결정해야 합니다.",
+    "sources":[["미 해군 전사 · 라바울이 남태평양 전선에서 맡은 역할","https://www.history.navy.mil/browse-by-topic/wars-conflicts-and-operations/world-war-ii/1942/guadalcanal/guadalcanal-and-tulagi-landings.html"]]
+  }
+}
