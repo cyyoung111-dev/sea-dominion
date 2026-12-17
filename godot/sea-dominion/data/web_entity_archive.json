@@ -420,6 +420,16 @@
       "file": "British light cruiser HMS Leander (75) underway at sea in 1945.jpg",
       "credit": "IWM A 31349, Royal Navy official photograph after the ship returned to UK service, 1945",
       "license": "PD-UKGov"
+    },
+    "ukNorfolk": {
+      "file": "HMS Norfolk FL1864.jpg",
+      "credit": "Imperial War Museums, FL 1864",
+      "license": "PD-UKGov"
+    },
+    "ukJavelin": {
+      "file": "HMS Javelin 1941 IWM FL 10524.jpg",
+      "credit": "Imperial War Museums, FL 10524",
+      "license": "PD-UKGov"
     }
   },
   "ports": {

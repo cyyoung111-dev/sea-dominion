@@ -670,5 +670,53 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:John_Gregory_Crace.jpg",
     "credit": "Australian War Memorial historical photograph"
+  },
+  "Tom Phillips": {
+    "slug": "phillips",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Tom-phillips.jpg",
+    "credit": "Royal Navy historical photograph"
+  },
+  "Max Horton": {
+    "slug": "horton",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Sir_Max_K_Horton_A17422.jpg",
+    "credit": "IWM A 17422"
+  },
+  "Philip Vian": {
+    "slug": "vian",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Philip_Louis_Vian.png",
+    "credit": "Royal Navy historical photograph"
+  },
+  "Eugene Fluckey": {
+    "slug": "fluckey",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:RAdm_Eugene_B_Fluckey_color.jpg",
+    "credit": "U.S. Navy, Photographer’s Mate Second Class Moiz; later-career reference, illustration represents wartime dress"
+  },
+  "Conrad Helfrich": {
+    "slug": "helfrich",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Conrad_Helfrich_colourized.jpg",
+    "credit": "Dutch naval historical photograph colorized"
+  },
+  "Edward Parry": {
+    "slug": "parry",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Edward_Parry_of_HMS_Achilles.jpg",
+    "credit": "Auckland Libraries Heritage Collections AWNS-19391220-47-01"
+  },
+  "Arthur Power": {
+    "slug": "power",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Sir_Arthur_John_Power%2C_9_December_1944_IWM_A_26998.jpg",
+    "credit": "Imperial War Museums A 26998"
+  },
+  "John Collins": {
+    "slug": "collins",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:John_Collins_28AWM_P00444_093_29.jpg",
+    "credit": "Australian War Memorial P00444.093"
   }
 }
