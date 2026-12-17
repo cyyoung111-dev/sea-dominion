@@ -885,6 +885,16 @@
       "file": "Iku-Turso.jpg",
       "credit": "Historic Finnish photograph, Iku-Turso",
       "license": "PD-Finland photograph; Wikimedia Commons"
+    },
+    "frLe Malin": {
+      "file": "French destroyer Le Malin underway c1940.jpg",
+      "credit": "U.S. Navy Office of Naval Intelligence NH 86555, c.1940",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "grAdrias": {
+      "file": "HHMS Adrias IWM FL192.jpg",
+      "credit": "Imperial War Museums FL 192, HHMS Adrias, Royal Navy official photographer",
+      "license": "Public domain (expired UK Crown copyright), per Wikimedia Commons catalog"
     }
   },
   "ports": {

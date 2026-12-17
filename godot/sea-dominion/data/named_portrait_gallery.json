@@ -1684,5 +1684,29 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:80-G-K-2018_Senior_Officers_on_the_bridge_of_USS_CATOCTIN_(AGC-5).jpg",
     "credit": "U.S. Navy 80-G-K-2018 (1944), Lemonnier far right; public-domain photo; original painterly illustration."
+  },
+  "Victor Brodeur": {
+    "slug": "victor-brodeur-1943-white",
+    "civilian": false,
+    "reference": "https://www.warmuseum.ca/cwm/exhibitions/navy/print_description-e.aspx%40source%3Dsearch%26section%3D4%26h_number%3D4-A-15-m%26img_file%3De-20000209-005_front.html",
+    "credit": "Canadian War Museum CWM 20000209-005, 1943. Source identifies Victor Brodeur at front centre; original period-inspired illustration. Archival photo not redistributed."
+  },
+  "Harold Grant": {
+    "slug": "harold-tw-grant-1944",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Capt._H.T.W._Grant.jpg",
+    "credit": "Library and Archives Canada, MIKAN 4950786, 1944 navy captain; original painterly portrait."
+  },
+  "Philippe Auboyneau": {
+    "slug": "philippe-auboyneau-1942",
+    "civilian": false,
+    "reference": "https://www.ordredelaliberation.fr/fr/collection/630f095a18d4961067e38359",
+    "credit": "Musée de l’ordre de la Libération, Capitaine de vaisseau Auboyneau, 1940–1942. Reference only; original game illustration."
+  },
+  "Rollo Mainguy": {
+    "slug": "rollo-mainguy-1943",
+    "civilian": false,
+    "reference": "https://www.canada.ca/en/navy/services/history/leaders/commanders-list/edmond-rollo-mainguy.html",
+    "credit": "Royal Canadian Navy official biography and postwar visual reference; original painting depicts an earlier wartime uniform rather than reproducing the photo."
   }
 }
