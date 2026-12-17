@@ -447,7 +447,7 @@
     "reused"
   ],
   "랑군(양곤)": [
-    "rangoon",
+    "rangoon-archive",
     "commerce",
     3
   ],
@@ -462,7 +462,7 @@
     3
   ],
   "콘스탄차": [
-    "constanta",
+    "constanta-historical-archive",
     "industry",
     4
   ],
@@ -818,6 +818,63 @@
   ],
   "난퉁": [
     "nantong-reused",
+    "commerce",
+    2,
+    "reused"
+  ],
+  "투르쿠": [
+    "turku-archive",
+    "port",
+    3
+  ],
+  "한코": [
+    "hanko-archive",
+    "commerce",
+    2
+  ],
+  "코트카": [
+    "kotka-archive",
+    "commerce",
+    2
+  ],
+  "술리나": [
+    "sulina-archive",
+    "commerce",
+    2
+  ],
+  "갈라치": [
+    "galati-archive",
+    "commerce",
+    2
+  ],
+  "브라일라": [
+    "braila-archive",
+    "commerce",
+    2
+  ],
+  "푸에르토마드린": [
+    "puerto-madryn-archive",
+    "commerce",
+    2
+  ],
+  "푼타아레나스": [
+    "punta-arenas-archive",
+    "commerce",
+    2
+  ],
+  "메시나": [
+    "messina-archive",
+    "port",
+    3
+  ],
+  "망갈리아": [
+    "mangalia-reused",
+    "port",
+    3,
+    "reused"
+  ],
+  "송클라": [
+    "songkhla-reused",
     "commerce",
     2,
     "reused"

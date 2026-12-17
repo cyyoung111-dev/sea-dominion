@@ -635,6 +635,37 @@
       "file": "Chinese cruiser Ying Rui.jpg",
       "credit": "Unknown author Unknown author",
       "license": "Public domain"
+    },
+    "roRegele Ferdinand": {
+      "file": "RegeleFerdinand1930-1944.jpg",
+      "credit": "Unknown Romanian photographer; historical colorized source",
+      "license": "PD-Romania (public-domain historical photograph)"
+    },
+    "roAmiral Murgescu": {
+      "file": "Romanian minelayer Amiral Murgescu.jpg",
+      "credit": "Unknown Romanian photographer; wartime photograph",
+      "license": "PD-Romania (public-domain wartime photograph)"
+    },
+    "roDelfinul": {
+      "file": "NicolaeUrsuDelfinul.jpg",
+      "credit": "Unknown Romanian photographer; June 1936",
+      "license": "PD-Romania (public-domain wartime photograph)"
+    },
+    "seDrottning Victoria": {
+      "file": "HMS Drottning Victoria during WW2.jpg",
+      "credit": "Unknown photographer; Swedish wartime photograph",
+      "license": "PD-Sweden-photo"
+    },
+    "fiRuotsinsalmi": {
+      "file": "Ruotsinsalmi minelayer.jpg",
+      "credit": "Finnish Wartime Photograph Archive (SA-kuva)",
+      "license": "PD-Finland50"
+    },
+    "nlTjerk Hiddes": {
+      "file": "Torpedobootjager Hr.Ms Tjerk Hiddes (ex Non Pareil) met het Britse kenteken G16 te Amsterdam (2158 012340).jpg",
+      "credit": "Fotoafdrukken Koninklijke Marine",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
     }
   },
   "ports": {
@@ -916,6 +947,64 @@
       "credit": "Andy Wang 1215",
       "license": "CC BY-SA 4.0",
       "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
+    },
+    "투르쿠": {
+      "file": "Laivalastin purkamista Turun satamassa 1936 (HK19670603-27603).tif",
+      "credit": "Aarne Pietinen Oy",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "한코": {
+      "file": "Rahtilaiva Suomi 19 lastattavana Hangon satamassa 1936 (HK19670603-29621).tif",
+      "credit": "Aarne Pietinen Oy",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "코트카": {
+      "file": "Kotkan satama 1930.jpg",
+      "credit": "Unknown author",
+      "license": "Public domain"
+    },
+    "술리나": {
+      "file": "Sulina. Partial view of the harbour, 1900.jpg",
+      "credit": "G. P. Avgherinos, Sulina, circa 1900",
+      "license": "Public domain"
+    },
+    "갈라치": {
+      "file": "Portul Galati.jpg",
+      "credit": "Unknown author",
+      "license": "Public domain"
+    },
+    "브라일라": {
+      "file": "Europe - Roumanie - Moldavie et Bas Danube - Région du Bas Danube - Judet de Braila - Braila - Péniche à blé (MédiHAL 2097526).jpg",
+      "credit": "Emmanuel de Martonne / MédiHAL 2097526, 1900",
+      "license": "Licence Ouverte",
+      "license_url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence"
+    },
+    "푸에르토마드린": {
+      "file": "Puerto Madryn, Argentina in 1910.jpg",
+      "credit": "Unknown photographer; photographic postcard of Puerto Madryn, 1910",
+      "license": "Public domain"
+    },
+    "푼타아레나스": {
+      "file": "General view of Punta Arenas.jpg",
+      "credit": "Nevin O. Winter, Chile and Her People of To-day, 1912",
+      "license": "PD-US-expired"
+    },
+    "메시나": {
+      "file": "Porto di Messina (1900 ca).jpg",
+      "credit": "Unknown photographer; pre-1908 harbor scene",
+      "license": "Public domain"
+    },
+    "콘스탄차": {
+      "file": "Constanţa Portul generala 1910.jpg",
+      "credit": "Unknown author",
+      "license": "Public domain"
+    },
+    "랑군(양곤)": {
+      "file": "Rangoon Harbour 1930.jpg",
+      "credit": "Myanma Port Authority, 1930",
+      "license": "Public domain"
     }
   },
   "representative_photos": {

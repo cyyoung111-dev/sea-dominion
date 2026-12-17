@@ -941,5 +941,35 @@
     "slug": "ying-jui",
     "reference": "https://commons.wikimedia.org/wiki/File:Chinese_cruiser_Ying_Rui.jpg",
     "credit": "Unknown author Unknown author"
+  },
+  "roRegele Ferdinand": {
+    "slug": "regele-ferdinand",
+    "reference": "https://commons.wikimedia.org/wiki/File:RegeleFerdinand1930-1944.jpg",
+    "credit": "Unknown Romanian photographer; historical colorized source"
+  },
+  "roAmiral Murgescu": {
+    "slug": "amiral-murgescu",
+    "reference": "https://commons.wikimedia.org/wiki/File:Romanian_minelayer_Amiral_Murgescu.jpg",
+    "credit": "Unknown Romanian photographer; wartime photograph"
+  },
+  "roDelfinul": {
+    "slug": "delfinul",
+    "reference": "https://commons.wikimedia.org/wiki/File:NicolaeUrsuDelfinul.jpg",
+    "credit": "Unknown Romanian photographer; June 1936"
+  },
+  "seDrottning Victoria": {
+    "slug": "drottning-victoria",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Drottning_Victoria_during_WW2.jpg",
+    "credit": "Unknown photographer; Swedish wartime photograph"
+  },
+  "fiRuotsinsalmi": {
+    "slug": "ruotsinsalmi",
+    "reference": "https://commons.wikimedia.org/wiki/File:Ruotsinsalmi_minelayer.jpg",
+    "credit": "Finnish Wartime Photograph Archive (SA-kuva)"
+  },
+  "nlTjerk Hiddes": {
+    "slug": "tjerk-hiddes",
+    "reference": "https://commons.wikimedia.org/wiki/File:Torpedobootjager_Hr.Ms_Tjerk_Hiddes_%28ex_Non_Pareil%29_met_het_Britse_kenteken_G16_te_Amsterdam_%282158_012340%29.jpg",
+    "credit": "Fotoafdrukken Koninklijke Marine"
   }
 }
