@@ -1558,5 +1558,53 @@
     "credit": "Ambrose McEvoy, IWM Art.IWM ART 1335 (1918); portrait painting for likeness, not a photograph",
     "reference": "https://commons.wikimedia.org/wiki/File:Captain_M_E_Nasmith%2C_Vc%2C_Rn_-_1918_Art.IWMART1335.jpg",
     "civilian": false
+  },
+  "William Whitworth": {
+    "slug": "william-whitworth-daylight",
+    "credit": "D. W. Cooksey / Royal Navy official photographer, IWM A27653, c. 1944–45 (detail crop)",
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Sir_William_Jock_Whitworth_A27653_%28cropped%29.jpg",
+    "civilian": false
+  },
+  "Odd Isaachsen Willoch": {
+    "slug": "odd-isaachsen-willoch-daylight",
+    "credit": "Unknown photographer, Eidsvold captain, photograph taken before 9 April 1940",
+    "reference": "https://commons.wikimedia.org/wiki/File:Odd_Isaachsen_Willoch_Captain_of_HNoMS_Eidsvold.png",
+    "civilian": false
+  },
+  "Tameichi Hara": {
+    "slug": "tameichi-hara-daylight",
+    "credit": "Japanese naval portrait, photographer and exact sitting date unconfirmed",
+    "reference": "https://commons.wikimedia.org/wiki/File:TameichiHara.jpg",
+    "civilian": false
+  },
+  "Robert R. Rankin": {
+    "slug": "robert-r-rankin-daylight",
+    "credit": "Australian War Memorial, P00871.004, official portrait of Royal Australian Navy officer",
+    "reference": "https://commons.wikimedia.org/wiki/File:Robert_William_Rankin.jpg",
+    "civilian": false
+  },
+  "Sadamichi Kajioka": {
+    "slug": "sadamichi-kajioka-daylight",
+    "credit": "Sadamichi Kajioka, wartime portrait (1944); photographer unconfirmed",
+    "reference": "https://commons.wikimedia.org/wiki/File:Kajioka_Sadamichi.jpg",
+    "civilian": false
+  },
+  "Kōsaku Aruga": {
+    "slug": "kosaku-aruga-daylight",
+    "credit": "Kōsaku Aruga, Japanese period portrait; unidentified photographer",
+    "reference": "https://commons.wikimedia.org/wiki/File:K%C5%8Dsaku_Aruga.jpg",
+    "civilian": false
+  },
+  "Sergey Gorshkov": {
+    "slug": "sergey-gorshkov-daylight",
+    "credit": "Russian Ministry of Defence archive, 1942–43; portrait digitally reillustrated",
+    "reference": "https://commons.wikimedia.org/wiki/File:Sergey_Gorshkov.jpg",
+    "civilian": false
+  },
+  "Hjalmar Rechnitzer": {
+    "slug": "hjalmar-rechnitzer-daylight",
+    "credit": "Julie Laurberg / Royal Danish Library, before 1925; earlier career likeness, not a wartime portrait",
+    "reference": "https://commons.wikimedia.org/wiki/File:Hjalmar_Rechnitzer_-_Julie_Laurberg.jpg",
+    "civilian": false
   }
 }

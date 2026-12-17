@@ -706,5 +706,47 @@
     "file": "Badger OscarC2 USN cropped.jpg",
     "credit": "U.S. Navy portrait of Oscar C. Badger II; date unconfirmed",
     "license": "PD-USGov-Military-Navy"
+  },
+  "William Whitworth": {
+    "file": "Admiral Sir William Jock Whitworth A27653 (cropped).jpg",
+    "credit": "D. W. Cooksey / Royal Navy official photographer, IWM A27653, c. 1944–45 (detail crop)",
+    "license": "PD-UKGov"
+  },
+  "Odd Isaachsen Willoch": {
+    "file": "Odd Isaachsen Willoch Captain of HNoMS Eidsvold.png",
+    "credit": "Unknown photographer, Eidsvold captain, photograph taken before 9 April 1940",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  "Tameichi Hara": {
+    "file": "TameichiHara.jpg",
+    "credit": "Japanese naval portrait, photographer and exact sitting date unconfirmed",
+    "license": "Public domain (Japan)"
+  },
+  "Robert R. Rankin": {
+    "file": "Robert William Rankin.jpg",
+    "credit": "Australian War Memorial, P00871.004, official portrait of Royal Australian Navy officer",
+    "license": "Public domain (Australia)"
+  },
+  "Sadamichi Kajioka": {
+    "file": "Kajioka Sadamichi.jpg",
+    "credit": "Sadamichi Kajioka, wartime portrait (1944); photographer unconfirmed",
+    "license": "Public domain (Japan)"
+  },
+  "Kōsaku Aruga": {
+    "file": "Kōsaku Aruga.jpg",
+    "credit": "Kōsaku Aruga, Japanese period portrait; unidentified photographer",
+    "license": "Public domain (Japan)"
+  },
+  "Sergey Gorshkov": {
+    "file": "Sergey Gorshkov.jpg",
+    "credit": "Russian Ministry of Defence archive, 1942–43; portrait digitally reillustrated",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "Hjalmar Rechnitzer": {
+    "file": "Hjalmar Rechnitzer - Julie Laurberg.jpg",
+    "credit": "Julie Laurberg / Royal Danish Library, before 1925; earlier career likeness, not a wartime portrait",
+    "license": "Public domain"
   }
 }

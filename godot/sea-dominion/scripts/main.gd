@@ -44,7 +44,13 @@ var first_title: Label
 var first_prepare: Button
 var first_dismissed: bool = false
 const BuildStamp = preload("res://scripts/ui/build_stamp.gd")
-const SETUP_FOOTER_HEIGHT := 52.0
+const SETUP_FOOTER_HEIGHT := 49.0
+const UI_BODY_SIZE := 15
+const UI_CONTROL_SIZE := 14
+const UI_DETAIL_SIZE := 13
+const UI_SECTION_SIZE := 17
+const UI_TAP_HEIGHT := 42
+const UI_COMPACT_HEIGHT := 38
 var setup_frame: MarginContainer
 var setup_footer: PanelContainer
 var setup_section: String = "settings"
@@ -208,7 +214,8 @@ func _row(parent: Control) -> HFlowContainer:
 func _option(parent: Control, tooltip: String) -> OptionButton:
 	var option := OptionButton.new()
 	option.add_theme_constant_override("icon_max_width",28)
-	option.custom_minimum_size = Vector2(150,43 if DisplayServer.window_get_size().x >= 750 else 46)
+	option.custom_minimum_size = Vector2(150,UI_TAP_HEIGHT)
+	option.add_theme_font_size_override("font_size",UI_CONTROL_SIZE)
 	option.clip_text = true
 	option.fit_to_longest_item = false
 	option.tooltip_text = tooltip
@@ -232,7 +239,8 @@ func _select_value(option: OptionButton, value) -> bool:
 func _button(parent: Control, label: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = label
-	button.custom_minimum_size.y = 43 if DisplayServer.window_get_size().x >= 750 else 47
+	button.custom_minimum_size.y = UI_TAP_HEIGHT
+	button.add_theme_font_size_override("font_size",UI_CONTROL_SIZE)
 	button.pressed.connect(action)
 	parent.add_child(button)
 	return button
@@ -255,7 +263,7 @@ func _build_campaign_controls() -> void:
 	setup = VBoxContainer.new()
 	setup_frame.add_child(setup)
 	setup_theme = theme.duplicate() as Theme
-	setup_theme.default_font_size = 14
+	setup_theme.default_font_size = UI_BODY_SIZE
 	setup.theme = setup_theme
 	setup.add_theme_constant_override("separation",4)
 	var header := _paper(setup,Color("#243a42"),true)
@@ -270,13 +278,13 @@ func _build_campaign_controls() -> void:
 	for key in ["settings","brief","factions","map"]:
 		var button := _button(section_row,{"settings":"설정","brief":"브리핑","factions":"참가국","map":"지도"}[key],_open_setup_section.bind(key))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_compact_setup_button(button, 42, 13)
+		_compact_setup_button(button,UI_COMPACT_HEIGHT,UI_CONTROL_SIZE)
 		button.toggle_mode = true
 		button.add_theme_stylebox_override("pressed",_command_style(Color("#635033"),Color("#ebc881")))
 		button.add_theme_color_override("font_pressed_color",Color("#fff1d0"))
 		setup_section_buttons[key] = button
 	var time_panel := _paper(setup,Color("#172b37"),true)
-	_display_heading(_label(time_panel,"시작 시점"),16)
+	_display_heading(_label(time_panel,"시작 시점"),UI_SECTION_SIZE)
 	start_year = OptionButton.new()
 	time_panel.add_child(start_year)
 	start_year.hide()
@@ -293,14 +301,14 @@ func _build_campaign_controls() -> void:
 	time_cards.add_theme_constant_override("v_separation",3)
 	time_panel.add_child(time_cards)
 	var theater_panel := _paper(setup,Color("#172b37"),true)
-	_display_heading(_label(theater_panel,"해전 권역"),16)
+	_display_heading(_label(theater_panel,"해전 권역"),UI_SECTION_SIZE)
 	theater_cards = GridContainer.new()
 	theater_panel.add_child(theater_cards)
 	sector_context_row = _label(theater_panel)
-	sector_context_row.add_theme_font_size_override("font_size",13)
+	sector_context_row.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
 	sector_context_row.add_theme_color_override("font_color",Color("#aec8cc"))
 	var country_panel := _paper(setup,Color("#172b37"),true)
-	_display_heading(_label(country_panel,"플레이 국가"),16)
+	_display_heading(_label(country_panel,"플레이 국가"),UI_SECTION_SIZE)
 
 	start_nation = _option(country_panel,"플레이 국가")
 	_filter_nations()
@@ -496,8 +504,10 @@ func _preview() -> void:
 		goal_label.text += " | 세계 제패는 27개국으로 진행"
 	if setup_section == "brief":
 		_brief_preview()
+		_enable_setup_touch_scroll(brief_body.get_parent(),false)
 	if setup_section == "factions":
 		_refresh_faction_choices(preview_relations)
+		_enable_setup_touch_scroll(faction_panel.get_parent(),false)
 
 func _active_participants() -> Array:
 	if participant_toggle.button_pressed and _selected(start_goal,"national") != "world":
@@ -1446,7 +1456,7 @@ func _run_smoke_test() -> void:
 	for child in brief_body.get_children():
 		if child is Label and child.text == "엔딩 목표가 필요한 이유":
 			goal_reason = true
-	if not brief_body.is_visible_in_tree() or not goal_reason or map_view.is_visible_in_tree() or "시암" in setup_selection.text:
+	if not brief_body.is_visible_in_tree() or not goal_reason or map_view.is_visible_in_tree() or "시암" in setup_selection.text or brief_body.get_parent().mouse_filter != Control.MOUSE_FILTER_PASS:
 		push_error("Campaign briefing must show goal reasons and September country names")
 		get_tree().quit(1)
 		return
@@ -1456,7 +1466,7 @@ func _run_smoke_test() -> void:
 		get_tree().quit(1)
 		return
 	_open_setup_section("factions")
-	if not faction_body.is_visible_in_tree() or faction_body.get_child_count() == 0 or brief_body.is_visible_in_tree():
+	if not faction_body.is_visible_in_tree() or faction_body.get_child_count() == 0 or brief_body.is_visible_in_tree() or faction_panel.get_parent().mouse_filter != Control.MOUSE_FILTER_PASS:
 		push_error("Participant controls must render apart from briefing")
 		get_tree().quit(1)
 		return
@@ -1830,7 +1840,10 @@ func _setup_theme() -> void:
 	var ui := Theme.new()
 	ui.default_font = preload("res://assets/ui/sd-hangul.otf")
 	ThemeDB.fallback_font = ui.default_font
-	ui.default_font_size = 18
+	ui.default_font_size = UI_BODY_SIZE
+	ui.set_font_size("font_size","CheckButton",UI_CONTROL_SIZE)
+	ui.set_font_size("font_size","TabContainer",UI_CONTROL_SIZE)
+	ui.set_font_size("font_size","PopupMenu",UI_CONTROL_SIZE)
 	for control in ["Button", "OptionButton"]:
 		for state in ["normal", "hover", "pressed", "disabled"]:
 			var style := StyleBoxFlat.new()
@@ -1840,8 +1853,8 @@ func _setup_theme() -> void:
 			style.set_corner_radius_all(5)
 			style.content_margin_left = 12
 			style.content_margin_right = 12
-			style.content_margin_top = 8
-			style.content_margin_bottom = 8
+			style.content_margin_top = 5
+			style.content_margin_bottom = 5
 			ui.set_stylebox(state, control, style)
 	theme = ui
 
@@ -1860,7 +1873,7 @@ func _responsive_layout() -> void:
 	_setup_columns()
 	if setup_frame.is_visible_in_tree():
 		_render_setup_cards()
-	var touch_height: float = 50.0 if actual.x < actual.y else 43.0
+	var touch_height: float = 44.0 if actual.x < actual.y else 40.0
 	for row in [quick_panel,navigation]:
 		for control in row.get_children():
 			control.custom_minimum_size.y = touch_height
@@ -2060,7 +2073,7 @@ func _country_preview_year() -> int:
 
 func _brief_heading(owner: Control, caption: String) -> void:
 	var label := _label(owner,caption)
-	_display_heading(label,17)
+	_display_heading(label,UI_SECTION_SIZE)
 
 func _display_goal_title(title: String, side: String, year: int) -> String:
 	return title.replace("태국 해군","시암 해군") if side == "th" and year == 1939 and campaign.start_month == 1 and not campaign.side.is_empty() else title
@@ -2113,7 +2126,7 @@ func _brief_historical_sources(source_ids: Array) -> void:
 		var link := LinkButton.new()
 		link.text = "출처: " + str(source[0])
 		link.uri = str(source[1])
-		link.add_theme_font_size_override("font_size",13)
+		link.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
 		link.custom_minimum_size.y = 30
 		brief_body.add_child(link)
 
@@ -2152,7 +2165,7 @@ func _brief_preview() -> void:
 	var trial := CampaignState.new()
 	trial.ai.difficulty = str(_selected(start_difficulty,"normal"))
 	if trial.start(side,CampaignState.YEARS.find(y),_active_participants(),str(_selected(start_goal,"national"))):
-		_label(brief_body,_opening_balance(trial,y)).add_theme_font_size_override("font_size",13)
+		_label(brief_body,_opening_balance(trial,y)).add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
 		_brief_heading(brief_body,"엔딩 목표가 필요한 이유")
 		_label(brief_body,_why_ending(trial,side))
 		_brief_heading(brief_body,"엔딩 조건")
@@ -2174,7 +2187,7 @@ func _brief_preview() -> void:
 				target = "%s  %s → %s%s" % [measure,str(condition[1]),str(condition[2]),units.get(measure,"")]
 			var label := _label(goals,target)
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			label.add_theme_font_size_override("font_size",13)
+			label.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
 		_brief_ports(trial,brief.get("ports",[]),y)
 	else:
 		_label(brief_body,"플레이 국가를 포함해 참가국을 두 나라 이상 선택하세요.")
@@ -2190,7 +2203,7 @@ func _brief_ports(trial, references: Array, year: int) -> void:
 			if key == "enemy" or key == "recapture":
 				var none := _label(brief_body,"%s · 없음" % names[key])
 				none.add_theme_color_override("font_color",Color("#9fb2bc"))
-				none.add_theme_font_size_override("font_size",13)
+				none.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
 			continue
 		var plate := PanelContainer.new()
 		var style := _command_style(Color("#203643"),palette[key].darkened(0.48))
@@ -2219,7 +2232,7 @@ func _brief_ports(trial, references: Array, year: int) -> void:
 		row.add_child(body)
 		var header := _label(body,names[key])
 		header.add_theme_color_override("font_color",palette[key])
-		header.add_theme_font_size_override("font_size",13)
+		header.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
 		var values: PackedStringArray = []
 		for entry in groups[key]:
 			var port: Dictionary = entry["port"]
@@ -2232,7 +2245,7 @@ func _brief_ports(trial, references: Array, year: int) -> void:
 					qualifier += " / 동맹"
 			values.append("%s (%s)" % [port["name"],qualifier])
 		var line := _label(body," · ".join(values))
-		line.add_theme_font_size_override("font_size",13)
+		line.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
 		if key == "recapture":
 			var note := _label(body,"‘필수’ 표시가 없으면 선택 목표입니다.")
 			note.add_theme_color_override("font_color",Color("#a9c1cd"))
@@ -2335,7 +2348,7 @@ func _refresh_faction_choices(relations) -> void:
 			line.autowrap_mode = TextServer.AUTOWRAP_OFF
 			line.clip_text = true
 			line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			line.add_theme_font_size_override("font_size",13)
+			line.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
 			if value == relation_label:
 				line.add_theme_color_override("font_color",RELATION_INKS[kind])
 		if edit and selected.size() <= 2 and selected.has(key):
@@ -2466,14 +2479,14 @@ func _setup_footer() -> void:
 	controls.add_theme_constant_override("separation",8)
 	setup_footer.add_child(controls)
 	setup_jump = _button(controls,"아래 ↓",_setup_scroll_shortcut)
-	_compact_setup_button(setup_jump,42,13)
+	_compact_setup_button(setup_jump,UI_TAP_HEIGHT,UI_CONTROL_SIZE)
 	setup_jump.hide()
 	$Center.get_v_scroll_bar().value_changed.connect(func(_value): _refresh_setup_scroll_shortcut())
 	$Center.get_v_scroll_bar().changed.connect(_refresh_setup_scroll_shortcut)
-	_compact_setup_button(_button(controls,"취소",_home),42,13)
+	_compact_setup_button(_button(controls,"취소",_home),UI_TAP_HEIGHT,UI_CONTROL_SIZE)
 	start_button = _button(controls,"캠페인 시작",_start_campaign)
 	_mark(start_button,"next",true)
-	_compact_setup_button(start_button,42,14)
+	_compact_setup_button(start_button,UI_TAP_HEIGHT,UI_CONTROL_SIZE)
 	setup_footer.hide()
 
 # Let touch events reach the ScrollContainer instead of ending at a card.
@@ -2486,31 +2499,32 @@ func _compact_setup_button(button: BaseButton, height: int, font_size: int) -> v
 		if current == null:
 			continue
 		var inset := current.duplicate() as StyleBox
-		inset.content_margin_top = 3
-		inset.content_margin_bottom = 3
+		inset.content_margin_top = 2
+		inset.content_margin_bottom = 2
 		button.add_theme_stylebox_override(state,inset)
 
-func _enable_setup_touch_scroll(control: Control) -> void:
+func _enable_setup_touch_scroll(control: Control, compact: bool = true) -> void:
 	if control.mouse_filter != Control.MOUSE_FILTER_IGNORE:
 		control.mouse_filter = Control.MOUSE_FILTER_PASS
 	if control is BaseButton:
 		control.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
-		_compact_setup_button(control,42,14)
+		if compact:
+			_compact_setup_button(control,UI_TAP_HEIGHT,UI_CONTROL_SIZE)
 	for child in control.get_children():
 		if child is Control:
-			_enable_setup_touch_scroll(child)
+			_enable_setup_touch_scroll(child,compact)
 
 func _refresh_setup_scroll_shortcut() -> void:
 	if not is_instance_valid(setup_jump):
 		return
 	var bar: VScrollBar = $Center.get_v_scroll_bar()
 	var limit := maxf(0.0,bar.max_value-bar.page)
-	setup_jump.visible = setup_frame.visible and setup_section == "settings" and get_viewport_rect().size.x < 700.0 and limit > 8.0
+	setup_jump.visible = setup_frame.visible and setup_section != "map" and limit > 8.0
 	if not setup_jump.visible:
 		return
 	var down: bool = bar.value < limit/2.0
 	setup_jump.text = "아래 ↓" if down else "위로 ↑"
-	setup_jump.tooltip_text = "국가·난이도 설정으로 이동" if down else "시작 시점으로 이동"
+	setup_jump.tooltip_text = "이 탭 맨 아래로 이동" if down else "이 탭 맨 위로 이동"
 
 func _setup_scroll_shortcut() -> void:
 	var bar: VScrollBar = $Center.get_v_scroll_bar()
@@ -2576,7 +2590,7 @@ func _render_setup_cards() -> void:
 		var b := _setup_card(time_cards,date+" · "+campaign.scenario.TITLES[yr],yi == start_year.selected,_date_card.bind(yi))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.tooltip_text = "%d년 %d월 %d일 기준 · %s" % [yr,campaign.scenario.month(yr),int(ScenarioState.period(yr)["day"]),campaign.scenario.TITLES[yr]]
-		_compact_setup_button(b,42 if small else 36,13 if small else 14)
+		_compact_setup_button(b,40 if small else 36,UI_CONTROL_SIZE)
 	var recommended: Dictionary = ScenarioState.period(y)["theaters"]
 	var theater_view: Array = CAMPAIGN_THEATERS.data["theaters"].duplicate()
 	var lead: String = str(ScenarioState.period(y)["lead"])
@@ -2586,7 +2600,7 @@ func _render_setup_cards() -> void:
 			continue
 		var button := _setup_card(theater_cards,str(item["title"]),item["key"]==browse_sector,_theater_card.bind(str(item["key"])))
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_compact_setup_button(button,44 if small else 38,12 if small else 13)
+		_compact_setup_button(button,UI_TAP_HEIGHT if small else UI_COMPACT_HEIGHT,UI_CONTROL_SIZE)
 	_setup_card(theater_cards,"추천만 보기" if expanded_choices else "다른 국가·전역",false,func():
 		expanded_choices = not expanded_choices
 		nation_page = 0
@@ -2612,9 +2626,8 @@ func _render_setup_cards() -> void:
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT if small else HORIZONTAL_ALIGNMENT_CENTER
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER if small else VERTICAL_ALIGNMENT_TOP
 		b.add_theme_constant_override("icon_max_width",21 if small else 32)
-		_compact_setup_button(b,44 if small else 46,12 if small else 14)
+		_compact_setup_button(b,UI_TAP_HEIGHT if small else 44,UI_CONTROL_SIZE)
 		if small:
-			b.add_theme_font_size_override("font_size",12)
 			var palette := b.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
 			palette.content_margin_left = 4
 			palette.content_margin_right = 4
