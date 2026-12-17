@@ -42,7 +42,20 @@ var first_panel: PanelContainer
 var first_hint: Label
 var first_title: Label
 var first_prepare: Button
-var first_dismissed: bool = false
+var advisor_details: VBoxContainer
+var advisor_toggle: Button
+var advisor_details_open: bool = false
+var advisor_detail_turn: int = 0
+const ILLUSTRATION_LAYOUT := {"person":Vector2(185,231.25),"ship":Vector2(480,300),"port":Vector2(530,331.25)}
+
+var active_game_page: int = -1
+var chart_page_button: Button
+var chart_options: HFlowContainer
+var chart_options_button: Button
+var chart_options_open: bool = false
+var game_settings_open: bool = false
+var turn_digest: Label
+var regional_focus: Label
 const BuildStamp = preload("res://scripts/ui/build_stamp.gd")
 const SETUP_FOOTER_HEIGHT := 49.0
 const UI_BODY_SIZE := 15
@@ -388,13 +401,15 @@ func _build_campaign_controls() -> void:
 	_button(save_row, "메인 화면", _return_home)
 	_button(save_row,"옵션",_font_settings)
 	message = _label(panel)
+	turn_digest = _label(panel)
+	turn_digest.add_theme_color_override("font_color",Color("#d7e7e5"))
 	_build_first_turn(panel)
 	map_view = preload("res://scripts/ui/world_map.gd").new()
 	map_view.custom_minimum_size = Vector2(0, 290)
 	map_tools = _row(panel)
 	var map_controls := map_tools
-	_button(map_controls, "확대 +", func(): map_view.change_zoom(1.35))
-	_button(map_controls, "축소 -", func(): map_view.change_zoom(1.0 / 1.35))
+	_button(map_controls, "+", func(): map_view.change_zoom(1.5)).tooltip_text = "지도 확대"
+	_button(map_controls, "-", func(): map_view.change_zoom(1.0 / 1.5)).tooltip_text = "지도 축소"
 	_button(map_controls, "세계 지도", func(): 
 		map_view.reset_view()
 		if setup.is_visible_in_tree():
@@ -402,8 +417,18 @@ func _build_campaign_controls() -> void:
 			port_archive_button.hide()
 			port_info.text = "세계 지도 · 항구를 눌러 정보 확인")
 	_button(map_controls, "본거지", _focus_home)
+	chart_options = _row(panel)
+	_button(chart_options,"유럽",_focus_chart_region.bind(13.0,51.0,6.3))
+	_button(chart_options,"지중해",_focus_chart_region.bind(16.0,37.0,7.7))
+	chart_options_button = _button(chart_options,"관계 표시",_toggle_chart_options)
+	chart_options_button.hide()
+	chart_options.hide()
+	regional_focus = _label(panel,"가까운 항구는 목록에서 골라 확인할 수 있습니다.")
+	regional_focus.hide()
+	turn_digest.hide()
 	goal_label = _label(panel)
 	map_view.port_selected.connect(_map_port)
+	map_view.nearby_ports_requested.connect(_choose_nearby_port)
 	port_info = _label(panel, "지도에서 항구를 선택하세요.")
 	port_info.add_theme_color_override("font_color", Color("#f4d18e"))
 	quick_status = _label(panel)
@@ -414,11 +439,14 @@ func _build_campaign_controls() -> void:
 	quick_panel.hide()
 	quick_status.hide()
 	navigation = _row(panel)
+	panel.move_child(navigation,first_panel.get_index()+1)
+	chart_page_button = _button(navigation,"지도",_return_to_chart)
 	for i in range(5):
 		var button := _button(navigation,["함대","내정·교역","외교·정보국","전투","작전 기록"][i],_open_tab.bind(i))
 		_mark(button,["anchor","port","diplomacy","combat","log"][i])
 		navigation_tabs.append(button)
 	mobile_turn = _button(navigation,"턴 종료",_confirm_turn)
+	_button(navigation,"저장·설정",_toggle_game_settings)
 	_mark(mobile_turn,"next")
 	navigation.hide()
 	chart_filters = _row(panel)
@@ -426,9 +454,9 @@ func _build_campaign_controls() -> void:
 		chart_buttons[key] = _button(chart_filters,{"all":"전체","own":"■ 자국","war":"▲ 교전","ally":"◆ 동맹","neutral":"○ 중립","other":"그 외"}[key],_pick_chart_filter.bind(key))
 	chart_state = _label(panel,"보기: 전체")
 	panel.add_child(map_view)
+	panel.move_child(map_view,mini(chart_options.get_index()+1,map_view.get_index()))
 	map_legend = _label(panel,"■ 자국  ◆ 동맹  ▲ 교전  ○ 기타  ● 함대")
-	port_art = _art_panel(panel)
-	port_art.custom_minimum_size.y = 128
+	port_art = _art_panel(panel,"port")
 	port_art_caption = _label(panel)
 	port_art_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	port_art_caption.hide()
@@ -436,7 +464,6 @@ func _build_campaign_controls() -> void:
 	port_archive_button.hide()
 	game_panel = VBoxContainer.new()
 	panel.add_child(game_panel)
-	_button(game_panel,"지도로 이동",func(): $Center.ensure_control_visible(map_view))
 	finance_label = _label(game_panel)
 	var dossier := _paper(game_panel,Color("#243a42"))
 	dossier_header = dossier.get_parent() as Control
@@ -453,7 +480,7 @@ func _build_campaign_controls() -> void:
 	_build_economy_tab(_tab("내정·교역"))
 	_build_government_tab(_tab("외교·정보국"))
 	_build_battle_tab(_tab("전투"))
-	logs = _label(_tab("작전 기록"))
+	logs = _label(_game_section(_tab("작전 기록"),"최근 보고","가장 최근에 발생한 정산·작전·정보 보고입니다."))
 	game_panel.hide()
 	_pick_chart_filter("all")
 	_preview()
@@ -559,7 +586,13 @@ func _new_campaign() -> void:
 	dialog.popup_centered()
 
 func _show_game() -> void:
-	first_dismissed = false
+	advisor_details_open = false
+	advisor_detail_turn = 0
+	chart_options_open = false
+	chart_options_button.text = "관계 표시"
+	game_settings_open = false
+	turn_digest.show()
+	chart_options_button.show()
 	home_screen.hide()
 	for item in [$Center/Panel/Title,status,save_controls,message,map_tools,goal_label,port_info,chart_filters,chart_state,map_view,map_legend]:
 		item.show()
@@ -575,7 +608,10 @@ func _show_game() -> void:
 	quick_panel.show()
 	quick_status.show()
 	navigation.show()
-	_apply_menu_art(tabs.current_tab)
+	_set_game_page(-1)
+	$Center/Panel/Title.hide()
+	status.hide()
+	save_controls.hide()
 
 func _confirm_turn() -> void:
 	if end_turn.disabled or campaign.side.is_empty():
@@ -640,6 +676,7 @@ func _refresh_campaign() -> void:
 	map_view.set_state(campaign.side, campaign.ports, campaign.diplomacy)
 	var date: Array = campaign.current_date()
 	finance_label.text = "%d년 %02d월 | 자금 %s백만 | 세입 %d · 유지비 %d | 철강 %d · 식량 %d · 석유 %d · 부품 %d (100t)" % [date[0], date[1], campaign.economy.gold, campaign.economy.last_income, campaign.economy.last_upkeep, campaign.economy.resources["steel"], campaign.economy.resources["food"], campaign.economy.resources["oil"], campaign.economy.resources["parts"]]
+	turn_digest.text = "%d턴 · %d년 %02d월   |   자금 %s백만 · 석유 %d" % [turn,date[0],date[1],campaign.economy.gold,campaign.economy.resources["oil"]]
 	status.text = ("플레이 테스트 · 저장 안 함 · %d턴" if playtest_session else "Godot 시험판 · %d턴") % turn
 	var progress: PackedStringArray = []
 	for item in campaign.outcome.get("conditions", []):
@@ -654,6 +691,7 @@ func _refresh_campaign() -> void:
 	_refresh_first_turn()
 	if selected_port >= 0:
 		_show_port(selected_port)
+	_sync_game_page()
 
 func _focus_home() -> void:
 	var side: String = chosen_side if campaign.side.is_empty() else campaign.side
@@ -662,9 +700,9 @@ func _focus_home() -> void:
 	_map_port(id)
 
 func _apply_menu_art(index: int) -> void:
-	if index < 0 or index >= MENU_PLATES.size():
+	if index >= MENU_PLATES.size():
 		return
-	dossier_art.texture = load("res://assets/menu-daylight/%s.webp" % MENU_PLATES[index]) as Texture2D
+	dossier_art.texture = load("res://assets/menu-daylight/%s.webp" % MENU_PLATES[index]) as Texture2D if index >= 0 else null
 	dossier_art.visible = dossier_art.texture != null
 	for i in range(navigation_tabs.size()):
 		var button: Button = navigation_tabs[i]
@@ -677,14 +715,82 @@ func _apply_menu_art(index: int) -> void:
 			button.remove_theme_stylebox_override("hover")
 			button.remove_theme_color_override("font_color")
 
+func _sync_game_page() -> void:
+	if not game_panel.visible or campaign.side.is_empty():
+		return
+	var chart := active_game_page < 0
+	for view in [map_view,map_tools,map_legend,quick_panel,quick_status,port_info,goal_label,regional_focus]:
+		view.visible = chart
+	chart_options.visible = chart
+	chart_filters.visible = chart and chart_options_open
+	chart_state.visible = chart and chart_options_open
+	if not chart:
+		port_art.hide()
+		port_art_caption.hide()
+		port_archive_button.hide()
+	tabs.visible = not chart
+	dossier_header.visible = not chart
+	finance_label.visible = active_game_page == 1
+
+func _set_game_page(index: int) -> void:
+	active_game_page = index
+	if index < 0 and selected_port >= 0:
+		_show_port(selected_port)
+	_sync_game_page()
+	_apply_menu_art(index)
+	chart_page_button.disabled = index < 0
+	_refresh_first_turn()
+
+func _return_to_chart() -> void:
+	_set_game_page(-1)
+	call_deferred("_scroll_top")
+
+func _toggle_game_settings() -> void:
+	game_settings_open = not game_settings_open
+	save_controls.visible = game_settings_open
+	if game_settings_open:
+		call_deferred("_scroll_top")
+
+func _toggle_chart_options() -> void:
+	chart_options_open = not chart_options_open
+	chart_options_button.text = "관계 숨기기" if chart_options_open else "관계 표시"
+	_sync_game_page()
+
+func _focus_chart_region(lon: float,lat: float,scale: float) -> void:
+	map_view.focus_geography(lon,lat,scale)
+	call_deferred("_scroll_to_game_map")
+
+func _scroll_to_game_map() -> void:
+	$Center.ensure_control_visible(map_view)
+
+func _choose_nearby_port(ids: Array[int]) -> void:
+	if campaign.side.is_empty() or active_game_page >= 0:
+		return
+	var dialog := AcceptDialog.new()
+	dialog.title = "가까운 항구 선택"
+	dialog.get_ok_button().text = "닫기"
+	var items := VBoxContainer.new()
+	dialog.add_child(items)
+	for id in ids:
+		var location: Dictionary = campaign.ports[id]
+		var owner := "아군" if location["owner"] == campaign.side else _nation_name(str(location["owner"]))
+		_button(items,"%s · %s" % [location["name"],owner],func():
+			_map_port(id)
+			dialog.hide()
+			dialog.queue_free())
+	add_child(dialog)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(272,0))
+
 func _open_tab(index: int) -> void:
 	if campaign.side.is_empty() or index < 0 or index >= MENU_PLATES.size():
 		return
 	tabs.current_tab = index
-	_apply_menu_art(index)
+	_set_game_page(index)
 	_display_heading(action_feedback,25)
 	action_feedback.text = ["함대 작전","내정·교역","외교·정보국","전투","작전 기록"][index]
-	call_deferred("_focus_dossier")
+	call_deferred("_scroll_top")
 
 func _open_port_fleet() -> void:
 	for fleet in campaign.naval.fleets:
@@ -745,7 +851,6 @@ func _show_port(id: int) -> void:
 	var designation: String = port["kind"] if str(port["owner"]) == campaign.side else "%s | %s" % [_nation_name(port["owner"]),port["kind"]]
 	port_info.text = "%s | %s%s" % [port["name"], designation, " | 상업 %s · 산업 %s · 군항 %s · 치안 %s" % [port.get("commerce",0),port.get("industry",0),port.get("port",0),port.get("order",0)] if not campaign.side.is_empty() else ""]
 	var stage: String = ART.named_harbor_stage(port)
-	port_art.custom_minimum_size.y = 176 if not stage.is_empty() else 128
 	var reused: bool = ART.uses_repurposed_harbor_art(port)
 	port_art_caption.visible = not stage.is_empty() and (not campaign.side.is_empty() or reused)
 	port_art_caption.text = "%s · %s 시설%s" % [port["name"], ART.named_harbor_development(port), " · 피해 상태" if stage == "피해 상태" else ""]
@@ -759,28 +864,42 @@ func _show_port(id: int) -> void:
 		elif port["name"] in ["그디니아","타란토","카를스크로나","카디스"]:
 			port_art_caption.text += " · 역사 자료 참고 삽화"
 
+func _game_section(parent: Control,title: String,description: String = "") -> VBoxContainer:
+	var group := _paper(parent,Color("#213642"))
+	var heading := _label(group,title)
+	heading.add_theme_font_size_override("font_size",UI_SECTION_SIZE)
+	heading.add_theme_color_override("font_color",Color("#f0d69e"))
+	if not description.is_empty():
+		var hint := _label(group,description)
+		hint.add_theme_color_override("font_color",Color("#c8d9db"))
+	return group
+
 func _build_fleet_tab(panel: VBoxContainer) -> void:
-	var row := _row(panel)
+	var commands := _game_section(panel,"1. 함대와 목적지","함대와 이동할 항구를 고른 뒤 명령을 내리세요.")
+	var row := _row(commands)
 	fleet_choice = _option(row, "작전 함대")
 	destination_choice = _option(row, "인접 항구")
-	_button(row, "이동 (석유 2)", _fleet_command.bind("move"))
+	row = _row(commands)
+	_mark(_button(row, "이동 · 석유 2", _fleet_command.bind("move")),"next",true)
 	_button(row, "점령 (석유 3)", _fleet_command.bind("capture"))
 	_button(row, "보급 (부품 2)", _fleet_command.bind("supply"))
-	fleet_info = _label(panel)
-	row = _row(panel)
+	fleet_info = _label(commands)
+	var management := _game_section(panel,"2. 함정·승조원 관리")
+	row = _row(management)
 	_button(row, "승조원 휴식 (척당 5)", _fleet_command.bind("rest"))
 	_button(row, "승조원 교육 (척당 10)", _fleet_command.bind("train"))
-	ship_art = _art_panel(panel)
-	ship_art_note = _label(panel)
-	ship_archive_button = _button(panel,"함정 상세 · 기록 사진",_open_ship_archive)
+	ship_art = _art_panel(management,"ship")
+	ship_art_note = _label(management)
+	ship_archive_button = _button(management,"함정 상세 · 기록 사진",_open_ship_archive)
 	ship_archive_button.hide()
-	row = _row(panel)
+	row = _row(management)
 	ship_choice = _option(row, "함정")
 	transfer_choice = _option(row, "같은 항구의 함대")
 	_button(row, "수리", _fleet_command.bind("repair"))
 	_button(row, "분리", _fleet_command.bind("split"))
 	_button(row, "전속", _fleet_command.bind("transfer"))
-	row = _row(panel)
+	var yard := _game_section(panel,"3. 조선소")
+	row = _row(yard)
 	build_port = _option(row, "건조 항구")
 	build_ship = _option(row, "건조 함정")
 	_button(row, "건조 발주", _fleet_command.bind("build"))
@@ -891,24 +1010,26 @@ func _fleet_command(command: String) -> void:
 	_finish_command(ok,{"rest":"승조원 휴식","train":"승조원 교육","move":"이동","capture":"점령","supply":"보급","repair":"수리","split":"분리","transfer":"전속","build":"건조 발주"}[command])
 
 func _build_economy_tab(panel: VBoxContainer) -> void:
-	var row := _row(panel)
+	var develop := _game_section(panel,"항구 개발","항구를 먼저 고르면 시설과 비용을 확인할 수 있습니다.")
+	var row := _row(develop)
 	port_choice = _option(row, "개발 항구")
 	for entry in [["commerce","상업"],["industry","산업"],["port","항만"],["defense","방어"],["civil","민생"],["repair","시설 복구"]]:
 		_button(row, entry[1], _invest.bind(entry[0]))
-	development_note = _label(panel)
-	development_art_button = _button(panel,"선택 항구 그림 보기",_open_development_art)
+	development_note = _label(develop)
+	development_art_button = _button(develop,"선택 항구 그림 보기",_open_development_art)
 	port_choice.item_selected.connect(func(_i): _refresh_development_note())
-	row = _row(panel)
+	var trade := _game_section(panel,"경제 정책·교역")
+	row = _row(trade)
 	policy_choice = _option(row, "경제 정책")
 	for key in ["balanced", "industry", "security", "trade"]:
 		_item(policy_choice, {"balanced":"균형","industry":"산업","trade":"무역","agriculture":"농업","resources":"자원","security":"안보","food":"식량","oil":"석유"}.get(key,key),key)
 	_button(row, "정책 적용", _set_policy)
-	row = _row(panel)
+	row = _row(trade)
 	trade_partner = _option(row, "교역 상대국")
 	trade_origin = _option(row, "출발 항구")
 	trade_destination = _option(row, "상대국 항구")
 	trade_partner.item_selected.connect(func(_i): _trade_ports())
-	row = _row(panel)
+	row = _row(trade)
 	trade_resource = _option(row, "자원")
 	for resource in RES:
 		_item(trade_resource, RES[resource], resource)
@@ -921,11 +1042,11 @@ func _build_economy_tab(panel: VBoxContainer) -> void:
 	trade_quantity.value = 2
 	row.add_child(trade_quantity)
 	_button(row,"교역로 개설",_trade_add)
-	row = _row(panel)
+	row = _row(trade)
 	trade_route = _option(row,"기존 교역로")
 	_button(row,"교역 일시 중지/재개",_trade_pause)
 	_button(row,"교역로 폐쇄",_trade_remove)
-	row = _row(panel)
+	row = _row(trade)
 	trade_policy = _option(row,"교역 비축 정책")
 	for key in ["balanced","stockpile","liquidity"]:
 		_item(trade_policy,{"balanced":"균형 비축","stockpile":"장기 비축","liquidity":"재정 안정"}[key],key)
@@ -936,7 +1057,7 @@ func _build_economy_tab(panel: VBoxContainer) -> void:
 	trade_reserve.custom_minimum_size = Vector2(90,42)
 	row.add_child(trade_reserve)
 	_button(row,"비축 정책 적용",_apply_trade_policy)
-	trade_info = _label(panel)
+	trade_info = _label(trade)
 
 func _refresh_economy() -> void:
 	var old = _selected(port_choice,-1)
@@ -1027,8 +1148,12 @@ func _open_development_art() -> void:
 	var id: int = int(_selected(port_choice,-1))
 	if id < 0 or id >= campaign.ports.size():
 		return
+	_set_game_page(-1)
 	map_view.focus_port(id)
 	_map_port(id)
+	call_deferred("_scroll_to_port_illustration")
+
+func _scroll_to_port_illustration() -> void:
 	$Center.ensure_control_visible(port_art)
 
 func _invest(kind: String) -> void:
@@ -1051,35 +1176,36 @@ func _set_policy() -> void:
 		_finish_command(true,"정책 적용")
 
 func _build_government_tab(panel: VBoxContainer) -> void:
-	var row := _row(panel)
+	var diplomacy_actions := _game_section(panel,"외교·정보 작전","상대국을 먼저 고른 뒤 명령을 선택하세요.")
+	var row := _row(diplomacy_actions)
 	partner_choice = _option(row,"상대국")
 	command_choice = _option(row,"외교·정보 작전")
 	for command in ["treaty","recon","counterintelligence","break_alliance","provoke","coup","war","peace","ally","truce","extend","neutral"]:
 		_item(command_choice,{"treaty":"통상협정","recon":"정찰","counterintelligence":"방첩","break_alliance":"동맹 이간 80금·기본 35%","provoke":"분쟁 유도 100금·기본 30%","coup":"가상 정부 위기 120금·기본 25%","war":"선전포고","peace":"평화","ally":"동맹","truce":"휴전 (6턴)","extend":"휴전 갱신 (45금)","neutral":"중립"}[command],command)
 	intel_other = _option(row,"제3국 (이간·분쟁)")
 	_button(row,"실행",_government_command)
-	row = _row(panel)
+	var personnel := _game_section(panel,"참모 인사")
+	row = _row(personnel)
 	person_choice = _option(row,"참모")
 	_button(row,"승진",_promote)
-	row = _row(panel)
+	row = _row(personnel)
 	staff_role = _option(row,"참모 보직")
 	for role in ["operations","logistics","intelligence"]:
 		_item(staff_role,{"operations":"작전 · 교육","logistics":"군수 · 보급","intelligence":"정보 · 작전 확률"}[role],role)
 	_button(row,"임명",_appoint.bind(false))
 	_button(row,"해임",_appoint.bind(true))
-	person_art = _art_panel(panel)
-	person_art.custom_minimum_size.y = 172
-	person_art_note = _label(panel)
+	person_art = _art_panel(personnel,"person")
+	person_art_note = _label(personnel)
 	person_art_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	row = _row(panel)
+	row = _row(personnel)
 	photo_button = _button(row,"인물 상세 · 기록 사진",_open_person_archive)
-	representative_info = _label(panel)
-	representative_art = _art_panel(panel)
-	representative_art.custom_minimum_size.y = 172
-	representative_art_note = _label(panel)
+	var leadership := _game_section(panel,"국가 대표자")
+	representative_info = _label(leadership)
+	representative_art = _art_panel(leadership,"person")
+	representative_art_note = _label(leadership)
 	representative_art_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	representative_art_note.hide()
-	representative_button = _button(panel,"국가 대표자 상세 · 기록 사진",_open_representative_archive)
+	representative_button = _button(leadership,"국가 대표자 상세 · 기록 사진",_open_representative_archive)
 	representative_button.hide()
 	_build_archive_dialog()
 	photo_request = HTTPRequest.new()
@@ -1141,14 +1267,14 @@ func _promote() -> void:
 		_finish_command(campaign.government.promote(campaign,str(_selected(person_choice,""))),"승진")
 
 func _build_battle_tab(panel: VBoxContainer) -> void:
-	var row := _row(panel)
+	var readiness := _game_section(panel,"전투 준비","함대 메뉴에서 아군을 고른 뒤, 인접한 교전 상대를 선택하세요.")
+	var row := _row(readiness)
 	enemy_choice = _option(row,"상대 함대")
 	posture_choice = _option(row,"첫 라운드 방침")
 	for posture in ["balanced","scan","rush","guard"]:
 		_item(posture_choice,{"balanced":"균형","scan":"탐색: 사거리 +2 / 행동 -1","rush":"공격: 행동 +1 / 사거리 -1","guard":"방어: 첫 피해 -25 / 행동 -1"}[posture],posture)
 	_button(row,"직접전투",_start_battle)
 	_button(row,"자동전투",_auto_battle)
-	_label(panel,"함대 탭에서 작전 함대를 먼저 선택하세요. 전쟁 중인 인접 함대와 전투할 수 있습니다.")
 	battle_panel = VBoxContainer.new()
 	panel.add_child(battle_panel)
 	battle_status = _label(battle_panel)
@@ -1265,20 +1391,37 @@ func _close_battle() -> void:
 func _refresh_logs() -> void:
 	var lines: PackedStringArray = []
 	if not campaign.chronicle.is_empty():
-		lines.append("최근 월별 정산 (최대 12턴)")
+		lines.append("월별 정산 · 최근 12턴")
 		for record in campaign.chronicle:
 			var a: Dictionary = record["after"]
 			var b: Dictionary = record["before"]
 			lines.append("%d턴 | 세입 %d · 유지비 %d | 자금 %+d · 철강 %+d · 식량 %+d · 석유 %+d · 부품 %+d · 항구 %+d · 함정 %+d" % [record["turn"],record["income"],record["upkeep"],a["gold"]-b["gold"],a["steel"]-b["steel"],a["food"]-b["food"],a["oil"]-b["oil"],a["parts"]-b["parts"],a["ports"]-b["ports"],a["ships"]-b["ships"]])
-		lines.append("작전 기록")
+		lines.append("")
 	for action in campaign.ai.last_actions:
 		lines.append("상대국 %s · %s%s" % [_nation_name(action["side"]),{"resupply":"보급","rest":"휴식","repair":"함정 수리","engage":"교전","capture":"점령","move":"항로 이동","build":"건조","withdraw":"철수","port_repair":"항구 복구","develop":"항구 개발"}.get(action["action"],action["action"]),(" · "+_port_name(int(action["port"]))) if action.has("port") else ""])
 	for order in campaign.naval.construction:
 		lines.append("건조 중: %s · %s · %d턴 완료" % [ROSTER.data["ships"][order["key"]]["name"],_port_name(order["port"]),order["ready"]])
+	if not campaign.combat.reports.is_empty():
+		lines.append("전투·항구 보고")
 	for report in campaign.combat.reports.slice(-12):
-		lines.append("턴 %s | %s" % [report.get("turn",""),str(report)])
+		var stamp := "%s턴" % report.get("turn","—")
+		match str(report.get("action","automatic")):
+			"capture":
+				lines.append("%s · %s · %s 점령" % [stamp,_nation_name(str(report.get("side",""))),_port_name(int(report.get("port",-1)))])
+			"tactical":
+				lines.append("%s · 전술 전투 · %s" % [stamp,"후퇴" if report.get("retreat",false) else "승자: "+_nation_name(str(report.get("winner","")))])
+			_:
+				lines.append("%s · 함대 #%s 대 #%s · 피해 %s / %s" % [stamp,report.get("attacker","—"),report.get("defender","—"),report.get("damage_attacker","—"),report.get("damage_defender","—")])
+	if not campaign.government.intelligence.is_empty():
+		lines.append("정보 보고")
 	for report in campaign.government.intelligence.slice(-8):
-		lines.append("정보 보고 | %s" % str(report))
+		var kind: String = {"recon":"정찰","counterintelligence":"방첩","break_alliance":"동맹 이간","provoke":"분쟁 유도","coup":"정부 위기"}.get(report.get("kind",""),"정보 활동")
+		var result: String = ""
+		if report.has("success"):
+			result = " · 성공" if report["success"] else " · 실패"
+		elif report.has("fleet_count"):
+			result = " · 파악 함대 %d개" % int(report["fleet_count"])
+		lines.append("%s턴 · %s · %s%s" % [report.get("turn","—"),_nation_name(str(report.get("target",""))),kind,result])
 	logs.text = "
 ".join(lines) if not lines.is_empty() else "작전 기록 없음"
 
@@ -1314,7 +1457,7 @@ func _smoke_ui_commands() -> bool:
 	if destination_choice.selected >= 0:
 		return false
 	_map_port(destination)
-	_press("이동 (석유 2)")
+	_press("이동 · 석유 2")
 	if fleet["port"] != destination or map_view.current_ports[destination]["owner"] != campaign.side:
 		return false
 	_press("보급 (부품 2)")
@@ -1547,6 +1690,20 @@ func _run_smoke_test() -> void:
 		get_tree().quit(1)
 		return
 	start_button.pressed.emit()
+	if not first_panel.visible or not map_view.visible or tabs.visible:
+		push_error("The first campaign screen must show the chart and one first-turn action")
+		get_tree().quit(1)
+		return
+	_open_tab(0)
+	if map_view.visible or not tabs.visible or first_panel.visible:
+		push_error("A menu must replace chart content rather than stack below it")
+		get_tree().quit(1)
+		return
+	_return_to_chart()
+	if not first_panel.visible or not map_view.visible or tabs.visible:
+		push_error("Returning to the chart must restore the first-turn action")
+		get_tree().quit(1)
+		return
 	var first := _first_move_offer()
 	var fuel_before: int = campaign.economy.resources["oil"]
 	var turn_before: int = campaign.turn
@@ -1578,6 +1735,20 @@ func _run_smoke_test() -> void:
 	prompt.confirmed.emit()
 	if turn != 2 or campaign.ports.size() != 202 or campaign.side != "jp" or campaign.owned_count() <= 0 or campaign.economy.gold <= 270 or campaign.economy.resources["steel"] <= 90 or status.text != "Godot 시험판 · 2턴":
 		push_error("Turn button did not update UI")
+		get_tree().quit(1)
+		return
+	_return_to_chart()
+	_toggle_advisors()
+	var reference_snapshot := JSON.stringify(saver.snapshot(campaign))
+	for lane: String in ["logistics","administration","operations"]:
+		_open_advisor_role(lane)
+		_return_to_chart()
+	if not first_panel.visible or not first_title.text.begins_with("2턴") or advisor_details.get_child_count()!=3 or JSON.stringify(saver.snapshot(campaign))!=reference_snapshot:
+		push_error("Staff suggestions must refresh each turn and never execute a command by themselves")
+		get_tree().quit(1)
+		return
+	if person_art.custom_minimum_size != representative_art.custom_minimum_size or ship_art.custom_minimum_size.y <= 0 or port_art.custom_minimum_size.y <= 0:
+		push_error("Illustrations must preserve their shared category frame")
 		get_tree().quit(1)
 		return
 	var home: int = int(WorldRegistry.DATA.data["homes"]["jp"])
@@ -1647,6 +1818,32 @@ func _run_smoke_test() -> void:
 		push_error("Pinch gesture failed")
 		get_tree().quit(1)
 		return
+	map_view.focus_geography(16.0,37.0,7.7)
+	var target := Vector2(240,180)
+	if absf(map_view.zoom-7.7) > 0.001 or target.distance_to(map_view.project(16.0,37.0)) > 0.01:
+		push_error("Mediterranean regional zoom centering failed")
+		get_tree().quit(1)
+		return
+	var native_ports: Array = map_view.current_ports
+	map_view.current_ports = [{"id":0,"geo":[16.0,37.0],"owner":"jp"},{"id":1,"geo":[16.2,37.0],"owner":"it"}]
+	var nearby: Array[int] = []
+	var confirm_nearby := func(ids: Array[int]): nearby.assign(ids)
+	map_view.nearby_ports_requested.disconnect(_choose_nearby_port)
+	map_view.nearby_ports_requested.connect(confirm_nearby)
+	map_view._pick(target)
+	map_view.nearby_ports_requested.disconnect(confirm_nearby)
+	map_view.nearby_ports_requested.connect(_choose_nearby_port)
+	map_view.current_ports = native_ports
+	if nearby.size() != 2 or nearby[0] != 0:
+		push_error("Crowded port markers must provide a deterministic port choice")
+		get_tree().quit(1)
+		return
+	for region_factor in [2.0,2.0,2.0]:
+		map_view._zoom_at(region_factor,target)
+	if map_view.zoom != map_view.MAX_ZOOM:
+		push_error("Extended chart zoom limit failed")
+		get_tree().quit(1)
+		return
 	map_view.reset_view()
 	_focus_home()
 	if selected_port != home or map_view.zoom != 2.5 or not map_view.fleet_ports.size() > 0:
@@ -1683,12 +1880,26 @@ func _run_smoke_test() -> void:
 	get_tree().quit(0)
 
 
-func _art_panel(parent: Control) -> TextureRect:
+func _art_panel(parent: Control,kind: String = "") -> TextureRect:
 	var art := TextureRect.new()
 	art.custom_minimum_size = Vector2(0, 132)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	if ILLUSTRATION_LAYOUT.has(kind):
+		art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		art.set_meta("art_kind",kind)
+		var frame := StyleBoxFlat.new()
+		frame.bg_color = Color("#152630")
+		frame.border_color = Color("#4a6367")
+		frame.set_border_width_all(1)
+		art.draw.connect(func(): art.draw_style_box(frame,Rect2(Vector2.ZERO,art.size)))
+		var lay := func():
+			var wanted: Vector2 = ILLUSTRATION_LAYOUT[kind]
+			var w := minf(wanted.x,maxf(96,get_viewport_rect().size.x-44))
+			art.custom_minimum_size = Vector2(floorf(w),roundf(w*wanted.y/wanted.x))
+		get_viewport().size_changed.connect(lay)
+		lay.call()
 	parent.add_child(art)
 	art.hide()
 	return art
@@ -1705,7 +1916,6 @@ func _refresh_ship_art() -> void:
 		ship_art.texture = load(painting) as Texture2D
 	elif named == null and not spec.is_empty():
 		ship_art.texture = ART.ship(spec)
-	ship_art.custom_minimum_size.y = 156 if named != null else 132
 	ship_art.visible = ship_art.texture != null
 	ship_archive_button.visible = WEB_ARCHIVE.data["ships"].has(key) and not spec.is_empty()
 	if not ship_art.visible:
@@ -2033,6 +2243,8 @@ func _show_playtest_setup() -> void:
 	_country_card("us")
 
 func _show_setup() -> void:
+	for command_chrome in [turn_digest,chart_options,chart_options_button,regional_focus,first_panel]:
+		command_chrome.hide()
 	setup_title.text = "플레이 테스트 · 저장 안 함" if playtest_session else "새 캠페인"
 	if home_screen != null:
 		home_screen.hide()
@@ -2727,11 +2939,14 @@ func _build_first_turn(parent: Control) -> void:
 	var actions := _row(brief)
 	first_prepare = _button(actions,"첫 이동 준비",_prepare_first_move)
 	_mark(first_prepare,"next",true)
-	_button(actions,"접기",func(): first_dismissed = true; _refresh_first_turn())
+	advisor_toggle = _button(actions,"참모 제안",_toggle_advisors)
+	advisor_details = VBoxContainer.new()
+	advisor_details.add_theme_constant_override("separation",4)
+	brief.add_child(advisor_details)
 	first_panel.hide()
 
 func _first_move_offer() -> Dictionary:
-	if campaign.side.is_empty() or campaign.turn != 1 or campaign.battle_active or int(campaign.economy.resources.get("oil",0)) < 2:
+	if campaign.side.is_empty() or not _action_allowed() or int(campaign.economy.resources.get("oil",0)) < 2:
 		return {}
 	# Use the same friendly adjacency, supply, and action conditions as the actual move.
 	for fleet in campaign.naval.fleets:
@@ -2744,25 +2959,99 @@ func _first_move_offer() -> Dictionary:
 				return {"fleet":int(fleet["id"]),"origin":origin,"port":id}
 	return {}
 
+func _advisor_base_fleet_ok(fleet: Dictionary) -> bool:
+	return fleet["side"] == campaign.side and campaign.combat.strength(fleet,campaign.naval.ships) > 0
+
+func _staff_proposals() -> Dictionary:
+	if not _action_allowed():
+		return {}
+	var list := {"operations":_first_move_offer(),"logistics":{},"administration":{}}
+	var low := 100
+	if int(campaign.economy.resources.get("parts",0)) >= 2:
+		for fleet in campaign.naval.fleets:
+			if _advisor_base_fleet_ok(fleet) and campaign.ports[int(fleet["port"])]["owner"] == campaign.side and int(fleet["supply"]) < low:
+				low = int(fleet["supply"])
+				list["logistics"] = {"fleet":int(fleet["id"]),"port":int(fleet["port"]),"supply":low}
+	var base: int = int(campaign.goal.get("home",-1))
+	if base >= 0 and base < campaign.ports.size():
+		var port: Dictionary = campaign.ports[base]
+		var cost: int = campaign.economy.development_cost(port,"commerce")
+		if port["owner"] == campaign.side and campaign.government.used.get(str(base),0)!=campaign.turn and cost >= 0 and cost <= campaign.economy.gold:
+			list["administration"] = {"port":base,"cost":cost}
+	return list
+
+func _toggle_advisors() -> void:
+	advisor_details_open = not advisor_details_open
+	_refresh_first_turn()
+
+func _advisor_button(description: String,role: String,enabled: bool) -> void:
+	var item := _button(advisor_details,description,_open_advisor_role.bind(role))
+	item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	item.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	item.disabled = not enabled
+
+func _open_advisor_role(role: String) -> void:
+	var p: Dictionary = _staff_proposals().get(role,{})
+	if p.is_empty():
+		return
+	match role:
+		"operations":
+			_prepare_first_move()
+		"logistics":
+			if _select_value(fleet_choice,p["fleet"]):
+				_fleet_details()
+				_open_tab(0)
+				action_feedback.text = "군수 제안 · %s에서 보급 (부품 2)" % _port_name(p["port"])
+		"administration":
+			if _select_value(port_choice,p["port"]):
+				_refresh_development_note()
+				_open_tab(1)
+				action_feedback.text = "내정 제안 · %s 상업 개발 (%d백만)" % [_port_name(p["port"]),p["cost"]]
+
 func _refresh_first_turn() -> void:
 	if first_panel == null:
 		return
-	first_panel.visible = game_panel.visible and not campaign.side.is_empty() and campaign.turn == 1 and not first_dismissed and not campaign.battle_active
+	first_panel.visible = game_panel.visible and active_game_page < 0 and _action_allowed()
 	if not first_panel.visible:
 		return
+	if advisor_detail_turn != campaign.turn:
+		advisor_detail_turn = campaign.turn
+		advisor_details_open = false
 	var ready: int = 0
+	var fleets: int = 0
+	var hulls: int = 0
 	for fleet in campaign.naval.fleets:
-		if fleet["side"] == campaign.side and fleet["used"] != campaign.turn and campaign.combat.strength(fleet,campaign.naval.ships) > 0:
+		if not _advisor_base_fleet_ok(fleet):
+			continue
+		fleets += 1
+		if fleet["used"] != campaign.turn:
 			ready += 1
-	first_title.text = "참모회의 · 첫 턴 (%d개 함대)" % ready
-	var offer := _first_move_offer()
+		for ship in fleet["ships"]:
+			if int(campaign.naval.ships[ship]["hp"]) > 0:
+				hulls += 1
+	first_title.text = "%d턴 참모회의" % campaign.turn
+	first_title.tooltip_text = "작전 함대 %d개 · 함정 %d척 · 행동 가능 %d개 함대" % [fleets,hulls,ready]
+	var formation := "함대 %d개 · 함정 %d척 · 행동 가능 %d개" % [fleets,hulls,ready]
+	var proposals := _staff_proposals()
+	var offer: Dictionary = proposals.get("operations",{})
+	first_prepare.text = "첫 이동 준비" if campaign.turn == 1 else "이동 준비"
 	first_prepare.visible = not offer.is_empty()
 	if not offer.is_empty():
-		first_hint.text = "%s → %s · 석유 2\n직접 이동 명령을 눌러야 실행됩니다." % [_port_name(offer["origin"]),_port_name(offer["port"])]
-	elif ready > 0:
-		first_hint.text = "행동 가능 %d개 함대 · 바로 이동할 자국 항구가 없거나 석유가 부족합니다. ‘다음 함대’ 또는 ‘항구 내정’에서 다른 행동을 고르세요." % ready
+		first_hint.text = formation + "\n작전 · %s → %s · 석유 2" % [_port_name(offer["origin"]),_port_name(offer["port"])]
 	else:
-		first_hint.text = "이번 턴에 바로 행동할 함대는 없습니다. 항구를 확인하거나 턴을 종료하세요."
+		first_hint.text = formation + "\n작전 · 바로 추천할 아군 항구 이동 없음"
+	advisor_toggle.text = "참모 제안 닫기" if advisor_details_open else "담당관 제안"
+	advisor_details.visible = advisor_details_open
+	for child in advisor_details.get_children():
+		advisor_details.remove_child(child)
+		child.queue_free()
+	if not advisor_details_open:
+		return
+	var logi: Dictionary = proposals.get("logistics",{})
+	var admin: Dictionary = proposals.get("administration",{})
+	_advisor_button("작전 · %s → %s (석유 2)" % [_port_name(offer["origin"]),_port_name(offer["port"])] if not offer.is_empty() else "작전 · 바로 준비할 아군 항구 이동 없음","operations",not offer.is_empty())
+	_advisor_button("군수 · %s 함대 보급 %d%% (부품 2)" % [_port_name(logi["port"]),logi["supply"]] if not logi.is_empty() else "군수 · 보급을 추천할 항구 주둔 함대 없음","logistics",not logi.is_empty())
+	_advisor_button("내정 · %s 상업 개발 (%d백만)" % [_port_name(admin["port"]),admin["cost"]] if not admin.is_empty() else "내정 · 본거지 개발 보류","administration",not admin.is_empty())
 
 func _prepare_first_move() -> void:
 	var offer := _first_move_offer()
