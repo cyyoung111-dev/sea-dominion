@@ -1162,5 +1162,71 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:ShigeyoskiMiwa.jpg",
     "credit": "https://books.google.com/books?id=iFhB7fDrnTsC&pg=PA4&lpg=PA4&dq=sentaro+omori&source=web&ots=oBM05O3C-j&sig=U6q-Ikv8Sj2uk7oE0Fki9b7DWtI Transferred from en.wikipedia to Commons by BanyanTree using CommonsHelper ."
+  },
+  "Hiroaki Abe": {
+    "slug": "hiroaki-abe",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:HiroakiAbe.jpg",
+    "credit": "Imperial Japanese Navy official portrait, date of first publication not established"
+  },
+  "Horia Macellariu": {
+    "slug": "horia-macellariu",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Romanian_Rear_Admiral_Horia_Macellariu.jpg",
+    "credit": "Unknown Romanian photographer; wartime portrait"
+  },
+  "Luigi Sansonetti": {
+    "slug": "luigi-sansonetti",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Luigi_Sansonetti.jpg",
+    "credit": "Unknown author"
+  },
+  "Carlo Fecia di Cossato": {
+    "slug": "carlo-fecia-di-cossato",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Carlo_Fecia_di_Cossato.jpg",
+    "credit": "Meis / Narodowe Archiwum Cyfrowe 2-16860, April 1942"
+  },
+  "Alberto da Zara": {
+    "slug": "alberto-da-zara",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Alberto_Da_Zara.jpg",
+    "credit": "Unknown photographer; Italian naval archive portrait"
+  },
+  "Norman Scott": {
+    "slug": "norman-scott",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:ScottAdmiral.jpg",
+    "credit": "U.S. Navy / NHHC, NH 102454, 1942"
+  },
+  "Husband E. Kimmel": {
+    "slug": "husband-kimmel",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:NH_57100_Admiral_Husband_E._Kimmel%2C_USN%2C_Commander_in_Chief%2C_U.S._Fleet_and_Pacific_Fleet.jpg",
+    "credit": "U.S. Navy / NHHC, NH 57100, 6 June 1941; Kimmel is at center"
+  },
+  "Joseph J. Clark": {
+    "slug": "joseph-clark",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Rear_Admiral_Joseph_J_Clark.jpg",
+    "credit": "U.S. Navy, 80-G-402229, 1949"
+  },
+  "Arthur W. Radford": {
+    "slug": "arthur-radford",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Adm_Radford_Capt_Clark_on_USS_Yorktown_%28CV-10%29_1943.jpg",
+    "credit": "U.S. Navy, 80-G-474615, October 1943; Radford at right"
+  },
+  "Clifton Sprague": {
+    "slug": "clifton-sprague",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Clifton_Sprague.jpg",
+    "credit": "U.S. Signal Corps; date unconfirmed"
+  },
+  "Theodor Krancke": {
+    "slug": "theodor-krancke",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Theodor_Krancke_%28cropped%29.jpg",
+    "credit": "Speck"
   }
 }

@@ -1616,6 +1616,11 @@ func _run_smoke_test() -> void:
 		push_error("Quick port management failed")
 		get_tree().quit(1)
 		return
+	var tiff_port: Dictionary = WEB_ARCHIVE.data["ports"].get("한코",{})
+	if tiff_port.is_empty() or not _archive_url(tiff_port,true).ends_with(".tif.png") or not _archive_url(tiff_port,false).ends_with(".tif"):
+		push_error("Archival TIFF preview must use PNG while preserving original source link")
+		get_tree().quit(1)
+		return
 	if not _portrait_url("Chester Nimitz",true).begins_with("https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/") or not _portrait_url("unknown",false).is_empty():
 		push_error("Archive source integration failed")
 		get_tree().quit(1)
@@ -1699,7 +1704,9 @@ func _archive_url(record: Dictionary, thumbnail: bool) -> String:
 		return "https://commons.wikimedia.org/wiki/File:" + filename
 	# Use Commons' public thumbnail host directly; the file-page redirect lacks browser CORS headers.
 	var digest: String = original.md5_text()
-	return "https://thumb.wikimedia.org/wikipedia/commons/thumb/%s/%s/%s/330px-%s" % [digest.left(1),digest.left(2),filename,filename]
+	var ext: String = original.get_extension().to_lower()
+	var preview: String = filename + (".png" if ext in ["tif","tiff"] else "")
+	return "https://thumb.wikimedia.org/wikipedia/commons/thumb/%s/%s/%s/330px-%s" % [digest.left(1),digest.left(2),filename,preview]
 
 func _open_person_archive() -> void:
 	var key: String = str(_selected(person_choice,""))
