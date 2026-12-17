@@ -110,6 +110,10 @@ static func _is_named_harbor_scene(scene: String) -> bool:
 static func _named_harbor_profile(title: String) -> Array:
 	return HARBOR_GALLERY.data.get(title,NAMED_HARBORS.get(title,[]))
 
+static func uses_repurposed_harbor_art(port: Dictionary) -> bool:
+	var profile: Array = _named_harbor_profile(str(port.get("name","")))
+	return profile.size() > 3 and profile[3] == "reused"
+
 static func named_harbor_development(port: Dictionary) -> String:
 	var entry: Array = _named_harbor_profile(str(port.get("name","")))
 	if entry.is_empty():

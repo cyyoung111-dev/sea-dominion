@@ -328,5 +328,45 @@
     "slug": "hobart",
     "reference": "https://commons.wikimedia.org/wiki/File:HMAS_Hobart_%28D63%29_escorting_troopships_off_Guadalcanal_on_9_August_1942_%28AWM_P05292.007%29.JPG",
     "credit": "Australian War Memorial P05292.007, 1942"
+  },
+  "jpYukikaze": {
+    "slug": "yukikaze",
+    "reference": "https://commons.wikimedia.org/wiki/File:Yukikaze_2.jpg",
+    "credit": "Historical Yukikaze photograph"
+  },
+  "jpIsokaze": {
+    "slug": "isokaze",
+    "reference": "https://commons.wikimedia.org/wiki/File:Isokaze_at_Saiki_Bay.jpg",
+    "credit": "Historical Isokaze photograph"
+  },
+  "jpZuikaku": {
+    "slug": "zuikaku",
+    "reference": "https://commons.wikimedia.org/wiki/File:Japanese_aircraft_carrier_Zuikaku.jpg",
+    "credit": "Historical Zuikaku photograph"
+  },
+  "dePrinz Eugen": {
+    "slug": "prinz-eugen",
+    "reference": "https://commons.wikimedia.org/wiki/File:Ship_prinzeugen.jpg",
+    "credit": "Historical Prinz Eugen photograph"
+  },
+  "ukSheffield": {
+    "slug": "sheffield",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_SHEFFIELD_underway_near_Scapa_Flow%2C_28_October_1941._A6163.jpg",
+    "credit": "Lt R.G.G. Coote, Royal Navy / Imperial War Museums A 6163"
+  },
+  "nzGambia": {
+    "slug": "gambia",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMNZS_Gambia_%2848%29_underway_c1945.jpg",
+    "credit": "U.S. Navy, HMNZS Gambia underway, circa 1945"
+  },
+  "plBłyskawica": {
+    "slug": "blyskawica",
+    "reference": "https://commons.wikimedia.org/wiki/File:ORP_B%C5%82yskawica_na_Atlantyku.jpg",
+    "credit": "Polish Naval Museum archival photograph as credited on Commons"
+  },
+  "frDunkerque": {
+    "slug": "dunkerque",
+    "reference": "https://commons.wikimedia.org/wiki/File:Dunkerque-2.jpg",
+    "credit": "Naval Historical Center collection, Dunkerque at Halifax, December 1939"
   }
 }

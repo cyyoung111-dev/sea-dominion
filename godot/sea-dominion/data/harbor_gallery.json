@@ -120,12 +120,12 @@
     4
   ],
   "봄베이": [
-    "bombay",
+    "bombay-archive",
     "commerce",
     4
   ],
   "콜롬보": [
-    "colombo",
+    "colombo-archive",
     "port",
     3
   ],
@@ -235,7 +235,7 @@
     3
   ],
   "웰링턴": [
-    "wellington",
+    "wellington-archive",
     "commerce",
     3
   ],
@@ -348,5 +348,44 @@
     "dakar",
     "port",
     3
+  ],
+  "무르만스크": [
+    "murmansk",
+    "port",
+    4
+  ],
+  "블라디보스토크": [
+    "vladivostok",
+    "port",
+    4
+  ],
+  "사이공": [
+    "saigon",
+    "commerce",
+    3
+  ],
+  "알제": [
+    "toulon",
+    "port",
+    3,
+    "reused"
+  ],
+  "트링코말리": [
+    "colombo",
+    "port",
+    3,
+    "reused"
+  ],
+  "리틀턴": [
+    "wellington",
+    "commerce",
+    2,
+    "reused"
+  ],
+  "마드라스": [
+    "madras-reused",
+    "commerce",
+    3,
+    "reused"
   ]
 }

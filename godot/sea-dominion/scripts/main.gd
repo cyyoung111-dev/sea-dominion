@@ -731,10 +731,13 @@ func _show_port(id: int) -> void:
 	port_info.text = "%s | %s%s" % [port["name"], designation, " | 상업 %s · 산업 %s · 군항 %s · 치안 %s" % [port.get("commerce",0),port.get("industry",0),port.get("port",0),port.get("order",0)] if not campaign.side.is_empty() else ""]
 	var stage: String = ART.named_harbor_stage(port)
 	port_art.custom_minimum_size.y = 176 if not stage.is_empty() else 128
-	port_art_caption.visible = not stage.is_empty() and not campaign.side.is_empty()
+	var reused: bool = ART.uses_repurposed_harbor_art(port)
+	port_art_caption.visible = not stage.is_empty() and (not campaign.side.is_empty() or reused)
 	port_art_caption.text = "%s · %s 시설%s" % [port["name"], ART.named_harbor_development(port), " · 피해 상태" if stage == "피해 상태" else ""]
-	if not stage.is_empty():
-		if port["name"] in ["라바울","타라와","트루크","누메아","포트모르즈비","시드니","포츠머스","마닐라","웨이크섬","스캐퍼플로","에스피리투산토","브레스트","노퍽","툴롱","로리앙","다카르"]:
+	if reused:
+		port_art_caption.text += " · 재활용 창작 배경"
+	elif not stage.is_empty():
+		if port["name"] in ["라바울","타라와","트루크","누메아","포트모르즈비","시드니","포츠머스","마닐라","웨이크섬","스캐퍼플로","에스피리투산토","브레스트","노퍽","툴롱","로리앙","다카르","봄베이","콜롬보","무르만스크","블라디보스토크","웰링턴","사이공"]:
 			port_art_caption.text += " · 실물 사진 참고 삽화"
 		elif port["name"] in ["과달카날","플리머스","다윈","올레순","암본"]:
 			port_art_caption.text += " · 재활용 배경 삽화"
