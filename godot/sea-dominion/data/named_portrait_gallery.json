@@ -1366,5 +1366,47 @@
     "reference": "https://commons.wikimedia.org/wiki/File:Vice_Admiral_Syfret_WWII_IWM_A_21413.jpg",
     "credit": "Lt C. J. Ware, Royal Navy / Imperial War Museums A 21413",
     "civilian": false
+  },
+  "Algernon Willis": {
+    "slug": "algernon-willis",
+    "credit": "Oswald Birley, original 1945 portrait painting, Art UK catalogue; the reference is not a photograph",
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Sir_Algernon_Willis_%281889%E2%80%931976%29.jpg",
+    "civilian": false
+  },
+  "Arthur Palliser": {
+    "slug": "arthur-palliser",
+    "credit": "Lt C. J. Ware for the Royal Navy / Imperial War Museums A 22476 (1944)",
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Palliser_at_his_desk_IWM_A_22476.jpg",
+    "civilian": false
+  },
+  "Cecil Harcourt": {
+    "slug": "cecil-harcourt",
+    "credit": "Lt C. J. Ware for the Royal Navy / Imperial War Museums A 21407",
+    "reference": "https://commons.wikimedia.org/wiki/File:The_Royal_Navy_during_the_Second_World_War_A21407_%28cropped%29.jpg",
+    "civilian": false
+  },
+  "Eric Brown": {
+    "slug": "eric-brown",
+    "credit": "Royal Navy official archive / IWM A 31014, December 1945 image; role-compatible interpretation",
+    "reference": "https://commons.wikimedia.org/wiki/File:Naval_Pilot_Who_Landed_Jet_Plane_on_Carrier._on_3_December_1945%2C_Lieut_Cdr_Eric_Melrose_Brown%2C_Mbe%2C_Dsc%2C_Rnvr%2C_Chief_Naval_Test_Pilot%2C_Landed_a_De_Havilland_Sea_Vampire_Jet_Aircraft_on_the_Flight_Deck_of_the_British_Airc_A31014.jpg",
+    "civilian": false
+  },
+  "Lawson P. Ramage": {
+    "slug": "lawson-ramage-daylight",
+    "credit": "PH1 E. G. Fredette / U.S. Navy, postwar portrait, used for facial likeness only; the painting depicts period service dress",
+    "reference": "https://commons.wikimedia.org/wiki/File:Vice_Admiral_Lawson_P._Ramage%2C_USN.jpg",
+    "civilian": false
+  },
+  "Royal E. Ingersoll": {
+    "slug": "royal-ingersoll-daylight",
+    "credit": "U.S. Navy / Naval History and Heritage Command NH 90905, 1940s",
+    "reference": "https://commons.wikimedia.org/wiki/File:NH_90905_Admiral_Royal_Eason_Ingersoll%2C_USN_%28cropped%29.jpg",
+    "civilian": false
+  },
+  "John D. Bulkeley": {
+    "slug": "john-bulkeley-daylight",
+    "credit": "Official 1942 photograph of Bulkeley (right) wearing khaki, during his Medal of Honor presentation",
+    "reference": "https://commons.wikimedia.org/wiki/File:Bulkeley_MOH.jpg",
+    "civilian": false
   }
 }
