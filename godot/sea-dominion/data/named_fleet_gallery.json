@@ -1178,5 +1178,16 @@
     "slug": "u47-nh102539-daylight",
     "credit": "U.S. NHHC NH 102539, German U-47, c.1939–40; photographer unconfirmed",
     "reference": "https://commons.wikimedia.org/wiki/File:German_submarine_U-47%2C_in_1939-1940_%28NH_102539%29.jpg"
+  },
+  "auKurumba": {
+    "slug": "rfa-kurumba-awm-daylight",
+    "reference": "https://www.awm.gov.au/collection/300934",
+    "credit": "RAAF Official / Australian War Memorial 300934, 11 September 1941. The archive identifies the uncommissioned vessel as RFA Kurumba; existing gameplay ID is unchanged",
+    "archive_mode": "reference_only"
+  },
+  "noDraug": {
+    "slug": "hnoms-draug-pre-refit-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:HNoMS_Draug_%28destroyer%29.jpg",
+    "credit": "Before UK refit, photographer unknown / Lillesand sjøhistorie archive"
   }
 }

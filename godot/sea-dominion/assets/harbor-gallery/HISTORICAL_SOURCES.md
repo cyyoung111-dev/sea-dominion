@@ -780,3 +780,16 @@ The basic and expanded Helsinki scenes use historical skyline references; the ex
 - 다윈: [record](https://www.awm.gov.au/collection/C44900); Australian War Memorial, P00092.002 (A. Connor donation), 1940 Darwin harbour and wharf. Public domain (Australia). AWM is linked as the illustration reference, not added to the Commons-only in-game archive player.
 
 Belém now reuses the displaced generic Santos estuary pair (basic and expanded) as illustrative tropical shore scenery. No documentary photograph was reassigned. Belém’s earlier pair and all four prior harbor pairs remain byte-for-byte in the repository. The developed variants are period-appropriate gameplay interpretations, not records of actual enlargement.
+
+## Australian, British, Japanese and Atlantic daylight gallery
+
+- Harold Showers: [Harry Turner / Australian War Memorial 017385, 3 July 1944](https://www.awm.gov.au/collection/C358723). Public domain. Institutional illustration reference; not shown as an archive image.
+- auKurumba: [RAAF Official / Australian War Memorial 300934, 11 September 1941. The archive identifies the uncommissioned vessel as RFA Kurumba; existing gameplay ID is unchanged](https://www.awm.gov.au/collection/300934). Public domain. Institutional illustration reference; not shown as an archive image.
+- Frederick Wake-Walker: [Chris Ware / Imperial War Museums A 23581, January 1944. Historical spelling: Frederic; existing roster identifier retained](https://commons.wikimedia.org/wiki/File:The_Third_Sea_Lord._January_1944%2C_Admiralty._Vice_Admiral_Sir_W_Frederic_Wake-walker%2C_Kcb%2C_Cbe%2C_Third_Sea_Lord_and_Controller._A23581.jpg). Public domain. Detail-only archival photo.
+- Geoffrey Layton: [Royal Danish Naval Museum portrait, 1915. Earlier likeness; age progressed for gameplay](https://commons.wikimedia.org/wiki/File:Geoffrey_Layton_E13Layton_1915.jpg). Public domain. Detail-only archival photo.
+- Shunsaku Kudō: [Imperial Japanese Navy period photograph, before 1945, photographer unknown. Working dress is an interpretation](https://commons.wikimedia.org/wiki/File:Shunsaku_Kudo.jpg). Public domain. Detail-only archival photo.
+- noDraug: [Before UK refit, photographer unknown / Lillesand sjøhistorie archive](https://commons.wikimedia.org/wiki/File:HNoMS_Draug_%28destroyer%29.jpg). Public domain. Detail-only archival photo.
+- 헤시피: [Moritz Lamberg / Instituto Moreira Salles, Recife harbor c. 1880; geographic reference only. Later steamer and developed quays are game illustrations](https://commons.wikimedia.org/wiki/File:Navios_no_Porto_do_Recife_(c._1880).jpg). Public domain. Detail-only archival photo.
+Preserved the former Recife basic and expanded pair without changing the files or misassigning its archive photo.
+- 포르투: [Aurélio da Paz dos Reis / Photographia Portuense apr6497, early Douro waterfront. New stage illustrations are adapted under CC BY-SA 2.0; added infrastructure is fictional](https://commons.wikimedia.org/wiki/File:Ribeira_do_Porto_apr6497_(9289534189).jpg). CC BY-SA 2.0. Detail-only archival photo.
+- Natal: repainted the former Recife pair using Potengi riverside character. It is deliberately labelled illustrative background reuse; Recife photographs never appear on Natal. The old Natal and Recife asset files remain intact.

@@ -221,7 +221,7 @@ static func named_ship_has_reference(key: String) -> bool:
 	if not profile is Dictionary:
 		return false
 	var reference := str(profile.get("reference",""))
-	return reference.begins_with("https://commons.wikimedia.org/wiki/File:") or (key == "clAldea" and reference == "https://arhisar.infodi.cl/items/show/16803") or (key == "nzMoa" and reference == "https://navymuseum.co.nz/explore/by-collections/ships/kiwi-moa/")
+	return reference.begins_with("https://commons.wikimedia.org/wiki/File:") or (key == "clAldea" and reference == "https://arhisar.infodi.cl/items/show/16803") or (key == "nzMoa" and reference == "https://navymuseum.co.nz/explore/by-collections/ships/kiwi-moa/") or (key == "auKurumba" and reference == "https://www.awm.gov.au/collection/300934")
 
 static func named_ship_illustration(key: String) -> Texture2D:
 	var profile: Variant = NAMED_FLEET.data.get(key,"")

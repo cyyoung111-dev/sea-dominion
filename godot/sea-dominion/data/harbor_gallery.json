@@ -497,7 +497,7 @@
     2
   ],
   "헤시피": [
-    "recife",
+    "recife-estuary-archive",
     "commerce",
     3
   ],
@@ -507,7 +507,7 @@
     2
   ],
   "포르투": [
-    "porto",
+    "porto-ribeira-archive",
     "commerce",
     3
   ],
@@ -646,9 +646,10 @@
     "reused"
   ],
   "나탈": [
-    "natal",
+    "natal-recife-reuse",
     "port",
-    2
+    2,
+    "reused"
   ],
   "포르탈레자": [
     "fortaleza",
