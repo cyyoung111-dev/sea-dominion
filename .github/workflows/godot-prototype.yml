@@ -49,6 +49,13 @@ jobs:
           unzip -j "$templates" 'templates/web_*.zip' 'templates/version.txt' -d "$template_dir"
           test -s "$template_dir/web_nothreads_release.zip"
           godot-bin/godot --version
+      - name: Embed this Godot build's version
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          release_version="$(TZ=Asia/Seoul date +%Y.%m.%d)"
+          printf 'extends RefCounted\nconst VERSION := "%s"\nconst SOURCE := "%s"\n' "$release_version" "$GITHUB_SHA" > godot/sea-dominion/scripts/ui/build_stamp.gd
       - name: Import and run actual scene smoke test
         shell: bash
         run: |
