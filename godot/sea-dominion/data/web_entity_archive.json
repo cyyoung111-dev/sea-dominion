@@ -753,6 +753,26 @@
       "file": "HMAS Vendetta - Sydney Harbour 1939.jpg",
       "license": "PD-Australia",
       "credit": "State Library of New South Wales, FL1285614, 1939"
+    },
+    "caOakville": {
+      "file": "HMCS Oakville K178 CN-6040.jpg",
+      "credit": "Canada Department of National Defence / Canadian Navy Heritage CN-6040, 1943",
+      "license": "PD-Canada"
+    },
+    "caRestigouche": {
+      "file": "HMCS Restigouche (H00) CT-284.jpg",
+      "credit": "Canada Department of National Defence / Canadian Navy Heritage CT-284, H00",
+      "license": "PD-Canada"
+    },
+    "noStord": {
+      "file": "The Royal Norwegian Navy during the Second World War A20865.jpg",
+      "credit": "Royal Navy official photographer / Imperial War Museums A 20865",
+      "license": "PD-UKGov"
+    },
+    "noSvenner": {
+      "file": "Svenner at Scapa Flow.jpg",
+      "credit": "Norwegian Armed Forces collection, photographer unknown; Svenner at Scapa Flow, 1943–44",
+      "license": "PD-Norway50"
     }
   },
   "ports": {
@@ -1147,6 +1167,11 @@
       "file": "Basra late 19th early 20th century.jpg",
       "credit": "British illustrated publication; photograph taken 1886–1913, published 1920",
       "license": "Public domain"
+    },
+    "리틀턴": {
+      "file": "Lyttelton Harbour 1890s SLNSW FL1051514.jpg",
+      "credit": "State Library of New South Wales FL1051514, c.1895. Historical harbor photograph, not a WWII photograph.",
+      "license": "Public Domain"
     }
   },
   "representative_photos": {

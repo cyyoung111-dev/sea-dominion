@@ -182,7 +182,7 @@ func _run() -> void:
 	var detail_records: Dictionary = preload("res://data/web_entity_archive.json").data["ships"]
 	var named_assets: Array[String] = []
 	var named_digests: Array[String] = []
-	check(named_hulls.size() == 205,"205 named ships receive sourced art")
+	check(named_hulls.size() == 211,"211 named ships receive sourced art")
 	for named_key: String in named_hulls:
 		var named_slug: String = named_hulls[named_key]["slug"]
 		check(art.named_ship_has_reference(named_key) and not str(named_hulls[named_key].get("credit","")).is_empty(),"archive provenance recorded "+named_key)
@@ -225,6 +225,10 @@ func _run() -> void:
 	check(FileAccess.file_exists("res://assets/harbor-gallery/tulcea-danube.portart") and FileAccess.file_exists("res://assets/harbor-gallery/tulcea-danube-expanded.portart"),"original Danube illustration pair remains reusable")
 	check(str(gallery["푸껫"][0]) == "phuket-geography","Phuket reuses both earlier compositions with revised geography")
 	check(FileAccess.file_exists("res://assets/harbor-gallery/phuket-trade.portart") and FileAccess.file_exists("res://assets/harbor-gallery/phuket-trade-expanded.portart"),"earlier Phuket paintings are retained intact")
+	check(str(gallery["비사카파트남"][0]) == "visakhapatnam-photo-coast","Visakhapatnam uses the geographical photo-informed repaint")
+	check(FileAccess.file_exists("res://assets/harbor-gallery/visakhapatnam-inner.portart") and FileAccess.file_exists("res://assets/harbor-gallery/visakhapatnam-inner-expanded.portart"),"earlier Visakhapatnam paintings are retained")
+	check(str(gallery["리틀턴"][0]) == "lyttelton-whakaraupo-archive","Lyttelton replaces generic background with its own coastline and stages")
+	check(FileAccess.file_exists("res://assets/harbor-gallery/wellington.portart") and FileAccess.file_exists("res://assets/harbor-gallery/wellington-expanded.portart"),"keep the original reusable Wellington fallback pair")
 	for gallery_name: String in gallery:
 		var match_index: int = registry.find_custom(func(entry): return entry["name"] == gallery_name)
 		check(match_index >= 0,"gallery harbor in canonical registry "+gallery_name)
@@ -240,7 +244,7 @@ func _run() -> void:
 		check(art.named_harbor_stage(gallery_port) == "확장" and advanced.get_width() >= 400 and early.get_data() != advanced.get_data(),"gallery upgrade uses new art "+gallery_name)
 		gallery_port["damage"] = 18
 		_check_harbor_damage(gallery_port, advanced, str(gallery_entry[0])+"-expanded", gallery_name)
-	var reused_backgrounds := {"알제":"toulon","트링코말리":"colombo","리틀턴":"wellington","마드라스":"madras-reused","퍼스":"fremantle","베르겐 외항":"bergen","덴헬더":"den-helder-reused","산투스":"santos-reused","살라미스":"salamis-reused","프레데릭스하운":"frederikshavn-reused","보되":"bodo-reused","이스트런던":"east-london-reused","디에고수아레스":"diego-suarez-reused","이키케":"iquique-reused","폰타델가다":"ponta-delgada-reused","로사이스":"rosyth-reused","난퉁":"nantong-reused","망갈리아":"mangalia-reused","송클라":"songkhla-reused","룰레오":"lulea-reused"}
+	var reused_backgrounds := {"알제":"toulon","트링코말리":"colombo","마드라스":"madras-reused","퍼스":"fremantle","베르겐 외항":"bergen","덴헬더":"den-helder-reused","산투스":"santos-reused","살라미스":"salamis-reused","프레데릭스하운":"frederikshavn-reused","보되":"bodo-reused","이스트런던":"east-london-reused","디에고수아레스":"diego-suarez-reused","이키케":"iquique-reused","폰타델가다":"ponta-delgada-reused","로사이스":"rosyth-reused","난퉁":"nantong-reused","망갈리아":"mangalia-reused","송클라":"songkhla-reused","룰레오":"lulea-reused"}
 	var port_photo_records: Dictionary = preload("res://data/web_entity_archive.json").data["ports"]
 	for reuse_port_name: String in reused_backgrounds:
 		var reuse_rule: Array = gallery[reuse_port_name]
@@ -248,7 +252,7 @@ func _run() -> void:
 		check(art.uses_repurposed_harbor_art(reuse_sample) and art.harbor_scene(reuse_sample) == reused_backgrounds[reuse_port_name] and not port_photo_records.has(reuse_port_name),"background reuse stays clearly fictional and has no mismatched archive "+reuse_port_name)
 		reuse_sample[reuse_rule[1]] = reuse_rule[2]
 		check(art.harbor_scene(reuse_sample) == reused_backgrounds[reuse_port_name]+"-expanded","reused background preserves an independent development stage "+reuse_port_name)
-	for documented_port_name: String in ["툴롱","콜롬보","웰링턴","봄베이","프리맨틀","베르겐","로테르담","스톡홀름","칭다오","리우데자네이루","피레아스","오슬로","트론헤임","시드니","케이프타운","발파라이소","푼샬","도버"]:
+	for documented_port_name: String in ["툴롱","콜롬보","웰링턴","리틀턴","봄베이","프리맨틀","베르겐","로테르담","스톡홀름","칭다오","리우데자네이루","피레아스","오슬로","트론헤임","시드니","케이프타운","발파라이소","푼샬","도버"]:
 		check(not art.uses_repurposed_harbor_art({"name":documented_port_name}) and str(gallery[documented_port_name][0]).ends_with("-archive"),"historical art stays on the documented harbor "+documented_port_name)
 	var pearl := {"name":"진주만","kind":"본토 군항","port":4,"damage":0}
 	var pearl_early: Image = art.harbor(pearl).get_image()
@@ -290,7 +294,7 @@ func _run() -> void:
 	var documented_people: Dictionary = preload("res://data/named_portrait_gallery.json").data
 	var institutional_portrait_refs := {"Harry DeWolf": "https://www.canada.ca/en/navy/services/history/leaders/commanders-list/harry-george-dewolf.html", "Jorge Dodsworth Martins": "https://www.marinha.mil.br/com1dn/conteudo/contra-almirante-jorge-dodsworth-martins", "Alfredo Carlos Soares Dutra": "https://repositoriodphdm.marinha.mil.br/bitstream/handle/123456789/849673/Alfredo%20Carlos%20Soares%20Dutra%20-%20AE.pdf?isAllowed=y&sequence=3", "Julio Allard Pinto": "https://arhisar.infodi.cl/items/show/10511", "Ary dos Santos Rangel": "https://hotsites.marinha.mil.br/construcao-naval/ary-rongel.html"}
 	var named_people_hashes: Array[String] = []
-	check(documented_people.size() == 228,"228 documented individual portrait subjects")
+	check(documented_people.size() == 235,"235 documented individual portrait subjects")
 	for name_key: String in documented_people:
 		var entry: Dictionary = documented_people[name_key]
 		var civil_dress: bool = bool(entry["civilian"])
@@ -439,9 +443,9 @@ func _run() -> void:
 	for detail_entity: String in ["무르만스크","블라디보스토크","웰링턴","사이공"]:
 		check(not str(archive["ports"].get(detail_entity,{}).get("file","")).is_empty() and gallery.has(detail_entity),"verified archive photo and separate geographic art "+detail_entity)
 	check(str(portraits["Oskar Kummetz"]["license_url"]) == "https://creativecommons.org/licenses/by-sa/3.0/de/" and str(archive["ports"]["웰링턴"]["license_url"]) == "https://creativecommons.org/licenses/by/2.0/","attribution license links remain explicit")
-	check(portraits.size() == 111 and portraits.has("Chester Nimitz") and portraits.has("Tamon Yamaguchi"),"expanded archive portrait catalog")
-	check(archive["ships"].size() == 149 and archive["ships"].has("jpShigure") and archive["ships"].has("usEnterprise"),"expanded exact hull photo catalog")
-	check(archive["ports"].size() == 75 and archive["ports"].has("몰타") and not archive["ports"].has("비제르테") and archive["ports"].has("웨이크섬") and archive["ports"].has("진주만"),"expanded exact harbor photo catalog")
+	check(portraits.size() == 117 and portraits.has("Chester Nimitz") and portraits.has("Tamon Yamaguchi"),"expanded archive portrait catalog")
+	check(archive["ships"].size() == 153 and archive["ships"].has("jpShigure") and archive["ships"].has("usEnterprise"),"expanded exact hull photo catalog")
+	check(archive["ports"].size() == 76 and archive["ports"].has("몰타") and not archive["ports"].has("비제르테") and archive["ports"].has("웨이크섬") and archive["ports"].has("진주만"),"expanded exact harbor photo catalog")
 	check(archive["ports"].has("퀘벡") and not archive["ports"].has("덴헬더"),"Quebec detail archive is not assigned to fictional Den Helder art")
 	check(archive["ships"]["nzAchilles"]["file"] == "HMS Achilles (70).jpg","new Achilles illustration preserves its distinct existing detail photograph")
 	check(portraits.has("Charles McMorris") and portraits.has("Daniel Callaghan") and portraits.has("Robert Ghormley"),"new licensed portraits have matching archive details")

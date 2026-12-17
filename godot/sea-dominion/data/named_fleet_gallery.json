@@ -1080,5 +1080,37 @@
     "slug": "vendetta-sydney",
     "reference": "https://commons.wikimedia.org/wiki/File:HMAS_Vendetta_-_Sydney_Harbour_1939.jpg",
     "credit": "State Library of New South Wales, FL1285614, 1939"
+  },
+  "caOakville": {
+    "slug": "oakville-cn6040",
+    "credit": "Canada Department of National Defence / Canadian Navy Heritage CN-6040, 1943",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMCS_Oakville_K178_CN-6040.jpg"
+  },
+  "caOttawa": {
+    "slug": "ottawa-first-h60",
+    "credit": "Naval Museum of Manitoba archive, first wartime H60, not a subsequent vessel; wider original reproduction rights not fully corroborated",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Ottawa_%28H60%29.jpg",
+    "archive_mode": "reference_only"
+  },
+  "caRestigouche": {
+    "slug": "restigouche-ct284",
+    "credit": "Canada Department of National Defence / Canadian Navy Heritage CT-284, H00",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMCS_Restigouche_%28H00%29_CT-284.jpg"
+  },
+  "noStord": {
+    "slug": "stord-a20865-daylight",
+    "credit": "Royal Navy official photographer / Imperial War Museums A 20865",
+    "reference": "https://commons.wikimedia.org/wiki/File:The_Royal_Norwegian_Navy_during_the_Second_World_War_A20865.jpg"
+  },
+  "noSvenner": {
+    "slug": "svenner-scapa-daylight",
+    "credit": "Norwegian Armed Forces collection, photographer unknown; Svenner at Scapa Flow, 1943–44",
+    "reference": "https://commons.wikimedia.org/wiki/File:Svenner_at_Scapa_Flow.jpg"
+  },
+  "nzMoa": {
+    "slug": "moa-t233-daylight",
+    "credit": "National Museum of the Royal New Zealand Navy, archival image ABJ 0211. Photo used for visual research only.",
+    "reference": "https://navymuseum.co.nz/explore/by-collections/ships/kiwi-moa/",
+    "archive_mode": "reference_only"
   }
 }
