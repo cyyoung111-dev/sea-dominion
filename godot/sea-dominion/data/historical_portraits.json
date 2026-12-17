@@ -153,5 +153,46 @@
     "file": "Admiral Lord Louis Mountbatten, 1943. TR1230.jpg",
     "credit": "Imperial War Museums TR 1230 · 1943",
     "license": "PD-UKGov; PD-scan"
+  },
+  "Harold Farncomb": {
+    "file": "Harold Farncomb.jpg",
+    "credit": "Australian War Memorial 112188, Harold Farncomb",
+    "license": "PD-Australia"
+  },
+  "Inigo Campioni": {
+    "file": "Admiral Inigo Campioni.jpg",
+    "credit": "Archival portrait of Inigo Campioni",
+    "license": "PD-Italy"
+  },
+  "Leonard Murray": {
+    "file": "Rear Admiral Leonard Murray 1943.jpg",
+    "credit": "Royal Canadian Navy, 1943",
+    "license": "PD-Canada"
+  },
+  "Percy Nelles": {
+    "file": "Percy W Nelles Halifax 1940 PA-096505.jpg",
+    "credit": "Library and Archives Canada, PA-096505, 1940",
+    "license": "PD-Canada"
+  },
+  "Oskar Kummetz": {
+    "file": "Bundesarchiv Bild 183-L17874, Kummetz (crop).jpg",
+    "credit": "Bundesarchiv Bild 183-L17874, photographer unknown; Commons crop",
+    "license": "CC BY-SA 3.0 DE",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+  },
+  "John Thach": {
+    "file": "John Thach.jpg",
+    "credit": "U.S. Navy, John S. Thach in flight gear",
+    "license": "PD-USGov-Military-Navy"
+  },
+  "Thomas C. Hart": {
+    "file": "80-G-K-2784 Admiral Thomas C Hart, USN.jpg",
+    "credit": "U.S. Navy / NARA 80-G-K-2784",
+    "license": "PD-USGov-Military-Navy"
+  },
+  "Dudley Morton": {
+    "file": "Morton and OKane 1943.jpg",
+    "credit": "U.S. Navy / NARA 80-G-35725; Morton at right, Richard O’Kane at left",
+    "license": "PD-USGov-Military-Navy"
   }
 }

@@ -365,6 +365,26 @@
       "file": "HMAS Shropshire (123797).jpg",
       "credit": "호주 전쟁기념관 AWM 123797",
       "license": "PD-Australia"
+    },
+    "ukSheffield": {
+      "file": "HMS SHEFFIELD underway near Scapa Flow, 28 October 1941. A6163.jpg",
+      "credit": "Lt R.G.G. Coote, Royal Navy / Imperial War Museums A 6163",
+      "license": "PD-UKGov"
+    },
+    "nzGambia": {
+      "file": "HMNZS Gambia (48) underway c1945.jpg",
+      "credit": "U.S. Navy, HMNZS Gambia underway, circa 1945",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "plBłyskawica": {
+      "file": "ORP Błyskawica na Atlantyku.jpg",
+      "credit": "Polish Naval Museum archival photograph as credited on Commons",
+      "license": "PD-Poland"
+    },
+    "frDunkerque": {
+      "file": "Dunkerque-2.jpg",
+      "credit": "Naval Historical Center collection, Dunkerque at Halifax, December 1939",
+      "license": "Public Domain Mark 1.0"
     }
   },
   "ports": {
@@ -464,6 +484,27 @@
       "file": "Taranto 1940.jpg",
       "credit": "영국 정부 사진 · 1940년 타란토 내항 마르 피콜로",
       "license": "PD-UKGov"
+    },
+    "무르만스크": {
+      "file": "56 Murmansk Harbor.jpg",
+      "credit": "Frank J. McGrath / Bentley Historical Library, 1919",
+      "license": "PD-USGov-Military-Army"
+    },
+    "블라디보스토크": {
+      "file": "Vladivostok - panoramic view from harbor (center part of 3 parts) LCCN2004708005.jpg",
+      "credit": "William Henry Jackson / Library of Congress wtc.4a03302, 1895",
+      "license": "Public domain"
+    },
+    "웰링턴": {
+      "file": "Wellington Harbor, New Zealand, circa 1942.jpg",
+      "credit": "Archives Branch, USMC History Division, circa 1942",
+      "license": "CC BY 2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/"
+    },
+    "사이공": {
+      "file": "Saigon Naval Shipyard prior to USAF attacks on 23 and 25 April 1945.jpg",
+      "credit": "U.S. National Archives 204834449, 20 April 1945",
+      "license": "PD-USGov-Military-Air Force"
     }
   },
   "representative_photos": {
@@ -827,34 +868,98 @@
       ]
     ],
     "tr": [
-      [193811, "이즈메트 이뇌뉘", "대통령"]
+      [
+        193811,
+        "이즈메트 이뇌뉘",
+        "대통령"
+      ]
     ],
     "es": [
-      [193605, "마누엘 아사냐", "공화국 대통령 · 내전기"],
-      [193904, "프란시스코 프랑코", "국가원수"]
+      [
+        193605,
+        "마누엘 아사냐",
+        "공화국 대통령 · 내전기"
+      ],
+      [
+        193904,
+        "프란시스코 프랑코",
+        "국가원수"
+      ]
     ],
     "pt": [
-      [192611, "오스카르 카르모나", "대통령"]
+      [
+        192611,
+        "오스카르 카르모나",
+        "대통령"
+      ]
     ],
     "ar": [
-      [193802, "로베르토 마르셀리노 오르티스", "대통령"],
-      [194007, "라몬 카스티요", "대통령 권한대행"],
-      [194206, "라몬 카스티요", "대통령"],
-      [194306, "페드로 파블로 라미레스", "사실상 대통령"],
-      [194402, "에델미로 파렐", "대통령 권한대행"],
-      [194403, "에델미로 파렐", "사실상 대통령"]
+      [
+        193802,
+        "로베르토 마르셀리노 오르티스",
+        "대통령"
+      ],
+      [
+        194007,
+        "라몬 카스티요",
+        "대통령 권한대행"
+      ],
+      [
+        194206,
+        "라몬 카스티요",
+        "대통령"
+      ],
+      [
+        194306,
+        "페드로 파블로 라미레스",
+        "사실상 대통령"
+      ],
+      [
+        194402,
+        "에델미로 파렐",
+        "대통령 권한대행"
+      ],
+      [
+        194403,
+        "에델미로 파렐",
+        "사실상 대통령"
+      ]
     ],
     "za": [
-      [192406, "제임스 배리 헤르초흐", "총리"],
-      [193909, "얀 스뮈츠", "총리"]
+      [
+        192406,
+        "제임스 배리 헤르초흐",
+        "총리"
+      ],
+      [
+        193909,
+        "얀 스뮈츠",
+        "총리"
+      ]
     ],
     "dk": [
-      [191205, "크리스티안 10세", "국왕"]
+      [
+        191205,
+        "크리스티안 10세",
+        "국왕"
+      ]
     ],
     "cl": [
-      [193812, "페드로 아기레 세르다", "대통령"],
-      [194111, "헤로니모 멘데스", "부통령 · 대통령 권한대행"],
-      [194204, "후안 안토니오 리오스", "대통령"]
+      [
+        193812,
+        "페드로 아기레 세르다",
+        "대통령"
+      ],
+      [
+        194111,
+        "헤로니모 멘데스",
+        "부통령 · 대통령 권한대행"
+      ],
+      [
+        194204,
+        "후안 안토니오 리오스",
+        "대통령"
+      ]
     ]
   }
 }

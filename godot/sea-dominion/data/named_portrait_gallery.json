@@ -532,5 +532,59 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:Morton_and_OKane_1943.jpg",
     "credit": "U.S. Navy / NHHC 80-G-35725; Morton at right, 1943"
+  },
+  "Harold Farncomb": {
+    "slug": "farncomb",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Harold_Farncomb.jpg",
+    "credit": "Australian War Memorial 112188, Harold Farncomb"
+  },
+  "Angelo Iachino": {
+    "slug": "iachino",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Angelo_Iachino.jpg",
+    "credit": "Italian naval historical portrait"
+  },
+  "Inigo Campioni": {
+    "slug": "campioni",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Inigo_Campioni.jpg",
+    "credit": "Archival portrait of Inigo Campioni"
+  },
+  "Carlo Bergamini": {
+    "slug": "bergamini",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Ammiraglio_Carlo_Bergamini.jpg",
+    "credit": "Italian naval historical portrait"
+  },
+  "Leonard Murray": {
+    "slug": "murray",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Rear_Admiral_Leonard_Murray_1943.jpg",
+    "credit": "Royal Canadian Navy, 1943"
+  },
+  "Percy Nelles": {
+    "slug": "nelles",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Percy_W_Nelles_Halifax_1940_PA-096505.jpg",
+    "credit": "Library and Archives Canada, PA-096505, 1940"
+  },
+  "Oskar Kummetz": {
+    "slug": "kummetz",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_183-L17874%2C_Kummetz_%28crop%29.jpg",
+    "credit": "Bundesarchiv Bild 183-L17874, photographer unknown; Commons crop"
+  },
+  "Günther Lütjens": {
+    "slug": "lutjens",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101II-MW-0434-05A%2C_G%C3%BCnter_L%C3%BCtjens.jpg",
+    "credit": "Bundesarchiv Bild 101II-MW-0434-05A"
+  },
+  "John Thach": {
+    "slug": "thach",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:John_Thach.jpg",
+    "credit": "U.S. Navy, John S. Thach in flight gear"
   }
 }
