@@ -839,6 +839,47 @@
       "file": "HNoMS Draug (destroyer).jpg",
       "license": "Public domain",
       "credit": "Before UK refit, photographer unknown / Lillesand sjøhistorie archive"
+    },
+    "jpShiretoko": {
+      "file": "IJN oiler SHIRETOKO and heavy cruiser CHOKAI in 1933.jpg",
+      "license": "PD-Japan-oldphoto",
+      "credit": "Photographer unknown, Yokosuka Naval Base, 1933; Shiretoko foreground, Chōkai at right"
+    },
+    "jpHayasui": {
+      "file": "Japanese fleet oiler Hayasui 1944.jpg",
+      "license": "PD-USGov-Military-Navy",
+      "credit": "U.S. Navy periscope photograph, 19 August 1944"
+    },
+    "seMalmö": {
+      "file": "HMS Malmö at anchor.jpg",
+      "license": "Public domain (Sweden)",
+      "credit": "Marinmuseum (Sweden), Malmö at anchor, 1939"
+    },
+    "seNordenskjöld": {
+      "file": "HMS Nordenskjöld (12).jpg",
+      "license": "Public domain (Sweden)",
+      "credit": "Marinmuseum (Sweden), Fo200202, 1929"
+    },
+    "itLibeccio": {
+      "file": "RN Libeccio1.jpg",
+      "license": "PD-Italy",
+      "credit": "Italian photograph of Libeccio in navigation, 1936, photographer unknown"
+    },
+    "itLittorio": {
+      "file": "Bundesarchiv Bild 183-S54286, Italien, Schlachtschiff \"Littorio\".jpg",
+      "license": "CC BY-SA 3.0 DE",
+      "credit": "Bundesarchiv, Bild 183-S54286, 1939, photographer unknown",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/de/"
+    },
+    "itGrecale": {
+      "file": "RN grecale.jpg",
+      "license": "PD-Italy",
+      "credit": "Royal Italian Navy destroyer Grecale in camouflage; photographer and date unrecorded"
+    },
+    "itScirè": {
+      "file": "35c0kmw - scire.jpg",
+      "license": "PD-Italy",
+      "credit": "Royal Italian Navy submarine Scirè at launch, January 1938, photographer unknown"
     }
   },
   "ports": {
@@ -1046,9 +1087,9 @@
       "license": "PD-USGov-Military-Army"
     },
     "푼샬": {
-      "file": "Vista da baía do Funchal, c. 1930.jpg",
-      "credit": "Regional archives, Funchal Bay ca. 1930",
-      "license": "PD-old (Commons)"
+      "file": "PT-ABM-PHF-36 - Baía do Funchal em obras e caminho do Acciaioli, Foto Figueiras, BP n.º 8.jpg",
+      "license": "Public domain (Portugal)",
+      "credit": "ABM / Madeira Photography Museum, Foto Figueiras PHF/36, 1935–1939"
     },
     "헬": {
       "file": "Hel - port 1924-1939 (70938740).jpg",
@@ -1287,6 +1328,11 @@
       "license": "CC BY-SA 2.0",
       "credit": "Aurélio da Paz dos Reis / Photographia Portuense apr6497, early Douro waterfront. New stage illustrations are adapted under CC BY-SA 2.0; added infrastructure is fictional",
       "license_url": "https://creativecommons.org/licenses/by-sa/2.0/"
+    },
+    "폰타델가다": {
+      "file": "Vista aerea de Ponta Delgada - GazetaCF 1475 1949.jpg",
+      "license": "Public domain (Portugal)",
+      "credit": "Gazeta dos Caminhos de Ferro #1475, published June 1949, Hemeroteca Municipal de Lisboa"
     }
   },
   "representative_photos": {
