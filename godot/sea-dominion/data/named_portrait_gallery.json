@@ -1306,5 +1306,23 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:George_Levick_Street_III.jpg",
     "credit": "U.S. Navy wartime portrait of George Levick Street III"
+  },
+  "Clarence Wade McClusky": {
+    "slug": "wade-mcclusky",
+    "credit": "U.S. Navy / NHHC NH 93187",
+    "reference": "https://commons.wikimedia.org/wiki/File:NH_93187_CDR_C._Wade_McClusky.jpg",
+    "civilian": false
+  },
+  "Bruce McCandless": {
+    "slug": "bruce-mccandless",
+    "credit": "U.S. Navy / U.S. National Archives, 80-G-31590",
+    "reference": "https://commons.wikimedia.org/wiki/File:80-G-31590_Commander_Bruce_McCandless%2C_USN.jpg",
+    "civilian": false
+  },
+  "David McCampbell": {
+    "slug": "david-mccampbell",
+    "credit": "U.S. Navy official photograph",
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Mitscher_speaking_with_David_McCampbell.jpg",
+    "civilian": false
   }
 }

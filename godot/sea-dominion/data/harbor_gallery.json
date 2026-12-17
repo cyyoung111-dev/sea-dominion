@@ -953,5 +953,50 @@
     "basra-archive",
     "commerce",
     3
+  ],
+  "마킨": [
+    "makin-lagoon",
+    "port",
+    3
+  ],
+  "아조레스": [
+    "azores-island",
+    "port",
+    3
+  ],
+  "툴체아": [
+    "tulcea-danube",
+    "commerce",
+    3
+  ],
+  "사타힙": [
+    "sattahip-bay",
+    "port",
+    4
+  ],
+  "푸껫": [
+    "phuket-trade",
+    "commerce",
+    3
+  ],
+  "뜨랏": [
+    "trat-estuary",
+    "commerce",
+    3
+  ],
+  "쁘라쭈압키리칸": [
+    "prachuap-bay",
+    "commerce",
+    3
+  ],
+  "괼쥐크": [
+    "golcuk-gulf",
+    "industry",
+    3
+  ],
+  "비사카파트남": [
+    "visakhapatnam-inner",
+    "industry",
+    3
   ]
 }
