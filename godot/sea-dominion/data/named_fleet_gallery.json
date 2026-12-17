@@ -1112,5 +1112,36 @@
     "credit": "National Museum of the Royal New Zealand Navy, archival image ABJ 0211. Photo used for visual research only.",
     "reference": "https://navymuseum.co.nz/explore/by-collections/ships/kiwi-moa/",
     "archive_mode": "reference_only"
+  },
+  "usTrigger": {
+    "slug": "trigger-ss237-daylight",
+    "credit": "U.S. Navy photo of the first historic USS Trigger (SS-237)",
+    "reference": "https://commons.wikimedia.org/wiki/File:USS_Trigger%3B0823701.jpg"
+  },
+  "plDragon": {
+    "slug": "orp-dragon-daylight",
+    "credit": "Polish naval archive image labeled ORP Dragon",
+    "reference": "https://commons.wikimedia.org/wiki/File:ORP_Dragon.jpg"
+  },
+  "plConrad": {
+    "slug": "orp-conrad-danae-daylight",
+    "credit": "Royal Navy archive: same ship while still named HMS Danae, before transfer as ORP Conrad",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Danae_%28D44%29.jpg"
+  },
+  "noSleipner": {
+    "slug": "sleipner-h48-daylight",
+    "credit": "Norwegian archival photo, HNoMS Sleipner H48; source catalog public domain in Norway",
+    "reference": "https://commons.wikimedia.org/wiki/File:HNoMS_Sleipner_%28H48%29.jpg"
+  },
+  "caHuron": {
+    "slug": "huron-g24-daylight",
+    "credit": "Royal Canadian Navy DND G24 history; historic-looking reference uploaded by TheEastCoastRoys under CC BY-SA 3.0, dating/use as record not corroborated. Artwork adaptation CC BY-SA 3.0",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMCS_HURON.JPG",
+    "archive_mode": "reference_only"
+  },
+  "caNew Glasgow": {
+    "slug": "new-glasgow-k320-daylight",
+    "credit": "Royal Canadian Navy K320 history; archived wartime River-class photo, not the later refit",
+    "reference": "https://commons.wikimedia.org/wiki/File:Newglasgow.jpg"
   }
 }
