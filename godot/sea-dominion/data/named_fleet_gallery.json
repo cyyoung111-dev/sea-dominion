@@ -1189,5 +1189,45 @@
     "slug": "hnoms-draug-pre-refit-daylight",
     "reference": "https://commons.wikimedia.org/wiki/File:HNoMS_Draug_%28destroyer%29.jpg",
     "credit": "Before UK refit, photographer unknown / Lillesand sjøhistorie archive"
+  },
+  "jpShiretoko": {
+    "slug": "shiretoko-yokosuka-1933-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:IJN_oiler_SHIRETOKO_and_heavy_cruiser_CHOKAI_in_1933.jpg",
+    "credit": "Photographer unknown, Yokosuka Naval Base, 1933; Shiretoko foreground, Chōkai at right"
+  },
+  "jpHayasui": {
+    "slug": "hayasui-fleet-oiler-1944-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:Japanese_fleet_oiler_Hayasui_1944.jpg",
+    "credit": "U.S. Navy periscope photograph, 19 August 1944"
+  },
+  "seMalmö": {
+    "slug": "malmo-swedish-navy-1939-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Malm%C3%B6_at_anchor.jpg",
+    "credit": "Marinmuseum (Sweden), Malmö at anchor, 1939"
+  },
+  "seNordenskjöld": {
+    "slug": "nordenskjold-swedish-navy-1929-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Nordenskj%C3%B6ld_%2812%29.jpg",
+    "credit": "Marinmuseum (Sweden), Fo200202, 1929"
+  },
+  "itLibeccio": {
+    "slug": "libeccio-regia-marina-1936-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:RN_Libeccio1.jpg",
+    "credit": "Italian photograph of Libeccio in navigation, 1936, photographer unknown"
+  },
+  "itLittorio": {
+    "slug": "littorio-regia-marina-1939-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_183-S54286%2C_Italien%2C_Schlachtschiff_%22Littorio%22.jpg",
+    "credit": "Bundesarchiv, Bild 183-S54286, 1939, photographer unknown"
+  },
+  "itGrecale": {
+    "slug": "grecale-regia-marina-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:RN_grecale.jpg",
+    "credit": "Royal Italian Navy destroyer Grecale in camouflage; photographer and date unrecorded"
+  },
+  "itScirè": {
+    "slug": "scire-regia-marina-1938-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:35c0kmw_-_scire.jpg",
+    "credit": "Royal Italian Navy submarine Scirè at launch, January 1938, photographer unknown"
   }
 }

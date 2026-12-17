@@ -1630,5 +1630,47 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:Shunsaku_Kudo.jpg",
     "credit": "Imperial Japanese Navy period photograph, before 1945, photographer unknown. Working dress is an interpretation"
+  },
+  "Anthony Miers": {
+    "slug": "anthony-miers-iwm-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:Victoria_Cross_Winners-_1939-1945._A10216.jpg",
+    "credit": "Imperial War Museums, Admiralty Official Collection, A 10216",
+    "civilian": false
+  },
+  "Gordon Bridson": {
+    "slug": "gordon-bridson-1942-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:Gordon_Bridson_WW2.jpg",
+    "credit": "Auckland Libraries Heritage Collections AWNS-19420708-20-17; Auckland Weekly News, 8 July 1942",
+    "civilian": false
+  },
+  "Eero Rahola": {
+    "slug": "eero-rahola-1938-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:Rahola_ja_Valve.jpg",
+    "credit": "Uusi Suomi, 5 September 1938: Rahola at left, Väinö Valve at right",
+    "civilian": false
+  },
+  "John W. Reeves Jr.": {
+    "slug": "john-reeves-usn-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:38-MCN-438_Rear_Admiral_John_W._Reeves%2C_Jr.jpg",
+    "credit": "U.S. Navy / NHHC, 38-MCN-438",
+    "civilian": false
+  },
+  "John Linton": {
+    "slug": "john-wallace-linton-iwm-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:John_Wallace_Linton_%28cropped%29.jpg",
+    "credit": "Imperial War Museums, official photographer, 1942–43",
+    "civilian": false
+  },
+  "Geoffrey Blake": {
+    "slug": "geoffrey-blake-iwm-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:Vice_Admiral_Geoffrey_Blake_A17051_%28cropped%29.jpg",
+    "credit": "Imperial War Museums, Admiralty Official Collection A17051",
+    "civilian": false
+  },
+  "Ernest G. Small": {
+    "slug": "ernest-small-usn-1943-daylight",
+    "reference": "https://commons.wikimedia.org/wiki/File:80-G-202065_%2825532970537%29.jpg",
+    "credit": "U.S. Navy / National Archives, 80-G-202065, October 1943",
+    "civilian": false
   }
 }
