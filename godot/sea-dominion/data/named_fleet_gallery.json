@@ -1027,5 +1027,21 @@
     "slug": "nuernberg",
     "reference": "https://commons.wikimedia.org/wiki/File:Cruiser_Nuernberg_underway_May_1945.jpg",
     "credit": "Royal Air Force / Imperial War Museums, May 1945"
+  },
+  "itGiuseppe Garibaldi": {
+    "slug": "giuseppe-garibaldi",
+    "credit": "Historical Italian Navy photograph; author unrecorded",
+    "reference": "https://commons.wikimedia.org/wiki/File:RN_Giuseppe_Garibaldi.jpg"
+  },
+  "itRoma": {
+    "slug": "roma-regia",
+    "credit": "Historical Italian Navy image; publication provenance not sufficient for display in all jurisdictions",
+    "reference": "https://commons.wikimedia.org/wiki/File:Cuirass%C3%A9_Roma_%281940%29.jpg",
+    "archive_mode": "reference_only"
+  },
+  "plSęp": {
+    "slug": "orp-sep",
+    "credit": "F. H. van Dijk / Narodowe Archiwum Cyfrowe 1-W-2036a-1; published 1939",
+    "reference": "https://commons.wikimedia.org/wiki/File:ORP_%22S%C4%99p%22_w_doku_w_stoczni_w_Vlissingen.jpg"
   }
 }

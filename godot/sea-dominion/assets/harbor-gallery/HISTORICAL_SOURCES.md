@@ -650,3 +650,21 @@ Original art is shown normally; usable archival photographs are details-only and
 - **빌헬름스하펜** — [source](https://commons.wikimedia.org/wiki/File:Kaiserliche_Werft.jpg) · Sendker; Kaiserliche Werft historical postcard · Public domain. Historical photo available in details only. Period layout interpreted; the archive date is not the game date.
 - **진해** — [source](https://commons.wikimedia.org/wiki/File:Korea_Jinhae_circa_1950.jpg) · Historic photo, circa 1950; geographic reference outside game period · Reference only. No new detail photograph. Period layout interpreted; the archive date is not the game date.
 - **바스라** — [source](https://commons.wikimedia.org/wiki/File:Basra_late_19th_early_20th_century.jpg) · British illustrated publication; photograph taken 1886–1913, published 1920 · Public domain. Historical photo available in details only. Period layout interpreted; the archive date is not the game date.
+
+## Completes dedicated world-map harbour coverage
+
+- **Clarence Wade McClusky**: [reference](https://commons.wikimedia.org/wiki/File:NH_93187_CDR_C._Wade_McClusky.jpg), U.S. Navy / NHHC NH 93187. PD-USGov-Military-Navy; detail only.
+- **Bruce McCandless**: [reference](https://commons.wikimedia.org/wiki/File:80-G-31590_Commander_Bruce_McCandless%2C_USN.jpg), U.S. Navy / U.S. National Archives, 80-G-31590. PD-USGov-Military-Navy; detail only.
+- **David McCampbell**: [reference](https://commons.wikimedia.org/wiki/File:Admiral_Mitscher_speaking_with_David_McCampbell.jpg), U.S. Navy official photograph. PD-USGov-Military-Navy; detail only.
+- **itGiuseppe Garibaldi**: [reference](https://commons.wikimedia.org/wiki/File:RN_Giuseppe_Garibaldi.jpg), Historical Italian Navy photograph; author unrecorded. Public domain; detail only.
+- **itRoma**: [reference](https://commons.wikimedia.org/wiki/File:Cuirass%C3%A9_Roma_%281940%29.jpg), Historical Italian Navy image; publication provenance not sufficient for display in all jurisdictions. Reference only; not shown in archive details.
+- **plSęp**: [reference](https://commons.wikimedia.org/wiki/File:ORP_%22S%C4%99p%22_w_doku_w_stoczni_w_Vlissingen.jpg), F. H. van Dijk / Narodowe Archiwum Cyfrowe 1-W-2036a-1; published 1939. Public domain; detail only.
+- **마킨**: [source](https://siarchives.si.edu/collections/fbr_item_modsi7423). Butaritari shoreline and lagoon only; later archive catalogue, no period-photo claim.
+- **아조레스**: [source](https://bparjjg.azores.gov.pt/fundos-e-colecoes/). Regional island outpost interpretation, not Horta or Ponta Delgada.
+- **툴체아**: [source](https://old.cjtulcea.ro/sites/cjtulcea/Documente%20Portal/POIM%20-%20Modernizare%20port%20Tulcea.pdf#page=6). Lower Danube period interpretation. Historic image not independently licensed.
+- **사타힙**: [source](https://www.awm.gov.au/collection/C270524). 1968 catalogue only as geography reference; no date or facility claim.
+- **푸껫**: Period-inspired landscape, not a verified historical likeness.
+- **뜨랏**: Period-inspired estuary, not a verified historical likeness.
+- **쁘라쭈압키리칸**: Period-inspired coastal landscape, not a verified historical likeness.
+- **괼쥐크**: [source](https://www.kocaeli.bel.tr/files/uploads/publications/documents/Kocaeli%20Sempozyumu-4%2C%20Cilt_02-Bask%C4%B1.pdf#page=191). Archive research for shipyard history, original period interpretation.
+- **비사카파트남**: [source](https://searcharchives.bl.uk/catalog/041-003092471). 1939 harbour photo exists in British Library catalogue; image and rights not secured. Original period interpretation.
