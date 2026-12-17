@@ -43,7 +43,23 @@ var first_hint: Label
 var first_title: Label
 var first_prepare: Button
 var advisor_details: VBoxContainer
+var advisor_scroll: ScrollContainer
+var advisor_note: Label
+var advisor_banner: TextureRect
+var advisor_category: String = "fleets"
+var advisor_category_buttons: Dictionary = {}
+var advisor_terms: Dictionary = {}
+var advisor_decision: HBoxContainer
+var advisor_result := ""
+const COUNCIL_SKILLS := {
+	"operations":["command","maneuver"],"logistics":["logistics","command"],
+	"administration":["politics","logistics"],"diplomacy":["diplomacy","politics"],
+	"intelligence":["intel","command"],"shipyard":["logistics","maneuver"],"finance":["politics","diplomacy"],
+}
+const COUNCIL_TABS := ["fleets","home","foreign"]
+const COUNCIL_OFFICES := {"operations":"작전참모","logistics":"군수참모","administration":"내정담당관","diplomacy":"외교담당관","intelligence":"정보참모","shipyard":"조선·정비 담당관","finance":"재정담당관"}
 var advisor_toggle: Button
+var advisor_dialog: AcceptDialog
 var advisor_details_open: bool = false
 var advisor_detail_turn: int = 0
 const ILLUSTRATION_LAYOUT := {"person":Vector2(185,231.25),"ship":Vector2(480,300),"port":Vector2(530,331.25)}
@@ -586,7 +602,7 @@ func _new_campaign() -> void:
 	dialog.popup_centered()
 
 func _show_game() -> void:
-	advisor_details_open = false
+	_close_council()
 	advisor_detail_turn = 0
 	chart_options_open = false
 	chart_options_button.text = "관계 표시"
@@ -1115,9 +1131,12 @@ func _trade_pause() -> void:
 
 func _apply_trade_policy() -> void:
 	if _action_allowed():
-		campaign.trade.policy = str(_selected(trade_policy,"balanced"))
-		campaign.trade.cash_reserve = int(trade_reserve.value)
+		_set_trade_reserve(str(_selected(trade_policy,"balanced")),int(trade_reserve.value))
 		_finish_command(true,"비축 정책 적용")
+
+func _set_trade_reserve(policy: String, reserve: int) -> void:
+	campaign.trade.policy = policy
+	campaign.trade.cash_reserve = reserve
 
 func _trade_remove() -> void:
 	var i: int = int(_selected(trade_route,-1))
@@ -1732,6 +1751,7 @@ func _run_smoke_test() -> void:
 		push_error("Turn confirmation did not protect an available fleet")
 		get_tree().quit(1)
 		return
+	prompt.hide()
 	prompt.confirmed.emit()
 	if turn != 2 or campaign.ports.size() != 202 or campaign.side != "jp" or campaign.owned_count() <= 0 or campaign.economy.gold <= 270 or campaign.economy.resources["steel"] <= 90 or status.text != "Godot 시험판 · 2턴":
 		push_error("Turn button did not update UI")
@@ -1739,12 +1759,8 @@ func _run_smoke_test() -> void:
 		return
 	_return_to_chart()
 	_toggle_advisors()
-	var reference_snapshot := JSON.stringify(saver.snapshot(campaign))
-	for lane: String in ["logistics","administration","operations"]:
-		_open_advisor_role(lane)
-		_return_to_chart()
-	if not first_panel.visible or not first_title.text.begins_with("2턴") or advisor_details.get_child_count()!=3 or JSON.stringify(saver.snapshot(campaign))!=reference_snapshot:
-		push_error("Staff suggestions must refresh each turn and never execute a command by themselves")
+	if not _smoke_council():
+		push_error("Council must support seven offices, read-only debate, revalidation and a single real command")
 		get_tree().quit(1)
 		return
 	if person_art.custom_minimum_size != representative_art.custom_minimum_size or ship_art.custom_minimum_size.y <= 0 or port_art.custom_minimum_size.y <= 0:
@@ -1816,6 +1832,20 @@ func _run_smoke_test() -> void:
 	map_view._gui_input(finger0)
 	if map_view.zoom < 1.4 or not map_view.touches.is_empty():
 		push_error("Pinch gesture failed")
+		get_tree().quit(1)
+		return
+	map_view.focus_geography(179.0,0.0,3.0)
+	var chart_span: float = map_view._world_span()
+	var across: Vector2 = map_view.project(-179.0,0.0)
+	var seam_neighbor: Vector2 = map_view.project(179.0,0.0)
+	if chart_span <= 0.0 or across.distance_to(seam_neighbor) > chart_span * 0.01:
+		push_error("Chart did not join across the antimeridian")
+		get_tree().quit(1)
+		return
+	map_view.pan.x += chart_span * 8.0
+	map_view._clamp_pan()
+	if across.distance_to(map_view.project(-179.0,0.0)) > 0.1:
+		push_error("Repeated horizontal world pans changed port position")
 		get_tree().quit(1)
 		return
 	map_view.focus_geography(16.0,37.0,7.7)
@@ -2937,12 +2967,56 @@ func _build_first_turn(parent: Control) -> void:
 	_display_heading(first_title,20)
 	first_hint = _label(brief)
 	var actions := _row(brief)
+	advisor_toggle = _button(actions,"참모회의 열기",_toggle_advisors)
+	_mark(advisor_toggle,"next",true)
 	first_prepare = _button(actions,"첫 이동 준비",_prepare_first_move)
-	_mark(first_prepare,"next",true)
-	advisor_toggle = _button(actions,"참모 제안",_toggle_advisors)
+	advisor_dialog = AcceptDialog.new()
+	advisor_dialog.title = "해군 참모회의"
+	advisor_dialog.add_theme_stylebox_override("panel",_command_style(Color("#132935"),Color("#71827b")))
+	advisor_dialog.ok_button_text = "회의 나가기"
+	advisor_dialog.confirmed.connect(_close_council)
+	advisor_dialog.canceled.connect(_close_council)
+	advisor_dialog.close_requested.connect(_close_council)
+	add_child(advisor_dialog)
+	var council := VBoxContainer.new()
+	council.add_theme_constant_override("separation",5)
+	advisor_dialog.add_child(council)
+	if ResourceLoader.exists("res://assets/menu-daylight/staff-council.webp"):
+		advisor_banner = TextureRect.new()
+		advisor_banner.texture = load("res://assets/menu-daylight/staff-council.webp")
+		advisor_banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		advisor_banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		advisor_banner.custom_minimum_size.y = 102
+		council.add_child(advisor_banner)
+	advisor_note = _label(council,"오늘의 제안 · 검토할 안을 선택하세요.")
+	advisor_note.add_theme_font_size_override("font_size",UI_CONTROL_SIZE)
+	var lanes := HBoxContainer.new()
+	lanes.add_theme_constant_override("separation",4)
+	council.add_child(lanes)
+	for category: String in COUNCIL_TABS:
+		var button := _button(lanes,"",_choose_advisor_category.bind(category))
+		button.toggle_mode = true
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.clip_text = true
+		advisor_category_buttons[category] = button
+	advisor_scroll = ScrollContainer.new()
+	advisor_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	advisor_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	advisor_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	council.add_child(advisor_scroll)
 	advisor_details = VBoxContainer.new()
-	advisor_details.add_theme_constant_override("separation",4)
-	brief.add_child(advisor_details)
+	advisor_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	advisor_details.add_theme_constant_override("separation",5)
+	advisor_scroll.add_child(advisor_details)
+	advisor_decision = HBoxContainer.new()
+	council.add_child(advisor_decision)
+	var back := _button(advisor_decision,"다른 안 검토",_reconsider_advice)
+	var execute := _button(advisor_decision,"그대로 실행",_execute_advice)
+	for button in [back,execute]:
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size.y = UI_TAP_HEIGHT
+	_mark(execute,"next",true)
+	advisor_decision.hide()
 	first_panel.hide()
 
 func _first_move_offer() -> Dictionary:
@@ -2956,7 +3030,7 @@ func _first_move_offer() -> Dictionary:
 		for id in campaign.ai.adjacent_ports(origin):
 			var owner: String = str(campaign.ports[id]["owner"])
 			if owner == campaign.side:
-				return {"fleet":int(fleet["id"]),"origin":origin,"port":id}
+				return {"fleet":int(fleet["id"]),"origin":origin,"port":id,"supply":int(fleet["supply"])}
 	return {}
 
 func _advisor_base_fleet_ok(fleet: Dictionary) -> bool:
@@ -2965,7 +3039,7 @@ func _advisor_base_fleet_ok(fleet: Dictionary) -> bool:
 func _staff_proposals() -> Dictionary:
 	if not _action_allowed():
 		return {}
-	var list := {"operations":_first_move_offer(),"logistics":{},"administration":{}}
+	var list := {"operations":_first_move_offer(),"logistics":{},"administration":{},"diplomacy":{},"intelligence":{},"shipyard":_shipyard_offer(),"finance":_finance_offer()}
 	var low := 100
 	if int(campaign.economy.resources.get("parts",0)) >= 2:
 		for fleet in campaign.naval.fleets:
@@ -2978,35 +3052,268 @@ func _staff_proposals() -> Dictionary:
 		var cost: int = campaign.economy.development_cost(port,"commerce")
 		if port["owner"] == campaign.side and campaign.government.used.get(str(base),0)!=campaign.turn and cost >= 0 and cost <= campaign.economy.gold:
 			list["administration"] = {"port":base,"cost":cost}
+	var partners: Array = campaign.participants.filter(func(side): return side != campaign.side)
+	# Only ownership and actual relations inform intelligence recommendations;
+	# never leak the opponent's hidden fleet strength to the adviser screen.
+	var exposed: Dictionary = {}
+	for edge: Array in WORLD.data["edges"]:
+		var a: String = campaign.ports[int(edge[0])]["owner"]
+		var b: String = campaign.ports[int(edge[1])]["owner"]
+		var border_partner: String = b if a == campaign.side else (a if b == campaign.side else "")
+		if partners.has(border_partner):
+			exposed[border_partner] = int(exposed.get(border_partner,0))+1
+	partners.sort_custom(func(a,b): return int(exposed.get(a,0)) > int(exposed.get(b,0)) if exposed.get(a,0) != exposed.get(b,0) else str(a) < str(b))
+	var reserves: int = campaign.economy.gold
+	for side: String in partners:
+		var relation: String = campaign.diplomacy.relation(campaign.side,side)
+		var remaining: int = int(campaign.government.armistices.get(side,0))-campaign.turn
+		if relation == "truce" and remaining >= 1 and remaining <= 3 and reserves >= 45 and campaign.government.used.get("diplomacy",0)!=campaign.turn:
+			list["diplomacy"] = {"target":side,"action":"extend","cost":45,"remaining":remaining}
+			break
+	if list["diplomacy"].is_empty() and reserves >= 30:
+		for side: String in partners:
+			var relation: String = campaign.diplomacy.relation(campaign.side,side)
+			if relation in ["peace","ally","truce"] and not campaign.government.treaties.has(side):
+				list["diplomacy"] = {"target":side,"action":"treaty","cost":30}
+				break
+	if reserves >= 25 and campaign.government.used.get("intel",0)!=campaign.turn:
+		for side: String in partners:
+			if campaign.diplomacy.relation(campaign.side,side) == "war":
+				list["intelligence"] = {"target":side,"action":"recon","cost":25}
+				break
 	return list
 
-func _toggle_advisors() -> void:
-	advisor_details_open = not advisor_details_open
-	_refresh_first_turn()
+func _shipyard_offer() -> Dictionary:
+	if campaign.economy.gold >= 10 and int(campaign.economy.resources["parts"]) >= 2:
+		var repair: Dictionary = {}
+		var weakest := 1.0
+		for fleet: Dictionary in campaign.naval.fleets:
+			var port: int = int(fleet["port"])
+			if fleet["side"] != campaign.side or campaign.ports[port]["owner"] != campaign.side:
+				continue
+			for key: String in fleet["ships"]:
+				var ship: Dictionary = campaign.naval.ships[key]
+				var hp: int = int(ship["hp"])
+				var maximum: int = int(ship["max_hp"])
+				if hp <= 0 or hp >= maximum:
+					continue
+				var ratio := float(hp)/maximum
+				if ratio < weakest:
+					weakest = ratio
+					repair = {"action":"repair","fleet":int(fleet["id"]),"port":port,"ship":key,"hp":hp,"after":mini(maximum,hp+50),"cost":10}
+		if not repair.is_empty():
+			return repair
+	var dock: int = -1
+	var industry: int = -1
+	for id in range(campaign.ports.size()):
+		var port: Dictionary = campaign.ports[id]
+		if port["owner"] == campaign.side and int(port["industry"]) > industry:
+			dock = id
+			industry = int(port["industry"])
+	if dock < 0:
+		return {}
+	var year: int = campaign.current_date()[0]
+	var queued: Dictionary = {}
+	for order: Dictionary in campaign.naval.construction:
+		queued[order["key"]] = true
+	var best: Dictionary = {}
+	for key: String in ROSTER.data["ships"]:
+		var ship: Dictionary = ROSTER.data["ships"][key]
+		if ship["side"] != campaign.side or campaign.naval.ships.has(key) or queued.has(key) or int(ship["req"]) > industry:
+			continue
+		var dates: Array = ROSTER.data["ship_dates"].get(key,[1939,9999])
+		var cost: int = int(ship["cost"])
+		var steel: int = int(ship["len"])*5
+		if year < int(dates[0]) or year > int(dates[1]) or campaign.economy.gold < cost or int(campaign.economy.resources["steel"]) < steel:
+			continue
+		if best.is_empty() or cost < int(best["cost"]):
+			best = {"action":"build","ship":key,"port":dock,"cost":cost,"steel":steel,"ready":campaign.turn+int(ship["len"])}
+	return best
 
-func _advisor_button(description: String,role: String,enabled: bool) -> void:
-	var item := _button(advisor_details,description,_open_advisor_role.bind(role))
-	item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	item.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	item.disabled = not enabled
+func _finance_offer() -> Dictionary:
+	var reserve: int = maxi(int(campaign.trade.cash_reserve),mini(campaign.economy.gold,maxi(45,int(campaign.economy.last_upkeep)*2)))
+	if campaign.trade.policy == "liquidity" and int(campaign.trade.cash_reserve) >= reserve:
+		return {}
+	return {"policy":"liquidity","reserve":reserve,"previous":int(campaign.trade.cash_reserve)}
+
+func _close_council() -> void:
+	advisor_details_open = false
+	advisor_terms.clear()
+	advisor_result = ""
+	if advisor_dialog != null:
+		advisor_dialog.hide()
+
+func _toggle_advisors() -> void:
+	if advisor_dialog.visible:
+		_close_council()
+		return
+	advisor_terms.clear()
+	advisor_result = ""
+	advisor_details_open = true
+	var proposed := _staff_proposals()
+	advisor_category = "fleets"
+	for category: String in COUNCIL_TABS:
+		if _category_roles(category).any(func(role): return not proposed.get(role,{}).is_empty()):
+			advisor_category = category
+			break
+	_refresh_first_turn()
+	if not first_panel.visible:
+		advisor_details_open = false
+		return
+	var area := get_viewport_rect().size
+	if advisor_banner != null:
+		advisor_banner.visible = area.y >= 465
+	advisor_dialog.popup_centered(Vector2i(int(minf(580,area.x - 24)),int(minf(490,area.y - 28))))
+	advisor_scroll.set_deferred("scroll_vertical",0)
+
+func _category_roles(category: String) -> Array:
+	return {"fleets":["operations","logistics","shipyard"],"home":["administration","finance"],"foreign":["diplomacy","intelligence"]}[category]
+
+func _choose_advisor_category(category: String) -> void:
+	advisor_category = category
+	advisor_terms.clear()
+	advisor_result = ""
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",0)
+
+func _advisor_office(role: String) -> String:
+	var name: String = COUNCIL_OFFICES[role]
+	var entry := _council_person(role)
+	if not entry.is_empty():
+		name += " · "+str(entry["name"])
+	return name
+
+func _council_person(role: String) -> Dictionary:
+	return campaign.government.person_entry(str(campaign.government.appointments.get(role,"")),campaign.side,campaign.current_date()[0])
+
+func _council_quality(role: String, person: Dictionary) -> int:
+	if person.is_empty():
+		return 55 # unnamed office holder; not a historical score
+	var keys: Array = COUNCIL_SKILLS[role]
+	return roundi(0.7*int(person.get(keys[0],50))+0.3*int(person.get(keys[1],50)))
+
+func _advisor_card(voice: String, detail: String, role: String) -> void:
+	var item := _paper(advisor_details,Color("#234048"),true)
+	var speaker := _label(item,_advisor_office(role))
+	_display_heading(speaker,15)
+	var line := _label(item,voice)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var pick := _button(item,detail+" · 검토",_open_advisor_role.bind(role))
+	pick.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 func _open_advisor_role(role: String) -> void:
 	var p: Dictionary = _staff_proposals().get(role,{})
-	if p.is_empty():
+	if not advisor_dialog.visible or not advisor_details_open or p.is_empty():
 		return
+	advisor_result = ""
+	advisor_terms = {"role":role,"proposal":p,"turn":campaign.turn,"side":campaign.side,"gold":campaign.economy.gold,"oil":campaign.economy.resources["oil"],"parts":campaign.economy.resources["parts"],"steel":campaign.economy.resources["steel"]}
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",0)
+
+func _reconsider_advice() -> void:
+	advisor_terms.clear()
+	advisor_result = ""
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",0)
+
+func _advisor_title(role: String, p: Dictionary) -> String:
+	match role:
+		"operations": return "%s → %s · 석유 2" % [_port_name(p["origin"]),_port_name(p["port"])]
+		"logistics": return "%s 함대 보급 · 부품 2" % _port_name(p["port"])
+		"administration": return "%s 상업 개발 · %d백만" % [_port_name(p["port"]),p["cost"]]
+		"diplomacy": return "%s %s · %d백만" % [_nation_name(p["target"]),"휴전 갱신" if p["action"] == "extend" else "통상협정",p["cost"]]
+		"intelligence": return "%s 정찰 · %d백만" % [_nation_name(p["target"]),p["cost"]]
+		"shipyard":
+			var name: String = ROSTER.data["ships"][p["ship"]]["name"]
+			return "%s 수리 · 10백만·부품 2" % name if p["action"] == "repair" else "%s 건조 · %d백만·철강 %d" % [name,p["cost"],p["steel"]]
+		"finance": return "재정 안정 정책 · 교역 예비금 %d백만" % p["reserve"]
+	return ""
+
+func _advisor_voice(role: String, p: Dictionary) -> String:
 	match role:
 		"operations":
-			_prepare_first_move()
+			if int(p["supply"]) <= 30:
+				if _council_quality(role,_council_person(role)) >= 70:
+					return "“지금 이동은 가능합니다. 다만 이동 후 보급은 %d%%라, 먼저 채우는 편이 안전합니다.”" % (int(p["supply"])-10)
+				return "“지금 움직이시죠. 보급은 도착해서 해도 됩니다.”"
+			return "“%s로 옮기면 아군 거점에서 다음 항해를 준비할 수 있습니다.”" % _port_name(p["port"])
 		"logistics":
-			if _select_value(fleet_choice,p["fleet"]):
-				_fleet_details()
-				_open_tab(0)
-				action_feedback.text = "군수 제안 · %s에서 보급 (부품 2)" % _port_name(p["port"])
-		"administration":
-			if _select_value(port_choice,p["port"]):
-				_refresh_development_note()
-				_open_tab(1)
-				action_feedback.text = "내정 제안 · %s 상업 개발 (%d백만)" % [_port_name(p["port"]),p["cost"]]
+			if int(campaign.economy.resources["parts"]) <= 4 and _council_quality(role,_council_person(role)) >= 70:
+				return "“보급률은 %d%%입니다. 보급 후 수리용 부품이 부족할 수 있습니다.”" % p["supply"]
+			return "“현재 보급률은 %d%%. 출항 전에 채우시죠.”" % p["supply"]
+		"administration": return "“상업 시설을 키우면 턴당 세입이 8백만 늘어납니다.”"
+		"diplomacy": return "“휴전이 %d턴 남았습니다. 지금 갱신하시죠.”" % p["remaining"] if p["action"] == "extend" else "“교전 중이 아니니 통상협정을 맺을 수 있습니다.”"
+		"intelligence":
+			if _council_quality(role,_council_person(role)) >= 70:
+				return "“정찰은 함대 수를 알려주지만 정확한 위치나 전력까지 보장하지는 않습니다.”"
+			return "“보고를 받은 뒤 다음 명령을 내리는 게 어떻겠습니까?”"
+		"shipyard": return "“지금 수리하면 내구도를 %d에서 %d까지 복구합니다.”" % [p["hp"],p["after"]] if p["action"] == "repair" else "“%s에 발주하면 %d턴에 인도 예정입니다.”" % [_port_name(p["port"]),p["ready"]]
+		"finance": return "“교역에 쓸 돈과 남겨둘 예비금을 나누시죠. 지금 자금이 차감되지는 않습니다.”"
+	return ""
+
+func _council_reply(role: String, line: String, warning := false) -> void:
+	var report := _paper(advisor_details,Color("#553b30") if warning else Color("#27424a"),true)
+	_display_heading(_label(report,_advisor_office(role)),15)
+	_label(report,line)
+
+func _render_advice() -> void:
+	var role: String = advisor_terms["role"]
+	var p: Dictionary = advisor_terms["proposal"]
+	_council_reply(role,_advisor_title(role,p)+"\n"+_advisor_voice(role,p))
+	if role == "operations":
+		var low: bool = int(p["supply"]) <= 30
+		_council_reply("logistics", "“이동하면 보급이 %d%%까지 떨어집니다. 먼저 보급하시죠.”" % (int(p["supply"])-10) if low else "“이동 후에도 보급은 %d%%입니다. 출항에 동의합니다.”" % (int(p["supply"])-10),low)
+	elif role == "finance":
+		_council_reply("logistics","“자금은 지킬 수 있지만, 예비금이 높으면 필요한 물자 매입도 미뤄질 수 있습니다.”",true)
+	elif role == "logistics":
+		var few: bool = int(campaign.economy.resources["parts"]) <= 4
+		_council_reply("shipyard","“보급하면 부품이 %d 남습니다. %s”" % [int(campaign.economy.resources["parts"])-2,"수리 대기 함정도 살펴주시죠." if few else "이번 보급에 동의합니다."],few)
+	else:
+		var remaining: int = campaign.economy.gold-int(p.get("cost",0))
+		var floor_cash: int = maxi(45,int(campaign.trade.cash_reserve))
+		var tight := remaining < floor_cash
+		_council_reply("finance","“집행 후 %d백만이 남습니다. %s”" % [remaining,"예비금 기준 %d백만에 못 미칩니다. 다시 생각하시죠." % floor_cash if tight else "예비금을 남길 수 있어 동의합니다."],tight)
+
+func _execute_advice() -> bool:
+	if advisor_terms.is_empty() or not advisor_dialog.visible or not advisor_details_open:
+		return false
+	var entry := advisor_terms.duplicate(true)
+	advisor_terms.clear()
+	var role: String = entry["role"]
+	var p: Dictionary = entry["proposal"]
+	var r: Dictionary = campaign.economy.resources
+	if not _action_allowed() or entry["turn"] != campaign.turn or entry["side"] != campaign.side or entry["gold"] != campaign.economy.gold or entry["oil"] != r["oil"] or entry["parts"] != r["parts"] or entry["steel"] != r["steel"] or p != _staff_proposals().get(role,{}):
+		advisor_result = "조건이 바뀌었습니다. 새 제안을 검토하세요."
+		_refresh_first_turn()
+		return false
+	var ok := false
+	match role:
+		"operations": ok = campaign.naval.move(p["fleet"],p["port"],campaign.side,campaign.turn,campaign.ports,campaign.diplomacy,campaign.economy)
+		"logistics": ok = campaign.naval.resupply(p["fleet"],campaign.side,campaign.ports,campaign.economy,campaign.government.bonus(campaign,"logistics"))
+		"administration": ok = campaign.government.invest(campaign,p["port"],"commerce")
+		"diplomacy":
+			if p["action"] == "treaty":
+				ok = campaign.government.treaty(campaign,p["target"])
+			else:
+				ok = campaign.government.negotiate(campaign,p["target"],p["action"])
+		"intelligence": ok = campaign.government.intelligence_operation(campaign,p["target"],p["action"])
+		"shipyard":
+			if p["action"] == "repair":
+				ok = campaign.naval.repair(p["fleet"],p["ship"],campaign.side,campaign.ports,campaign.economy)
+			else:
+				ok = campaign.naval.order_ship(p["ship"],campaign.side,p["port"],campaign.current_date()[0],campaign.turn,campaign.ports,campaign.economy)
+		"finance":
+			_set_trade_reserve(p["policy"],p["reserve"])
+			ok = true
+	advisor_result = "명령 집행 완료 · "+_advisor_title(role,p) if ok else "명령을 실행하지 못했습니다. 현재 조건을 확인하세요."
+	_finish_command(ok,COUNCIL_OFFICES[role]+" 제안")
+	if not first_panel.visible:
+		_close_council()
+	else:
+		_refresh_first_turn()
+	return ok
 
 func _refresh_first_turn() -> void:
 	if first_panel == null:
@@ -3016,7 +3323,7 @@ func _refresh_first_turn() -> void:
 		return
 	if advisor_detail_turn != campaign.turn:
 		advisor_detail_turn = campaign.turn
-		advisor_details_open = false
+		_close_council()
 	var ready: int = 0
 	var fleets: int = 0
 	var hulls: int = 0
@@ -3036,22 +3343,88 @@ func _refresh_first_turn() -> void:
 	var offer: Dictionary = proposals.get("operations",{})
 	first_prepare.text = "첫 이동 준비" if campaign.turn == 1 else "이동 준비"
 	first_prepare.visible = not offer.is_empty()
-	if not offer.is_empty():
-		first_hint.text = formation + "\n작전 · %s → %s · 석유 2" % [_port_name(offer["origin"]),_port_name(offer["port"])]
-	else:
-		first_hint.text = formation + "\n작전 · 바로 추천할 아군 항구 이동 없음"
-	advisor_toggle.text = "참모 제안 닫기" if advisor_details_open else "담당관 제안"
-	advisor_details.visible = advisor_details_open
+	first_hint.text = formation
+	var count := 0
+	for offer_data: Dictionary in proposals.values():
+		count += int(not offer_data.is_empty())
+	advisor_toggle.text = "참모회의 열기 · %d건" % count
+	if not advisor_details_open:
+		return
+	advisor_dialog.title = "%d턴 해군 참모회의 · 7개 보직" % campaign.turn
+	var debating := not advisor_terms.is_empty()
+	advisor_note.text = "참모 의견을 듣고 결정하세요." if debating else ("오늘의 제안 %d건 · 분야별로 검토" % count if advisor_result.is_empty() else advisor_result)
+	advisor_decision.visible = debating
+	if advisor_banner != null:
+		advisor_banner.visible = not debating and get_viewport_rect().size.y >= 465
+	for category: String in COUNCIL_TABS:
+		var total := 0
+		for role: String in _category_roles(category):
+			total += int(not proposals.get(role,{}).is_empty())
+		var button: Button = advisor_category_buttons[category]
+		button.get_parent().visible = not debating
+		button.text = "%s %d" % [{"fleets":"함대","home":"내정·재정","foreign":"외교·정보"}[category],total]
+		button.set_pressed_no_signal(category == advisor_category)
 	for child in advisor_details.get_children():
 		advisor_details.remove_child(child)
 		child.queue_free()
-	if not advisor_details_open:
+	if debating:
+		_render_advice()
 		return
-	var logi: Dictionary = proposals.get("logistics",{})
-	var admin: Dictionary = proposals.get("administration",{})
-	_advisor_button("작전 · %s → %s (석유 2)" % [_port_name(offer["origin"]),_port_name(offer["port"])] if not offer.is_empty() else "작전 · 바로 준비할 아군 항구 이동 없음","operations",not offer.is_empty())
-	_advisor_button("군수 · %s 함대 보급 %d%% (부품 2)" % [_port_name(logi["port"]),logi["supply"]] if not logi.is_empty() else "군수 · 보급을 추천할 항구 주둔 함대 없음","logistics",not logi.is_empty())
-	_advisor_button("내정 · %s 상업 개발 (%d백만)" % [_port_name(admin["port"]),admin["cost"]] if not admin.is_empty() else "내정 · 본거지 개발 보류","administration",not admin.is_empty())
+	var quiet: Array[String] = []
+	for role: String in _category_roles(advisor_category):
+		var p: Dictionary = proposals.get(role,{})
+		if p.is_empty():
+			quiet.append(_advisor_office(role))
+		else:
+			_advisor_card(_advisor_voice(role,p),_advisor_title(role,p),role)
+	if not quiet.is_empty():
+		_label(advisor_details,"보고 없음 · "+", ".join(quiet))
+
+func _smoke_council() -> bool:
+	var snapshot := JSON.stringify(saver.snapshot(campaign))
+	var proposals := _staff_proposals()
+	if not advisor_dialog.visible or not advisor_dialog.title.contains("7개 보직") or proposals.size() != 7:
+		return false
+	_choose_advisor_category("foreign")
+	if not advisor_category_buttons["foreign"].button_pressed or advisor_details.get_child_count() > 3:
+		return false
+	for role: String in proposals:
+		if proposals[role].is_empty():
+			continue
+		_open_advisor_role(role)
+		if not advisor_decision.visible or advisor_details.get_child_count() != 2 or JSON.stringify(saver.snapshot(campaign)) != snapshot:
+			return false
+		_reconsider_advice()
+		if advisor_decision.visible or _execute_advice() or JSON.stringify(saver.snapshot(campaign)) != snapshot:
+			return false
+	_choose_advisor_category("fleets")
+	var offer: Dictionary = proposals["operations"]
+	if offer.is_empty():
+		return false
+	var fleet: Dictionary = campaign.naval.find_fleet(offer["fleet"])
+	var oil: int = int(campaign.economy.resources["oil"])
+	var active_turn: int = campaign.turn
+	_open_advisor_role("operations")
+	campaign.economy.resources["oil"] = oil-1
+	if _execute_advice() or int(fleet["port"]) != int(offer["origin"]):
+		return false
+	campaign.economy.resources["oil"] = oil
+	_open_advisor_role("operations")
+	if not _execute_advice() or _execute_advice() or int(fleet["port"]) != int(offer["port"]) or int(campaign.economy.resources["oil"]) != oil-2 or campaign.turn != active_turn:
+		return false
+	var old_gold: int = campaign.economy.gold
+	_open_advisor_role("finance")
+	if not _execute_advice() or campaign.trade.policy != "liquidity" or campaign.economy.gold != old_gold:
+		return false
+	if _council_quality("operations",{"command":90,"maneuver":60}) != 81 or _council_quality("finance",{"politics":40,"diplomacy":70}) != 49:
+		return false
+	_close_council()
+	var restored := CampaignState.new()
+	if not saver.restore(restored,JSON.parse_string(snapshot)):
+		return false
+	campaign = restored
+	_refresh_campaign()
+	return true
 
 func _prepare_first_move() -> void:
 	var offer := _first_move_offer()

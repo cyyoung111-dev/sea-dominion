@@ -78,18 +78,43 @@ func _chart_rect() -> Rect2:
 	var chart_size := Vector2(width,width * 0.5)
 	return Rect2((size-chart_size) * 0.5,chart_size)
 
-func project(lon: float, lat: float) -> Vector2:
+func _world_span() -> float:
+	return _chart_rect().size.x * zoom
+
+func _wrap_x_near(x: float, anchor: float) -> float:
+	var span := _world_span()
+	return anchor + fposmod(x - anchor + span * 0.5, span) - span * 0.5 if span > 0.0 else x
+
+func _raw_project(lon: float, lat: float) -> Vector2:
 	var chart := _chart_rect()
 	return _transform(chart.position + Vector2((lon + 180.0) / 360.0, (90.0 - lat) / 180.0) * chart.size)
+
+func project(lon: float, lat: float) -> Vector2:
+	var point := _raw_project(lon,lat)
+	point.x = _wrap_x_near(point.x,size.x * 0.5)
+	return point
 
 func _transform(point: Vector2) -> Vector2:
 	return (point - size / 2.0) * zoom + size / 2.0 + pan
 
 func _clamp_pan() -> void:
-	var limit := ((_chart_rect().size * zoom - size) * 0.5).max(Vector2.ZERO)
-	if zoom > 1.2:
-		limit.x += size.x * 0.34 # leave ocean room at the edge so coastal focus stays readable.
-	pan = pan.clamp(-limit, limit)
+	var span := _world_span()
+	# Keep the world map centered when unzoomed and the full world fits; in a
+	# zoomed view longitude wraps without exposing a blank rectangular edge.
+	pan.x = 0.0 if span <= size.x + 0.5 else _wrap_x_near(pan.x,0.0)
+	var vertical_limit := maxf((_chart_rect().size.y * zoom - size.y) * 0.5,0.0)
+	pan.y = clampf(pan.y,-vertical_limit,vertical_limit)
+
+func _draw_wrapped_route(a: Array, b: Array, color: Color, width: float, dash: float) -> void:
+	var from := project(a[0],a[1])
+	var to := _raw_project(b[0],b[1])
+	to.x = _wrap_x_near(to.x,from.x)
+	var span := _world_span()
+	for copy in [-1,0,1]:
+		var offset := Vector2(copy * span,0)
+		var ends := [from.x + offset.x,to.x + offset.x]
+		if maxf(ends[0],ends[1]) >= 0.0 and minf(ends[0],ends[1]) <= size.x:
+			draw_dashed_line(from + offset,to + offset,color,width,dash)
 
 func change_zoom(factor: float) -> void:
 	_zoom_at(factor,size / 2.0)
@@ -203,6 +228,7 @@ func _ports_at(position: Vector2) -> Array[Dictionary]:
 			continue
 		var geo: Array = port["geo"]
 		var point := project(geo[0],geo[1])
+		point.x = _wrap_x_near(point.x,position.x)
 		var distance: float = position.distance_to(point)
 		if bounds.has_point(point) and distance < 18.0:
 			picks.append({"id":int(port["id"]),"distance":distance,"point":point})
@@ -228,11 +254,21 @@ func _pick(position: Vector2) -> void:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("#17374a"))
 	var frame := _chart_rect()
-	draw_texture_rect(DAYLIGHT_ATLAS,Rect2(_transform(frame.position),frame.size * zoom),false)
-	for lon in range(-150,180,30):
-		draw_line(project(lon,-88),project(lon,88),Color(0.77,0.89,0.86,0.14),0.6)
-	for lat in range(-60,90,30):
-		draw_line(project(-179,lat),project(179,lat),Color(0.77,0.89,0.86,0.14),0.6)
+	var span := _world_span()
+	if span <= 0.0:
+		return
+	var frame_origin := _transform(frame.position)
+	var copies: Array = [0] if span < size.x - 0.5 else [-1,0,1]
+	for copy in copies:
+		var offset := Vector2(copy * span,0)
+		var tile := Rect2(frame_origin+offset,frame.size*zoom)
+		if tile.end.x < 0 or tile.position.x > size.x:
+			continue
+		draw_texture_rect(DAYLIGHT_ATLAS,tile,false)
+		for lon in range(-180,180,30):
+			draw_line(_raw_project(lon,-88)+offset,_raw_project(lon,88)+offset,Color(0.77,0.89,0.86,0.14),0.6)
+		for lat in range(-60,90,30):
+			draw_line(_raw_project(-180,lat)+offset,_raw_project(180,lat)+offset,Color(0.77,0.89,0.86,0.14),0.6)
 	if zoom <= 1.45:
 		for sea in [[-150.0,25.0,"태평양"],[-47.0,21.0,"대서양"],[72.0,-22.0,"인도양"]]:
 			draw_string(chart_font,project(sea[0],sea[1]),sea[2],HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#c4e1da"))
@@ -244,14 +280,13 @@ func _draw() -> void:
 	for edge in WORLD.data["edges"]:
 		var a: Array = current_ports[int(edge[0])]["geo"]
 		var b: Array = current_ports[int(edge[1])]["geo"]
-		if not setup_preview and zoom > 1.25 and _passes(current_ports[int(edge[0])]) and _passes(current_ports[int(edge[1])]) and absf(float(a[0]) - float(b[0])) < 180:
-			draw_dashed_line(project(a[0], a[1]), project(b[0], b[1]), Color(0.55,0.70,0.68,0.39), 0.85, 4.0)
+		if not setup_preview and zoom > 1.25 and _passes(current_ports[int(edge[0])]) and _passes(current_ports[int(edge[1])]):
+			_draw_wrapped_route(a,b, Color(0.55,0.70,0.68,0.39), 0.85, 4.0)
 	if active_fleet_port >= 0 and active_fleet_port < current_ports.size():
 		var origin: Array = current_ports[active_fleet_port]["geo"]
 		for id in route_ports:
 			var dest: Array = current_ports[id]["geo"]
-			if absf(float(origin[0])-float(dest[0])) < 180:
-				draw_dashed_line(project(origin[0],origin[1]),project(dest[0],dest[1]),Color("#e8c76c"),1.5,5.0)
+			_draw_wrapped_route(origin,dest,Color("#e8c76c"),1.5,5.0)
 	var name_slots: Array[Rect2] = []
 	if selected_port >= 0 and selected_port < current_ports.size():
 		var selected_geo: Array = current_ports[selected_port]["geo"]
