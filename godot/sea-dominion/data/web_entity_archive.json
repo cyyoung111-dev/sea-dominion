@@ -691,6 +691,31 @@
       "file": "USS Tautog (SS-199).jpg",
       "credit": "U.S. Navy photograph of SS-199",
       "license": "PD-USGov-Military-Navy"
+    },
+    "frSurcouf": {
+      "file": "Surcouf FRA.jpg",
+      "credit": "Unknown historical photographer, c.1934–35",
+      "license": "Public domain"
+    },
+    "frCasabianca": {
+      "file": "CASABIANCA (French submarine).tif",
+      "credit": "U.S. Navy / National Archives 80-G-253640, 23 Jun 1944",
+      "license": "PD-USGov-Military-Navy"
+    },
+    "frDuquesne": {
+      "file": "French heavy cruiser Duquesne in 1943 (cropped).jpg",
+      "credit": "U.S. Navy archival exterior photograph, 1943",
+      "license": "Public domain"
+    },
+    "frLa Galissonnière": {
+      "file": "LaGalissonniere-2.jpg",
+      "credit": "Unknown period photographer; aerial historic photo",
+      "license": "Public domain"
+    },
+    "deNürnberg": {
+      "file": "Cruiser Nuernberg underway May 1945.jpg",
+      "credit": "Royal Air Force / Imperial War Museums, May 1945",
+      "license": "PD-UKGov"
     }
   },
   "ports": {
@@ -1059,6 +1084,31 @@
     "칼라마타": {
       "file": "Calamate. Le Port LCCN2017658112.jpg",
       "credit": "Library of Congress, LCCN 2017658112; photochrom view of Kalamata port",
+      "license": "Public domain"
+    },
+    "노보로시스크": {
+      "file": "Caucasus Novorossiysk general view Postcard 1900-1904.jpg",
+      "credit": "Brothers Borisov Publishing House, Novorossiysk. 54",
+      "license": "Public domain"
+    },
+    "슈테틴": {
+      "file": "Stettin 1934 07 28 Dampfschiffs-Bollwerk a.jpg",
+      "credit": "Unknown author",
+      "license": "Public domain"
+    },
+    "팔마": {
+      "file": "Palma de Mallorca harbour.jpg",
+      "credit": "Unknown author",
+      "license": "Public domain"
+    },
+    "빌헬름스하펜": {
+      "file": "Kaiserliche Werft.jpg",
+      "credit": "Sendker; Kaiserliche Werft historical postcard",
+      "license": "Public domain"
+    },
+    "바스라": {
+      "file": "Basra late 19th early 20th century.jpg",
+      "credit": "British illustrated publication; photograph taken 1886–1913, published 1920",
       "license": "Public domain"
     }
   },

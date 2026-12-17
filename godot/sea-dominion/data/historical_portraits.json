@@ -516,5 +516,20 @@
     "file": "Samuel D. Dealey.jpg",
     "credit": "U.S. Navy official portrait, Samuel D. Dealey",
     "license": "PD-USGov-Military-Navy"
+  },
+  "Frederic John Walker": {
+    "file": "The Battle of the Atlantic 1939-1945 A21313.jpg",
+    "credit": "C. H. Parnall / Royal Navy official photograph, IWM A21313",
+    "license": "PD-UKGov"
+  },
+  "John P. Cromwell": {
+    "file": "JohnPCromwell.jpg",
+    "credit": "U.S. Navy / Naval History and Heritage Command, NH 51723",
+    "license": "PD-USGov-Military-Navy"
+  },
+  "George L. Street III": {
+    "file": "George Levick Street III.jpg",
+    "credit": "U.S. Navy wartime portrait of George Levick Street III",
+    "license": "PD-USGov-Military-Navy"
   }
 }
