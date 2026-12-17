@@ -1,0 +1,13 @@
+{
+  "notes":"Availability is conservative when source dates are month/year precision. Ratings are game parameters, not historical measurements; loyalty is not assigned by biography.",
+  "people":[
+    {"side":"us","expertise":"finance","en":"Henry Morgenthau Jr.","name":"헨리 모겐소 주니어","start":193401,"end":194508,"publicFinance":88,"politics":80,"portrait":"henry-morgenthau-jr","source":"https://home.treasury.gov/about/history/prior-secretaries"},
+    {"side":"us","expertise":"shipyard","en":"Samuel M. Robinson","name":"새뮤얼 M. 로빈슨","start":193901,"end":194211,"navalEngineering":88,"logistics":77,"source":"https://www.history.navy.mil/research/library/bibliographies-and-research-guides/research-guides/lists-of-senior-officers-and-civilian-officials-of-the-us-navy/bureau-of-ships.html"},
+    {"side":"us","expertise":"shipyard","en":"Edward Lull Cochrane","name":"에드워드 럴 코크런","start":194212,"end":194611,"navalEngineering":91,"logistics":76,"source":"https://www.history.navy.mil/research/histories/ship-histories/danfs/c/cochrane--ddg-21-.html"},
+    {"side":"uk","expertise":"finance","en":"John Simon","name":"존 사이먼","start":193801,"end":194001,"publicFinance":79,"politics":83,"source":"https://www.gov.uk/government/history/past-chancellors"},
+    {"side":"uk","expertise":"finance","en":"Kingsley Wood","name":"킹즐리 우드","start":194101,"end":194301,"publicFinance":87,"politics":80,"source":"https://www.gov.uk/government/history/past-chancellors"},
+    {"side":"uk","expertise":"finance","en":"John Anderson","name":"존 앤더슨","start":194401,"end":194501,"publicFinance":84,"politics":80,"source":"https://www.gov.uk/government/history/past-chancellors"},
+    {"side":"fr","expertise":"finance","en":"Pierre Mendès France","name":"피에르 망데스프랑스","start":194312,"end":194409,"publicFinance":86,"politics":76,"source":"https://www.economie.gouv.fr/saef/gouvernements-provisoires-republique-1944-1947"},
+    {"side":"jp","expertise":"finance","en":"Okinori Kaya","name":"가야 오키노리","start":194111,"end":194402,"publicFinance":86,"politics":77,"source":"https://ndlsearch.ndl.go.jp/en/rnavi/kensei/kayaokinori"}
+  ]
+}

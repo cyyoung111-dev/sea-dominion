@@ -1678,5 +1678,11 @@
     "civilian": false,
     "reference": "https://collection.awm.gov.au/C324532",
     "credit": "Australian War Memorial, 019436. Public domain; service identity cross-checked with official Royal Australian Navy biography."
+  },
+  "André Lemonnier": {
+    "slug": "andre-lemonnier-1944",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:80-G-K-2018_Senior_Officers_on_the_bridge_of_USS_CATOCTIN_(AGC-5).jpg",
+    "credit": "U.S. Navy 80-G-K-2018 (1944), Lemonnier far right; public-domain photo; original painterly illustration."
   }
 }

@@ -1,0 +1,9 @@
+{
+  "notes":"Effective within the game's monthly timeline; transition months use the incumbent on day one. Policy tags are playable interpretations, not personality diagnoses. Unknown government heads are omitted.",
+  "sources":{"jp":"https://www.kantei.go.jp/jp/rekidainaikaku/index.html","uk":"https://www.gov.uk/government/history/past-prime-ministers"},
+  "cabinet":{
+    "jp":[[193901,"고노에 후미마로","총리"],[193902,"히라누마 기이치로","총리"],[193909,"아베 노부유키","총리"],[194002,"요나이 미쓰마사","총리"],[194008,"고노에 후미마로","총리"],[194111,"도조 히데키","총리"],[194408,"고이소 구니아키","총리"],[194505,"스즈키 간타로","총리"],[194509,"히가시쿠니 나루히코","총리"],[194511,"시데하라 기주로","총리"]],
+    "uk":[[193901,"네빌 체임벌린","총리"],[194006,"윈스턴 처칠","총리"],[194508,"클레멘트 애틀리","총리"]]
+  },
+  "fixed_head":{"jp":["히로히토","천황"],"uk":["조지 6세","국왕"]}
+}

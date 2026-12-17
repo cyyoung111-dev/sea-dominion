@@ -1234,5 +1234,11 @@
     "slug": "iku-turso-historical",
     "reference": "https://commons.wikimedia.org/wiki/File:Iku-Turso.jpg",
     "credit": "Historic Finnish photograph, Iku-Turso; public-domain record on Wikimedia Commons."
+  },
+  "noUla": {
+    "slug": "ula1943-norway",
+    "reference": "https://commons.wikimedia.org/wiki/File:HNoMS_Ula.jpg",
+    "credit": "Reference: historical Ula (1943) image on Wikimedia Commons; it is not the 1991 namesake. Original painterly illustration.",
+    "archive_mode": "reference_only"
   }
 }
