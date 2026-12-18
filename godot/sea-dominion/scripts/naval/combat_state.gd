@@ -1,4 +1,5 @@
 extends RefCounted
+const Hull = preload("res://scripts/naval/hull_identity.gd")
 const ROSTER = preload("res://data/naval_roster.json")
 const WORLD = preload("res://data/world_registry.json")
 var reports: Array = []
@@ -9,7 +10,7 @@ func strength(fleet: Dictionary, ships: Dictionary) -> float:
 		var ship: Dictionary = ships[key]
 		if ship["hp"] <= 0:
 			continue
-		var spec: Dictionary = ROSTER.data["ships"][key]
+		var spec: Dictionary = Hull.spec(key)
 		var readiness: float = 1.0 + (float(ship.get("xp",20))-20.0)*0.002 + (float(ship.get("morale",75))-75.0)*0.002 - float(ship.get("fatigue",0))*0.002
 		total += (float(spec["len"]) + float(spec["armor"])) * float(ship["hp"]) / float(ship["max_hp"]) * clampf(readiness,0.65,1.25)
 	return total * (0.5 + float(fleet["supply"]) / 200.0)
