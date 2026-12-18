@@ -105,3 +105,11 @@ The paintings are catalog illustrations, not literal reconstructions. Neither so
 - [Regina Maria at sea, 1942](https://commons.wikimedia.org/wiki/File:ReginaMaria1942.tif), the historical destroyer rather than the modern frigate.
 - [Douro launch, 17 August 1935](https://commons.wikimedia.org/wiki/File:Contra-torpedeiro_%22Douro%22_(o_3%C2%BA)_(1935)_(D332).jpg), Museu Digital da Marinha record 6280; depicted in launch configuration rather than on patrol.
 Only the newly painted cards are included; the archival files and the existing game illustrations are not replaced.
+
+### Additional historical ships · original 650 × 406 plates
+- [seDraken](https://commons.wikimedia.org/wiki/File:HMS_Draken_Fo71797A.jpg): Stenbergs Bilder / Sjöhistoriska museet, 1926 launch, Fo71797A (CC BY-SA 4.0); redrawn in color, adapted artwork under CC BY-SA 4.0.
+- [seUlven](https://commons.wikimedia.org/wiki/File:HMS_Ulven_Fo200332.jpg): Sjöhistoriska museet Fo200332, 1931 (CC0), reference only.
+- [seGripen](https://commons.wikimedia.org/wiki/File:HMS_Gripen_III98.jpg): Marinmuseum III98, surfaced in 1938 (CC0), reference only.
+- [deDithmarschen](https://commons.wikimedia.org/wiki/File:USS_Conecuh_(AO-110)_underway_in_October_1946.jpg): U.S. Navy, 1946, recorded as USS Conecuh after transfer (public domain); later markings omitted; hull reference only.
+- [brGreenhalgh](https://commons.wikimedia.org/wiki/File:CT_Greenhalgh_D24.jpg): Marinha do Brasil historic D24 photograph catalogued 1944; used only to identify hull and outline; composition is newly drawn.
+The archival photographs are not bundled. Draken's color painting is an adaptation shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); the remaining paintings are independent compositions.

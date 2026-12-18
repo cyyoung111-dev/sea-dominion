@@ -193,6 +193,22 @@ func _run() -> void:
 					var rebuttal=us_ui.advisor_details.find_child("CapitalStaffRebuttal",true,false)
 					check(adopted!=null and adopted.text.contains("대안 함정") and rebuttal!=null,"Choosing a staff focus shows its figures and a different office replies")
 					check(untouched==saver.snapshot(us_ui.campaign),"Staff dialogue and response do not spend or modify saves")
+					var build:Button=us_ui.advisor_details.find_child("CapitalStaffQuote_build",true,false)
+					var market:Button=us_ui.advisor_details.find_child("CapitalStaffQuote_commerce",true,false)
+					check(build!=null and market!=null and market.text.contains(us_ui._port_name(us_home)),"Combined recommendation exposes each exact order separately")
+					check(us_ui.advisor_details.find_child("CapitalStaffCostOfChoice",true,false)!=null,"Decision shows what it costs compared with waiting")
+					var contract := Budget.capital_staff_review(Budget.capital_options(us_ui.campaign,{},carrier),"administration","build")
+					check(contract.get("hull","")==cheap["id"] and contract.get("cost",0)==45,"Staff build points to the locally verified replacement rather than the carrier")
+					check(Budget.capital_staff_review(Budget.capital_options(us_ui.campaign,{},carrier),"finance","build").is_empty(),"Holding cannot open a spending quote")
+					if market!=null:
+						us_ui.campaign.economy.gold-=1
+						market.pressed.emit()
+						await process_frame
+						check(not is_instance_valid(us_ui.spending_confirmation),"Changed balance does not open the previous staff quote")
+						us_ui.campaign.economy.gold+=1
+						us_ui._choose_capital_hull(carrier)
+						await process_frame
+
 			var alt_button:Button=us_ui.advisor_details.find_child("CapitalAlternativeReview",true,false)
 			check(alt_button!=null and alt_button.is_visible_in_tree(),"Mobile surfaces the reserve-safe replacement for the selected carrier")
 			if alt_button!=null:
@@ -214,5 +230,30 @@ func _run() -> void:
 						us_ui.spending_confirmation.canceled.emit()
 		else:
 			check(false,"Selected carrier is discoverable in mobile picker")
+	us_ui._set_game_page(-1)
+	if us_ui.advisor_dialog.visible:
+		us_ui._close_council()
+	us_ui._toggle_advisors()
+	us_ui._choose_advisor_category("priority")
+	await process_frame
+	if not us_ui.regular_capital_open:
+		us_ui._toggle_capital_review()
+	if not us_ui.capital_debate_open:
+		us_ui._toggle_capital_debate()
+	us_ui._choose_capital_hull(carrier)
+	us_ui._select_capital_staff_focus("administration")
+	await process_frame
+	var before_market:=saver.snapshot(us_ui.campaign)
+	var exact_market:Button=us_ui.advisor_details.find_child("CapitalStaffQuote_commerce",true,false)
+	check(exact_market!=null,"The commercial review remains discoverable after revisiting the council")
+	if exact_market!=null:
+		exact_market.pressed.emit()
+		await process_frame
+		check(is_instance_valid(us_ui.spending_confirmation) and us_ui.spending_confirmation.dialog_text.contains(us_ui._port_name(us_home)) and us_ui.spending_confirmation.dialog_text.contains("%d백만" % int(Budget.capital_options(us_ui.campaign)["commerce_cost"])),"Commercial quote opens at the compared home port with the exact price")
+		check(before_market==saver.snapshot(us_ui.campaign),"Opening the commercial quote leaves the model untouched")
+		if is_instance_valid(us_ui.spending_confirmation):
+			us_ui.spending_confirmation.canceled.emit()
+			await process_frame
+			check(before_market==saver.snapshot(us_ui.campaign),"Canceling a direct staff hand-off leaves both orders unexecuted")
 	print("CAPITAL_COUNCIL_CHECKS ",count," failures ",fails)
 	quit(1 if fails else 0)
