@@ -5382,6 +5382,43 @@ func _render_revision_questions() -> void:
 	if str(advisor_terms.get("revision_question",""))=="gain" or advisor_terms.has("compromise_from"):
 		_reserve_exchange(panel)
 
+func _council_followup(role: String, proposal: Dictionary, reply: Dictionary, baseline: Dictionary, projection: Dictionary) -> String:
+	var officer: String = reply["role"]
+	if officer=="finance" or officer=="administration":
+		if not projection.is_empty():
+			return "“다음 정산 자금은 보류 시 %d백만, 집행 시 %d백만입니다. 지금 보이는 자금과 정산 뒤 잔액을 구분하십시오.”" % [int(baseline["cash_due"]),int(projection["cash_due"])]
+		return "“당장 쓸 자금은 %d백만입니다. 이 안건의 외부 반응은 예산표로 확정할 수 없습니다.”" % int(campaign.economy.gold)
+	if officer=="logistics" and role=="operations":
+		return "“보류하면 %s의 석유와 함대의 이번 행동 기회를 남깁니다. 그 대신 %s에는 이 명령으로 함대가 도착하지 않습니다.”" % [_tonnes(campaign.naval.MOVE_OIL),_port_name(int(proposal["port"]))]
+	if officer=="shipyard" and role=="logistics":
+		return "“보급을 보류하면 부품 %s를 다른 보급이나 수리에 쓸 수 있습니다. 이 함대의 보급률은 지금의 %d%%로 남습니다.”" % [_tonnes(2),int(proposal["supply"])]
+	if officer=="operations" and role=="shipyard" and proposal.get("action","")=="build":
+		return "“발주안의 인도 예정은 %d턴입니다. 함정이 급하면 새 함정을 기다릴지, 이미 배치된 함정을 쓸지 먼저 정하십시오.”" % int(proposal["ready"])
+	if role=="diplomacy" or role=="intelligence":
+		return "“상대의 반응은 아직 알 수 없습니다. 이번 판단은 이미 확보한 정보에만 기대며, 명령을 내리기 전에는 아무것도 바뀌지 않습니다.”"
+	if not projection.is_empty():
+		return "“집행과 보류의 차이는 %s입니다. 이 계산은 지금 확인된 상황만 반영합니다.”" % _forecast_delta(baseline,projection)
+	return "“판단 근거가 모자랍니다. 지금은 확인된 효과만 받아들이고 그 밖의 결과는 확정하지 맙시다.”"
+
+func _ask_council_followup(officer: String) -> void:
+	if not playtest_session or not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=1 or advisor_terms.is_empty():
+		return
+	if int(advisor_terms.get("turn",-1))!=campaign.turn or str(advisor_terms.get("side",""))!=campaign.side or _council_speaker(officer).is_empty():
+		return
+	var location := advisor_scroll.scroll_vertical
+	advisor_terms["followup_officer"] = "" if str(advisor_terms.get("followup_officer",""))==officer else officer
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",location)
+
+func _go_back_to_council_discussion() -> void:
+	if not playtest_session or not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=2 or advisor_terms.is_empty():
+		return
+	if int(advisor_terms.get("turn",-1))!=campaign.turn or str(advisor_terms.get("side",""))!=campaign.side:
+		return
+	advisor_scene_step = 1
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",0)
+
 func _render_advice() -> void:
 	var role: String = advisor_terms["role"]
 	var proposal: Dictionary = advisor_terms["proposal"]
@@ -5442,6 +5479,14 @@ func _render_advice() -> void:
 	if advisor_scene_step==1:
 		for reply: Dictionary in replies:
 			_council_reply(reply["role"],reply["line"],reply["stance"],reply["speaker"],reply.get("caption",""))
+		if playtest_session:
+			for reply: Dictionary in replies:
+				var officer: String = reply["role"]
+				var active: bool = advisor_terms.get("followup_officer","")==officer
+				var question := _button(advisor_details,"추가 답변 접기" if active else str(reply["speaker"]["name"])+"에게 근거 다시 묻기",_ask_council_followup.bind(officer))
+				question.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				if active:
+					_council_reply(officer,_council_followup(role,proposal,reply,baseline,projection),"지휘관의 질문에 답변",reply["speaker"])
 		if playtest_session and role=="operations" and not revised:
 			_render_motion_choices(proposal)
 		if revised:
@@ -5450,6 +5495,11 @@ func _render_advice() -> void:
 		_label(advisor_details,"찬반은 조언입니다. 최종 결정은 지휘관이 내립니다.")
 		return
 	var stakes := _paper(advisor_details,Color("#263a49"),true)
+	if playtest_session:
+		_button(stakes,"← 토론 다시 듣기",_go_back_to_council_discussion)
+		for reply: Dictionary in replies:
+			if advisor_terms.get("followup_officer","")==reply["role"]:
+				_label(stakes,"추가로 들은 근거 · "+str(reply["speaker"]["name"]))
 	var objections: PackedStringArray = []
 	for reply: Dictionary in replies:
 		if reply["stance"] in ["반대","신중"]:

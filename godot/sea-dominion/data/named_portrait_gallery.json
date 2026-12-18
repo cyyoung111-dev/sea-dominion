@@ -1801,5 +1801,29 @@
     "civilian": true,
     "reference": "https://www.ndl.go.jp/portrait/e/datas/179/",
     "credit": "National Diet Library, Portraits of Modern Japanese Historical Figures; 0179_1 face and civilian dress reference; archive photo not bundled."
+  },
+  "고이소 구니아키": {
+    "slug": "kuniaki-koiso",
+    "civilian": false,
+    "reference": "https://www.ndl.go.jp/portrait/e/datas/74/",
+    "credit": "National Diet Library; plate 0074_1, historical likeness and army uniform reference. Original photo not bundled."
+  },
+  "시데하라 기주로": {
+    "slug": "kijuro-shidehara",
+    "civilian": true,
+    "reference": "https://www.ndl.go.jp/portrait/e/datas/274/",
+    "credit": "National Diet Library; plate 0274_1, historical likeness and civilian dress reference. Original photo not bundled."
+  },
+  "아베 노부유키": {
+    "slug": "nobuyuki-abe",
+    "civilian": false,
+    "reference": "https://www.ndl.go.jp/portrait/e/datas/2/",
+    "credit": "National Diet Library; plate 0002_1, military dress from source. Original photo not bundled."
+  },
+  "스즈키 간타로": {
+    "slug": "kantaro-suzuki",
+    "civilian": true,
+    "reference": "https://www.ndl.go.jp/portrait/e/datas/113/",
+    "credit": "National Diet Library; plate 0113_1, civilian dress from source. Original photo not bundled."
   }
 }
