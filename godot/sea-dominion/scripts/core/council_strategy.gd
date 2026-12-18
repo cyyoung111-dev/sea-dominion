@@ -8,6 +8,8 @@ const BOARD := {
 	"클레멘트 애틀리":[21,"재정"],"프랭클린 D. 루스벨트":[24,"전력"],"해리 S. 트루먼":[27,"균형"]
 }
 const CAP := 10
+const GUESTS := {"aviation":"CV","submarine":"SS"}
+const ROSTER = preload("res://data/naval_roster.json")
 const SPECIALISTS = preload("res://data/council_specialists.json")
 const SKILLS := {"operations":["command","maneuver"],"logistics":["logistics","command"],"administration":["politics","logistics"],"diplomacy":["diplomacy","politics"],"intelligence":["intel","command"],"shipyard":["navalEngineering","logistics"],"finance":["publicFinance","politics"],"admiral":["command","maneuver"],"deputy":["logistics","intel"]}
 var spent := 0
@@ -16,6 +18,7 @@ var budget_turn := 1
 var locked_roles: Dictionary = {}
 var locked_people: Dictionary = {}
 var fleet_staff: Dictionary = {}
+var guest_staff: Dictionary = {}
 var reward_turn := 0
 var reward_marks: Dictionary = {}
 var loyalty: Dictionary = {}
@@ -78,8 +81,60 @@ func person_entry(game, name: String) -> Dictionary:
 			return person
 	return {}
 
+func guest_eligible(game, role: String, person: String) -> bool:
+	if not GUESTS.has(role) or person.is_empty():
+		return false
+	var date: Array = game.current_date()
+	var code: int = int(date[0])*100+int(date[1])
+	for profile: Dictionary in SPECIALISTS.data["guest_profiles"]:
+		if profile["role"]==role and profile["side"]==game.side and profile["en"]==person and code>=int(profile["start"]) and code<int(profile["end"]):
+			return not person_entry(game,person).is_empty()
+	return person_entry(game,person).get("expertise","")==role
+
+func guest_agenda(game, role: String, proposal: Dictionary) -> Array[String]:
+	var types: Array[String] = []
+	if role=="shipyard":
+		var design: Dictionary = ROSTER.data["ships"].get(str(proposal.get("ship","")),{})
+		for topic: String in GUESTS:
+			if design.get("side")==game.side and design.get("abbr")==GUESTS[topic]:
+				types.append(topic)
+	elif role in ["operations","logistics"]:
+		var fleet: Dictionary = game.naval.find_fleet(int(proposal.get("fleet",-1)))
+		if fleet.is_empty() or fleet["side"]!=game.side:
+			return types
+		for topic: String in GUESTS:
+			for hull: String in fleet["ships"]:
+				var live: Dictionary = game.naval.ships.get(hull,{})
+				var design: Dictionary = ROSTER.data["ships"].get(hull,{})
+				if int(live.get("hp",0))>0 and design.get("abbr")==GUESTS[topic]:
+					types.append(topic)
+					break
+	return types
+
+func guest_opinions(game, role: String, proposal: Dictionary) -> Array[Dictionary]:
+	var replies: Array[Dictionary] = []
+	for topic: String in guest_agenda(game,role,proposal):
+		var person := posting(game,topic)
+		if not guest_eligible(game,topic,person):
+			continue
+		var supply: int = int(proposal.get("supply",100))
+		var stalled: bool = role=="operations" and supply<=30
+		var line: String
+		if role=="shipyard":
+			line = "“이 함정의 인도까지 항공 담당 인력도 준비해야 합니다. 발주만으로 이번 달 전력은 늘지 않습니다.”" if topic=="aviation" else "“발주와 실제 배치는 다릅니다. 다음 정산에도 정비 예산을 남겨 두시죠.”"
+			if proposal.get("action")=="repair":
+				line = "“정비가 끝나면 기존 함정을 계속 활용할 수 있습니다. 수리분만큼 다른 함대에 쓸 부품은 줄어듭니다.”"
+		elif role=="logistics":
+			line = "“이 편대는 보급률이 %d%%입니다. 정박 중인 이번 턴에 보급할지, 다른 함대에 부품을 남길지 정해야 합니다.”" % supply
+		else:
+			line = "“이동 후 보급은 %d%%입니다. %s 정박지 이동 자체로 임무는 끝나지 않습니다.”" % [maxi(0,supply-10),"지금은 보급부터 하시죠." if stalled else "다음 턴에 쓸 자원도 남겨 두시죠."]
+		replies.append({"role":topic,"person":person,"stance":"반대" if stalled else "신중","line":line})
+	return replies
+
 func quality(game, role: String, person: String) -> int:
 	var entry := person_entry(game,person)
+	if GUESTS.has(role):
+		return roundi(0.7*int(entry.get(role,50))+0.3*int(entry.get("logistics",50))) if guest_eligible(game,role,person) else 0
 	var keys: Array = SKILLS.get(role,[])
 	if entry.is_empty() or keys.is_empty() or (entry.has("expertise") and entry["expertise"]!=role):
 		return 0
@@ -87,12 +142,14 @@ func quality(game, role: String, person: String) -> int:
 	return roundi(0.7*int(entry.get(keys[0],entry.get(default_key,50)))+0.3*int(entry.get(keys[1],50)))
 
 func posting(game, seat: String) -> String:
+	if GUESTS.has(seat):
+		return str(guest_staff.get(seat,""))
 	if seat.begins_with("fleet:"):
 		return str(fleet_staff.get(seat,""))
 	return str(game.government.appointments.get(seat,""))
 
 func posted(game, person: String) -> bool:
-	return person in fleet_staff.values() or person in game.government.appointments.values()
+	return person in guest_staff.values() or person in fleet_staff.values() or person in game.government.appointments.values()
 
 func can_post(game, seat: String, person: String) -> bool:
 	if game.battle_active or game.side.is_empty() or person == posting(game,seat) or locked_roles.has(seat) or (not person.is_empty() and (locked_people.has(person) or posted(game,person))):
@@ -106,7 +163,7 @@ func can_post(game, seat: String, person: String) -> bool:
 		if fleet.is_empty() or fleet["side"] != game.side:
 			return false
 		role = fields[2]
-	elif not seat in ["operations","logistics","administration","diplomacy","intelligence","shipyard","finance"]:
+	elif not (GUESTS.has(seat) or seat in ["operations","logistics","administration","diplomacy","intelligence","shipyard","finance"]):
 		return false
 	return (not posting(game,seat).is_empty()) if person.is_empty() else quality(game,role,person)>0
 
@@ -114,7 +171,7 @@ func post(game, seat: String, person: String) -> bool:
 	if not can_post(game,seat,person):
 		return false
 	var before := posting(game,seat)
-	var dest: Dictionary = fleet_staff if seat.begins_with("fleet:") else game.government.appointments
+	var dest: Dictionary = guest_staff if GUESTS.has(seat) else (fleet_staff if seat.begins_with("fleet:") else game.government.appointments)
 	if person.is_empty():
 		dest.erase(seat)
 	else:

@@ -1,0 +1,10 @@
+# Agenda guests and appointment candidates
+
+The seven standing council offices stay unchanged. The no-save Play Test adds optional Air and Submarine advisers: an officer is appointed separately and speaks only on a motion that moves or supplies a fleet containing an operational relevant vessel, or builds or repairs a vessel of the relevant kind. One person cannot fill two positions. An office without an eligible or appointed person has no speaker. These optional duties grant no command points, no permission to bypass approval, and no combat bonus; reading advice never spends resources. Old saves are not altered. Date ranges are conservative game eligibility windows, not claims that the individuals held these fictional council posts.
+
+New appointment candidates:
+- Alexander H. Van Keuren, shipyard: [Naval History and Heritage Command, Bureau of Ships](https://www.history.navy.mil/research/library/bibliographies-and-research-guides/research-guides/lists-of-senior-officers-and-civilian-officials-of-the-us-navy/bureau-of-ships.html).
+- Daniel W. Bell, finance: [Treasury annual report, 1940](https://fraser.stlouisfed.org/files/docs/publications/treasar/AR_TREASURY_1940.pdf#page=19), [Congressional Record on his departure](https://www.govinfo.gov/content/pkg/GPO-CRECB-1945-pt9/pdf/GPO-CRECB-1945-pt9-9.pdf#page=18).
+- James Fife Jr. and John Wilkes, submarine: [Fife's NHHC record](https://www.history.navy.mil/our-collections/art/exhibits/conflicts-and-operations/wwii/mcclelland-barclay--heroes-of-the-south-seas/submariners/airmen-capt-james-fife.html), [Wilkes's NHHC biography](https://www.history.navy.mil/our-collections/photography/us-people/w/wilkes-john.html).
+
+Air and submarine profiles for original roster members are referenced in the data. Where no validated individual portrait is present the UI labels the general illustration as a fallback. Ratings are game tuning, not biography. Testing includes eligible date, wrong side, vacant roles, expired guest, duplicate/same-turn assignment, irrelevant agenda, unavailable hull, no resource writes, and save-regression coverage.
