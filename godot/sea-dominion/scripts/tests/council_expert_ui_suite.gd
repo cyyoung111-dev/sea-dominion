@@ -244,6 +244,41 @@ func _exercise() -> void:
 		check(ui.campaign.turn==issued+1 and logbook.reserve_pledge.is_empty() and logbook.reserve_review.get("cash",-1)==ui.campaign.economy.gold and logbook.reserve_review.get("reserve",-1)==ui.campaign.trade.cash_reserve,"next actual monthly settlement independently evaluates policy and cash")
 		ui._render_reserve_pledge_report()
 		check(labels(ui.advisor_details).contains("회의 약속과 이행 보고") and labels(ui.advisor_details).contains("다른 명령·수입·정산"),"next council labels real values and avoids implying causality")
+	ui.strategy_trial = preload("res://scripts/core/council_strategy.gd").new()
+	logbook.clear()
+	check(ui.campaign.start("us",2,["us","ca"],"survival"),"legal USA survival campaign opens")
+	var targets: Dictionary = ui.campaign.victory.targets.duplicate(true)
+	var home: int = ui.campaign.goal["home"]
+	var initial_progress: Dictionary = ui.campaign.victory.council_progress(ui.campaign)
+	check(initial_progress["remaining"]>0 and not ui.campaign.outcome["win"],"normal evaluator reports initial shortfalls without awarding victory")
+	ui.game_panel.show()
+	ui.active_game_page = -1
+	ui.advisor_detail_turn = ui.campaign.turn
+	ui.advisor_details_open = true
+	ui.advisor_category = "priority"
+	ui.advisor_dialog.show()
+	ui._refresh_first_turn()
+	check(labels(ui.advisor_details).contains("승리까지 · 남은 조건"),"priority page offers compact entry")
+	ui._toggle_victory_progress()
+	check(labels(ui.advisor_details).contains("최소 경과 기간") and labels(ui.advisor_details).contains("본토 상업 투자 검토"),"320 px conditions and actionable guidance")
+	var offer: Dictionary = ui._victory_home_offer()
+	check(offer.get("port",-1)==home,"offer actually targets the home port")
+	ui._open_advisor_role("administration",offer)
+	while ui.advisor_scene_step<2 and not ui.advisor_terms.is_empty():
+		ui._proceed_advice_scene()
+	check(ui._execute_advice() and logbook.victory_changes.any(func(row): return row["name"]=="본토 상업" and row["change"]>0),"real approved commerce command changes the home objective")
+	var other := -1
+	for port: Dictionary in ui.campaign.ports:
+		if port["id"]!=home and port["owner"]=="us" and int(port.get("fort",0))<3 and ui.campaign.economy.gold>=60*(int(port.get("fort",0))+1):
+			other = port["id"]
+			break
+	check(other>=0 and ui.campaign.government.invest(ui.campaign,other,"defense"),"defense investment is actually executable at another owned port")
+	var advanced := 0
+	while advanced<24 and ui.campaign.advance():
+		advanced += 1
+	check(advanced==24 and ui.campaign.outcome["win"] and ui.campaign.turn==25,"normal campaign reaches real victory after advancing 24 turns")
+	check(ui.campaign.victory.targets==targets and ui.campaign.victory.council_progress(ui.campaign)["remaining"]==0,"victory requirements remain unchanged")
+
 	print("COUNCIL_EXPERT_UI_CHECKS ",total," failures ",fails)
 	ui.free()
 	quit(1 if fails else 0)

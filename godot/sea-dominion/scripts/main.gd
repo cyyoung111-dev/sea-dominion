@@ -35,6 +35,7 @@ var advisor_has_debaters := false
 var advisor_back_button: Button
 var advisor_priority_button: Button
 var council_month_result := ""
+var council_victory_expanded := false
 var council_choices := preload("res://scripts/core/council_choices.gd").new()
 var council_budget_button: Button
 var chart_art_button: Button
@@ -654,6 +655,7 @@ func _start_campaign() -> void:
 	headquarters_revision += 1
 	council_month_result = ""
 	council_choices.clear()
+	council_victory_expanded = false
 	opening_network.clear()
 	if playtest_session:
 		campaign.naval.add_trial_detachments(campaign.side,campaign.year,campaign.ports)
@@ -753,6 +755,7 @@ func _advance_turn() -> void:
 	if playtest_session:
 		prior_wars = _enemy_roster()
 	var former_ports: int = campaign.owned_count() if playtest_session else 0
+	var before_goal: Array = campaign.victory.council_progress(campaign)["rows"] if playtest_session else []
 	if not campaign.advance():
 		return
 	if playtest_session:
@@ -763,6 +766,7 @@ func _advance_turn() -> void:
 	if playtest_session:
 		council_choices.settle_reserve(campaign.turn,int(campaign.economy.gold),int(campaign.trade.cash_reserve))
 		council_choices.roll(campaign.turn)
+		council_choices.record_victory(campaign.turn,"월말 정산",before_goal,campaign.victory.council_progress(campaign)["rows"])
 		OpeningNetwork.lapse(campaign)
 		strategy_trial.evaluate_review(campaign)
 		strategy_trial.retain(campaign)
@@ -5190,7 +5194,9 @@ func _execute_advice(authorized: bool = false) -> bool:
 		if primary!=origin["proposal"]:
 			current = {}
 	var direct: bool = p.get("direct",false) and playtest_session and role == "administration"
-	if direct:
+	if p.get("victory_home",false) and playtest_session and role=="administration":
+		current = _victory_home_offer()
+	elif direct:
 		current = _direct_commerce(BudgetPlan.forecast(campaign))
 	var points := _advisor_points(role,p)
 	if not _action_allowed() or entry["turn"] != campaign.turn or entry["side"] != campaign.side or entry["gold"] != campaign.economy.gold or entry["oil"] != r["oil"] or entry["parts"] != r["parts"] or entry["steel"] != r["steel"] or p != current or (playtest_session and strategy_trial.posting(campaign,role).is_empty() and not direct and not (alternative and entry["motion_author"]=="player")) or points>strategy_trial.remaining():
@@ -5199,6 +5205,7 @@ func _execute_advice(authorized: bool = false) -> bool:
 		return false
 	var before_choice: Dictionary = _council_choice_resources() if playtest_session else {}
 	var expected_now := _review_consequence(role,p) if playtest_session else ""
+	var before_goal: Array = campaign.victory.council_progress(campaign)["rows"] if playtest_session else []
 	var ok := false
 	match role:
 		"operations": ok = campaign.naval.move(p["fleet"],p["port"],campaign.side,campaign.turn,campaign.ports,campaign.diplomacy,campaign.economy)
@@ -5227,6 +5234,7 @@ func _execute_advice(authorized: bool = false) -> bool:
 		if role=="finance" and p.has("reserve") and bool(entry.get("reserve_pledge",false)):
 			council_choices.pledge_reserve(campaign.turn,int(p["reserve"]))
 		council_choices.record(campaign.turn,_council_choice_key(role,p),_council_choice_title(role,p),true,expected_now,before_choice,_council_choice_resources())
+		council_choices.record_victory(campaign.turn,_council_choice_title(role,p),before_goal,campaign.victory.council_progress(campaign)["rows"])
 		var seat: String = "fleet:%d:admiral" % p["fleet"] if role == "operations" else role
 		var name: String = strategy_trial.posting(campaign,seat)
 		if not name.is_empty():
@@ -5499,9 +5507,11 @@ func _commit_council_defense(expected_turn: int, issued: int) -> void:
 	var points := _cp("fortify")
 	if not _action_allowed() or campaign.turn!=expected_turn or int(o.get("issued",-1))!=issued or o.get("kind","")!="fortify" or strategy_trial.order_is_met(campaign) or strategy_trial.remaining()<points:
 		return
+	var before_goal: Array = campaign.victory.council_progress(campaign)["rows"]
 	var ok: bool = campaign.government.invest(campaign,int(campaign.goal["home"]),"defense")
 	if ok:
 		strategy_trial.spent += points
+		council_choices.record_victory(campaign.turn,"본거지 요새 강화",before_goal,campaign.victory.council_progress(campaign)["rows"])
 	advisor_result = "본거지 요새 강화 완료" if ok else "자금 또는 이번 달 항구 투자 한도를 확인하세요."
 	_finish_command(ok,"본거지 요새 강화")
 	_refresh_first_turn()
@@ -5612,8 +5622,79 @@ func _render_directive() -> void:
 		else:
 			_label(card,"항구 관리에서 본거지 방어를 강화하세요." if kind=="fortify" else "현재 참모회의에서 제안할 가용 함대가 없습니다. 함대 화면에서 보급과 위치를 확인하세요.")
 
+
+func _toggle_victory_progress() -> void:
+	council_victory_expanded = not council_victory_expanded
+	_refresh_first_turn()
+
+func _victory_home_offer() -> Dictionary:
+	var id: int = int(campaign.goal["home"])
+	var port: Dictionary = campaign.ports[id]
+	if not playtest_session or port["owner"]!=campaign.side or strategy_trial.remaining()<_cp("commerce"):
+		return {}
+	var cost: int = campaign.economy.development_cost(port,"commerce")
+	var budget := BudgetPlan.forecast(campaign)
+	if cost<0 or campaign.government.used.get(str(id),0)==campaign.turn or int(budget["cash_now"])-cost<int(budget["reserve"]):
+		return {}
+	var exposure := 0
+	for near: int in campaign.ai.adjacent_ports(id):
+		var owner: String = campaign.ports[near]["owner"]
+		exposure += int(owner!=campaign.side and campaign.diplomacy.relation(campaign.side,owner)=="war")
+	return {"port":id,"cost":cost,"exposure":exposure,"victory_home":true,
+		"direct":strategy_trial.posting(campaign,"administration").is_empty()}
+
+func _council_home_map() -> void:
+	_close_council()
+	_set_game_page(-1)
+	_focus_home()
+
+func _render_victory_progress() -> void:
+	var data: Dictionary = campaign.victory.council_progress(campaign)
+	var panel := _paper(advisor_details,Color("#263b49"),true)
+	_button(panel,"승리까지 · 남은 조건 %d개 %s" % [data["remaining"],"▴" if council_victory_expanded else "▾"],_toggle_victory_progress).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not council_victory_expanded:
+		return
+	_display_heading(_label(panel,data["title"]),16)
+	var categories: Dictionary = {}
+	for row: Dictionary in data["rows"]:
+		var name: String = row["name"]
+		var missing: int = row["missing"]
+		_label(panel,"%s · %d / %d · %s" % [name,row["actual"],row["target"],"충족" if missing==0 else "%d 부족" % missing])
+		if missing==0:
+			continue
+		match name:
+			"본토 유지":
+				_button(panel,"지도에서 본토 보기",_council_home_map)
+			"자국 항구":
+				_label(panel,"직접 보유한 항구만 집계합니다. 이동만으로는 항구가 늘지 않습니다.")
+				categories["fleets"] = "함대·군수 안건"
+			"해역 확보":
+				_label(panel,"목표 해역의 자국·동맹 항구를 함께 셉니다.")
+				categories["foreign"] = "외교·정보 안건"
+			"경과 턴":
+				_label(panel,"기한이 아니라 최소 경과 기간입니다.")
+			"본토 상업":
+				var offer := _victory_home_offer()
+				if offer.is_empty():
+					categories["home"] = "내정·재정 안건"
+				else:
+					_button(panel,_with_cp("본토 상업 투자 검토",_advisor_points("administration",offer)),_open_advisor_role.bind("administration",offer))
+			"보유 자금":
+				_label(panel,"실제 현금 잔고입니다. 예비금 설정만으로 자금이 늘지 않습니다.")
+				categories["home"] = "내정·재정 안건"
+			"국가 발전 과제":
+				_label(panel,"항구 개발·방어·시민 정책·교역·참모 선임 중 충족한 항목을 셉니다.")
+				categories["home"] = "내정·재정 안건"
+			"비교전 상태":
+				categories["foreign"] = "외교·정보 안건"
+	for category: String in categories:
+		_button(panel,categories[category],_choose_advisor_category.bind(category))
+	for entry: Dictionary in council_choices.victory_changes:
+		_label(panel,"%d턴 %s · %s %+d (%d/%d)" % [entry["turn"],entry["source"],entry["name"],entry["change"],entry["actual"],entry["target"]])
+
 func _render_priorities(proposals: Dictionary) -> void:
 	var estimate := BudgetPlan.forecast(campaign)
+	_render_victory_progress()
 	_render_reserve_pledge_report()
 	_render_directive()
 	if not council_month_result.is_empty() and campaign.turn > 1:

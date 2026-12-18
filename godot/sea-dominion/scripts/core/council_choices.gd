@@ -6,6 +6,7 @@ var previous: Array[Dictionary] = []
 var active_turn := 0
 var reserve_pledge: Dictionary = {}
 var reserve_review: Dictionary = {}
+var victory_changes: Array[Dictionary] = []
 
 func clear() -> void:
 	current.clear()
@@ -13,6 +14,7 @@ func clear() -> void:
 	active_turn = 0
 	reserve_pledge.clear()
 	reserve_review.clear()
+	victory_changes.clear()
 
 func roll(turn: int) -> void:
 	if turn <= active_turn:
@@ -58,3 +60,18 @@ func settle_reserve(next_turn: int, actual_cash: int, actual_reserve: int) -> bo
 		"cash":actual_cash,"reserve":actual_reserve,"has_cash":actual_cash>=target,"kept_policy":actual_reserve>=target}
 	reserve_pledge.clear()
 	return true
+
+func record_victory(turn: int, source: String, before: Array, after: Array) -> void:
+	var previous_values: Dictionary = {}
+	for row: Dictionary in before:
+		previous_values[row["name"]] = mini(row["actual"],row["target"])
+	for row: Dictionary in after:
+		var name: String = row["name"]
+		if name=="경과 턴" or not previous_values.has(name):
+			continue
+		var current_value := mini(int(row["actual"]),int(row["target"]))
+		if current_value!=int(previous_values[name]):
+			victory_changes.append({"turn":turn,"source":source,"name":name,
+				"change":current_value-int(previous_values[name]),"actual":row["actual"],"target":row["target"]})
+		if victory_changes.size()>MAX_VISIBLE:
+			victory_changes.pop_front()

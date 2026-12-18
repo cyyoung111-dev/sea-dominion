@@ -81,3 +81,14 @@ func evaluate(game) -> Dictionary:
 		if row[1] < row[2]:
 			win = false
 	return {"title": g["title"], "conditions": rows, "win": win, "defeat": game.owned_count() == 0}
+
+# Presentation only. The evaluator remains the sole source of targets and outcomes.
+func council_progress(game) -> Dictionary:
+	var present: Dictionary = evaluate(game)
+	var rows: Array[Dictionary] = []
+	var left := 0
+	for values: Array in present["conditions"]:
+		var missing := maxi(0,int(values[2])-int(values[1]))
+		left += int(missing>0)
+		rows.append({"name":values[0],"actual":values[1],"target":values[2],"missing":missing})
+	return {"rows":rows,"remaining":left,"title":present["title"]}
