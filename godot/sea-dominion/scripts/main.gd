@@ -29,6 +29,8 @@ var opening_staff_confirmed := false
 var opening_network: Dictionary = {}
 var tactical_cost_buttons: Array[Dictionary] = []
 var advisor_execute_button: Button
+var advisor_scene_step := 0
+var advisor_has_debaters := false
 var advisor_back_button: Button
 var advisor_priority_button: Button
 var council_month_result := ""
@@ -1159,6 +1161,8 @@ func _show_port(id: int) -> void:
 		port_art_caption.text += "\n"+str(port["historical_development_note"])
 	if reused:
 		port_art_caption.text += " · 재활용 창작 배경"
+	elif ART.uses_archive_harbor_reference(port):
+		port_art_caption.text += " · 역사 기록 참고 삽화"
 	elif not stage.is_empty():
 		if port["name"] in ["라바울","타라와","트루크","누메아","포트모르즈비","시드니","포츠머스","마닐라","웨이크섬","스캐퍼플로","에스피리투산토","브레스트","노퍽","툴롱","로리앙","다카르","봄베이","콜롬보","무르만스크","블라디보스토크","웰링턴","사이공","하코다테","프리맨틀","브리즈번","찰스턴","베르겐","아덴"]:
 			port_art_caption.text += " · 실물 사진 참고 삽화"
@@ -1172,28 +1176,54 @@ func _open_chart_port_art() -> void:
 	if chart_art_id < 0 or chart_art_id >= ports.size():
 		return
 	var port: Dictionary = ports[chart_art_id]
+	var texture: Texture2D = ART.harbor(port)
 	var dialog := AcceptDialog.new()
-	dialog.title = "%s · 항구 그림" % port["name"]
+	dialog.title = "%s · 항구 삽화" % port["name"]
 	dialog.ok_button_text = "지도로"
+	dialog.add_theme_stylebox_override("panel",_command_style(Color("#162e38"),Color("#899e9c")))
 	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation",7)
 	dialog.add_child(stack)
 	var plate := TextureRect.new()
-	plate.texture = ART.harbor(port)
+	plate.texture = texture
 	plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	plate.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	plate.custom_minimum_size.y = 150
-	plate.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(plate)
 	var stage := ART.named_harbor_stage(port)
-	_label(stack,"현재 시설 · "+stage if not stage.is_empty() else "현재 항구 모습 · 공통 배경")
+	var caption := "시설 단계 · "+stage if not stage.is_empty() else "현재 항구 모습 · 공통 삽화"
+	if ART.uses_archive_harbor_reference(port):
+		caption += " · 역사 기록 참고"
+	_label(stack,caption)
+	_label(stack,"상업 %d · 산업 %d · 군항 %d" % [port.get("commerce",0),port.get("industry",0),port.get("port",0)])
 	var history_note: String = str(port.get("historical_development_note",""))
 	if not history_note.is_empty():
-		_label(stack,"군항 %d · %s" % [int(port.get("port",0)),history_note])
+		_label(stack,history_note)
 	add_child(dialog)
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
+	dialog.close_requested.connect(dialog.queue_free)
+	var fit := func():
+		if not is_instance_valid(dialog) or not dialog.visible:
+			return
+		var area := get_viewport_rect().size
+		var width: int = int(minf(680,area.x-24))
+		var image_h: int = int(minf((width-20)*438.0/700.0,maxf(80,area.y-190)))
+		plate.custom_minimum_size = Vector2(0,image_h)
+		dialog.size = Vector2i(width,0)
+		await get_tree().process_frame
+		if is_instance_valid(dialog) and dialog.visible:
+			dialog.move_to_center()
+	var vp := get_viewport()
+	vp.size_changed.connect(fit,CONNECT_DEFERRED)
+	dialog.tree_exiting.connect(func():
+		if is_instance_valid(vp) and vp.size_changed.is_connected(fit):
+			vp.size_changed.disconnect(fit))
 	var area := get_viewport_rect().size
-	dialog.popup_centered(Vector2i(int(minf(680,area.x-26)),int(minf(445,area.y-50))))
+	var width: int = int(minf(680,area.x-24))
+	plate.custom_minimum_size.y = minf((width-20)*438.0/700.0,maxf(80,area.y-190))
+	dialog.popup_centered(Vector2i(width,0))
+	fit.call_deferred()
 
 func _game_section(parent: Control,title: String,description: String = "") -> VBoxContainer:
 	var group := _paper(parent,Color("#213642"))
@@ -1639,10 +1669,7 @@ func _open_development_art() -> void:
 	_set_game_page(-1)
 	map_view.focus_port(id)
 	_map_port(id)
-	call_deferred("_scroll_to_port_illustration")
-
-func _scroll_to_port_illustration() -> void:
-	$Center.ensure_control_visible(port_art)
+	_open_chart_port_art()
 
 func _invest(kind: String) -> void:
 	if not _action_allowed():
@@ -3973,7 +4000,7 @@ func _build_first_turn(parent: Control) -> void:
 		if action == "back":
 			_reconsider_advice()
 		elif action == "execute":
-			_execute_advice()
+			_proceed_advice_scene()
 		elif action in ["page_up","page_down"]:
 			var sign_y := -1 if action == "page_up" else 1
 			advisor_scroll.scroll_vertical = clampi(advisor_scroll.scroll_vertical + sign_y*maxi(55,roundi(advisor_scroll.size.y)-35),0,maxi(0,roundi(bar.max_value-bar.page))))
@@ -4385,6 +4412,15 @@ func _office_heading(parent: Control, role: String) -> void:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(icon)
+	var speaker := _council_speaker(role)
+	if not speaker.is_empty():
+		var face := TextureRect.new()
+		face.texture = ART.portrait(speaker["key"],speaker["civilian"],0,"",campaign.side,false)
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		face.custom_minimum_size = Vector2(34,42)
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(face)
 	var heading := _label(row,_advisor_office(role))
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_display_heading(heading,15)
@@ -4410,16 +4446,29 @@ func _open_advisor_role(role: String, detail: Dictionary = {}) -> void:
 		return
 	advisor_result = ""
 	advisor_review_epoch += 1
+	advisor_scene_step = 0
+	advisor_has_debaters = false
 	advisor_return_scroll = advisor_scroll.scroll_vertical
 	advisor_terms = {"role":role,"proposal":p,"turn":campaign.turn,"side":campaign.side,"gold":campaign.economy.gold,"oil":campaign.economy.resources["oil"],"parts":campaign.economy.resources["parts"],"steel":campaign.economy.resources["steel"]}
 	_refresh_first_turn()
 	advisor_scroll.set_deferred("scroll_vertical",0)
+
+func _proceed_advice_scene() -> void:
+	if not advisor_dialog.visible or advisor_terms.is_empty():
+		return
+	if advisor_scene_step<2:
+		advisor_scene_step = 1 if advisor_scene_step==0 and advisor_has_debaters else 2
+		_refresh_first_turn()
+		advisor_scroll.set_deferred("scroll_vertical",0)
+		return
+	_execute_advice()
 
 func _reconsider_advice() -> void:
 	var previous := advisor_return_scroll
 	var epoch := advisor_review_epoch
 	var tab := advisor_category
 	advisor_terms.clear()
+	advisor_scene_step = 0
 	advisor_result = ""
 	_refresh_first_turn()
 	# Let the category cards and their scroll range lay out before restoring position.
@@ -4600,7 +4649,7 @@ func _review_consequence(role: String, proposal: Dictionary) -> String:
 		"shipyard":
 			if p["action"]=="repair":
 				return "즉시: 자금 −%d백만 · 부품 −200톤 · 내구도 %d → %d" % [cost,p["hp"],p["after"]]
-			return "즉시: 자금 −%d백만 · 철강 −%d / %d턴 인도 예정" % [cost,p["steel"],p["ready"]]
+			return "즉시: 자금 −%d백만 · 철강 −%s / %d턴 인도 예정" % [cost,_tonnes(int(p["steel"])),p["ready"]]
 		"administration":
 			return "즉시: 자금 %d → %d백만 / 보유 시 다음 턴부터 세입 +8백만" % [cash,cash-cost]
 		_:
@@ -4628,29 +4677,46 @@ func _render_advice() -> void:
 		var candor: String = strategy_trial.candor(speaker["key"])
 		if not candor.is_empty():
 			voice += " "+candor
-	_council_reply(role,voice,"직접 지시" if direct else "제안",speaker)
 	var baseline := BudgetPlan.forecast(campaign)
 	var projection := BudgetPlan.alternatives(campaign,role,proposal)
-	var speakers := 0
-	for reply in _council_reactions(role,proposal,baseline,projection):
+	var replies: Array[Dictionary] = []
+	for reply: Dictionary in _council_reactions(role,proposal,baseline,projection):
 		if reply["role"] == role:
 			continue
 		var respondent := _council_speaker(reply["role"])
 		if respondent.is_empty():
-			continue # Do not fabricate testimony from an unfilled office.
-		_council_reply(reply["role"],reply["line"],reply["stance"],respondent)
-		speakers += 1
-	if speakers == 0:
-		_label(advisor_details,"이 안건에 응답할 담당관이 없습니다. 인사에서 보직을 채우면 의견을 들을 수 있습니다.")
-	if playtest_session and not projection.is_empty():
-		var paper := _paper(advisor_details,Color("#263a49"),true)
-		_label(paper,"다음 턴 전망 · 보류와 비교").add_theme_color_override("font_color",Color("#dcecf6"))
-		_label(paper,_forecast_delta(baseline,projection))
-		if role=="operations":
-			_label(paper,strategy_trial.compatibility(campaign,int(proposal["fleet"])))
+			continue # Never invent a speaker for a vacant office.
+		replies.append({"role":reply["role"],"line":reply["line"],"stance":reply["stance"],"speaker":respondent})
+	advisor_has_debaters = not replies.is_empty()
+	if advisor_scene_step==0:
+		_council_reply(role,voice,"직접 지시" if direct else "제안",speaker)
+		_label(advisor_details,"다른 담당관의 판단을 듣고 결정합니다." if advisor_has_debaters else "추가 발언은 없습니다. 집행과 보류의 차이를 확인할 수 있습니다.")
+		return
+	if advisor_scene_step==1:
+		for reply: Dictionary in replies:
+			_council_reply(reply["role"],reply["line"],reply["stance"],reply["speaker"])
+		_label(advisor_details,"찬반은 조언입니다. 최종 결정은 지휘관이 내립니다.")
+		return
+	var stakes := _paper(advisor_details,Color("#263a49"),true)
+	var objections: PackedStringArray = []
+	for reply: Dictionary in replies:
+		if reply["stance"] in ["반대","신중"]:
+			objections.append(str(reply["speaker"]["name"]))
+	_label(stakes,"보류하면 지휘점과 당장 쓸 자원을 남깁니다. 집행하면 위에 표시된 비용이 적용됩니다.")
+	if not objections.is_empty():
+		_label(stakes,"토론에서 이견을 낸 참모: "+", ".join(objections))
+	if not projection.is_empty():
+		_label(stakes,"집행과 보류의 다음 달 차이").add_theme_color_override("font_color",Color("#dcecf6"))
+		_label(stakes,_forecast_delta(baseline,projection))
+	else:
+		_label(stakes,"외교·정보 결과는 예측할 수 없습니다.")
+	if role=="diplomacy" and playtest_session:
+		_label(stakes,"집행을 선택하면 상부에 먼저 보고합니다. 재가 전에는 명령을 실행하지 않습니다.")
+	if role=="operations" and playtest_session:
+		_label(stakes,strategy_trial.compatibility(campaign,int(proposal["fleet"])))
 
 func _execute_advice(authorized: bool = false) -> bool:
-	if advisor_terms.is_empty() or not advisor_dialog.visible or not advisor_details_open:
+	if advisor_scene_step<2 or advisor_terms.is_empty() or not advisor_dialog.visible or not advisor_details_open:
 		return false
 	if playtest_session and not authorized and advisor_terms["role"] == "diplomacy":
 		var motion: Dictionary = advisor_terms["proposal"]
@@ -4765,7 +4831,7 @@ func _refresh_first_turn() -> void:
 		if strategy_trial.warning_turn == campaign.turn:
 			strategy_resources.text += "\n해임 경고 · 다음 월말에 재심사"
 	var lane_title: String = {"priority":"우선 과제","fleets":"함대·군수","home":"내정·재정","foreign":"외교·정보"}.get(advisor_category,"참모회의")
-	advisor_note.text = "안건 검토 · 아직 집행하지 않았습니다" if debating else ("%s · 전체 제안 %d건" % [lane_title,count] if advisor_result.is_empty() else advisor_result)
+	advisor_note.text = ["1. 제안 · 아직 집행 전","2. 토론 · 참모들의 판단","3. 결정 · 집행 또는 보류"][advisor_scene_step] if debating else ("%s · 전체 제안 %d건" % [lane_title,count] if advisor_result.is_empty() else advisor_result)
 	advisor_decision.visible = debating
 	advisor_back_button.visible = debating
 	advisor_execute_button.visible = debating
@@ -4788,9 +4854,15 @@ func _refresh_first_turn() -> void:
 		child.queue_free()
 	if debating:
 		var cost := _advisor_points(advisor_terms["role"],advisor_terms["proposal"])
-		advisor_execute_button.text = "실행 · %d점" % cost if playtest_session else "명령 실행"
-		advisor_execute_button.disabled = playtest_session and cost > strategy_trial.remaining()
 		_render_advice()
+		if advisor_scene_step==0:
+			advisor_execute_button.text = "토론 듣기" if advisor_has_debaters else "쟁점 보기"
+		elif advisor_scene_step==1:
+			advisor_execute_button.text = "결정 보기"
+		else:
+			advisor_execute_button.text = "실행 · %d점" % cost if playtest_session else "명령 실행"
+		advisor_back_button.text = "보류" if advisor_scene_step==2 else "안건 목록"
+		advisor_execute_button.disabled = advisor_scene_step==2 and playtest_session and cost > strategy_trial.remaining()
 		_enable_setup_touch_scroll(advisor_details,false)
 		_fit_advisor_frame.call_deferred()
 		return
@@ -4880,8 +4952,11 @@ func _fit_advisor_type(node: Node, spacious: bool) -> void:
 func _priority_card(label: String, role: String, offer: Dictionary, baseline: Dictionary) -> void:
 	var card := _paper(advisor_details,Color("#234048"),true)
 	_display_heading(_label(card,label),15)
-	var actor := "직접 명령 · 내정 공석" if offer.get("direct",false) else _advisor_office(role)
-	_label(card,actor+" · "+_advisor_title(role,offer))
+	if offer.get("direct",false):
+		_label(card,"직접 명령 · 내정 공석")
+	else:
+		_office_heading(card,role)
+	_label(card,_advisor_title(role,offer))
 	if role=="finance" and offer.get("action","")!="oil_route":
 		_label(card,"교역에 쓸 수 있는 현금이 줄어듭니다. 수입 물량은 늘지 않습니다.")
 	else:
@@ -4925,7 +5000,7 @@ func _open_directive_hearing(selected: Dictionary) -> void:
 	_label(body,"원안: %d턴까지 · 달성 시 신임 +5" % (int(original["deadline"])-1))
 	_label(body,"채택되면: %d턴까지 · 달성 시 신임 +%d" % [int(selected["deadline"])-1,int(selected["credit"])])
 	_label(body,"건의는 지시당 한 번. 회신만으로 자원이나 신임은 바뀌지 않습니다.")
-	dialog.ok_button_text = "이 근거로 건의"
+	dialog.ok_button_text = "상부 재가 요청"
 	dialog.add_cancel_button("회의로")
 	_enable_setup_touch_scroll(body,false)
 	dialog.confirmed.connect(func():
@@ -4942,7 +5017,7 @@ func _show_hearing_decision(outcome: Dictionary) -> void:
 		return
 	advisor_result = "상부 회신 · "+("채택" if outcome.get("approved",false) else "원안 유지") if not outcome.is_empty() else "상황이 바뀌어 건의가 접수되지 않았습니다."
 	_refresh_first_turn()
-	var ui := _headquarters_window("상부 회신")
+	var ui := _headquarters_window("상부 재가 결과")
 	var dlg: AcceptDialog = ui[0]
 	var body: VBoxContainer = ui[1]
 	if outcome.is_empty():
@@ -4951,7 +5026,7 @@ func _show_hearing_decision(outcome: Dictionary) -> void:
 		_display_heading(_label(body,advisor_result),17)
 		_leadership_exchange(body,"본거지와 외곽 거점을 함께 살피시오.",outcome["decision"])
 		_label(body,"실제 목표: %s · %d턴까지" % [strategy_trial.order_title(strategy_trial.directive["kind"]),int(strategy_trial.directive["deadline"])-1])
-		_label(body,"지시는 바뀌었더라도 실제 집행 전에는 자원이 차감되지 않습니다." if outcome["approved"] else "지시와 기한은 그대로입니다. 회의에서 이행 계획을 다시 고르세요.")
+		_label(body,"재가가 났습니다. 회의로 돌아가 새 계획을 집행하세요. 자원은 아직 사용하지 않았습니다." if outcome["approved"] else "상부가 회의의 대안을 채택하지 않았습니다. 기존 지시와 기한이 유지되며 건의만으로 신임은 낮아지지 않습니다.")
 	dlg.ok_button_text = "회의로 돌아가기"
 	dlg.confirmed.connect(dlg.queue_free)
 	_enable_setup_touch_scroll(body,false)
@@ -5144,15 +5219,26 @@ func _smoke_council() -> bool:
 	var oil: int = int(campaign.economy.resources["oil"])
 	var active_turn: int = campaign.turn
 	_open_advisor_role("operations")
+	if _execute_advice() or int(fleet["port"]) != int(offer["origin"]):
+		return false
+	_proceed_advice_scene()
+	if advisor_scene_step==1:
+		_proceed_advice_scene()
 	campaign.economy.resources["oil"] = oil-1
 	if _execute_advice() or int(fleet["port"]) != int(offer["origin"]):
 		return false
 	campaign.economy.resources["oil"] = oil
 	_open_advisor_role("operations")
+	_proceed_advice_scene()
+	if advisor_scene_step==1:
+		_proceed_advice_scene()
 	if not _execute_advice() or _execute_advice() or int(fleet["port"]) != int(offer["port"]) or int(campaign.economy.resources["oil"]) != oil-2 or campaign.turn != active_turn:
 		return false
 	var old_gold: int = campaign.economy.gold
 	_open_advisor_role("finance")
+	_proceed_advice_scene()
+	if advisor_scene_step==1:
+		_proceed_advice_scene()
 	if not _execute_advice() or campaign.trade.policy != "liquidity" or campaign.economy.gold != old_gold:
 		return false
 	if _council_quality("operations",{"command":90,"maneuver":60}) != 81 or _council_quality("finance",{"politics":40,"diplomacy":70}) != 49:

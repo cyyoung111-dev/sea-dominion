@@ -992,5 +992,8 @@
     "visakhapatnam-photo-coast",
     "industry",
     3
-  ]
+  ],
+  "진주만": ["pearl-ford-island-archive", "port", 5, "archive-reference"],
+  "홍콩": ["hong-kong-victoria-archive", "commerce", 3, "archive-reference"],
+  "구레": ["kure-irifuneyama-archive", "industry", 4, "archive-reference"]
 }
