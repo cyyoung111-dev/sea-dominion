@@ -1781,6 +1781,16 @@ func _refresh_battle_opponents(fleet: Dictionary) -> void:
 	enemy_choice.disabled = enemy_choice.item_count==0
 	enemy_choice.tooltip_text = "현재 함대 위치에서 교전 가능한 상대가 없습니다." if enemy_choice.disabled else "같은 항구 또는 인접 항로의 교전 함대만 표시합니다."
 
+func _distinct_destination_ids(ids: Array) -> Array[int]:
+	var unique: Array[int] = []
+	var seen: Dictionary = {}
+	for value in ids:
+		var id := int(value)
+		if not seen.has(id):
+			seen[id] = true
+			unique.append(id)
+	return unique
+
 func _fleet_details() -> void:
 	var fleet: Dictionary = campaign.naval.find_fleet(int(_selected(fleet_choice,-1)))
 	_refresh_battle_opponents(fleet)
@@ -1795,11 +1805,12 @@ func _fleet_details() -> void:
 		map_view.set_fleets(campaign.naval.fleets,campaign.naval.ships,-1,[])
 		fleet_info.text = "작전 가능한 함대 없음"
 		return
-	for id in campaign.ai.adjacent_ports(int(fleet["port"])):
+	var destinations := _distinct_destination_ids(campaign.ai.adjacent_ports(int(fleet["port"])))
+	for id in destinations:
 		_item(destination_choice, "%s (%s)" % [_port_name(id),_nation_name(campaign.ports[id]["owner"])], id)
 	if not _select_value(destination_choice, previous):
 		_unselect_option(destination_choice)
-	map_view.set_fleets(campaign.naval.fleets,campaign.naval.ships,int(fleet["port"]),campaign.ai.adjacent_ports(int(fleet["port"])))
+	map_view.set_fleets(campaign.naval.fleets,campaign.naval.ships,int(fleet["port"]),destinations)
 	var names: PackedStringArray = []
 	for key in fleet["ships"]:
 		var ship: Dictionary = campaign.naval.ships[key]
