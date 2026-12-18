@@ -71,6 +71,7 @@ func _run() -> void:
 	await _test_civil_access_and_canals(ui)
 	await _test_glyphs_and_safe_dropdowns(ui)
 	await _test_meeting_scene_art(ui)
+	await _civic_parity(ui)
 	print("MONTHLY_COMMAND_BUDGET_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)
 
@@ -710,54 +711,68 @@ func _test_glyphs_and_safe_dropdowns(ui) -> void:
 func _test_meeting_scene_art(ui) -> void:
 	ui._close_council()
 	ui.meeting_art_cache.clear()
-	root.size = Vector2i(320,720)
-	await process_frame
-	await process_frame
-	ui.playtest_session = false
+	ui.advisor_banner.texture = null
+	ui.saver.save_path = "user://inline_council_%d.json" % Time.get_ticks_usec()
+	ui.playtest_session = true
 	ui.campaign.start("uk",0,["uk","de","jp","us"])
 	ui._show_game()
 	ui._set_game_page(-1)
-	ui._toggle_advisors()
-	if ui.advisor_category=="priority":
-		ui._choose_advisor_category("fleets")
-	await process_frame
-	check(ui.advisor_dialog.visible and ui.advisor_scene_button.visible and not ui.advisor_banner.visible and ui.meeting_art_cache.is_empty(),"fresh mobile council does not load or show scene before selection")
+	ui.opening_staff_confirmed = true
+	ui.headquarters_seen = ui.campaign.turn
 	var before: String = JSON.stringify(ui.saver.snapshot(ui.campaign))
-	for width: int in [320,360,430]:
-		root.size = Vector2i(width,740)
+	check(ui.advisor_banner.texture==null,"council illustration waits until the actual modal opens")
+	for viewport: Vector2i in [Vector2i(320,640),Vector2i(360,740),Vector2i(430,740),Vector2i(1366,768)]:
+		root.size = viewport
 		await process_frame
 		await process_frame
-		check(ui.advisor_scene_button.visible and not ui.advisor_banner.visible and ui.advisor_scroll.size.y>160,"council art remains collapsed without shrinking scroll at "+str(width))
-		ui.advisor_scene_button.pressed.emit()
+		ui.advisor_toggle.pressed.emit()
 		await process_frame
-		var preview: AcceptDialog = ui.meeting_art_popup
-		var council: TextureRect = preview.find_child("CouncilSceneBanner",true,false)
-		check(preview.visible and preview.size.x<=maxi(width,360) and council.texture.get_size()==Vector2(1050,460) and council.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"council full-frame preview fits "+str(width))
-		preview.confirmed.emit()
 		await process_frame
-		check(not is_instance_valid(ui.meeting_art_popup) and ui.advisor_dialog.visible and JSON.stringify(ui.saver.snapshot(ui.campaign))==before,"close scene without altering council or campaign at "+str(width))
-	ui._close_council()
-	ui.playtest_session = true
+		var council: TextureRect = ui.advisor_banner
+		var scroll: ScrollContainer = ui.advisor_scroll
+		var first_row: Control = ui.advisor_details.get_child(0)
+		var choice: Button = first_row.find_children("*","Button",true,false)[0]
+		var clip: Rect2 = scroll.get_global_rect()
+		var banner_rect: Rect2 = council.get_global_rect()
+		var choice_rect: Rect2 = choice.get_global_rect()
+		check(ui.advisor_dialog.visible and ui.advisor_priority_button.button_pressed and council.is_visible_in_tree() and council.texture.get_size()==Vector2(1050,460),"actual council opens on 우선 with art inline "+str(viewport))
+		check(scroll.is_ancestor_of(council) and council.get_parent().get_child(0)==council and council.mouse_filter==Control.MOUSE_FILTER_IGNORE and council.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"art is first in the meeting scroll, keeps aspect, and does not capture touches "+str(viewport))
+		check(clip.encloses(banner_rect) and clip.encloses(choice_rect) and scroll.size.y>160 and ui.advisor_dialog.get_ok_button().visible,"scene and first real choice fit in visible scroll above footer "+str(viewport))
+		if viewport.x<=430:
+			var px_scale := minf(viewport.x/ui.get_viewport_rect().size.x,viewport.y/ui.get_viewport_rect().size.y)
+			check(choice_rect.size.y*px_scale>=43.9 and ui.advisor_priority_button.custom_minimum_size.y==44 and ui.advisor_dialog.get_theme_stylebox("panel").get_margin(SIDE_LEFT)==8,"mobile primary action retains ≥44px while navigation remains compact and side margins shrink "+str(viewport))
+		check(ui.advisor_dialog.find_child("CouncilSceneButton",true,false)==null,"no separate scene-view button "+str(viewport))
+		var bar: VScrollBar = scroll.get_v_scroll_bar()
+		var limit := roundi(bar.max_value-bar.page)
+		check(limit>0,"long agenda still scrolls "+str(viewport))
+		scroll.scroll_vertical = limit
+		await process_frame
+		check(scroll.scroll_vertical>0 and council.get_global_rect().position.y<clip.position.y,"art scrolls with the agenda instead of obscuring actions "+str(viewport))
+		for category: String in ["fleets","home","foreign","priority"]:
+			ui._choose_advisor_category(category)
+			await process_frame
+			await process_frame
+			check(ui.advisor_banner==council and council.is_visible_in_tree() and scroll.scroll_vertical==0 and scroll.get_global_rect().encloses(council.get_global_rect()),"same scene remains visible after switching to "+category+" "+str(viewport))
+		check(JSON.stringify(ui.saver.snapshot(ui.campaign))==before,"opening and browsing scene never alters campaign/resources "+str(viewport))
+		print("INLINE_COUNCIL ",viewport," modal=",ui.advisor_dialog.size," actual=",ui.get_window().size," viewport=",ui.get_viewport_rect().size," scroll=",clip," art=",banner_rect," first_choice=",choice_rect)
+		ui._close_council()
 	ui.campaign.turn = 4
 	ui.headquarters_seen = 1
 	ui.meeting_art_cache.erase("headquarters")
-	for width: int in [320,360,430]:
-		root.size = Vector2i(width,740)
+	before = JSON.stringify(ui.saver.snapshot(ui.campaign))
+	for viewport: Vector2i in [Vector2i(320,640),Vector2i(360,740),Vector2i(430,740),Vector2i(1366,768)]:
+		root.size = viewport
+		await process_frame
 		await process_frame
 		ui._open_headquarters(false)
 		await process_frame
+		await process_frame
 		var hq: AcceptDialog = ui.headquarters_dialog
 		var picture: TextureRect = hq.find_child("HeadquartersSceneBanner",true,false)
-		var button: Button = hq.find_child("HeadquartersSceneButton",true,false)
-		check(hq.title=="분기 상부 보고" and button!=null and button.visible and not picture.visible and picture.texture==null and hq.get_ok_button().visible,"quarterly mobile report retains current controls and collapsed art at "+str(width))
-		button.pressed.emit()
-		await process_frame
-		var preview: AcceptDialog = ui.meeting_art_popup
-		var image: TextureRect = preview.find_child("HeadquartersSceneBanner",true,false)
-		check(preview.visible and image.texture.get_size()==Vector2(1050,460),"quarterly mobile report scene is readable at "+str(width))
-		preview.confirmed.emit()
-		await process_frame
-		check(hq.visible and ui.headquarters_seen==1 and ui.meeting_art_cache.has("headquarters"),"viewing art does not file quarterly report")
+		var scroll: ScrollContainer = picture.get_parent().get_parent()
+		print("INLINE_HQ ",viewport," title=",hq.title," hq=",hq.size," actual=",ui.get_window().size," viewport=",ui.get_viewport_rect().size," scroll=",scroll.get_global_rect()," art=",picture.get_global_rect()," shown=",picture.is_visible_in_tree()," ok=",hq.get_ok_button().visible)
+		check(hq.title=="분기 상부 보고" and picture.is_visible_in_tree() and picture.texture.get_size()==Vector2(1050,460) and scroll.get_global_rect().encloses(picture.get_global_rect()) and hq.get_ok_button().visible,"upper report scene and completion button appear together "+str(viewport))
+		check(hq.find_child("HeadquartersSceneButton",true,false)==null and ui.headquarters_seen==1 and JSON.stringify(ui.saver.snapshot(ui.campaign))==before,"upper report art requires no click and does not file the report "+str(viewport))
 		hq.canceled.emit()
 		await process_frame
 	root.size = Vector2i(1366,768)
@@ -775,5 +790,79 @@ func _test_meeting_scene_art(ui) -> void:
 	ui._set_game_page(-1)
 	ui._toggle_advisors()
 	await process_frame
-	check(ui.advisor_banner.visible and ui.advisor_banner.texture.get_size()==Vector2(1050,460) and not ui.advisor_scene_button.visible,"desktop renders new council banner inline")
+	check(ui.advisor_banner.visible and ui.advisor_banner.texture.get_size()==Vector2(1050,460) and ui.advisor_dialog.find_child("CouncilSceneButton",true,false)==null,"desktop renders new council banner inline")
 	ui._close_council()
+
+func _civic_parity(ui) -> void:
+	var game = Campaign.new()
+	check(game.start("uk",0,["uk","de","fr","us"]),"civic fixture starts")
+	var id := int(game.goal["home"])
+	var ports: Array = game.ports
+	var eco = game.economy
+	var saver = preload("res://scripts/save/campaign_save.gd").new()
+	var q: Dictionary = eco.project_quote(game,id,"market",false)
+	check(not q.has("error") and int(q["ready"])==game.turn+3,"civilian capital investment date and common quote")
+	game.trade.cash_reserve = eco.gold
+	check(not eco.confirm_project(game,q),"reserve and stale quote block without charging")
+	game.trade.cash_reserve = 0
+	var balance: int = eco.gold
+	check(eco.confirm_project(game,q) and eco.gold==balance-55 and not eco.confirm_project(game,q),"one confirmed payment; no replay")
+	check(game.government.used[str(id)]==game.turn and game.government.civil_program_quote(game,id,"relief").has("error"),"shared port development slot")
+	var save_bytes = JSON.parse_string(JSON.stringify(saver.snapshot(game)))
+	var resumed = Campaign.new()
+	check(saver.restore(resumed,save_bytes),"resume active construction")
+	check(resumed.economy.project==eco.project,"project survives JSON numeric representation")
+	game.turn = int(q["ready"])-1
+	var baseline: Dictionary = Budget.forecast(game)
+	eco.finish_project(game)
+	check(eco.facilities.is_empty(),"no incentive before scheduled completion")
+	check(game.advance() and eco.last_income==int(baseline["income"]) and eco.facilities[str(id)]["level"]==1,"complete only after monthly settlement")
+	var next: Dictionary = Budget.forecast(game)
+	check(int(next["income"])>=3,"completed market included in forecast")
+	var completed := EcoBaseline(game)
+	check(int(next["income"])-completed==3,"forecast market incentive exact")
+	var upgrade: Dictionary = eco.project_quote(game,id,"market",true)
+	check(not upgrade.has("error") and int(upgrade["cash"])==88 and eco.confirm_project(game,upgrade),"one-stage expansion cost and payment")
+	check(eco.effective_facility(ports[id])["level"]==1,"prior facility continues during expansion")
+	game.turn = int(upgrade["ready"])
+	eco.finish_project(game)
+	check(eco.facilities[str(id)]["level"]==2 and eco.project_quote(game,id,"market",true).has("error"),"expansion completes once")
+	ports[id]["damage"] = 40
+	check(eco.effective_facility(ports[id]).is_empty(),"damage threshold disables effect")
+	ports[id]["damage"] = 0
+	var legacy = saver.snapshot(game)
+	legacy["economy"].erase("infrastructure")
+	check(saver.restore(resumed,legacy) and resumed.economy.facilities.is_empty(),"old save restores with no invented project")
+	game.diplomacy.change("uk","de","truce")
+	game.government.armistices["de"] = game.turn+2
+	check(game.government.settlement_quote(game,"de","extend").has("error"),"historical faction lock remains")
+	game.alternate_history = true
+	check(game.government.settlement_quote(game,"de","peace").has("error"),"counterparty can decline peace without payment")
+	var terms: Dictionary = game.government.settlement_quote(game,"de","extend")
+	var old_cash: int = eco.gold
+	var old_peer: int = game.trade.treasury["de"]
+	check(not terms.has("error") and game.government.confirm_settlement(game,terms),"timed armistice accepted and confirmed")
+	check(game.government.armistices["de"]==game.turn+6 and eco.gold==old_cash-int(terms["cost"]) and game.trade.treasury["de"]==old_peer+int(terms["cost"]) and not game.government.confirm_settlement(game,terms),"quantified settlement persists exactly once")
+	game.turn += 1
+	game.government.treaties.append("de")
+	var peace: Dictionary = game.government.settlement_quote(game,"de","peace")
+	check(not peace.has("error") and game.government.confirm_settlement(game,peace) and game.diplomacy.relation("de","uk")=="peace" and not game.government.armistices.has("de"),"accepted peace establishes reciprocal durable relationship")
+	ui.playtest_session = false
+	ui.campaign = Campaign.new()
+	ui.campaign.start("uk",0,["uk","de","fr","us"])
+	ui._refresh_campaign()
+	for width in [320,360,430,1366]:
+		root.size = Vector2i(width,740)
+		ui._select_value(ui.port_choice,int(ui.campaign.goal["home"]))
+		ui.infrastructure_expanded = true
+		ui._refresh_development_note()
+		await process_frame
+		check(ui.infrastructure_panel.get_child_count()>=7,"all five facilities visible at %dpx"%width)
+		check(ui.infrastructure_panel.get_children().filter(func(n):return n is Button).all(func(n):return n.autowrap_mode!=TextServer.AUTOWRAP_OFF),"narrow controls wrap all quote text at %dpx"%width)
+
+func EcoBaseline(game) -> int:
+	var prior: Dictionary = game.economy.facilities
+	game.economy.facilities = {}
+	var expected: int = Budget.forecast(game)["income"]
+	game.economy.facilities = prior
+	return expected

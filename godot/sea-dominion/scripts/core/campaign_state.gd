@@ -86,6 +86,7 @@ func advance() -> bool:
 	government.expire_armistices(self)
 	government.reconcile_civil_access(self)
 	government.finish_personnel_turn(self)
+	economy.finish_project(self)
 	naval.recover_crews()
 	naval.finish_orders(turn, ports)
 	chronicle.append({"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep})
@@ -144,6 +145,7 @@ func capture_port(fleet_id: int, destination: int) -> bool:
 	if not combat.capture(fleet_id, destination, side, turn, ports, naval, diplomacy, economy):
 		return false
 	government.reconcile_civil_access(self)
+	economy.finish_project(self)
 	outcome = victory.evaluate(self)
 	return true
 

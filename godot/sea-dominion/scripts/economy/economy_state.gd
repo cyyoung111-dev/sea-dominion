@@ -5,10 +5,24 @@ var nation: String = ""
 var gold: int = 340
 var resources: Dictionary = {"steel": 90, "food": 100, "oil": 45, "parts": 60}
 var policy: String = "balanced"
+const INFRASTRUCTURE := {
+	"market":["상업 유통센터",55,6,4,3,"gold",3],
+	"food":["지역 식량 저장시설",45,4,2,3,"food",4],
+	"workshop":["민간 부품 공방",65,10,6,4,"parts",3],
+	"refinery":["지역 정유시설",70,10,6,4,"oil",4],
+	"steelworks":["지역 제철 공방",65,8,6,4,"steel",4],
+}
+var projects_enabled := true
+var project: Dictionary = {}
+var facilities: Dictionary = {}
+var project_notice := ""
 var last_income: int = 0
 var last_upkeep: int = 0
 
 func initialize(ports: Array, side: String) -> void:
+	project.clear()
+	facilities.clear()
+	project_notice = ""
 	nation = side
 	policy = "balanced"
 	gold = 340
@@ -38,23 +52,32 @@ func production(port: Dictionary) -> Dictionary:
 		var eligible: bool = (resource == "food" and food_site and int(port["order"]) >= 70 and int(port["morale"]) >= 60) or (resource == "parts" and kind == "조선소") or (resource == "oil" and kind == "유전")
 		if eligible:
 			r[resource] += maxi(1, floori(r[resource] * float(profile[3])))
+	var facility := effective_facility(port)
+	if not facility.is_empty():
+		var spec: Array = INFRASTRUCTURE[facility["kind"]]
+		if spec[5]!="gold":
+			r[spec[5]] += int(spec[6])*int(facility["level"])
 	return r
 
 func monthly_finances(ports: Array, side: String, fleet_lengths: Array, command_budget: bool) -> Dictionary:
 	var civilian_base := 0
 	var commerce_delta := 0
+	var facility_income := 0
 	for port in ports:
 		if port["owner"] != side:
 			continue
 		var level: int = int(port["size"])
 		civilian_base += [0, 22, 35, 55][level] + (10 if port["kind"] == "무역항" else 0)
 		commerce_delta += int(port["commerce"]) - level
+		var facility := effective_facility(port)
+		if facility.get("kind","")=="market":
+			facility_income += 3*int(facility["level"])
 	var income: int = maxi(0, (roundi(civilian_base * 0.25) + COMMAND_COMMERCE_BONUS * commerce_delta) if command_budget else (civilian_base + 8 * commerce_delta))
 	var total: float = 0.0
 	for length in fleet_lengths:
 		total += float(length) * 0.55
 	var upkeep: int = ceili(total)
-	return {"income":income,"upkeep":upkeep,"net":income-upkeep}
+	return {"income":income+facility_income,"upkeep":upkeep,"net":income+facility_income-upkeep}
 
 func settle(ports: Array, side: String, fleet_lengths: Array, production_multiplier: float = 1.0, command_budget: bool = false, administrator_income: int = 0) -> void:
 	var budget := monthly_finances(ports,side,fleet_lengths,command_budget)
@@ -90,3 +113,92 @@ func consume(resource: String, amount: int) -> bool:
 		return false
 	resources[resource] -= amount
 	return true
+
+func effective_facility(port: Dictionary) -> Dictionary:
+	if not projects_enabled or port.get("owner","")!=nation or int(port.get("damage",100))>=40 or int(port.get("order",0))<60:
+		return {}
+	return facilities.get(str(int(port.get("id",-1))),{})
+
+func project_quote(game, id: int, kind: String, upgrade: bool) -> Dictionary:
+	if not projects_enabled or game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or id<0 or id>=game.ports.size() or not INFRASTRUCTURE.has(kind) or game.ports[id]["owner"]!=nation:
+		return {"error":"자국의 개발 항구를 선택하세요."}
+	var port: Dictionary = game.ports[id]
+	var built: Dictionary = facilities.get(str(id),{})
+	var spec: Array = INFRASTRUCTURE[kind]
+	var cost := ceili(int(spec[1])*1.6) if upgrade else int(spec[1])
+	var steel := int(spec[2])*(2 if upgrade else 1)
+	var parts := int(spec[3])*(2 if upgrade else 1)
+	var duration := int(spec[4])+int(upgrade)
+	var reserve: int = game.trade.cash_reserve
+	var q := {"id":id,"kind":kind,"upgrade":upgrade,"turn":game.turn,"ready":game.turn+duration,"cash":cost,"steel":steel,"parts":parts,"reserve":reserve,"balance":gold-cost}
+	if not project.is_empty():
+		q["error"] = "이미 전국 사업 1건을 진행 중입니다."
+	elif upgrade and (built.get("kind","")!=kind or int(built.get("level",0))!=1):
+		q["error"] = "확장 가능한 1단계 시설이 없습니다."
+	elif not upgrade and (not built.is_empty() or facilities.size()>=4):
+		q["error"] = "항구당 1곳·전국 최대 4곳입니다."
+	elif int(port["damage"])>=40 or int(port["order"])<60:
+		q["error"] = "피해 40% 미만·치안 60 이상이 필요합니다."
+	elif int(game.government.used.get(str(id),0))==game.turn:
+		q["error"] = "이번 턴 이 항구의 개발·민생 작업을 이미 실행했습니다."
+	elif gold-cost<reserve:
+		q["error"] = "집행 뒤 예비 자금이 부족합니다."
+	elif int(resources["steel"])<steel or int(resources["parts"])<parts:
+		q["error"] = "철강 또는 부품이 부족합니다."
+	return q
+
+func confirm_project(game, quote: Dictionary) -> bool:
+	var q := project_quote(game,int(quote.get("id",-1)),str(quote.get("kind","")),bool(quote.get("upgrade",false)))
+	if q.has("error") or q!=quote:
+		return false
+	gold -= int(q["cash"])
+	resources["steel"] -= int(q["steel"])
+	resources["parts"] -= int(q["parts"])
+	game.government.used[str(q["id"])] = game.turn
+	project = {"id":q["id"],"kind":q["kind"],"upgrade":q["upgrade"],"started":q["turn"],"ready":q["ready"]}
+	project_notice = "%s 착공" % INFRASTRUCTURE[q["kind"]][0]
+	return true
+
+func finish_project(game) -> void:
+	if project.is_empty() or not projects_enabled:
+		return
+	var id := int(project["id"])
+	var port: Dictionary = game.ports[id]
+	var label: String = INFRASTRUCTURE[project["kind"]][0]
+	var lost: bool = port["owner"]!=nation
+	if not lost and game.turn<int(project["ready"]):
+		return
+	if lost or int(port["damage"])>=40 or int(port["order"])<60:
+		project_notice = "%s · %s 공사 중단 (환급 없음)" % [port["name"],label]
+	else:
+		facilities[str(id)] = {"kind":project["kind"],"level":2 if project["upgrade"] else 1,"ready":game.turn}
+		project_notice = "%s · %s %s · 다음 월말부터 반영" % [port["name"],label,"확장 완료" if project["upgrade"] else "완공"]
+	project.clear()
+
+func infrastructure_snapshot() -> Dictionary:
+	return {"project":project,"facilities":facilities,"notice":project_notice}.duplicate(true)
+
+func restore_infrastructure(raw: Variant, ports: Array, turn: int) -> void:
+	project.clear()
+	facilities.clear()
+	project_notice = ""
+	if not raw is Dictionary or not raw.get("facilities") is Dictionary or raw["facilities"].size()>4:
+		return
+	for key in raw["facilities"]:
+		var rec: Variant = raw["facilities"][key]
+		if not key is String or not key.is_valid_int() or int(key)<0 or int(key)>=ports.size() or str(int(key))!=key or not rec is Dictionary or not INFRASTRUCTURE.has(str(rec.get("kind",""))) or not _whole(rec.get("level"),1,2) or not _whole(rec.get("ready"),1,turn):
+			continue
+		facilities[key] = {"kind":str(rec["kind"]),"level":int(rec["level"]),"ready":int(rec["ready"])}
+	var p: Variant = raw.get("project")
+	if p is Dictionary and _whole(p.get("id"),0,ports.size()-1) and INFRASTRUCTURE.has(str(p.get("kind",""))) and p.get("upgrade") is bool and _whole(p.get("started"),1,turn):
+		var id := int(p["id"])
+		var kind := str(p["kind"])
+		var ready := int(p["started"])+int(INFRASTRUCTURE[kind][4])+int(p["upgrade"])
+		var built: Dictionary = facilities.get(str(id),{})
+		if ports[id]["owner"]==nation and _whole(p.get("ready"),ready,ready) and ready>turn and ((p["upgrade"] and built.get("kind","")==kind and int(built.get("level",0))==1) or (not p["upgrade"] and built.is_empty() and facilities.size()<4)):
+			project = {"id":id,"kind":kind,"upgrade":p["upgrade"],"started":int(p["started"]),"ready":ready}
+	if raw.get("notice") is String:
+		project_notice = raw["notice"].left(140)
+
+func _whole(raw: Variant, low: int, high: int) -> bool:
+	return (raw is int or raw is float) and raw>=low and raw<=high and raw==int(raw)
