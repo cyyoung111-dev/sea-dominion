@@ -1,9 +1,5 @@
-name: Game browser regression
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+name: Archived web browser regression
+on: workflow_dispatch
 permissions:
   contents: read
 # Only superseded PR runs are canceled. Preserve main verification.
@@ -16,6 +12,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 6c23aef777921722aa62ce3188429b5fbba7b6cf
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -60,6 +58,8 @@ jobs:
         shard: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 6c23aef777921722aa62ce3188429b5fbba7b6cf
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -88,6 +88,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 6c23aef777921722aa62ce3188429b5fbba7b6cf
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -114,6 +116,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 6c23aef777921722aa62ce3188429b5fbba7b6cf
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -153,6 +157,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 6c23aef777921722aa62ce3188429b5fbba7b6cf
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -184,6 +190,8 @@ jobs:
         nation: [us, jp, uk, de, it, fr, su, nl, au, ca, cn, br, pl, no, gr, nz, fi, ro, th, se, tr, es, pt, ar, za, dk, cl]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 6c23aef777921722aa62ce3188429b5fbba7b6cf
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -221,6 +229,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 6c23aef777921722aa62ce3188429b5fbba7b6cf
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -247,6 +257,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 6c23aef777921722aa62ce3188429b5fbba7b6cf
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -273,6 +285,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 6c23aef777921722aa62ce3188429b5fbba7b6cf
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -304,6 +318,8 @@ jobs:
         group: ['us,jp', 'uk,de', 'it,fr', 'su,nl', 'au,ca', 'cn,br', 'pl,no', 'gr,nz', 'fi,ro', 'th,se', 'tr,es', 'pt,ar', 'za,dk', 'cl']
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 6c23aef777921722aa62ce3188429b5fbba7b6cf
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -347,6 +363,8 @@ jobs:
         difficulty: [normal, hard]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 6c23aef777921722aa62ce3188429b5fbba7b6cf
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -378,6 +396,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 6c23aef777921722aa62ce3188429b5fbba7b6cf
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -407,6 +427,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 6c23aef777921722aa62ce3188429b5fbba7b6cf
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
