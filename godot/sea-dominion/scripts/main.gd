@@ -77,7 +77,14 @@ var headquarters_emergency: Array[String] = []
 var headquarters_dialog: AcceptDialog
 var headquarters_revision := 0
 var advisor_note: Label
+const MEETING_ART := {
+	"council":"res://assets/menu-daylight/staff-council-seven-v2.webp",
+	"headquarters":"res://assets/menu-daylight/headquarters-report-v1.webp"
+}
+var meeting_art_cache: Dictionary = {}
 var advisor_banner: TextureRect
+var advisor_scene_button: Button
+var meeting_art_popup: AcceptDialog
 var advisor_category: String = "fleets"
 var advisor_category_buttons: Dictionary = {}
 var advisor_terms: Dictionary = {}
@@ -4894,6 +4901,73 @@ func _open_council_budget() -> void:
 	var area := get_viewport_rect().size
 	dialog.popup_centered(Vector2i(int(minf(515,area.x-24)),int(minf(460,area.y-54))))
 
+func _meeting_art_texture(scene: String) -> Texture2D:
+	if not meeting_art_cache.has(scene):
+		meeting_art_cache[scene] = load(MEETING_ART[scene]) as Texture2D
+	return meeting_art_cache[scene] as Texture2D
+
+func _meeting_art_banner(scene: String, parent: Control) -> TextureRect:
+	var banner := TextureRect.new()
+	banner.name = "CouncilSceneBanner" if scene=="council" else "HeadquartersSceneBanner"
+	banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.custom_minimum_size.y = 106
+	banner.hide()
+	parent.add_child(banner)
+	return banner
+
+func _inline_meeting_art() -> bool:
+	var actual := get_window().size
+	return actual.x>=740 and actual.y>=520 and actual.x>actual.y
+
+func _sync_council_scene() -> void:
+	if not is_instance_valid(advisor_banner):
+		return
+	var in_overview := advisor_details_open and advisor_terms.is_empty()
+	var wide := _inline_meeting_art()
+	advisor_banner.visible = in_overview and wide and advisor_category!="priority"
+	advisor_scene_button.visible = in_overview and not advisor_banner.visible
+	if advisor_banner.visible and advisor_banner.texture==null:
+		advisor_banner.texture = _meeting_art_texture("council")
+
+func _open_meeting_art(scene: String, parent: Window) -> void:
+	if not is_instance_valid(parent) or is_instance_valid(meeting_art_popup):
+		return
+	var dialog := AcceptDialog.new()
+	meeting_art_popup = dialog
+	dialog.name = "MeetingScenePreview"
+	dialog.title = "참모회의 전경" if scene=="council" else "상부 보고 장면"
+	dialog.ok_button_text = "닫기"
+	parent.add_child(dialog)
+	var body := VBoxContainer.new()
+	dialog.add_child(body)
+	var picture := _meeting_art_banner(scene,body)
+	picture.texture = _meeting_art_texture(scene)
+	picture.show()
+	_label(body,"게임 분위기를 위한 창작 삽화입니다. 실제 인물 정보는 회의의 초상과 대화에서 확인할 수 있습니다.")
+	var area := get_viewport_rect().size
+	var width := int(minf(690,area.x-24))
+	picture.custom_minimum_size.y = floorf((width-22)*460.0/1050.0)
+	var close := func():
+		meeting_art_popup = null
+		dialog.hide()
+		dialog.queue_free()
+	dialog.confirmed.connect(close)
+	dialog.canceled.connect(close)
+	dialog.close_requested.connect(close)
+	dialog.popup_centered(Vector2i(width,0))
+
+func _headquarters_scene(body: Control, dialog: AcceptDialog) -> void:
+	var banner := _meeting_art_banner("headquarters",body)
+	if _inline_meeting_art():
+		banner.texture = _meeting_art_texture("headquarters")
+		banner.show()
+	else:
+		var button := _button(body,"보고 장면 보기",_open_meeting_art.bind("headquarters",dialog))
+		button.name = "HeadquartersSceneButton"
+		_compact_setup_button(button,36,UI_DETAIL_SIZE)
+
 func _build_first_turn(parent: Control) -> void:
 	var brief := _paper(parent,Color("#253e46"))
 	first_panel = brief.get_parent() as Control
@@ -4931,15 +5005,17 @@ func _build_first_turn(parent: Control) -> void:
 		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_compact_setup_button(control,46,UI_CONTROL_SIZE)
 	tools_row.hide()
-	if ResourceLoader.exists("res://assets/menu-daylight/staff-council.webp"):
-		advisor_banner = TextureRect.new()
-		advisor_banner.texture = load("res://assets/menu-daylight/staff-council.webp")
-		advisor_banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		advisor_banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		advisor_banner.custom_minimum_size.y = 102
-		council.add_child(advisor_banner)
-	advisor_note = _label(council,"오늘의 제안 · 검토할 안을 선택하세요.")
+	advisor_banner = _meeting_art_banner("council",council)
+	var summary := HBoxContainer.new()
+	council.add_child(summary)
+	advisor_note = _label(summary,"오늘의 제안 · 검토할 안을 선택하세요.")
+	advisor_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	advisor_note.add_theme_font_size_override("font_size",UI_CONTROL_SIZE)
+	advisor_scene_button = _button(summary,"전경 보기",_open_meeting_art.bind("council",advisor_dialog))
+	advisor_scene_button.name = "CouncilSceneButton"
+	advisor_scene_button.tooltip_text = "회의 전경 삽화 보기"
+	_compact_setup_button(advisor_scene_button,36,UI_DETAIL_SIZE)
+	advisor_scene_button.hide()
 	var lanes := HBoxContainer.new()
 	lanes.add_theme_constant_override("separation",4)
 	council.add_child(lanes)
@@ -5230,6 +5306,7 @@ func _open_headquarters(continue_to_council: bool = true) -> void:
 	var ui := _headquarters_window("긴급 상부 보고" if emergency else ("초기 상부 지시" if campaign.turn==1 else "분기 상부 보고"))
 	var dialog: AcceptDialog = ui[0]
 	var body: VBoxContainer = ui[1]
+	_headquarters_scene(body,dialog)
 	var next: int = campaign.turn-((campaign.turn-1)%3)+3
 	_label(body,"다음 정기 보고: %d턴 · 3개월 주기" % next)
 	for line: String in headquarters_emergency:
@@ -5381,9 +5458,6 @@ func _toggle_advisors() -> void:
 		return
 	var area := get_viewport_rect().size
 	var portrait := area.x < area.y
-	if advisor_banner != null:
-		advisor_banner.visible = advisor_category != "priority" and not portrait and area.y >= 465
-		advisor_banner.custom_minimum_size.y = 85 if portrait else 102
 	var available := Vector2i(int(minf(720,area.x-12)),int(minf(720,area.y-55))) if portrait else Vector2i(int(minf(690,area.x-24)),int(minf(555,area.y-45)))
 	advisor_dialog.popup_centered(available)
 	advisor_scroll.set_deferred("scroll_vertical",0)
@@ -6533,8 +6607,7 @@ func _refresh_first_turn() -> void:
 	advisor_dialog.get_ok_button().visible = not debating
 	advisor_priority_button.visible = playtest_session and not debating
 	advisor_priority_button.set_pressed_no_signal(advisor_category == "priority")
-	if advisor_banner != null:
-		advisor_banner.visible = not debating and advisor_category != "priority" and get_viewport_rect().size.x >= get_viewport_rect().size.y and get_viewport_rect().size.y >= 465
+	_sync_council_scene()
 	for category: String in COUNCIL_TABS:
 		var total := additional_moves if category == "fleets" else 0
 		for role: String in _category_roles(category):
@@ -6620,6 +6693,7 @@ func _fit_advisor_frame() -> void:
 	if not advisor_dialog.visible:
 		return
 	_refresh_council_tab_labels()
+	_sync_council_scene()
 	var area := get_viewport_rect().size
 	var portrait := area.x < area.y
 	var pixels := get_window().size

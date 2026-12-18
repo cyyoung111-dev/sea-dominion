@@ -70,6 +70,7 @@ func _run() -> void:
 	await _test_civil_and_supply(ui)
 	await _test_civil_access_and_canals(ui)
 	await _test_glyphs_and_safe_dropdowns(ui)
+	await _test_meeting_scene_art(ui)
 	print("MONTHLY_COMMAND_BUDGET_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)
 
@@ -704,4 +705,75 @@ func _test_glyphs_and_safe_dropdowns(ui) -> void:
 	var before_keys: Dictionary = ui._current_agenda_keys({"diplomacy":{"action":"treaty","target":"us"},"finance":{"action":"reserve"}})
 	var after_keys: Dictionary = ui._current_agenda_keys({"diplomacy":{"action":"treaty","target":"jp"},"finance":{"action":"reserve"},"logistics":{"port":5,"fleet":1}})
 	check(ui._new_council_agendas(before_keys,after_keys)==2,"replacement and newly available cards are counted without altering valid agendas")
+	ui._close_council()
+
+func _test_meeting_scene_art(ui) -> void:
+	ui._close_council()
+	ui.meeting_art_cache.clear()
+	root.size = Vector2i(320,720)
+	await process_frame
+	await process_frame
+	ui.playtest_session = false
+	ui.campaign.start("uk",0,["uk","de","jp","us"])
+	ui._show_game()
+	ui._set_game_page(-1)
+	ui._toggle_advisors()
+	if ui.advisor_category=="priority":
+		ui._choose_advisor_category("fleets")
+	await process_frame
+	check(ui.advisor_dialog.visible and ui.advisor_scene_button.visible and not ui.advisor_banner.visible and ui.meeting_art_cache.is_empty(),"fresh mobile council does not load or show scene before selection")
+	var before: String = JSON.stringify(ui.saver.snapshot(ui.campaign))
+	for width: int in [320,360,430]:
+		root.size = Vector2i(width,740)
+		await process_frame
+		await process_frame
+		check(ui.advisor_scene_button.visible and not ui.advisor_banner.visible and ui.advisor_scroll.size.y>160,"council art remains collapsed without shrinking scroll at "+str(width))
+		ui.advisor_scene_button.pressed.emit()
+		await process_frame
+		var preview: AcceptDialog = ui.meeting_art_popup
+		var council: TextureRect = preview.find_child("CouncilSceneBanner",true,false)
+		check(preview.visible and preview.size.x<=maxi(width,360) and council.texture.get_size()==Vector2(1050,460) and council.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"council full-frame preview fits "+str(width))
+		preview.confirmed.emit()
+		await process_frame
+		check(not is_instance_valid(ui.meeting_art_popup) and ui.advisor_dialog.visible and JSON.stringify(ui.saver.snapshot(ui.campaign))==before,"close scene without altering council or campaign at "+str(width))
+	ui._close_council()
+	ui.playtest_session = true
+	ui.campaign.turn = 4
+	ui.headquarters_seen = 1
+	ui.meeting_art_cache.erase("headquarters")
+	for width: int in [320,360,430]:
+		root.size = Vector2i(width,740)
+		await process_frame
+		ui._open_headquarters(false)
+		await process_frame
+		var hq: AcceptDialog = ui.headquarters_dialog
+		var picture: TextureRect = hq.find_child("HeadquartersSceneBanner",true,false)
+		var button: Button = hq.find_child("HeadquartersSceneButton",true,false)
+		check(hq.title=="분기 상부 보고" and button!=null and button.visible and not picture.visible and picture.texture==null and hq.get_ok_button().visible,"quarterly mobile report retains current controls and collapsed art at "+str(width))
+		button.pressed.emit()
+		await process_frame
+		var preview: AcceptDialog = ui.meeting_art_popup
+		var image: TextureRect = preview.find_child("HeadquartersSceneBanner",true,false)
+		check(preview.visible and image.texture.get_size()==Vector2(1050,460),"quarterly mobile report scene is readable at "+str(width))
+		preview.confirmed.emit()
+		await process_frame
+		check(hq.visible and ui.headquarters_seen==1 and ui.meeting_art_cache.has("headquarters"),"viewing art does not file quarterly report")
+		hq.canceled.emit()
+		await process_frame
+	root.size = Vector2i(1366,768)
+	await process_frame
+	await process_frame
+	ui._open_headquarters(false)
+	await process_frame
+	var desktop_hq: AcceptDialog = ui.headquarters_dialog
+	var image_desktop: TextureRect = desktop_hq.find_child("HeadquartersSceneBanner",true,false)
+	check(image_desktop.visible and image_desktop.texture.get_size()==Vector2(1050,460) and desktop_hq.get_ok_button().visible,"desktop quarterly banner renders without covering the report action")
+	desktop_hq.canceled.emit()
+	await process_frame
+	ui.playtest_session = false
+	ui._show_game()
+	ui._set_game_page(-1)
+	ui._toggle_advisors()
+	await process_frame
+	check(ui.advisor_banner.visible and ui.advisor_banner.texture.get_size()==Vector2(1050,460) and not ui.advisor_scene_button.visible,"desktop renders new council banner inline")
 	ui._close_council()
