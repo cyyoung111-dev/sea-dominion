@@ -142,6 +142,8 @@ func _run() -> void:
 	ui._show_game()
 	ui._refresh_campaign()
 
+	await _ordinary_counteroffer(ui,saver)
+
 	await _battle_board(ui)
 	var cloud := preload("res://scripts/save/cloud_dialog.gd").new()
 	check(cloud._server_save_time("2026-12-18T22:05:31.24134+00:00")=="2026-12-19 07:05:31 KST","Supabase timestamp shows KST across midnight")
@@ -197,3 +199,71 @@ func _battle_board(ui) -> void:
 	check(not ui.battle_log.visible,"Folded history restores compact board")
 	ui._complete_tactical_battle(true)
 	check(ui.battle_result.visible and ui.battle_result.text.contains("후퇴"),"Published retreat result is unchanged")
+
+func _ordinary_counteroffer(ui,saver) -> void:
+	var battle_fixture = ui.campaign
+	var game:=Game.new()
+	game.start("uk",0,["uk","de","us","jp"])
+	ui.campaign = game
+	ui._show_game()
+	ui._refresh_campaign()
+	game.government.appointments["logistics"] = "Dudley Pound"
+	for fleet: Dictionary in game.naval.fleets:
+		if fleet["side"]=="uk":
+			fleet["supply"] = 70
+	ui._toggle_advisors()
+	ui._choose_advisor_category("priority")
+	await process_frame
+	var origin: Dictionary = ui._staff_proposals().get("operations",{})
+	check(not origin.is_empty() and not ui.playtest_session,"Ordinary campaign has a legal proposal")
+	if origin.is_empty():
+		return
+	var fleet: Dictionary = game.naval.find_fleet(int(origin["fleet"]))
+	var mooring: int = fleet["port"]
+	var before: Dictionary = saver.snapshot(game)
+	ui._open_advisor_role("operations")
+	ui._proceed_advice_scene()
+	await process_frame
+	check(ui.advisor_scene_step==1 and ui.advisor_details.find_child("CouncilMotion_logistics",true,false)!=null,"Ordinary debate exposes player counteroffer on the same fleet")
+	var question: Button = ui.advisor_details.find_child("AskCouncil_logistics",true,false)
+	check(question!=null,"An appointed staff member offers follow-up")
+	if question!=null:
+		question.pressed.emit()
+		await process_frame
+		check(ui.advisor_terms["followup_officer"]=="logistics","Follow-up opens without changing the proposal")
+	ui._proceed_advice_scene()
+	await process_frame
+	var back: Button = ui.advisor_details.find_child("CouncilReturnToDebate",true,false)
+	var compare: Label = ui.advisor_details.find_child("CouncilDecisionBalances",true,false)
+	check(back!=null and compare!=null and compare.text.contains("→"),"Decision compares remaining resources and offers a route back")
+	if back!=null:
+		back.pressed.emit()
+		await process_frame
+	var offers: Array = ui._motion_alternatives(origin)
+	var supply: Array = offers.filter(func(plan):return plan["role"]=="logistics")
+	check(supply.size()==1 and ui.advisor_scene_step==1,"A same-fleet supply counteroffer is legal")
+	if supply.size()==1 and ui.advisor_scene_step==1:
+		ui._choose_motion_alternative(supply[0],true,"본거지에 남겨 보급부터")
+		await process_frame
+		check(ui.advisor_terms["proposal"]==supply[0]["proposal"] and ui.advisor_terms["motion_origin"]["proposal"]==origin and ui.advisor_terms["motion_note"].contains("본거지"),"Alternative is not replaced with the generic supply order")
+		check(saver.snapshot(game)==before,"Viewing evidence or proposing a counteroffer changes no campaign state")
+		ui._proceed_advice_scene()
+		check(ui._execute_advice() and int(fleet["port"])==mooring and int(fleet["supply"])>70 and game.economy.resources["oil"]==before["economy"]["resources"]["oil"] and game.economy.resources["parts"]==before["economy"]["resources"]["parts"]-2,"Only explicitly chosen supply order runs; movement and oil remain untouched")
+		check(game.council_dispatches.size()==1 and game.council_dispatches[0]["delta"].get("parts",0)==-2,"Ordinary council execution leaves one actual dispatch")
+	# Retry from frozen state, then change the original operation after review.
+	check(saver.restore(game,before),"Counteroffer stale-state fixture resets without a new schema")
+	ui._close_council()
+	ui._toggle_advisors()
+	ui._choose_advisor_category("priority")
+	ui._open_advisor_role("operations")
+	ui._proceed_advice_scene()
+	if supply.size()==1:
+		ui._choose_motion_alternative(supply[0],true)
+		ui._proceed_advice_scene()
+		game.naval.find_fleet(int(origin["fleet"]))["used"] = game.turn
+		var stale: Dictionary = saver.snapshot(game)
+		check(not ui._execute_advice() and saver.snapshot(game)==stale,"Changed original motion rejects the stale alternative without a charge")
+	ui._close_council()
+	ui.campaign = battle_fixture
+	ui._show_game()
+	ui._refresh_campaign()
