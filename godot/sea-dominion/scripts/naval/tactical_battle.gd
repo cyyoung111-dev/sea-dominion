@@ -11,11 +11,13 @@ var points: int = 3
 var posture: String = "balanced"
 var guard_used: bool = false
 var posture_locked: bool = false
+var recent_events: Array[Dictionary] = []
 
 func setup(attacker: Dictionary, defender: Dictionary, ships: Dictionary, obstacles: Array = []) -> bool:
 	if attacker["side"] == defender["side"]:
 		return false
 	units.clear()
+	recent_events.clear()
 	terrain = obstacles.duplicate()
 	sides = [attacker["side"], defender["side"]]
 	active_side = sides[0]
@@ -34,7 +36,7 @@ func setup(attacker: Dictionary, defender: Dictionary, ships: Dictionary, obstac
 			if row >= height or terrain.has(cell):
 				units.clear()
 				return false
-			units[key] = {"side": fleet["side"], "cell": cell, "hp": int(ships[key]["hp"])}
+			units[key] = {"side":fleet["side"],"cell":cell,"hp":int(ships[key]["hp"]),"max_hp":int(ships[key].get("max_hp",ships[key]["hp"]))}
 			row += 1
 	return not units.is_empty()
 
@@ -65,6 +67,7 @@ func move_unit(key: String, destination: Vector2i) -> bool:
 		return false
 	units[key]["cell"] = destination
 	points -= 1
+	_remember({"type":"move","actor":key,"cell":destination})
 	return true
 
 func reach(key: String) -> int:
@@ -97,8 +100,10 @@ func fire(key: String, target: String) -> bool:
 	if round_number == 1 and b["side"] == sides[0] and posture == "guard" and not guard_used:
 		damage = maxi(0, damage - 25)
 		guard_used = true
-	b["hp"] = maxi(0, int(b["hp"]) - damage)
+	var before: int = b["hp"]
+	b["hp"] = maxi(0,before-damage)
 	points -= 1
+	_remember({"type":"fire","actor":key,"target":target,"damage":before-int(b["hp"]),"hp":b["hp"]})
 	return true
 
 func end_phase(action_points: int = 3) -> void:
@@ -113,6 +118,39 @@ func winner() -> String:
 		if unit["hp"] > 0 and not alive.has(unit["side"]):
 			alive.append(unit["side"])
 	return str(alive[0]) if alive.size() == 1 else ""
+
+func _remember(event: Dictionary) -> void:
+	event["side"] = active_side
+	event["round"] = round_number
+	recent_events.append(event)
+	if recent_events.size()>12:
+		recent_events.pop_front()
+
+# Find a legal approach to firing range, even when a barrier requires an
+# initial sideways step. The route is planning only; one move uses one point.
+func _approach(key: String, enemies: Array) -> Vector2i:
+	var start: Vector2i = units[key]["cell"]
+	var occupied: Dictionary = {}
+	for u: Dictionary in units.values():
+		if u["hp"]>0 and u["cell"]!=start:
+			occupied[u["cell"]] = true
+	var queue: Array[Vector2i] = [start]
+	var first: Dictionary = {start:start}
+	var head := 0
+	while head<queue.size():
+		var cell: Vector2i = queue[head]
+		head += 1
+		if cell!=start:
+			for enemy: String in enemies:
+				if distance(cell,units[enemy]["cell"])<=reach(key):
+					return first[cell]
+		for offset in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+			var next: Vector2i = cell+offset
+			if next.x<0 or next.x>=width or next.y<0 or next.y>=height or first.has(next) or occupied.has(next) or terrain.has(next):
+				continue
+			first[next] = next if cell==start else first[cell]
+			queue.append(next)
+	return start
 
 func ai_phase(action_points: int = 3) -> void:
 	if sides.size() != 2 or active_side != sides[1]:
@@ -137,15 +175,11 @@ func ai_phase(action_points: int = 3) -> void:
 				break
 			if targets.is_empty():
 				continue
-			var origin: Vector2i = units[key]["cell"]
-			var destination: Vector2i = units[targets[0]]["cell"]
-			for offset in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-				var next: Vector2i = origin + offset
-				if distance(next, destination) < distance(origin, destination) and move_unit(key, next):
-					acted = true
-					break
-			if acted:
+			var next := _approach(key,targets)
+			if move_unit(key,next):
+				acted = true
 				break
 		if not acted:
+			_remember({"type":"hold","actor":""})
 			break
 	end_phase(action_points)
