@@ -61,3 +61,14 @@ func relations(diplomacy, nations: Array, year: int, legacy: bool = false) -> vo
 		for state in ["war","ally","peace"]:
 			for sides in opening.get(state,[]):
 				diplomacy.change(sides[0],sides[1],state)
+
+static func opening_relation(a: String, b: String, year: int, legacy: bool = false) -> String:
+	if a==b:
+		return "ally"
+	if not legacy:
+		for state: String in ["war","ally","peace"]:
+			for sides: Array in period(year).get(state,[]):
+				if (sides[0]==a and sides[1]==b) or (sides[0]==b and sides[1]==a):
+					return state
+	var pairs: Dictionary = ANCHORS.data.get(str(year),{}).get("rel",{})
+	return str(pairs.get(a+"|"+b,pairs.get(b+"|"+a,"peace")))

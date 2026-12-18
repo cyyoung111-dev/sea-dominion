@@ -15,6 +15,14 @@ var field_postings: Dictionary = {}
 var posting_turns: Dictionary = {}
 var education: Dictionary = {}
 var graduates: Dictionary = {}
+const CIVIL_ACCESS_FEE := 40
+const CIVIL_ACCESS_TURNS := 6
+const CIVIL_SUPPLY_FEE := 12
+const CIVIL_SUPPLY_FOOD := 1
+const CIVIL_AFFINITY_MIN := -12
+const Scenario = preload("res://scripts/core/scenario_state.gd")
+var civil_access: Dictionary = {}
+var civil_supply_turn: int = 0
 
 func reset() -> void:
 	treaties.clear()
@@ -29,6 +37,8 @@ func reset() -> void:
 	posting_turns.clear()
 	education.clear()
 	graduates.clear()
+	civil_access.clear()
+	civil_supply_turn = 0
 
 const CIVIL_PROGRAMS := {
 	"relief": {"label":"민생 지원","cash":25,"food":8,"parts":0,"morale":12,"order":0},
@@ -102,6 +112,85 @@ func invest(game, port_id: int, kind: String) -> bool:
 		return false
 	used[str(port_id)] = game.turn
 	return true
+
+func civil_affinity(game, host: String) -> int:
+	var relation: String = game.diplomacy.relation(game.side,host)
+	var legacy: bool = game.trade.legacy_opening
+	var starting: String = Scenario.opening_relation(game.side,host,game.year,legacy)
+	return int({"ally":65,"peace":10,"truce":-20,"war":-75}.get(relation,0)) + (12 if treaties.has(host) else 0) - (30 if starting=="war" and relation=="peace" else 0)
+
+func active_civil_access(game, id: int) -> bool:
+	if id<0 or id>=game.ports.size():
+		return false
+	var agreement: Dictionary = civil_access.get(str(id),{})
+	var owner: String = game.ports[id]["owner"]
+	return not agreement.is_empty() and agreement["owner"]==owner and int(agreement["until"])>game.turn and game.diplomacy.relation(game.side,owner)=="peace"
+
+func reconcile_civil_access(game) -> void:
+	for key: String in civil_access.keys():
+		if not active_civil_access(game,int(key)):
+			civil_access.erase(key)
+
+func civil_access_quote(game, id: int, supply: bool = false) -> Dictionary:
+	if game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or id<0 or id>=game.ports.size():
+		return {"error":"현재 민간 협정을 진행할 수 없습니다."}
+	var owner: String = game.ports[id]["owner"]
+	if owner==game.side or not game.participants.has(owner) or not game.trade.treasury.has(owner) or game.diplomacy.relation(game.side,owner)!="peace":
+		return {"error":"평화 관계인 다른 참가국의 항구만 이용할 수 있습니다."}
+	var active := active_civil_access(game,id)
+	var affinity := civil_affinity(game,owner)
+	if (supply and not active) or (not supply and active):
+		return {"error":"유효한 협정이 필요합니다." if supply else "이미 유효한 협정입니다."}
+	if not supply and affinity<CIVIL_AFFINITY_MIN:
+		return {"error":"우호도 %d: %d 이상이 필요합니다." % [affinity,CIVIL_AFFINITY_MIN]}
+	if supply and (civil_supply_turn==game.turn or int(game.economy.resources["food"])>=9999):
+		return {"error":"이번 턴 보급을 이미 받았거나 식량 창고가 가득 찼습니다."}
+	var fee := CIVIL_SUPPLY_FEE if supply else CIVIL_ACCESS_FEE
+	var reserve: int = game.trade.cash_reserve
+	if int(game.economy.gold)-fee<reserve:
+		return {"error":"설정한 예비 자금 %d백만을 남겨야 합니다." % reserve}
+	return {"port":id,"side":game.side,"owner":owner,"turn":game.turn,"fee":fee,"supply":supply,
+		"food":CIVIL_SUPPLY_FOOD if supply else 0,"affinity":affinity,"reserve":reserve,
+		"until":int(civil_access[str(id)]["until"]) if supply else game.turn+CIVIL_ACCESS_TURNS}
+
+func confirm_civil_access(game, quote: Dictionary) -> bool:
+	var id := int(quote.get("port",-1))
+	var supply := bool(quote.get("supply",false))
+	var expected := civil_access_quote(game,id,supply)
+	if expected.has("error") or expected!=quote:
+		return false
+	game.economy.gold -= int(expected["fee"])
+	game.trade.treasury[expected["owner"]] += int(expected["fee"])
+	if supply:
+		civil_supply_turn = game.turn
+		game.economy.resources["food"] += CIVIL_SUPPLY_FOOD
+	else:
+		civil_access[str(id)] = {"owner":expected["owner"],"until":expected["until"]}
+	return true
+
+func restore_civil_access(game, raw: Variant) -> void:
+	civil_access.clear()
+	civil_supply_turn = 0
+	if not raw is Dictionary:
+		return
+	var last: Variant = raw.get("last_supply",0)
+	if (last is int or last is float) and last==int(last) and last>=0 and last<=game.turn:
+		civil_supply_turn = int(last)
+	var agreements: Variant = raw.get("agreements",{})
+	if not agreements is Dictionary:
+		return
+	for key: Variant in agreements:
+		if not key is String or not key.is_valid_int() or str(int(key))!=key:
+			continue
+		var id := int(key)
+		var item: Variant = agreements[key]
+		if id<0 or id>=game.ports.size() or not item is Dictionary:
+			continue
+		var owner: Variant = item.get("owner","")
+		var until: Variant = item.get("until",0)
+		if owner!=game.side and game.participants.has(owner) and (until is int or until is float) and until==int(until) and until>game.turn and until<=game.turn+CIVIL_ACCESS_TURNS:
+			civil_access[key] = {"owner":owner,"until":int(until)}
+	reconcile_civil_access(game)
 
 func treaty_blocker(game, partner: String) -> String:
 	if game.battle_active:
@@ -313,7 +402,7 @@ func intelligence_operation(game, partner: String, kind: String, other: String =
 	return true
 
 func snapshot() -> Dictionary:
-	return {"treaties": treaties, "civil": civil, "staff": staff, "appointments": appointments, "intelligence": intelligence, "used": used, "cabinet": cabinet, "armistices": armistices, "personnel": {"postings":field_postings,"locks":posting_turns,"education":education,"graduates":graduates}}.duplicate(true)
+	return {"treaties": treaties, "civil": civil, "staff": staff, "appointments": appointments, "intelligence": intelligence, "used": used, "cabinet": cabinet, "armistices": armistices, "civil_access":{"agreements":civil_access,"last_supply":civil_supply_turn}, "personnel": {"postings":field_postings,"locks":posting_turns,"education":education,"graduates":graduates}}.duplicate(true)
 
 func restore(data: Dictionary) -> void:
 	treaties = data.get("treaties", []).duplicate(true)
@@ -346,6 +435,7 @@ func negotiate(game, partner: String, relation: String) -> bool:
 	var cost: int = 0 if relation == "war" else 40
 	if game.economy.gold < cost or not game.diplomacy.change(game.side, partner, relation):
 		return false
+	reconcile_civil_access(game)
 	game.economy.gold -= cost
 	used["diplomacy"] = game.turn
 	if relation == "truce":

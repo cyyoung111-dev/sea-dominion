@@ -68,6 +68,7 @@ func _run() -> void:
 	await _test_mobile_resources(ui)
 	await _test_regular_personnel(ui)
 	await _test_civil_and_supply(ui)
+	await _test_civil_access_and_canals(ui)
 	print("MONTHLY_COMMAND_BUDGET_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)
 
@@ -554,3 +555,99 @@ func _test_civil_and_supply(ui) -> void:
 	ui._refresh_development_note()
 	check(not ui.supply_planner.visible and not ui.civil_programs.visible,"trial does not adopt regular-only features")
 	ui.playtest_session = false
+
+func _test_civil_access_and_canals(ui) -> void:
+	var peers := ["uk","de","jp","us","fi","su"]
+	var game = Campaign.new()
+	check(game.start("uk",0,peers),"civil access starts")
+	var foreign_port := -1
+	var german_port := -1
+	for port: Dictionary in game.ports:
+		if port["owner"]=="us":
+			foreign_port = int(port["id"])
+		if port["owner"]=="de":
+			german_port = int(port["id"])
+	game.diplomacy.change("uk","de","peace")
+	check(game.government.civil_access_quote(game,german_port).get("error","").contains("우호도"),"opening hostility can block peacetime approval until trade ties exist")
+	game.economy.gold = 180
+	game.trade.cash_reserve = 150
+	check(game.government.civil_access_quote(game,foreign_port).get("error","").contains("예비"),"access fee cannot spend configured reserve")
+	game.trade.cash_reserve = 0
+	var deal: Dictionary = game.government.civil_access_quote(game,foreign_port)
+	var balances: Dictionary = game.diplomacy.relations.duplicate(true)
+	check(game.government.confirm_civil_access(game,deal) and game.economy.gold==140 and deal["until"]==game.turn+6,"six-turn contract commits one fee")
+	check(not game.government.confirm_civil_access(game,deal) and game.economy.gold==140,"repeat confirm cannot collect the access fee twice")
+	var food: int = game.economy.resources["food"]
+	var delivery: Dictionary = game.government.civil_access_quote(game,foreign_port,true)
+	check(game.government.confirm_civil_access(game,delivery) and game.economy.gold==128 and game.economy.resources["food"]==food+1,"single civilian food delivery charges stated rate")
+	check(not game.government.confirm_civil_access(game,delivery) and game.diplomacy.relations==balances and game.ports[foreign_port]["owner"]=="us","one monthly delivery; relationship and ownership unchanged")
+	var resumed = Campaign.new()
+	var snapshot: Dictionary = ui.saver.snapshot(game)
+	check(ui.saver.restore(resumed,JSON.parse_string(JSON.stringify(snapshot))) and resumed.government.active_civil_access(resumed,foreign_port) and resumed.government.civil_access_quote(resumed,foreign_port,true).has("error"),"save and resume retains active agreement and monthly limit")
+	var old = Campaign.new()
+	snapshot["government"].erase("civil_access")
+	check(ui.saver.restore(old,snapshot) and old.government.civil_access.is_empty(),"legacy save need not have civil agreements")
+	game.ports[foreign_port]["owner"] = "jp"
+	game.government.reconcile_civil_access(game)
+	check(not game.government.civil_access.has(str(foreign_port)),"owner change revokes prior contract")
+	resumed.diplomacy.change("uk","us","war")
+	resumed.government.reconcile_civil_access(resumed)
+	resumed.diplomacy.change("uk","us","peace")
+	check(not resumed.government.active_civil_access(resumed,foreign_port),"renewed peace does not revive revoked access")
+	game.ports[foreign_port]["owner"] = "us"
+	check(game.government.confirm_civil_access(game,game.government.civil_access_quote(game,foreign_port)),"civil access renewed after owner returns only with new approval")
+	game.turn += 6
+	check(not game.government.active_civil_access(game,foreign_port),"six-month deadline expires exactly")
+
+	var west_med := -1
+	var asian := -1
+	var american_east := -1
+	var pacific := -1
+	var trade_game = Campaign.new()
+	check(trade_game.start("de",0,peers),"canal trade fixture starts")
+	for port: Dictionary in trade_game.ports:
+		match port["name"]:
+			"알렉산드리아": west_med = int(port["id"])
+			"싱가포르": asian = int(port["id"])
+			"뉴욕": american_east = int(port["id"])
+			"샌디에이고": pacific = int(port["id"])
+	check(mini(mini(west_med,asian),mini(american_east,pacific))>=0,"ports exist in persisted world registry")
+	check(trade_game.trade.canal_for(trade_game.ports[west_med],trade_game.ports[asian])=="suez" and trade_game.trade.canal_for(trade_game.ports[pacific],trade_game.ports[american_east])=="panama","both civilian canal geographies recognized")
+	trade_game.ports[west_med]["owner"] = "de"
+	trade_game.ports[asian]["owner"] = "jp"
+	trade_game.diplomacy.change("de","jp","peace")
+	trade_game.diplomacy.change("de","uk","war")
+	trade_game.economy.resources["oil"] = 0
+	trade_game.economy.gold = 400
+	check(trade_game.trade.add_route("de","jp","oil",20,"buy",west_med,asian,trade_game.ports,trade_game.diplomacy),"canal restriction reroutes but does not change contracted quantity")
+	var route: Dictionary = trade_game.trade.routes[0]
+	var transit: Dictionary = trade_game.trade.civilian_transit(route,"de",trade_game.ports,trade_game.diplomacy)
+	var forecast := Budget.forecast(trade_game)
+	check(transit["ceiling"]==15 and forecast["last_trade"][0]["amount"]==15 and route["quantity"]==20,"restricted forecast exact at 75% and read-only")
+	check(trade_game.advance() and trade_game.trade.last[0]["amount"]==15 and route["quantity"]==20,"restricted settlement matches forecast and preserves contract")
+	var trade_save = Campaign.new()
+	check(ui.saver.restore(trade_save,JSON.parse_string(JSON.stringify(ui.saver.snapshot(trade_game)))) and int(trade_save.trade.routes[0]["quantity"])==20 and int(trade_save.trade.last[0]["amount"])==15,"contracted and actual remain distinct on resume")
+	trade_game.diplomacy.change("de","uk","peace")
+	check(trade_game.trade.civilian_transit(route,"de",trade_game.ports,trade_game.diplomacy)["ceiling"]==20,"open civilian canal restores full contract ceiling")
+	trade_game.diplomacy.change("de","us","war")
+	check(not trade_game.trade.canal_open("panama","de",trade_game.diplomacy),"Panama restriction follows the controller relation")
+
+	ui.playtest_session = false
+	ui.campaign.start("uk",0,peers)
+	ui.game_panel.show()
+	ui._refresh_campaign()
+	ui._set_game_page(1)
+	for width: int in [320,360,430]:
+		root.size = Vector2i(width,740)
+		await process_frame
+		await process_frame
+		check(ui.civil_access_box.visible and ui.civil_access_port.item_count>0 and ui.canal_trade_note.text.contains("수에즈") and ui.canal_trade_note.text.contains("파나마"),"civil controls and both canal states available at "+str(width))
+	var cash: int = ui.campaign.economy.gold
+	ui._open_civil_access_review()
+	check(is_instance_valid(ui.civil_confirmation) and ui.campaign.economy.gold==cash,"civil access review cannot charge by opening")
+	if is_instance_valid(ui.civil_confirmation):
+		ui.civil_confirmation.canceled.emit()
+		check(ui.campaign.economy.gold==cash,"cancel leaves treasury intact")
+		ui._open_civil_access_review()
+		ui.civil_confirmation.confirmed.emit()
+		check(ui.campaign.economy.gold==cash-40 and ui.civil_access_action.text.contains("식량"),"confirmation commits once and reveals civilian resupply")

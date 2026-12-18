@@ -226,6 +226,12 @@ var development_note: Label
 var civil_programs: VBoxContainer
 var supply_planner: VBoxContainer
 var supply_confirmation: ConfirmationDialog
+var civil_confirmation: ConfirmationDialog
+var civil_access_box: VBoxContainer
+var civil_access_port: OptionButton
+var civil_access_note: Label
+var civil_access_action: Button
+var canal_trade_note: Label
 var development_art_button: Button
 var partner_choice: OptionButton
 var person_choice: OptionButton
@@ -1864,6 +1870,15 @@ func _build_economy_tab(panel: VBoxContainer) -> void:
 	row.add_child(trade_reserve)
 	_button(row,"비축 정책 적용",_apply_trade_policy)
 	trade_info = _label(trade)
+	canal_trade_note = _label(trade)
+	for picker: OptionButton in [trade_origin,trade_destination]:
+		picker.item_selected.connect(func(_i): _refresh_canal_trade_quote())
+	trade_quantity.value_changed.connect(func(_value): _refresh_canal_trade_quote())
+	civil_access_box = _game_section(panel,"민간 기항 협정","평화 관계 항구에서 식량만 계약합니다. 소유권·외교 관계는 변하지 않습니다.")
+	civil_access_port = _option(_row(civil_access_box),"외국 항구")
+	civil_access_note = _label(civil_access_box)
+	civil_access_action = _button(civil_access_box,"민간 협정 검토",_open_civil_access_review)
+	civil_access_port.item_selected.connect(func(_i): _refresh_civil_access_note())
 	supply_planner = _game_section(panel,"자원 수급 전망","다음 달 생산과 기존 교역 이행을 추정합니다. 새 명령과 상황 변화는 반영하지 않습니다.")
 
 func _refresh_economy() -> void:
@@ -1902,9 +1917,14 @@ func _refresh_economy() -> void:
 			summary += " [%d턴 재검토]" % int(route["opening_review"])
 		_item(trade_route,summary,i)
 		var result: Dictionary = campaign.trade.last[i] if i < campaign.trade.last.size() else {}
-		lines.append(summary + (" | %s %s" % [result.get("status",""),_tonnes(int(result.get("amount",0)))] if not result.is_empty() else ""))
+		var transit: Dictionary = campaign.trade.civilian_transit(route,campaign.side,campaign.ports,campaign.diplomacy)
+		if not str(transit["id"]).is_empty():
+			summary += " | 현재 "+_canal_transit_text(transit)
+		lines.append(summary + (" | 지난 정산 %s" % _tonnes(int(result.get("amount",0))) if not result.is_empty() else ""))
 	_select_value(trade_route,prior_route)
 	var budget: Dictionary = campaign.trade.projection()
+	_refresh_civil_access_ports()
+	_refresh_canal_trade_quote()
 	var limits: PackedStringArray = []
 	for key in RES:
 		var range_values: Array = campaign.trade.limits(key)
@@ -1913,6 +1933,79 @@ func _refresh_economy() -> void:
 
 	if active_game_page == 1:
 		_refresh_supply_planner()
+
+func _canal_transit_text(transit: Dictionary) -> String:
+	return "%s · 통행 가능" % campaign.trade.CANALS[transit["id"]]["label"] if transit["open"] else "%s · 우회 상한 %s / 계약 %s" % [campaign.trade.CANALS[transit["id"]]["label"],_tonnes(transit["ceiling"]),_tonnes(transit["contracted"])]
+
+func _refresh_canal_trade_quote() -> void:
+	if not is_instance_valid(canal_trade_note) or campaign.side.is_empty():
+		return
+	var draft := {"origin":int(_selected(trade_origin,-1)),"destination":int(_selected(trade_destination,-1)),"quantity":int(trade_quantity.value)}
+	var transit: Dictionary = campaign.trade.civilian_transit(draft,campaign.side,campaign.ports,campaign.diplomacy)
+	var states: PackedStringArray = []
+	for id: String in campaign.trade.CANALS:
+		var label: String = campaign.trade.CANALS[id]["label"]
+		states.append(label+(" 통행 가능" if campaign.trade.canal_open(id,campaign.side,campaign.diplomacy) else " 제한 · 민간 교역 우회"))
+	canal_trade_note.text = " · ".join(states)
+	if not str(transit["id"]).is_empty():
+		canal_trade_note.text += "\n선택 항로: "+_canal_transit_text(transit)
+	canal_trade_note.text += "\n제한 시 계약은 유지되고 월말 화물만 최대 75%입니다. 실제 정산은 재고와 비축 조건에 따라 적을 수 있습니다."
+
+func _refresh_civil_access_ports() -> void:
+	civil_access_box.visible = not playtest_session
+	if playtest_session:
+		return
+	var previous := int(_selected(civil_access_port,-1))
+	civil_access_port.clear()
+	for port: Dictionary in campaign.ports:
+		var owner: String = port["owner"]
+		if owner!=campaign.side and campaign.participants.has(owner) and campaign.diplomacy.relation(campaign.side,owner)=="peace":
+			_item(civil_access_port,"%s · %s" % [port["name"],_nation_name(owner)],int(port["id"]))
+	_select_value(civil_access_port,previous)
+	_refresh_civil_access_note()
+
+func _refresh_civil_access_note() -> void:
+	var id := int(_selected(civil_access_port,-1))
+	var active: bool = campaign.government.active_civil_access(campaign,id)
+	var quote: Dictionary = campaign.government.civil_access_quote(campaign,id,active)
+	civil_access_action.disabled = quote.has("error")
+	civil_access_action.text = "민간 식량 구매 검토" if active else "민간 기항 협정 검토"
+	civil_access_note.text = "평화 관계의 외국 항구를 선택하세요." if id<0 else "민간 협정 %d턴 남음" % (int(campaign.government.civil_access[str(id)]["until"])-campaign.turn) if active else "우호도 %d · 6턴 협정" % campaign.government.civil_affinity(campaign,campaign.ports[id]["owner"])
+	civil_access_note.text += "\n"+str(quote["error"]) if quote.has("error") else "\n자금 %d백만 · 예비 자금 %d백만" % [quote["fee"],quote["reserve"]]
+
+func _open_civil_access_review() -> void:
+	if playtest_session or not _action_allowed() or is_instance_valid(civil_confirmation):
+		return
+	var id := int(_selected(civil_access_port,-1))
+	var active: bool = campaign.government.active_civil_access(campaign,id)
+	var quote: Dictionary = campaign.government.civil_access_quote(campaign,id,active)
+	if quote.has("error"):
+		_refresh_civil_access_note()
+		return
+	var dialog := ConfirmationDialog.new()
+	civil_confirmation = dialog
+	dialog.title = "민간 식량 구매" if active else "민간 기항 협정 체결"
+	var effect := "식량 %s · 턴당 1회" % _tonnes(quote["food"]) if active else "6턴 동안 민간 식량 구매 가능 · 평화 관계와 항구 소유가 유지될 때만 유효"
+	dialog.dialog_text = "%s\n%s\n자금 %d백만 · 예비 자금 %d백만" % [_port_name(id),effect,quote["fee"],quote["reserve"]]
+	dialog.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialog.ok_button_text = "확인하고 집행"
+	dialog.get_cancel_button().text = "취소"
+	add_child(dialog)
+	var close := func():
+		civil_confirmation = null
+		dialog.hide()
+		dialog.queue_free()
+	dialog.canceled.connect(close)
+	dialog.close_requested.connect(close)
+	dialog.confirmed.connect(func():
+		close.call()
+		if not playtest_session and _action_allowed():
+			if int(_selected(civil_access_port,-1))==id and campaign.government.confirm_civil_access(campaign,quote):
+				_finish_command(true,"민간 식량 구매" if active else "민간 기항 협정")
+			else:
+				_show_blocker(dialog.title,"계약 조건이 달라졌습니다. 다시 검토하세요.")
+				_refresh_civil_access_note())
+	dialog.popup_centered(Vector2i(int(minf(450,get_viewport_rect().size.x-24)),0))
 
 func _refresh_supply_planner() -> void:
 	supply_planner.visible = not playtest_session
@@ -1932,6 +2025,9 @@ func _refresh_supply_planner() -> void:
 		var offer := BudgetPlan.supply_offer(campaign,budget,row)
 		if not offer.is_empty():
 			var route: Dictionary = offer["route"]
+			var delivered := int(offer.get("delivered",route["quantity"]))
+			if delivered!=int(route["quantity"]):
+				_label(box,"계약 %s · 예상 정산 %s" % [_tonnes(route["quantity"]),_tonnes(delivered)])
 			_button(box,"%s 추천 · %s · %s" % ["매입" if route["direction"]=="buy" else "판매",_nation_name(route["partner"]),_tonnes(route["quantity"])],_review_supply_offer.bind(offer))
 		elif int(row["request"])>0:
 			_label(box,"조건을 충족하는 추가 교역로 없음")
@@ -1945,7 +2041,9 @@ func _review_supply_offer(offer: Dictionary) -> void:
 	dialog.title = "추천 교역 계약 확인"
 	dialog.dialog_text = "%s · %s %s\n%s → %s\n예상 %d백만 · 예비 자금 %d백만\n확인하면 계약만 등록합니다. 실제 교역은 월말에 정산합니다." % [
 		RES[route["resource"]],"매입" if route["direction"]=="buy" else "판매",_tonnes(route["quantity"]),
-		_port_name(route["origin"]),_port_name(route["destination"]),int(offer["price"])*int(route["quantity"]),offer["reserve"]]
+		_port_name(route["origin"]),_port_name(route["destination"]),int(offer["price"])*int(offer.get("delivered",route["quantity"])),offer["reserve"]]
+	if int(offer.get("delivered",route["quantity"]))!=int(route["quantity"]):
+		dialog.dialog_text += "\n우회 예상 정산: "+_tonnes(int(offer["delivered"]))
 	dialog.ok_button_text = "계약 등록"
 	dialog.get_cancel_button().text = "취소"
 	dialog.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1974,6 +2072,7 @@ func _trade_ports() -> void:
 		if port["owner"] == partner:
 			_item(trade_destination,port["name"],int(port["id"]))
 	_select_value(trade_destination,previous)
+	_refresh_canal_trade_quote()
 
 func _trade_add() -> void:
 	if not _action_allowed():

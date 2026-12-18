@@ -31,6 +31,8 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 	var trade := Trade.new()
 	trade.policy = game.trade.policy
 	trade.cash_reserve = game.trade.cash_reserve
+	trade.opening_year = game.trade.opening_year
+	trade.legacy_opening = game.trade.legacy_opening
 	if adjustment.get("role","") == "finance" and adjustment.get("action","") != "oil_route":
 		trade.policy = adjustment["policy"]
 		trade.cash_reserve = int(adjustment["reserve"])
@@ -115,9 +117,10 @@ static func supply_offer(game, budget: Dictionary, row: Dictionary) -> Dictionar
 		if amount <= 0:
 			continue
 		var price := int(delivery["price"])
-		if best.is_empty() or amount>int(best["route"]["quantity"]) or (amount==int(best["route"]["quantity"]) and ((buying and price<int(best["price"])) or (not buying and price>int(best["price"])))):
-			route["quantity"] = amount
-			best = {"route":route,"price":price,"turn":game.turn,"side":game.side,"reserve":int(game.trade.cash_reserve)+int(budget["upkeep"])*(1 if game.trade.policy=="liquidity" else 0)}
+		if best.is_empty() or amount>int(best["delivered"]) or (amount==int(best["delivered"]) and ((buying and price<int(best["price"])) or (not buying and price>int(best["price"])))):
+			var detour: bool = not bool(delivery.get("transit",{}).get("open",true))
+			route["quantity"] = mini(request,ceili(float(amount)/0.75)) if detour else amount
+			best = {"route":route,"delivered":amount,"price":price,"turn":game.turn,"side":game.side,"reserve":int(game.trade.cash_reserve)+int(budget["upkeep"])*(1 if game.trade.policy=="liquidity" else 0)}
 	return best
 
 static func confirm_supply_offer(game, quote: Dictionary) -> bool:
