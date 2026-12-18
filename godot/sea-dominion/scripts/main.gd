@@ -4712,6 +4712,80 @@ func _council_reactions(role: String, proposal: Dictionary, baseline: Dictionary
 		reactions.append({"role":"finance","stance":"반대" if cash_tight else "찬성","line":"“집행 뒤 자금은 %d백만입니다. %s”" % [gold_left,"예비금 %d백만을 밑돕니다." % reserve if cash_tight else "예비금 기준 이상이 남습니다."]})
 	return reactions
 
+# Counteroffers are derived from current game state, not from dialogue text.
+func _same_fleet_supply(fleet_id: int) -> Dictionary:
+	var fleet: Dictionary = campaign.naval.find_fleet(fleet_id)
+	if fleet.is_empty() or not _advisor_base_fleet_ok(fleet) or int(campaign.economy.resources["parts"])<2:
+		return {}
+	var port: int = int(fleet["port"])
+	if campaign.ports[port]["owner"]!=campaign.side or int(fleet["supply"])>=100:
+		return {}
+	return {"fleet":fleet_id,"port":port,"supply":int(fleet["supply"]),"council_counter":true}
+
+func _motion_alternatives(proposal: Dictionary) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var supply := _same_fleet_supply(int(proposal.get("fleet",-1)))
+	if not supply.is_empty():
+		result.append({"role":"logistics","proposal":supply,"label":"출항 대신 현 위치에서 먼저 보급","author":"logistics"})
+	var buying := BudgetPlan.oil_route(campaign,BudgetPlan.forecast(campaign))
+	if not buying.is_empty():
+		result.append({"role":"finance","proposal":buying,"label":"함대는 유지하고 석유 수입로 개설","author":"finance"})
+	else:
+		var reserve := _finance_offer()
+		if not reserve.is_empty():
+			result.append({"role":"finance","proposal":reserve,"label":"함대는 유지하고 교역 예비금 확보","author":"finance"})
+	return result
+
+func _choose_motion_alternative(plan: Dictionary, by_player: bool, note: String = "") -> void:
+	if not playtest_session or advisor_terms.is_empty() or advisor_scene_step!=1 or advisor_terms["role"]!="operations" or not advisor_dialog.visible:
+		return
+	if int(advisor_terms["turn"])!=campaign.turn or advisor_terms["side"]!=campaign.side or plan not in _motion_alternatives(advisor_terms["proposal"]):
+		return
+	if not by_player and _council_speaker(str(plan["author"])).is_empty():
+		return
+	var original := advisor_terms.duplicate(true)
+	var origin_scroll := advisor_return_scroll
+	_open_advisor_role(str(plan["role"]),plan["proposal"])
+	advisor_return_scroll = origin_scroll
+	advisor_terms["motion_origin"] = original
+	advisor_terms["motion_author"] = "player" if by_player else str(plan["author"])
+	advisor_terms["motion_note"] = note.strip_edges().substr(0,120) if by_player else ""
+	advisor_scene_step = 1
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",0)
+
+func _restore_motion_origin() -> void:
+	if not advisor_terms.has("motion_origin"):
+		return
+	advisor_terms = advisor_terms["motion_origin"].duplicate(true)
+	advisor_scene_step = 1
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",0)
+
+func _motion_press(plan: Dictionary, by_player: bool, memo: LineEdit) -> void:
+	_choose_motion_alternative(plan,by_player,memo.text if is_instance_valid(memo) else "")
+
+func _render_motion_choices(proposal: Dictionary) -> void:
+	var offers := _motion_alternatives(proposal)
+	if offers.is_empty():
+		return
+	var box := _paper(advisor_details,Color("#263a49"),true)
+	_display_heading(_label(box,"원안 말고 다른 길"),16)
+	for plan: Dictionary in offers:
+		var staff := _council_speaker(plan["author"])
+		if not staff.is_empty():
+			_dialogue_bubble(box,COUNCIL_OFFICES[plan["author"]],OFFICE_ICONS[plan["author"]],"“원안 대신 이쪽을 검토해 주십시오.”","대안",staff,_review_consequence(plan["role"],plan["proposal"]))
+			_button(box,"참모 대안 검토 · "+str(plan["label"]),_motion_press.bind(plan,false,null)).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_label(box,"내 의견 발의 · 실제 명령을 골라 토론에 올립니다.")
+	var memo := LineEdit.new()
+	memo.placeholder_text = "발의 이유 (선택, 회의에 표시)"
+	memo.max_length = 120
+	memo.expand_to_text_length = false
+	memo.custom_minimum_size.y = 38
+	box.add_child(memo)
+	for plan: Dictionary in offers:
+		_button(box,"내 발의 · "+str(plan["label"]),_motion_press.bind(plan,true,memo)).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
 func _review_consequence(role: String, proposal: Dictionary) -> String:
 	var p := proposal
 	var r: Dictionary = campaign.economy.resources
@@ -4741,11 +4815,24 @@ func _render_advice() -> void:
 	var proposal: Dictionary = advisor_terms["proposal"]
 	var speaker := _council_speaker(role)
 	var direct: bool = bool(proposal.get("direct",false))
+	var revised: bool = advisor_terms.has("motion_origin")
 	var summary := _paper(advisor_details,Color("#1b3946"),true)
 	var heading := _label(summary,_with_cp(_advisor_title(role,proposal).get_slice(" · ",0),_advisor_points(role,proposal)))
 	heading.add_theme_font_size_override("font_size",16)
 	heading.add_theme_color_override("font_color",Color("#fff0c4"))
 	_label(summary,_review_consequence(role,proposal)).add_theme_color_override("font_color",Color("#ecf7f8"))
+	if revised:
+		var origin: Dictionary = advisor_terms["motion_origin"]
+		_label(summary,"비교할 원안: "+_advisor_title(origin["role"],origin["proposal"]).get_slice(" · ",0))
+		_label(summary,"원안 "+_review_consequence(origin["role"],origin["proposal"]))
+		_button(summary,"← 원안 토론으로",_restore_motion_origin)
+		if advisor_terms["motion_author"]=="player":
+			var note: String = advisor_terms["motion_note"]
+			_dialogue_bubble(advisor_details,"지휘관","compass","“제 의견은 이렇습니다. "+_advisor_title(role,proposal).get_slice(" · ",0)+". ”","내 발의",{})
+			if not note.is_empty():
+				_label(advisor_details,"발의 이유 · "+note)
+		elif not speaker.is_empty():
+			_council_reply(role,_advisor_voice(role,proposal),"대안",speaker)
 	var voice := _advisor_voice(role,proposal)
 	if role=="operations":
 		if int(proposal.get("source_risk",0))>0:
@@ -4773,7 +4860,7 @@ func _render_advice() -> void:
 			var attendee := _council_speaker(guest["role"])
 			if not attendee.is_empty():
 				replies.append({"role":guest["role"],"line":guest["line"],"stance":guest["stance"],"speaker":attendee,"caption":"이 안건에만 참석"})
-	advisor_has_debaters = not replies.is_empty()
+	advisor_has_debaters = not replies.is_empty() or (playtest_session and role=="operations" and not _motion_alternatives(proposal).is_empty())
 	if advisor_scene_step==0:
 		_council_reply(role,voice,"직접 지시" if direct else "제안",speaker)
 		_label(advisor_details,"다른 담당관의 판단을 듣고 결정합니다." if advisor_has_debaters else "추가 발언은 없습니다. 집행과 보류의 차이를 확인할 수 있습니다.")
@@ -4781,6 +4868,10 @@ func _render_advice() -> void:
 	if advisor_scene_step==1:
 		for reply: Dictionary in replies:
 			_council_reply(reply["role"],reply["line"],reply["stance"],reply["speaker"],reply.get("caption",""))
+		if playtest_session and role=="operations" and not revised:
+			_render_motion_choices(proposal)
+		if revised:
+			_label(advisor_details,"이 안을 택하면 최초 이동안은 실행되지 않습니다. 원안으로 돌아가거나 이 대안을 결정할 수 있습니다.")
 		_label(advisor_details,"찬반은 조언입니다. 최종 결정은 지휘관이 내립니다.")
 		return
 	var stakes := _paper(advisor_details,Color("#263a49"),true)
@@ -4843,11 +4934,24 @@ func _execute_advice(authorized: bool = false) -> bool:
 		current = _directive_move_offer()
 	if playtest_session and role == "finance" and p.get("action","") != "oil_route":
 		current = _finance_offer()
+	var alternative: bool = playtest_session and entry.has("motion_origin")
+	if alternative:
+		var origin: Dictionary = entry["motion_origin"]
+		var alternatives := _motion_alternatives(origin["proposal"])
+		current = {}
+		for plan: Dictionary in alternatives:
+			if plan["role"]==role and plan["proposal"]==p:
+				current = plan["proposal"]
+				break
+		# A revised order cannot retarget an already used or moved original fleet.
+		var primary: Dictionary = _directive_move_offer() if origin["proposal"].get("directive",false) else _first_move_offer(int(origin["proposal"].get("fleet",-1)))
+		if primary!=origin["proposal"]:
+			current = {}
 	var direct: bool = p.get("direct",false) and playtest_session and role == "administration"
 	if direct:
 		current = _direct_commerce(BudgetPlan.forecast(campaign))
 	var points := _advisor_points(role,p)
-	if not _action_allowed() or entry["turn"] != campaign.turn or entry["side"] != campaign.side or entry["gold"] != campaign.economy.gold or entry["oil"] != r["oil"] or entry["parts"] != r["parts"] or entry["steel"] != r["steel"] or p != current or (playtest_session and strategy_trial.posting(campaign,role).is_empty() and not direct) or points>strategy_trial.remaining():
+	if not _action_allowed() or entry["turn"] != campaign.turn or entry["side"] != campaign.side or entry["gold"] != campaign.economy.gold or entry["oil"] != r["oil"] or entry["parts"] != r["parts"] or entry["steel"] != r["steel"] or p != current or (playtest_session and strategy_trial.posting(campaign,role).is_empty() and not direct and not (alternative and entry["motion_author"]=="player")) or points>strategy_trial.remaining():
 		advisor_result = "조건이 바뀌었습니다. 새 제안을 검토하세요."
 		_refresh_first_turn()
 		return false
@@ -4887,7 +4991,7 @@ func _execute_advice(authorized: bool = false) -> bool:
 				trial_merit_events[event] = true
 				trial_merits[name] = int(trial_merits.get(name,0))+1
 	advisor_result = "명령 집행 완료 · "+_advisor_title(role,p) if ok else "명령을 실행하지 못했습니다. 현재 조건을 확인하세요."
-	_finish_command(ok,COUNCIL_OFFICES[role]+" 제안")
+	_finish_command(ok,("지휘관 발의" if alternative and entry["motion_author"]=="player" else COUNCIL_OFFICES[role]+" 제안"))
 	if not first_panel.visible:
 		_close_council()
 	else:

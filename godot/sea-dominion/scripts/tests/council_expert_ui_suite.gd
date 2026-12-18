@@ -105,6 +105,59 @@ func _exercise() -> void:
 	check(labels(ui.advisor_details).contains("지난달 결정") and labels(ui.advisor_details).contains("월말 정산"),"review labels separate order effect from monthly total")
 	logbook.clear()
 	check(logbook.previous.is_empty() and logbook.current.is_empty(),"new game clears ephemeral records")
+	var candidate: Dictionary = {}
+	for f: Dictionary in ui.campaign.naval.fleets:
+		if f["side"]!="us":
+			continue
+		f["supply"]=60
+		var offer: Dictionary = ui._first_move_offer(int(f["id"]))
+		if not offer.is_empty() and not ui._same_fleet_supply(int(f["id"])).is_empty():
+			candidate=offer
+			break
+	check(not candidate.is_empty(),"existing campaign provides actual competing game orders")
+	if not candidate.is_empty():
+		ui.game_panel.show()
+		ui.active_game_page=-1
+		ui.advisor_detail_turn=ui.campaign.turn
+		ui.advisor_details_open=true
+		ui.advisor_dialog.show()
+		ui._open_advisor_role("operations",candidate)
+		ui._proceed_advice_scene()
+		check(ui.advisor_scene_step==1 and labels(ui.advisor_details).contains("내 의견 발의"),"motion controls are accessible after original proposal")
+		var proposals: Array = ui._motion_alternatives(candidate)
+		var alternative: Dictionary = proposals[0]
+		check(alternative["role"]=="logistics" and alternative["proposal"]["fleet"]==candidate["fleet"],"disagreeing plan is an actionable supply order for the same fleet")
+		var cp: int = ui.strategy_trial.remaining()
+		var trust: int = ui.strategy_trial.confidence
+		var fuel: int = ui.campaign.economy.resources["oil"]
+		var parts: int = ui.campaign.economy.resources["parts"]
+		var active_fleet: Dictionary = ui.campaign.naval.find_fleet(int(candidate["fleet"]))
+		var base_port: int = active_fleet["port"]
+		var nameless: bool = ui._council_speaker("logistics").is_empty()
+		ui._choose_motion_alternative(alternative,false)
+		check(not nameless or ui.advisor_terms.get("role","")=="operations","vacant office cannot submit a counteroffer")
+		if ui.advisor_terms.has("motion_origin"):
+			ui._restore_motion_origin()
+		if nameless:
+			check(ui.strategy_trial.post(ui.campaign,"logistics","Richmond Kelly Turner"),"eligible named staff accepts logistics office")
+		ui._choose_motion_alternative(alternative,false)
+		check(ui.advisor_terms.get("motion_author","")=="logistics" and speaker_link(ui.advisor_details,ui.strategy_trial.posting(ui.campaign,"logistics"))!=null,"real staff member speaks and submits a separate selectable motion")
+		ui._restore_motion_origin()
+		ui._choose_motion_alternative(alternative,true,"보급하고 다음 달 재검토")
+		check(ui.advisor_terms.get("motion_author","")=="player" and labels(ui.advisor_details).contains("보급하고 다음 달 재검토") and labels(ui.advisor_details).contains("비교할 원안"),"commander's alternative and rationale enter the debate")
+		check(not ui._execute_advice() and active_fleet["port"]==base_port and ui.campaign.economy.resources["parts"]==parts and ui.strategy_trial.confidence==trust and ui.strategy_trial.remaining()==cp,"filing or reviewing makes no changes")
+		ui._restore_motion_origin()
+		check(ui.advisor_terms.get("proposal",{})==candidate and ui.advisor_scene_step==1,"return restores the original without an implicit hold")
+		ui._choose_motion_alternative(alternative,true,"")
+		ui._proceed_advice_scene()
+		ui.campaign.economy.resources["parts"]=parts-1
+		check(not ui._execute_advice() and active_fleet["supply"]==60,"resource drift rejects a reviewed counteroffer")
+		ui.campaign.economy.resources["parts"]=parts
+		ui._open_advisor_role("operations",candidate)
+		ui._proceed_advice_scene()
+		ui._choose_motion_alternative(alternative,true,"")
+		ui._proceed_advice_scene()
+		check(ui._execute_advice() and not ui._execute_advice() and active_fleet["supply"]>60 and active_fleet["port"]==base_port and ui.campaign.economy.resources["oil"]==fuel and ui.campaign.economy.resources["parts"]==parts-2,"only the selected alternative executes, once")
 	print("COUNCIL_EXPERT_UI_CHECKS ",total," failures ",fails)
 	ui.free()
 	quit(1 if fails else 0)
