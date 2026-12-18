@@ -1268,6 +1268,7 @@ class CouncilTouchScroll extends ScrollContainer:
 	var origin_scroll := 0
 	var dragged := false
 	var candidate: BaseButton
+	var edit_candidate: LineEdit
 
 	func _button_at(node: Node, point: Vector2) -> BaseButton:
 		if node is Control and not node.is_visible_in_tree():
@@ -1282,10 +1283,28 @@ class CouncilTouchScroll extends ScrollContainer:
 				return match_button
 		return null
 
+	func _line_at(node: Node, point: Vector2) -> LineEdit:
+		if node is Control and not node.is_visible_in_tree():
+			return null
+		if node is LineEdit and node.editable and node.get_global_rect().has_point(point):
+			return node
+		for child in node.get_children():
+			var match_edit := _line_at(child,point)
+			if match_edit != null:
+				return match_edit
+		return null
+
+	func _activate_edit(target: LineEdit, point: Vector2) -> void:
+		if is_instance_valid(target) and get_global_rect().has_point(point) and _line_at(self,point)==target:
+			target.grab_focus()
+			if not target.is_editing():
+				target.edit()
+
 	func _input(event: InputEvent) -> void:
 		if not is_visible_in_tree() or not get_window().visible:
 			finger = -1
 			candidate = null
+			edit_candidate = null
 			return
 		if event is InputEventScreenTouch:
 			if event.pressed:
@@ -1296,15 +1315,20 @@ class CouncilTouchScroll extends ScrollContainer:
 				origin_scroll = scroll_vertical
 				dragged = false
 				candidate = _button_at(self,event.position)
+				edit_candidate = _line_at(self,event.position)
 				get_viewport().set_input_as_handled()
 			elif event.index == finger:
 				dragged = dragged or (origin-event.position).length() >= 7.0
 				var target := candidate
+				var editor := edit_candidate
+				edit_candidate = null
 				finger = -1
 				candidate = null
 				get_viewport().set_input_as_handled()
 				if not event.canceled and not dragged and is_instance_valid(target) and not target.disabled and get_global_rect().has_point(event.position) and _button_at(self,event.position) == target:
 					target.pressed.emit()
+				elif not event.canceled and not dragged:
+					_activate_edit(editor,event.position)
 		elif event is InputEventScreenDrag and event.index == finger:
 			var difference: Vector2 = origin - event.position
 			dragged = dragged or difference.length() >= 7.0
@@ -1323,19 +1347,25 @@ class CouncilTouchScroll extends ScrollContainer:
 				origin_scroll = scroll_vertical
 				dragged = false
 				candidate = _button_at(self,event.position)
+				edit_candidate = _line_at(self,event.position)
 				get_viewport().set_input_as_handled()
 			elif not event.pressed and finger == -2:
 				finger = -1
 				var target := candidate
+				var editor := edit_candidate
+				edit_candidate = null
 				candidate = null
 				get_viewport().set_input_as_handled()
 				if not dragged and (origin-event.position).length()<7.0 and is_instance_valid(target) and not target.disabled and get_global_rect().has_point(event.position) and _button_at(self,event.position)==target:
 					target.grab_focus()
 					target.pressed.emit()
+				elif not dragged and (origin-event.position).length()<7.0:
+					_activate_edit(editor,event.position)
 		elif event is InputEventMouseMotion and finger == -2:
 			if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
 				finger = -1
 				candidate = null
+				edit_candidate = null
 				return
 			var delta: Vector2 = origin-event.position
 			dragged = dragged or delta.length()>=7.0
