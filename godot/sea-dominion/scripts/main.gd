@@ -5309,6 +5309,16 @@ func _trial_management(opening: bool = false) -> void:
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation",7)
 	scroll.add_child(content)
+	content.name = "TrialPostingContent"
+	var order: Dictionary = strategy_trial.directive
+	if not order.is_empty():
+		var brief := _paper(content,Color("#303e42"),true)
+		brief.name = "PostingDirectiveFirst"
+		_display_heading(_label(brief,"상부 지시 · %s · %d턴까지" % [strategy_trial.order_title(order["kind"]),int(order["deadline"])-1]),16)
+		_render_leadership_dialogue(brief,order,strategy_trial.order_is_met(campaign))
+		if str(order.get("response",""))!="":
+			_label(brief,"응답 완료")
+		_label(brief,"배치를 검토한 뒤 회의에서 지시를 따르거나 대안을 건의할 수 있습니다." if opening else "지시 수용과 대안 건의는 참모회의의 ‘상부 지시’에서 결정하세요.")
 	var present: Array = campaign.current_date()
 	_label(content,_leadership_text(campaign.side,int(present[0])*100+int(present[1])))
 	_label(content,strategy_trial.review_text(campaign))
@@ -5328,6 +5338,7 @@ func _trial_management(opening: bool = false) -> void:
 				var entry: Dictionary = strategy_trial.person_entry(campaign,now)
 				_label(content,"%s · %s" % [TRIAL_ROLES.get(slot,"함대 제독"),OpeningNetwork.display_name(now,str(entry.get("name",now)))])
 	var feedback := _label(content,opening_message if opening else "확정한 인사는 같은 턴에 되돌릴 수 없습니다.")
+	feedback.name = "PostingAssignmentPrompt"
 	var seats := _roomy_option(content,"보직")
 	# The port illustration is wider than a mobile screen at native size.
 	seats.get_popup().add_theme_constant_override("icon_max_width",18)
@@ -5494,22 +5505,7 @@ func _trial_management(opening: bool = false) -> void:
 		strategy_trial.spent += _cp("fortify")
 		feedback.text = "%s 요새 강화 · 남은 지휘력 %d" % [_port_name(id),strategy_trial.remaining()]
 		_refresh_campaign())
-	if not strategy_trial.directive.is_empty():
-		var order: Dictionary = strategy_trial.directive
-		var brief := _paper(content,Color("#303e42"),true)
-		var refresh_order := func():
-			for old in brief.get_children():
-				brief.remove_child(old)
-				old.queue_free()
-			_display_heading(_label(brief,"상부 지시 · %s · %d턴까지" % [strategy_trial.order_title(order["kind"]),int(order["deadline"])-1]),16)
-			_render_leadership_dialogue(brief,order,strategy_trial.order_is_met(campaign))
-			if order["response"]!="":
-				_label(brief,"응답 완료")
-			_enable_setup_touch_scroll(brief,false)
-		refresh_order.call()
-		_label(utilities,"지시 수용과 대안 건의는 참모회의의 ‘상부 지시’에서 결정하세요.")
-	else:
-		_label(utilities,"현재 새 상부 지시는 없습니다.")
+
 	_enable_setup_touch_scroll(content,false)
 	_meeting_scroll_buttons(frame,scroll)
 	add_child(dialog)
@@ -7967,6 +7963,7 @@ func _render_directive() -> void:
 	if o.is_empty():
 		return
 	var card := _paper(advisor_details,Color("#303e42"),true)
+	card.name = "CouncilCurrentDirective"
 	var kind: String = str(o["kind"])
 	var met: bool = strategy_trial.order_is_met(campaign)
 	_display_heading(_label(card,"상부 지시 이행 · %d턴까지" % (int(o["deadline"])-1)),16)
@@ -8176,9 +8173,9 @@ func _render_victory_progress() -> void:
 
 func _render_priorities(proposals: Dictionary) -> void:
 	var estimate := BudgetPlan.forecast(campaign)
+	_render_directive()
 	_render_victory_progress()
 	_render_reserve_pledge_report()
-	_render_directive()
 	_render_deferred_move()
 	if not council_month_result.is_empty() and campaign.turn > 1:
 		_label(advisor_details,council_month_result)
