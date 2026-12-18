@@ -7,6 +7,7 @@ var active_turn := 0
 var reserve_pledge: Dictionary = {}
 var reserve_review: Dictionary = {}
 var victory_changes: Array[Dictionary] = []
+var deferred_move: Dictionary = {}
 
 func clear() -> void:
 	current.clear()
@@ -15,6 +16,7 @@ func clear() -> void:
 	reserve_pledge.clear()
 	reserve_review.clear()
 	victory_changes.clear()
+	deferred_move.clear()
 
 func roll(turn: int) -> void:
 	if turn <= active_turn:
@@ -25,6 +27,21 @@ func roll(turn: int) -> void:
 		previous.clear()
 	current.clear()
 	active_turn = turn
+	if not deferred_move.is_empty() and turn>int(deferred_move["due"]):
+		deferred_move.clear()
+
+func defer_move(turn: int, side: String, proposal: Dictionary, oil: int) -> bool:
+	if not deferred_move.is_empty() or turn<1 or turn<active_turn or side.is_empty():
+		return false
+	var fleet: int = int(proposal.get("fleet",-1))
+	var origin: int = int(proposal.get("origin",-1))
+	var target: int = int(proposal.get("port",-1))
+	if fleet<0 or origin<0 or target<0 or origin==target or proposal.get("directive",false):
+		return false
+	roll(turn)
+	deferred_move = {"due":turn+1,"side":side,"fleet":fleet,"origin":origin,"port":target,
+		"supply":int(proposal.get("supply",0)),"oil":oil}
+	return true
 
 func record(turn: int, key: String, title: String, executed: bool, expected: String, before: Dictionary, after: Dictionary) -> void:
 	if turn < active_turn or title.is_empty():

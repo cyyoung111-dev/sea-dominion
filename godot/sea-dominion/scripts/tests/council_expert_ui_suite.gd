@@ -490,6 +490,46 @@ func _exercise() -> void:
 	check(ui._review_consequence("shipyard",{"action":"repair","cost":10,"hp":50,"after":70}).contains("-200톤"),"repair displays subtraction with a supported glyph")
 	ui.feedback_timer.timeout.emit()
 	check(not ui.feedback_toast.visible,"notice goes away and leaves the underlying control usable")
-	print("COUNCIL_EXPERT_UI_CHECKS ",total," failures ",fails)
 	ui.free()
+	await process_frame
+	var revisit = Scene.instantiate()
+	root.add_child(revisit)
+	await process_frame
+	revisit.playtest_session = true
+	check(revisit.campaign.start("us",2,["us","jp","uk"]),"deferred-review fixture uses an actual campaign")
+	revisit.game_panel.show()
+	revisit.active_game_page = -1
+	revisit.advisor_detail_turn = revisit.campaign.turn
+	revisit.advisor_details_open = true
+	revisit.advisor_dialog.show()
+	var fleet_plan: Dictionary = revisit._first_move_offer()
+	check(not fleet_plan.is_empty(),"fixture has a legal move to defer")
+	if not fleet_plan.is_empty():
+		revisit._open_advisor_role("operations",fleet_plan)
+		revisit.advisor_scene_step = 2
+		revisit._refresh_first_turn()
+		check(labels(revisit.advisor_details).contains("보류하고 다음 회의에서 다시 검토"),"next-meeting review is visibly optional")
+		var cp_before: int = revisit.strategy_trial.remaining()
+		var review_oil: int = revisit.campaign.economy.resources["oil"]
+		var port_before: int = revisit.campaign.naval.find_fleet(fleet_plan["fleet"])["port"]
+		revisit._defer_current_movement()
+		check(revisit._review_deferred_move().is_empty() and revisit.council_choices.deferred_move.get("due")==2 and revisit.campaign.economy.resources["oil"]==review_oil and revisit.strategy_trial.remaining()==cp_before and revisit.campaign.naval.find_fleet(fleet_plan["fleet"])["port"]==port_before,"deferral books only a review and no cost or movement")
+		check(not revisit.council_choices.defer_move(1,revisit.campaign.side,fleet_plan,review_oil),"one pending review cannot be silently replaced")
+		revisit.campaign.turn = 2
+		revisit.council_choices.roll(2)
+		revisit._refresh_first_turn()
+		revisit.advisor_details_open = true
+		revisit.advisor_dialog.show()
+		revisit.campaign.economy.resources["oil"] = 0
+		check(revisit._review_deferred_move().has("reason"),"an order that lost its fuel is not reissued")
+		revisit._open_deferred_move(fleet_plan)
+		check(revisit.advisor_terms.is_empty(),"stale conditions cannot reopen or execute an old order")
+		revisit.campaign.economy.resources["oil"] = review_oil+1
+		var refreshed: Dictionary = revisit._review_deferred_move()
+		check(refreshed.has("plan"),"available fuel permits a new review of the same movement")
+		if refreshed.has("plan"):
+			revisit._open_deferred_move(refreshed["plan"])
+			check(revisit.advisor_terms.get("turn")==2 and revisit.advisor_scene_step==0 and revisit.council_choices.deferred_move.is_empty() and revisit.campaign.economy.resources["oil"]==review_oil+1,"next meeting uses fresh terms and awaits an explicit decision")
+	revisit.free()
+	print("COUNCIL_EXPERT_UI_CHECKS ",total," failures ",fails)
 	quit(1 if fails else 0)

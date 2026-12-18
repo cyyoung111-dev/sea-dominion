@@ -1825,5 +1825,29 @@
     "civilian": true,
     "reference": "https://www.ndl.go.jp/portrait/e/datas/113/",
     "credit": "National Diet Library; plate 0113_1, civilian dress from source. Original photo not bundled."
+  },
+  "Jean Abrial": {
+    "slug": "jean-abrial",
+    "civilian": false,
+    "reference": "https://museedesetoiles.fr/piece/amiral-abrial-7/",
+    "credit": "Musée des Étoiles. French Navy summer uniform from museum plate; reference, not an embedded photo."
+  },
+  "Gabriel Auphan": {
+    "slug": "gabriel-auphan",
+    "civilian": false,
+    "reference": "https://museedesetoiles.fr/piece/contre-amiral-auphan/",
+    "credit": "Musée des Étoiles. French Navy service dress model 1927 from museum plate; archive image not embedded."
+  },
+  "Louis Kahn": {
+    "slug": "louis-kahn",
+    "civilian": false,
+    "reference": "https://museedesetoiles.fr/piece/ingenieur-general-marine-kahn-2/",
+    "credit": "Musée des Étoiles. Original illustration of the naval engineer; museum likeness and corps uniform reference, not a claim about work date or exact decorations."
+  },
+  "Henri Nomy": {
+    "slug": "henri-nomy",
+    "civilian": false,
+    "reference": "https://museedesetoiles.fr/piece/amiral-nomy/",
+    "credit": "Musée des Étoiles. Original late-war interpretation; far-right sitter in 1952 museum photo used for likeness only, not as wartime uniform evidence."
   }
 }

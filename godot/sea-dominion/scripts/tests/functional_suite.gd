@@ -322,6 +322,12 @@ func _run() -> void:
 	for name_key: String in ["요나이 미쓰마사","히라누마 기이치로","고이소 구니아키","시데하라 기주로","아베 노부유키","스즈키 간타로"]:
 		var is_civilian := name_key in ["히라누마 기이치로","시데하라 기주로","스즈키 간타로"]
 		check(art.portrait(name_key,is_civilian,0,"","jp",false).get_size()==Vector2(500,625) and not preload("res://data/historical_portraits.json").data.has(name_key),"NDL-sourced cabinet art is full sized and contains no archive photo "+name_key)
+	institutional_portrait_refs["Jean Abrial"] = "https://museedesetoiles.fr/piece/amiral-abrial-7/"
+	institutional_portrait_refs["Gabriel Auphan"] = "https://museedesetoiles.fr/piece/contre-amiral-auphan/"
+	institutional_portrait_refs["Louis Kahn"] = "https://museedesetoiles.fr/piece/ingenieur-general-marine-kahn-2/"
+	institutional_portrait_refs["Henri Nomy"] = "https://museedesetoiles.fr/piece/amiral-nomy/"
+	for name_key: String in ["Jean Abrial","Gabriel Auphan","Louis Kahn","Henri Nomy"]:
+		check(art.portrait(name_key,false,0,"","fr",false).get_size()==Vector2(500,625) and not preload("res://data/historical_portraits.json").data.has(name_key),"French museum portrait is full size with no packaged documentary photo "+name_key)
 	var named_people_hashes: Array[String] = []
 	check(documented_people.size() >= 301 and documented_people.has("Frederick Getting") and documented_people.has("André Lemonnier"),"documented portrait catalog preserves existing and newly covered subjects")
 	for name_key: String in ["조지 6세","Kingsley Wood","John Anderson","Pierre Mendès France","Henry Morgenthau Jr."]:
