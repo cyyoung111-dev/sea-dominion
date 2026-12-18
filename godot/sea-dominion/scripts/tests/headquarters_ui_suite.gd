@@ -147,6 +147,17 @@ func run() -> void:
 		late.add_child(achieved)
 		late._render_leadership_dialogue(achieved,late.strategy_trial.directive,late.strategy_trial.order_is_met(late.campaign))
 		check(visible_text(achieved).contains("현재 충족") and not visible_text(achieved).contains("지휘력"),"Fulfilled condition does not advertise another charge")
+		check(not visible_text(achieved).contains("무리하게 비우진 마시오") and visible_text(achieved).contains("이대로 지켜"),"Fulfilled Roosevelt scene no longer repeats the original request")
+	var reserve_voice: String = late._directive_staff_voice("reserve")
+	check(reserve_voice.contains("예산") and not reserve_voice.contains("석유"),"Treasury order elicits a treasury tradeoff, not the fuel-order fallback")
+	check(late._directive_staff_voice("unknown").is_empty(),"Unknown order cannot cause a mismatched spoken warning")
+	var proposal := {"origin":int(late.campaign.goal["home"]),"port":int(late.campaign.goal["home"]),"supply":90,"source_risk":0,"focus":"reinforce"}
+	var before_dialogue: Dictionary={"turn":late.campaign.turn,"cash":late.campaign.economy.gold}
+	var voice: String=late._advisor_voice("operations",proposal)
+	check(voice.contains(late._port_name(proposal["port"])) and not voice.contains("→") and not voice.contains("무함대"),"Staff speaks in sentences instead of reading the forecast card")
+	var player_line: String=late._player_motion_voice("operations",proposal)
+	check(player_line.contains("검토해 주십시오") and not player_line.contains("→") and not player_line.contains("200톤"),"Player's motion is spoken, not a menu title or price")
+	check(late.campaign.turn==before_dialogue["turn"] and late.campaign.economy.gold==before_dialogue["cash"],"Rendering alternative dialogue cannot advance the campaign")
 	late.free()
 	print("HEADQUARTERS_UI_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)

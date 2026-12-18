@@ -6231,23 +6231,23 @@ func _advisor_voice(role: String, p: Dictionary) -> String:
 			var from: String = _port_name(int(p["origin"]))
 			var to: String = _port_name(int(p["port"]))
 			var supply: int = int(p["supply"])
-			var reason := "정박지 변경뿐입니다. 이동을 보류하면 석유 200톤을 아끼고 이 함대를 이번 턴에 다른 곳에 쓸 수 있습니다."
+			var reason := "정박지를 옮기는 안입니다. 더 급한 일이 있다면 이 함대는 지금 자리에 두시죠."
 			if p.get("focus") == "reinforce":
-				reason = "적 항구와 연결된 무함대 거점에 첫 함대를 배치합니다."
+				reason = "저쪽엔 경계를 맡을 함대가 없습니다. 지금 전력을 보내 두는 편이 낫겠습니다."
 			elif p.get("focus") == "regroup":
-				reason = "함대가 없는 본거지에 배치합니다."
+				reason = "본거지에 남아 있는 함대가 없습니다. 이 함대를 먼저 돌려보내시죠."
 			if int(p.get("source_risk",0)) > 0:
 				reason += " 출발지에는 다른 함대가 남지 않습니다."
 			if supply <= 30 and _council_quality(role,_council_person(role)) < 70:
 				reason = "보급은 도착하고 나서 해도 됩니다."
 			elif supply <= 30:
 				reason = "도착 후 보급이 낮아지니, 출항 전 보급도 고려하십시오."
-			return "“%s에서 %s로 이동해 정박합니다. 보급 %d%% → %d%%. %s”" % [from,to,supply,supply-10,reason]
+			return "“%s의 함대를 %s에 보내는 편이 좋겠습니다. %s”" % [from,to,reason]
 		"logistics":
 			if int(campaign.economy.resources["parts"]) <= 4 and _council_quality(role,_council_person(role)) >= 70:
 				return "“보급률은 %d%%입니다. 보급 후 수리용 부품이 부족할 수 있습니다.”" % p["supply"]
 			return "“현재 보급률은 %d%%. 출항 전에 채우시죠.”" % p["supply"]
-		"administration": return "“상업 시설을 키우면 턴당 세입이 %d백만 늘어납니다.”" % campaign.economy.COMMAND_COMMERCE_BONUS
+		"administration": return "“%s의 상업 시설을 늘리시죠. 당장은 돈이 들지만, 이후에는 항구에서 거두는 세입이 늘어납니다.”" % _port_name(int(p["port"]))
 		"diplomacy": return "“휴전이 %d턴 남았습니다. 지금 갱신하시죠.”" % p["remaining"] if p["action"] == "extend" else "“교전 중이 아니니 통상협정을 맺을 수 있습니다.”"
 		"intelligence":
 			if _council_quality(role,_council_person(role)) >= 70:
@@ -6259,6 +6259,17 @@ func _advisor_voice(role: String, p: Dictionary) -> String:
 				return "“지금은 노선만 개설합니다. 정산 때 재고와 예비금 범위에서 매입하고, 상대 재고가 소진되면 공급이 멈춥니다.”"
 			return "“교역에 쓸 돈과 남겨둘 예비금을 나누시죠. 지금 자금이 차감되지는 않습니다.”"
 	return ""
+
+func _player_motion_voice(role: String, proposal: Dictionary) -> String:
+	match role:
+		"operations":
+			return "“%s에 있는 함대를 %s로 보내는 안을 검토해 주십시오. 출발지를 비워도 괜찮은지부터 듣고 싶습니다.”" % [_port_name(int(proposal["origin"])),_port_name(int(proposal["port"]))]
+		"logistics":
+			return "“%s의 함대부터 보급하는 안을 올립니다. 그 뒤에 다른 함대를 수리할 몫이 남는지도 살펴주십시오.”" % _port_name(int(proposal["port"]))
+		"administration":
+			return "“%s의 상업 시설을 먼저 늘리는 안을 검토합시다. 당장 다른 곳에 써야 할 돈이 있는지 듣고 싶습니다.”" % _port_name(int(proposal["port"]))
+		_:
+			return "“원안 말고 이 안도 검토해 봅시다. 지금 실행했을 때 감수해야 할 것부터 말씀해 주십시오.”"
 
 func _council_speaker(role: String, proposal: Dictionary = {}) -> Dictionary:
 	var key: String = strategy_trial.posting(campaign,role) if playtest_session else str(campaign.government.appointments.get(role,""))
@@ -6441,11 +6452,11 @@ func _council_reactions(role: String, proposal: Dictionary, baseline: Dictionary
 			var landing: int = int(proposal["supply"])-10
 			var exposes: bool = int(proposal.get("source_risk",0))>0
 			var transfer: bool = proposal.get("focus")=="transfer" and not proposal.get("directive",false)
-			var logistics := "“이동 직후 보급은 %d%%입니다. 도착지는 지금 유효한 거점입니다.”" % landing
+			var logistics := "“도착지는 우리 거점입니다. 이번 항해를 마친 뒤에도 보급은 %d%% 남습니다.”" % landing
 			if landing <= 20:
 				logistics = "“도착하면 보급이 %d%%까지 떨어집니다. 지금은 보급부터 하십시오.”" % landing
 			elif exposes:
-				logistics = "“출발지에 함대가 남지 않습니다. 인접 적 항구가 있는 곳이라 주둔 유지도 검토해야 합니다.”"
+				logistics = "“이 함대를 빼면 출발지에 남는 함대가 없습니다. 가까이에 적 항구가 있으니 지금 자리를 비우는 건 반대입니다.”"
 			elif transfer:
 				logistics = "“정박지만 바뀝니다. 이번 턴에 더 급한 임무가 있다면 함대를 남겨두죠.”"
 			reactions.append({"role":"logistics","stance":"반대" if landing<=20 or exposes else ("신중" if transfer else "찬성"),"line":logistics})
@@ -6780,7 +6791,7 @@ func _render_advice() -> void:
 		_button(summary,"← 최초 이동안 토론으로",_restore_motion_origin)
 		if advisor_terms["motion_author"]=="player":
 			var note: String = advisor_terms["motion_note"]
-			_dialogue_bubble(advisor_details,"지휘관","compass","“제 의견은 이렇습니다. "+_advisor_title(role,proposal).get_slice(" · ",0)+". ”","내 발의",{})
+			_dialogue_bubble(advisor_details,"지휘관","compass",_player_motion_voice(role,proposal),"내 발의",{})
 			if not note.is_empty():
 				_label(advisor_details,"발의 이유 · "+note)
 		elif not speaker.is_empty():
@@ -7822,8 +7833,8 @@ func _render_leadership_dialogue(parent: Control, order: Dictionary, met: bool) 
 	var kind: String = str(order.get("kind",""))
 	var national: String = {
 		"fortify":"본거지를 지키되 다른 거점까지 무리하게 비우진 마시오.",
-		"ready":"본거지에 즉시 움직일 수 있는 전력이 필요합니다. 다른 거점의 방어도 살피시오.",
-		"fuel":"출항은 필요한 곳에만 하시오. 다음 달에도 움직일 여력을 남겨야 합니다.",
+		"ready":"본거지를 비워 둔 채 다른 전선을 지킬 수는 없소. 당장 움직일 함대가 필요합니다.",
+		"fuel":"급한 임무부터 고르시오. 다음 달에도 출항할 수 있어야 합니다.",
 		"reserve":"당장 쓸 돈과 비상시에 남길 돈을 구분하시오.",
 	}.get(kind,"전력과 재정을 함께 살피시오.")
 	var terms: String = "이대로 지켜 주시오. 사정이 달라지면 다시 보고하십시오." if met else {
@@ -7835,7 +7846,10 @@ func _render_leadership_dialogue(parent: Control, order: Dictionary, met: bool) 
 	_label(parent,"게임 내 대화 · 실제 발언 인용 아님")
 	if not head.is_empty():
 		var combined := cabinet.is_empty()
-		_dialogue_bubble(parent,"대표자 · "+str(head[2]),"diplomacy","“"+national+(" "+terms if combined else "")+"”","상부 지시" if combined else "국가 방침",_leader_speaker(head))
+		var policy_line := terms if combined and met else national+(" "+terms if combined else "")
+		if not combined and met:
+			policy_line = "지금의 배치라면 이 방침을 지킬 수 있겠소. 상황이 달라지면 먼저 알려 주시오."
+		_dialogue_bubble(parent,"대표자 · "+str(head[2]),"diplomacy","“"+policy_line+"”","상부 지시" if combined else "국가 방침",_leader_speaker(head))
 	if not cabinet.is_empty():
 		_dialogue_bubble(parent,"내각책임자 · "+str(cabinet[2]),"home","“"+terms+"”","상부 지시",_leader_speaker(cabinet))
 	elif head.is_empty():
@@ -7846,6 +7860,14 @@ func _render_leadership_dialogue(parent: Control, order: Dictionary, met: bool) 
 	var detail := "지금 상태를 보고 기한까지 유지하세요." if met else strategy_trial.order_explanation(kind,campaign)
 	if not detail.is_empty():
 		_label(effects,detail)
+
+func _directive_staff_voice(kind: String) -> String:
+	match kind:
+		"fortify": return "“부두 자체를 방비하면 함대를 여기 붙들어 둘 필요는 없습니다.”"
+		"ready": return "“어느 항구에서 함대를 데려올까요? 그곳의 경계를 맡을 전력도 남겨야 합니다.”"
+		"fuel": return "“급하지 않은 출항을 미룰 수는 있습니다. 다만 외곽 거점에서 연락이 오면 바로 갈 함대는 남겨야 합니다.”"
+		"reserve": return "“수리와 보급을 모두 미룰 수는 없습니다. 이번 달 출항에 필요한 것부터 예산에 넣시죠.”"
+	return ""
 
 func _render_directive() -> void:
 	var o: Dictionary = strategy_trial.directive
@@ -7880,13 +7902,14 @@ func _render_directive() -> void:
 			_button(card,option["title"]+" · 검토",_open_directive_hearing.bind(option.duplicate(true))).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not met:
 		var operations := _council_speaker("operations")
-		if not operations.is_empty():
-			var operational := "“요새를 강화하면 본거지를 지키면서 함대를 다른 항구에 남겨둘 수 있습니다.”" if kind=="fortify" else ("“본거지 주둔을 택하면 다른 항구에 대응할 가용 함대가 줄어듭니다.”" if kind=="ready" else "“출항을 줄여 석유를 남기면 외곽 거점의 대응은 늦어집니다.”")
+		var operational: String = _directive_staff_voice(kind)
+		if not operations.is_empty() and not operational.is_empty():
 			_dialogue_bubble(card,COUNCIL_OFFICES["operations"],OFFICE_ICONS["operations"],operational,"작전 검토",operations)
 		var finance := _council_speaker("finance")
 		if not finance.is_empty():
-			var funds: String = "“다음 달 가용 자금 전망은 %d백만입니다. 이번 지시에 예산을 쓰면 교역과 수리 여유가 줄어듭니다.”" % int(estimate["cash_due"])
+			var funds: String = "“예비금을 남겨 두면 당장 쓸 돈이 줄어듭니다. 꼭 지출해야 할 곳부터 추리시죠.”" if kind == "reserve" else "“정산액은 아래에 적었습니다. 이번 달에 꼭 할 수리와 교역부터 가려 두시죠.”"
 			_dialogue_bubble(card,COUNCIL_OFFICES["finance"],OFFICE_ICONS["finance"],funds,"예산 검토",finance)
+			_label(card,"명령 전 월말 예상 잔액 · %d백만" % int(estimate["cash_due"]))
 	var award: int = {"extend":3,"conditional":4}.get(o.get("response",""),5)
 	_label(card,"기한 평가: 충족 +%d / 미충족 -6 · 다른 전황과 별개" % award)
 	if checkpoint.get("state","")=="missed":
