@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Campaign = preload("res://scripts/core/campaign_state.gd")
+const Historic = preload("res://scripts/core/historic_opening.gd")
 const Budget = preload("res://scripts/core/council_budget.gd")
 const Scene = preload("res://scenes/main.tscn")
 var failures := 0
@@ -62,6 +63,7 @@ func _run() -> void:
 	check(summary.contains("교역 등 -40") and summary.contains("자금 +161백만"),"monthly cash breakdown balances")
 	_test_trade_and_campaign_resume(ui)
 	await _test_mobile_battle_and_council(ui)
+	await _test_regular_opening_and_settlement(ui)
 	print("MONTHLY_COMMAND_BUDGET_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)
 
@@ -199,3 +201,73 @@ func _test_mobile_battle_and_council(ui) -> void:
 		var path: String = ui.saver.save_path+suffix
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+func _contains_label(node: Node, fragment: String) -> bool:
+	if node is Label and node.text.contains(fragment):
+		return true
+	for child in node.get_children():
+		if _contains_label(child,fragment):
+			return true
+	return false
+
+func _test_regular_opening_and_settlement(ui) -> void:
+	ui.playtest_session = false
+	ui.history_choice.set_pressed_no_signal(false)
+	ui._home()
+	for row in [["jp",2,"pacific",320,42],["us",2,"pacific",390,82],["uk",2,"atlantic",335,60],["us",3,"pacific",440,104],["jp",3,"pacific",300,56]]:
+		ui._show_setup()
+		ui._date_card(row[1])
+		ui._theater_card(row[2])
+		ui._country_card(row[0])
+		ui._open_setup_section("brief")
+		var plain = Campaign.new()
+		plain.ai.difficulty = str(ui._selected(ui.start_difficulty,"normal"))
+		var active: Array = ui._active_participants()
+		check(plain.start(row[0],row[1],active,str(ui._selected(ui.start_goal,"national"))),"control starts for "+str(row))
+		var preview := "시작 자금 %d백만" % row[3]
+		check(_contains_label(ui.brief_body,preview) and _contains_label(ui.brief_body,"석유 "+ui._tonnes(row[4])),"briefing matches stock for "+str(row))
+		ui._start_campaign()
+		check(ui.campaign.economy.gold==row[3] and ui.campaign.economy.resources["oil"]==row[4],"historical starting values for "+str(row))
+		check(ui.campaign.ports==plain.ports and ui.campaign.naval.fleets==plain.naval.fleets,"normal ports and fleets unchanged for "+str(row))
+		Historic.configure(plain)
+		check(ui.campaign.economy.resources==plain.economy.resources,"stock matches the existing historical profile for "+str(row))
+		check(not ui.settlement_panel.visible,"no old settlement shown on a new campaign")
+		var predicted: Dictionary = Budget.forecast(ui.campaign)
+		ui._advance_turn()
+		var record: Dictionary = ui.campaign.chronicle.back()
+		check(ui.settlement_panel.visible and ui.settlement_cash.text.contains("월말 정산"),"settlement is rendered for "+str(row))
+		check(ui.settlement_cash.text.contains("%d년 %02d월" % [Campaign.YEARS[row[1]],12 if row[1]==2 else 8]),"settlement names the elapsed month")
+		check(record["income"]==predicted["income"] and record["upkeep"]==predicted["upkeep"],"settlement cash formula unchanged")
+		for pair in [["steel","철강"],["food","식량"],["oil","석유"],["parts","부품"]]:
+			check(ui.settlement_goods.text.contains(pair[1]+" "+ui._tonnes(record["after"][pair[0]]-record["before"][pair[0]],true)),"visible resource delta matches the ledger: "+pair[0])
+		check(Historic.apply_resources(ui.campaign).is_empty(),"opening preset cannot rerun after turn one")
+		ui._home()
+	var old = Campaign.new()
+	check(old.start("jp",2,["jp","us","uk"]),"old baseline campaign starts")
+	old.economy.gold = 317
+	ui.saver.save_path = "user://historic_opening_legacy_%d.json" % Time.get_ticks_usec()
+	check(ui.saver.save(old),"old fixture saves")
+	ui._load_campaign()
+	check(ui.campaign.economy.gold==317 and ui.campaign.economy.resources["oil"]==45 and ui.campaign.victory.targets==old.victory.targets,"pre-existing first turn save is not rebalanced")
+	ui._show_setup()
+	ui._date_card(2)
+	ui._theater_card("pacific")
+	ui._country_card("jp")
+	ui._open_setup_section("brief")
+	ui.history_choice.button_pressed = true
+	check(_contains_label(ui.brief_body,"대체역사 모드 · 기본 시작 자원") and _contains_label(ui.brief_body,"석유 4,500톤"),"alternate-history briefing updates on toggle")
+	ui._start_campaign()
+	check(ui.campaign.economy.gold==340 and ui.campaign.economy.resources["oil"]==45,"alternate history keeps baseline")
+	ui._show_setup()
+	ui.history_choice.set_pressed_no_signal(false)
+	ui._date_card(0)
+	ui._theater_card("atlantic")
+	ui._country_card("uk")
+	ui._start_campaign()
+	check(ui.campaign.economy.gold==270 and ui.campaign.economy.resources["oil"]==45,"unsupported opening keeps baseline")
+	for width in [320,360,430]:
+		root.size = Vector2i(width,720)
+		ui._advance_turn()
+		await process_frame
+		await process_frame
+		check(ui.settlement_panel.visible and ui.settlement_cash.get_global_rect().end.x <= ui.get_viewport_rect().size.x and ui.settlement_goods.get_global_rect().end.x <= ui.get_viewport_rect().size.x,"settlement stays within mobile width %d" % width)
