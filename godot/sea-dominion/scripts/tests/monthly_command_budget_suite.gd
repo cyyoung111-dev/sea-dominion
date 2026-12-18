@@ -60,5 +60,49 @@ func _run() -> void:
 	check(found,"Sheffield is present in at least one eligible shipyard")
 	var summary: String = ui._settlement_cash_summary({"before":{"gold":80},"after":{"gold":241},"income":210,"upkeep":9})
 	check(summary.contains("교역 등 -40") and summary.contains("자금 +161백만"),"monthly cash breakdown balances")
+	_test_trade_and_campaign_resume(ui)
 	print("MONTHLY_COMMAND_BUDGET_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)
+
+func _test_trade_and_campaign_resume(ui) -> void:
+	var peers := ["jp","us","au","nz","uk","cn"]
+	ui.saver.save_path = "user://trade_resume_%d.json" % Time.get_ticks_usec()
+	for side: String in ["us","jp"]:
+		var game = Campaign.new()
+		game.ai.difficulty = "normal"
+		check(game.start(side,2,peers),"1941 December opening: "+side)
+		ui.campaign = game
+		ui._show_game()
+		ui._refresh_campaign()
+		if side == "us":
+			check(ui._select_value(ui.trade_partner,"au"),"choose Australia")
+			ui._trade_ports()
+			check(ui._select_value(ui.trade_origin,6) and ui._select_value(ui.trade_destination,59),"select Pearl Harbor and Sydney")
+			ui._refresh_economy()
+			check(ui._selected(ui.trade_origin) == 6 and ui._selected(ui.trade_destination) == 59,"both port choices survive refresh")
+			ui.trade_quantity.value = 2
+			ui.trade_quantity.get_line_edit().text = "1"
+			ui._trade_add()
+			var route: Dictionary = game.trade.routes[0] if game.trade.routes.size() == 1 else {}
+			check(route.get("quantity") == 1 and route.get("origin") == 6 and route.get("destination") == 59,"unsubmitted 100 t input and selected route are saved exactly")
+			check(ui._selected(ui.trade_origin) == 6 and ui._selected(ui.trade_destination) == 59,"both choices survive order execution refresh")
+			check(ui._select_value(ui.trade_partner,"nz"),"choose another partner")
+			ui._trade_ports()
+			var next = ui._selected(ui.trade_destination,-1)
+			check(next != 59 and (next == -1 or game.ports[int(next)]["owner"] == "nz"),"switching partners cannot retain the previous country's destination")
+		check(game.advance() and game.current_date() == [1942,1],"turn two rolls to January: "+side)
+		check(ui.saver.save(game),"write local fixture: "+side)
+		var restored = Campaign.new()
+		check(ui.saver.load_campaign(restored) and restored.current_date() == game.current_date() and restored.economy.gold == game.economy.gold,"restore turn, cash and route: "+side)
+		var saved_routes: Array = restored.trade.routes
+		check(saved_routes.size() == game.trade.routes.size(),"route count survives restore: "+side)
+		for i in range(mini(saved_routes.size(),game.trade.routes.size())):
+			var route: Dictionary = saved_routes[i]
+			var original: Dictionary = game.trade.routes[i]
+			check(int(route["quantity"]) == int(original["quantity"]) and int(route["origin"]) == int(original["origin"]) and int(route["destination"]) == int(original["destination"]) and route["partner"] == original["partner"],"route terms survive JSON numeric conversion")
+		ui._home()
+		check(ui.home_note.text.contains("1942년 1월 · 2턴"),"title uses playable date, not starting year: "+side)
+	for suffix in ["",".bak",".tmp"]:
+		var path: String = ui.saver.save_path+suffix
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

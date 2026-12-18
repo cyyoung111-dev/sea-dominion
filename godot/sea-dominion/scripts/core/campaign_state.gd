@@ -62,6 +62,9 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	return true
 
 func current_date() -> Array:
+	return date_for_turn(year,start_month,turn)
+
+static func date_for_turn(year: int, start_month: int, turn: int) -> Array:
 	var elapsed: int = start_month - 1 + turn - 1
 	return [year + floori(elapsed / 12.0), elapsed % 12 + 1]
 

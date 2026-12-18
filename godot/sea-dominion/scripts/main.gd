@@ -1720,6 +1720,7 @@ func _build_economy_tab(panel: VBoxContainer) -> void:
 	trade_quantity.min_value = 1
 	trade_quantity.max_value = 9999
 	trade_quantity.suffix = "×100톤"
+	trade_quantity.tooltip_text = "교역 수량: 1은 100톤입니다."
 	trade_quantity.value = 2
 	row.add_child(trade_quantity)
 	_button(row,"교역로 개설",_trade_add)
@@ -1743,6 +1744,7 @@ func _build_economy_tab(panel: VBoxContainer) -> void:
 func _refresh_economy() -> void:
 	var old = _selected(port_choice,-1)
 	var prev = _selected(trade_partner,"")
+	var prior_origin = _selected(trade_origin,-1)
 	port_choice.clear()
 	trade_origin.clear()
 	trade_partner.clear()
@@ -1758,6 +1760,7 @@ func _refresh_economy() -> void:
 		if side != campaign.side:
 			_item(trade_partner,_nation_name(side),side)
 	_select_value(port_choice,old)
+	_select_value(trade_origin,prior_origin)
 	_refresh_development_note()
 	_select_value(trade_partner,prev)
 	_select_value(policy_choice,campaign.economy.policy)
@@ -1784,17 +1787,21 @@ func _refresh_economy() -> void:
 	trade_info.text = "교역로 %d/4 | 계약 상한: 매입 %d · 판매 %d백만 (예상 실제 거래량 아님)\n비축 하한/목표: %s\n%s" % [campaign.trade.routes.size(),budget["buy"],budget["sell"]," · ".join(limits),"\n".join(lines)]
 
 func _trade_ports() -> void:
+	var previous = _selected(trade_destination,-1)
 	trade_destination.clear()
 	var partner: String = str(_selected(trade_partner,""))
 	for port in campaign.ports:
 		if port["owner"] == partner:
 			_item(trade_destination,port["name"],int(port["id"]))
+	_select_value(trade_destination,previous)
 
 func _trade_add() -> void:
 	if not _action_allowed():
 		return
 	var partner := str(_selected(trade_partner,""))
 	var resource := str(_selected(trade_resource,""))
+	# Commit pending keyboard input before reading the SpinBox value.
+	trade_quantity.apply()
 	var amount := int(trade_quantity.value)
 	var direction := str(_selected(trade_direction,""))
 	var origin := int(_selected(trade_origin,-1))
@@ -3219,7 +3226,10 @@ func _home() -> void:
 	home_note.text = "이 기기에 저장된 Godot 캠페인이 없습니다."
 	if not snapshot.is_empty():
 		var year: int = int(snapshot["year"])
-		home_note.text = "%s · %d년 · %d턴" % [WebBrief.name_for(snapshot["side"],year,snapshot["side"],int(snapshot.get("start_month",ScenarioState.legacy_month(year)))),year,int(snapshot["turn"])]
+		var month: int = int(snapshot.get("start_month",ScenarioState.legacy_month(year)))
+		var turn: int = int(snapshot["turn"])
+		var date: Array = CampaignState.date_for_turn(year,month,turn)
+		home_note.text = "%s · %d년 %d월 · %d턴" % [WebBrief.name_for(snapshot["side"],date[0],snapshot["side"],date[1]),date[0],date[1],turn]
 	call_deferred("_scroll_top")
 
 func _scroll_top() -> void:
