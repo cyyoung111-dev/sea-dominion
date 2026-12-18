@@ -255,7 +255,49 @@ func _pick(position: Vector2) -> void:
 func _selected_label_layout(at: Vector2, label_width: float) -> Dictionary:
 	var ext := minf(label_width,maxf(1.0,size.x-10.0))
 	var pen := Vector2(clampf(at.x+8.0,5.0,maxf(5.0,size.x-ext-5.0)),clampf(at.y-6.0,16.0,maxf(16.0,size.y-7.0)))
-	return {"pen":pen,"width":ext,"rect":Rect2(pen-Vector2(4,15),Vector2(ext+8,21))}
+	var label := Rect2(pen-Vector2(4,15),Vector2(ext+8,21))
+	if label.intersects(_compass_bounds()) and size.y >= 67.0:
+		pen.y = 56.0
+		label.position.y = pen.y-15.0
+	return {"pen":pen,"width":ext,"rect":label}
+
+func _compass_bounds() -> Rect2:
+	return Rect2(Vector2(size.x-40,9),Vector2(30,30))
+
+# A name may move just a little from its geographic anchor; otherwise hide
+# it instead of drawing it through a port label, another name, or the compass.
+func _context_label_layout(at: Vector2, measured: float, occupied: Array[Rect2]) -> Dictionary:
+	var bounds := Rect2(Vector2.ZERO,size).grow(-3)
+	for offset in [Vector2.ZERO,Vector2(0,20),Vector2(0,-20),Vector2(-18,0),Vector2(18,0)]:
+		var pen: Vector2 = at+offset
+		var area := Rect2(pen-Vector2(3,13),Vector2(measured+6,17))
+		if not bounds.encloses(area):
+			continue
+		if occupied.any(func(s: Rect2): return s.grow(2).intersects(area)):
+			continue
+		return {"pen":pen,"rect":area}
+	return {}
+
+func _chart_context_labels(occupied: Array[Rect2]) -> Array[Dictionary]:
+	var slots := occupied.duplicate()
+	var accepted: Array[Dictionary] = []
+	var landmarks: Array = []
+	if zoom <= 1.45:
+		landmarks = [[-150.0,25.0,"태평양"],[-47.0,21.0,"대서양"],[72.0,-22.0,"인도양"]]
+	else:
+		landmarks = [[101.0,51.0,"아시아 본토"],[114.0,9.0,"남중국해"],[145.0,29.0,"북서태평양"]]
+	for row: Array in landmarks:
+		var point := project(row[0],row[1])
+		point.x = _wrap_x_near(point.x,size.x*0.5)
+		var label: String = row[2]
+		var width := chart_font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
+		var entry := _context_label_layout(point-Vector2(width/2,0),width,slots)
+		if entry.is_empty():
+			continue
+		entry["label"] = label
+		slots.append(entry["rect"])
+		accepted.append(entry)
+	return accepted
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("#17374a"))
@@ -275,14 +317,6 @@ func _draw() -> void:
 			draw_line(_raw_project(lon,-88)+offset,_raw_project(lon,88)+offset,Color(0.77,0.89,0.86,0.14),0.6)
 		for lat in range(-60,90,30):
 			draw_line(_raw_project(-180,lat)+offset,_raw_project(180,lat)+offset,Color(0.77,0.89,0.86,0.14),0.6)
-	if zoom <= 1.45:
-		for sea in [[-150.0,25.0,"태평양"],[-47.0,21.0,"대서양"],[72.0,-22.0,"인도양"]]:
-			draw_string(chart_font,project(sea[0],sea[1]),sea[2],HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#c4e1da"))
-	if zoom > 1.45:
-		for region in [[101.0,51.0,"아시아 본토"],[114.0,9.0,"남중국해"],[145.0,29.0,"북서태평양"]]:
-			var position := project(region[0],region[1])
-			draw_string_outline(chart_font,position,region[2],HORIZONTAL_ALIGNMENT_LEFT,-1,12,3,Color("#234551"))
-			draw_string(chart_font,position,region[2],HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#e3eee2"))
 	for edge in WORLD.data["edges"]:
 		var a: Array = current_ports[int(edge[0])]["geo"]
 		var b: Array = current_ports[int(edge[1])]["geo"]
@@ -293,7 +327,8 @@ func _draw() -> void:
 		for id in route_ports:
 			var dest: Array = current_ports[id]["geo"]
 			_draw_wrapped_route(origin,dest,Color("#e8c76c"),1.5,5.0)
-	var name_slots: Array[Rect2] = []
+	var name_slots: Array[Rect2] = [_compass_bounds()]
+	var markers: Array[Rect2] = []
 	var selection_label: Dictionary = {}
 	var selected_name := ""
 	if selected_port >= 0 and selected_port < current_ports.size():
@@ -332,6 +367,7 @@ func _draw() -> void:
 		if level > 1 and (own or zoom > 1.5):
 			draw_arc(pos, 5.0 + minf(level, 4), 0, TAU, 20, color, 1.0, true)
 		var id: int = int(port["id"])
+		markers.append(Rect2(pos-Vector2(6,7),Vector2(13,27) if fleet_ports.has(id) else Vector2(13,14)))
 		if zoom >= 5.5 and not setup_preview and id != selected_port and (level > 1 or own):
 			var name: String = str(port["name"])
 			var baseline := pos + Vector2(7,-5)
@@ -356,6 +392,10 @@ func _draw() -> void:
 		if int(port["id"]) == selected_port:
 			draw_arc(pos, 8, 0, TAU, 24, Color.WHITE, 2, true)
 
+	name_slots.append_array(markers)
+	for context: Dictionary in _chart_context_labels(name_slots):
+		draw_string_outline(chart_font,context["pen"],context["label"],HORIZONTAL_ALIGNMENT_LEFT,-1,12,3,Color("#234551"))
+		draw_string(chart_font,context["pen"],context["label"],HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#e3eee2"))
 	if not selection_label.is_empty():
 		draw_rect(selection_label["rect"],Color(0.05,0.13,0.21,0.92))
 		draw_string(chart_font,selection_label["pen"],selected_name,HORIZONTAL_ALIGNMENT_LEFT,float(selection_label["width"])+0.5,14,Color("#f5e6cb"))
