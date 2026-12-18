@@ -59,6 +59,7 @@ const CampaignPortBrief = preload("res://scripts/ui/campaign_port_brief.gd")
 const DisplayFont = preload("res://assets/ui/sd-heading.otf")
 const BodyFont = preload("res://assets/ui/sd-hangul.otf")
 const TechFont = preload("res://assets/ui/sd-technical.otf")
+const LatinFont = preload("res://assets/ui/sd-latin-fallback.ttf")
 var type_choice: int = 1
 var academy: VBoxContainer
 var chart_filters: HFlowContainer
@@ -327,13 +328,41 @@ func _option(parent: Control, tooltip: String) -> OptionButton:
 	option.add_theme_font_size_override("font_size",UI_CONTROL_SIZE)
 	option.clip_text = true
 	option.fit_to_longest_item = false
-	option.tooltip_text = tooltip
+	option.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	option.set_meta("selection_caption",tooltip)
 	parent.add_child(option)
+	option.item_selected.connect(func(_index): _update_option_caption(option))
+	option.get_popup().about_to_popup.connect(func():
+		var width := maxi(150,int(option.get_viewport_rect().size.x)-16)
+		option.get_popup().max_size = Vector2i(width,340))
+	_update_option_caption(option)
 	return option
+
+# A prompt is presentation, not an OptionButton item: it cannot become an action target.
+func _update_option_caption(option: OptionButton) -> void:
+	var caption := str(option.get_meta("selection_caption","항목"))
+	var full := option.get_item_text(option.selected) if option.selected>=0 else ""
+	if option.selected<0:
+		option.text = caption + (" 선택" if option.item_count>0 else " 없음")
+	option.tooltip_text = caption + ("\n"+full if not full.is_empty() else "\n"+option.text)
+	if option.has_method("set_accessibility_name"):
+		option.call("set_accessibility_name",caption)
+		option.call("set_accessibility_description",full if not full.is_empty() else option.text)
+
+func _unselect_option(option: OptionButton) -> void:
+	option.select(-1)
+	_update_option_caption(option)
+
+func _clear_option(option: OptionButton) -> void:
+	option.clear()
+	_update_option_caption(option)
 
 func _item(option: OptionButton, label: String, value) -> void:
 	option.add_item(label)
 	option.set_item_metadata(option.item_count - 1, value)
+	option.set_item_tooltip(option.item_count - 1, label)
+	if option.selected==option.item_count-1:
+		_update_option_caption(option)
 
 func _selected(option: OptionButton, fallback = null):
 	return option.get_selected_metadata() if option.selected >= 0 else fallback
@@ -342,6 +371,7 @@ func _select_value(option: OptionButton, value) -> bool:
 	for i in range(option.item_count):
 		if option.get_item_metadata(i) == value:
 			option.select(i)
+			_update_option_caption(option)
 			return true
 	return false
 
@@ -620,7 +650,7 @@ func _theater_info() -> Dictionary:
 
 func _filter_nations() -> void:
 	var previous: String = str(_selected(start_nation,chosen_side))
-	start_nation.clear()
+	_clear_option(start_nation)
 	var y: int = _country_preview_year()
 	for side in _theater_info()["keys"]:
 		_item(start_nation,WebBrief.name_for(side,y,side,campaign.scenario.month(y)),side)
@@ -1296,12 +1326,12 @@ func _map_port(id: int) -> void:
 	if not campaign.side.is_empty():
 		# A non-adjacent map tap must never leave a previous destination armed.
 		if not _select_value(destination_choice,id):
-			destination_choice.select(-1)
+			_unselect_option(destination_choice)
 		if _select_value(port_choice,id):
 			_select_value(build_port,id)
 		else:
-			port_choice.select(-1)
-			build_port.select(-1)
+			_unselect_option(port_choice)
+			_unselect_option(build_port)
 		_build_choices()
 		_refresh_development_note()
 		quick_status.text = "현재 함대의 인접 목적지" if destination_choice.selected >= 0 else "현재 함대에서 이동 불가"
@@ -1605,8 +1635,8 @@ func _build_fleet_tab(panel: VBoxContainer) -> void:
 	ship_art_note = _label(management)
 	ship_archive_button = _button(management,"함정 상세 · 기록 사진",_open_ship_archive)
 	ship_archive_button.hide()
+	ship_choice = _roomy_option(management, "함정")
 	row = _row(management)
-	ship_choice = _option(row, "함정")
 	transfer_choice = _option(row, "같은 항구의 함대")
 	_cost_button(row, "수리", _fleet_command.bind("repair"))
 	_cost_button(row, "분리", _fleet_command.bind("split"))
@@ -1614,17 +1644,23 @@ func _build_fleet_tab(panel: VBoxContainer) -> void:
 	var yard := _game_section(panel,"3. 조선소")
 	row = _row(yard)
 	build_port = _option(row, "건조 항구")
-	build_ship = _option(row, "건조 함정")
+	build_ship = _roomy_option(yard, "건조 함정")
+	row = _row(yard)
 	_cost_button(row, "건조 발주", _fleet_command.bind("build"), "shipbuilding")
 	ship_choice.item_selected.connect(func(_i): _refresh_ship_art())
-	fleet_choice.item_selected.connect(func(_i): _fleet_details())
-	build_port.item_selected.connect(func(_i): _build_choices())
+	fleet_choice.item_selected.connect(func(_i):
+		_unselect_option(destination_choice)
+		_unselect_option(transfer_choice)
+		_fleet_details())
+	build_port.item_selected.connect(func(_i):
+		_unselect_option(build_ship)
+		_build_choices())
 
 func _refresh_fleets() -> void:
 	var old = _selected(fleet_choice, -1)
 	var enemy_old = _selected(enemy_choice,-1)
-	fleet_choice.clear()
-	enemy_choice.clear()
+	_clear_option(fleet_choice)
+	_clear_option(enemy_choice)
 	for fleet in campaign.naval.fleets:
 		if campaign.combat.strength(fleet, campaign.naval.ships) <= 0:
 			continue
@@ -1632,12 +1668,11 @@ func _refresh_fleets() -> void:
 		var caption := "제%d함대 · %s" % [int(fleet["id"]),_port_name(fleet["port"])] if fleet["side"] == campaign.side else "%s #%s · %s" % [_nation_name(fleet["side"]),fleet["id"],_port_name(fleet["port"])]
 		_item(option,caption,int(fleet["id"]))
 	_select_value(fleet_choice, old)
-	_select_value(enemy_choice,enemy_old)
+	if not _select_value(enemy_choice,enemy_old):
+		_unselect_option(enemy_choice)
 	_fleet_details()
-	if fleet_choice.item_count == 0:
-		fleet_choice.text = "작전 함대 없음"
 	var prior = _selected(build_port,-1)
-	build_port.clear()
+	_clear_option(build_port)
 	for port in campaign.ports:
 		if port["owner"] == campaign.side:
 			_item(build_port, port["name"], int(port["id"]))
@@ -1649,10 +1684,9 @@ func _fleet_details() -> void:
 	var previous = _selected(destination_choice,-1)
 	var previous_ship = _selected(ship_choice,"")
 	var previous_transfer = _selected(transfer_choice,-1)
-	destination_choice.clear()
-	destination_choice.text = "이동 가능한 항구 없음"
-	ship_choice.clear()
-	transfer_choice.clear()
+	_clear_option(destination_choice)
+	_clear_option(ship_choice)
+	_clear_option(transfer_choice)
 	if fleet.is_empty():
 		_refresh_ship_art()
 		map_view.set_fleets(campaign.naval.fleets,campaign.naval.ships,-1,[])
@@ -1661,7 +1695,7 @@ func _fleet_details() -> void:
 	for id in campaign.ai.adjacent_ports(int(fleet["port"])):
 		_item(destination_choice, "%s (%s)" % [_port_name(id),_nation_name(campaign.ports[id]["owner"])], id)
 	if not _select_value(destination_choice, previous):
-		destination_choice.select(-1)
+		_unselect_option(destination_choice)
 	map_view.set_fleets(campaign.naval.fleets,campaign.naval.ships,int(fleet["port"]),campaign.ai.adjacent_ports(int(fleet["port"])))
 	var names: PackedStringArray = []
 	for key in fleet["ships"]:
@@ -1673,12 +1707,14 @@ func _fleet_details() -> void:
 	for other in campaign.naval.fleets:
 		if other["side"] == campaign.side and other["port"] == fleet["port"] and other["id"] != fleet["id"]:
 			_item(transfer_choice, "함대 #%s" % other["id"], int(other["id"]))
-	_select_value(transfer_choice,previous_transfer)
+	if not _select_value(transfer_choice,previous_transfer):
+		_unselect_option(transfer_choice)
 	var crew: Dictionary = campaign.naval.crew_summary(fleet)
 	fleet_info.text = "경험 %d · 사기 %d · 피로 %d\n" % [crew["xp"],crew["morale"],crew["fatigue"]] + "위치 %s | 보급 %d%% | %s | %s" % [_port_name(fleet["port"]),fleet["supply"],"행동 완료" if fleet["used"] == campaign.turn else "행동 가능",", ".join(names)]
 
 func _build_choices() -> void:
-	build_ship.clear()
+	var previous = _selected(build_ship,"")
+	_clear_option(build_ship)
 	var id: int = int(_selected(build_port,-1))
 	if id < 0:
 		return
@@ -1696,6 +1732,9 @@ func _build_choices() -> void:
 			var label := "%d백만 · %s" % [price["cash"],spec["name"]]
 			_item(build_ship, label, key)
 			build_ship.set_item_tooltip(build_ship.item_count-1,label+" · 철강 "+_tonnes(price["steel"]))
+
+	if not _select_value(build_ship,previous):
+		_unselect_option(build_ship)
 
 func _action_allowed() -> bool:
 	return not (playtest_session and strategy_trial.dismissed) and not campaign.side.is_empty() and not campaign.battle_active and not campaign.outcome.get("win", false) and not campaign.outcome.get("defeat",false)
@@ -1854,8 +1893,8 @@ func _build_economy_tab(panel: VBoxContainer) -> void:
 	trade_quantity.value = 2
 	row.add_child(trade_quantity)
 	_button(row,"교역로 개설",_trade_add)
+	trade_route = _roomy_option(trade,"기존 교역로")
 	row = _row(trade)
-	trade_route = _option(row,"기존 교역로")
 	_button(row,"교역 일시 중지/재개",_trade_pause)
 	_button(row,"교역로 폐쇄",_trade_remove)
 	row = _row(trade)
@@ -1885,11 +1924,11 @@ func _refresh_economy() -> void:
 	var old = _selected(port_choice,-1)
 	var prev = _selected(trade_partner,"")
 	var prior_origin = _selected(trade_origin,-1)
-	port_choice.clear()
-	trade_origin.clear()
-	trade_partner.clear()
+	_clear_option(port_choice)
+	_clear_option(trade_origin)
+	_clear_option(trade_partner)
 	var prior_route = _selected(trade_route,-1)
-	trade_route.clear()
+	_clear_option(trade_route)
 	_select_value(trade_policy,campaign.trade.policy)
 	trade_reserve.value = campaign.trade.cash_reserve
 	for port in campaign.ports:
@@ -1921,7 +1960,8 @@ func _refresh_economy() -> void:
 		if not str(transit["id"]).is_empty():
 			summary += " | 현재 "+_canal_transit_text(transit)
 		lines.append(summary + (" | 지난 정산 %s" % _tonnes(int(result.get("amount",0))) if not result.is_empty() else ""))
-	_select_value(trade_route,prior_route)
+	if not _select_value(trade_route,prior_route):
+		_unselect_option(trade_route)
 	var budget: Dictionary = campaign.trade.projection()
 	_refresh_civil_access_ports()
 	_refresh_canal_trade_quote()
@@ -1956,7 +1996,7 @@ func _refresh_civil_access_ports() -> void:
 	if playtest_session:
 		return
 	var previous := int(_selected(civil_access_port,-1))
-	civil_access_port.clear()
+	_clear_option(civil_access_port)
 	for port: Dictionary in campaign.ports:
 		var owner: String = port["owner"]
 		if owner!=campaign.side and campaign.participants.has(owner) and campaign.diplomacy.relation(campaign.side,owner)=="peace":
@@ -2066,12 +2106,13 @@ func _review_supply_offer(offer: Dictionary) -> void:
 
 func _trade_ports() -> void:
 	var previous = _selected(trade_destination,-1)
-	trade_destination.clear()
+	_clear_option(trade_destination)
 	var partner: String = str(_selected(trade_partner,""))
 	for port in campaign.ports:
 		if port["owner"] == partner:
 			_item(trade_destination,port["name"],int(port["id"]))
-	_select_value(trade_destination,previous)
+	if not _select_value(trade_destination,previous):
+		_unselect_option(trade_destination)
 	_refresh_canal_trade_quote()
 
 func _trade_add() -> void:
@@ -2108,6 +2149,7 @@ func _trade_remove() -> void:
 	var i: int = int(_selected(trade_route,-1))
 	if _action_allowed() and i >= 0 and i < campaign.trade.routes.size():
 		campaign.trade.routes.remove_at(i)
+		_unselect_option(trade_route)
 		campaign.trade.last.clear()
 		_finish_command(true,"교역로 폐쇄")
 
@@ -2345,10 +2387,10 @@ func _build_government_tab(panel: VBoxContainer) -> void:
 func _refresh_government() -> void:
 	regular_personnel_button.visible = not playtest_session
 	var prev = _selected(partner_choice,"")
-	partner_choice.clear()
+	_clear_option(partner_choice)
 	intel_other.clear()
 	var selected_person = _selected(person_choice,"")
-	person_choice.clear()
+	_clear_option(person_choice)
 	var relations: PackedStringArray = []
 	for partner in campaign.participants:
 		if partner != campaign.side:
@@ -2445,7 +2487,7 @@ func _open_regular_personnel() -> void:
 		var slot: String = str(_selected(seats,""))
 		var previous: String = str(_selected(candidates,""))
 		var trainee: String = str(_selected(education_choices,""))
-		seats.clear()
+		_clear_option(seats)
 		var labels := _regular_personnel_slots()
 		for place: String in labels:
 			var assigned: String = campaign.government.field_person(campaign,place)
@@ -2453,9 +2495,9 @@ func _open_regular_personnel() -> void:
 		_select_value(seats,slot)
 		slot = str(_selected(seats,""))
 		var person_now: String = campaign.government.field_person(campaign,slot)
-		candidates.clear()
+		_clear_option(candidates)
 		_item(candidates,"공석으로 두기","")
-		education_choices.clear()
+		_clear_option(education_choices)
 		for key: String in eligible:
 			var trained: bool = campaign.government.graduates.has(key)
 			if campaign.government.field_candidate(campaign,slot,key) and (key==person_now or (not campaign.government._field_occupied(campaign,key) and not key in campaign.government.appointments.values())):
@@ -2470,7 +2512,7 @@ func _open_regular_personnel() -> void:
 		study.text = _education_status()
 		enroll.disabled = education_choices.item_count==0 or not campaign.government.education.is_empty() or campaign.economy.gold<campaign.government.EDUCATION_COST
 	seats.item_selected.connect(func(_index):
-		candidates.select(-1)
+		_unselect_option(candidates)
 		refresh.call())
 	save_post.pressed.connect(func():
 		if campaign!=token or campaign.turn!=opened_turn or not _action_allowed():
@@ -2591,7 +2633,7 @@ func _open_blocked_capture_review() -> void:
 		_clear_blocked_capture()
 		return
 	# Multiple defenders require a player choice, not an arbitrary preselection.
-	enemy_choice.select(-1)
+	_unselect_option(enemy_choice)
 	if not multiple and not _select_value(enemy_choice,enemy):
 		_clear_blocked_capture()
 		action_feedback.text = "상대 함대가 바뀌었습니다. 전투 메뉴에서 다시 확인하세요."
@@ -2605,7 +2647,7 @@ func _open_blocked_capture_review() -> void:
 func _build_battle_tab(panel: VBoxContainer) -> void:
 	var readiness := _game_section(panel,"전투 준비","함대 메뉴에서 아군을 고른 뒤, 인접한 교전 상대를 선택하세요.")
 	var row := _row(readiness)
-	enemy_choice = _option(row,"상대 함대")
+	enemy_choice = _roomy_option(readiness,"상대 함대")
 	posture_choice = _option(row,"첫 라운드 방침")
 	for posture in ["balanced","scan","rush","guard"]:
 		_item(posture_choice,{"balanced":"균형","scan":"탐색: 사거리 +2 / 행동 -1","rush":"공격: 행동 +1 / 사거리 -1","guard":"방어: 첫 피해 -25 / 행동 -1"}[posture],posture)
@@ -4687,7 +4729,7 @@ func _trial_management(opening: bool = false) -> void:
 				applicants.append(person)
 		applicants.sort_custom(func(a:Dictionary,b:Dictionary)->bool:
 			return strategy_trial.quality(campaign,role,a["en"])>strategy_trial.quality(campaign,role,b["en"]))
-		persons.clear()
+		_clear_option(persons)
 		persons.text = "배치 가능한 인물 없음"
 		if strategy_trial.can_post(campaign,seat,""):
 			_item(persons,"해임 후 임시 대행","")
@@ -6315,6 +6357,20 @@ func _render_last_council_dispatch() -> void:
 		var toggle := _button(panel,"최근 3건만 보기" if council_dispatch_expanded else "집행 기록 %d건 모두 보기" % records.size(),_toggle_council_dispatch)
 		toggle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
+func _current_agenda_keys(proposals: Dictionary) -> Dictionary:
+	var keys: Dictionary = {}
+	for role: String in proposals:
+		var proposal: Dictionary = proposals[role]
+		if not proposal.is_empty():
+			keys[_council_choice_key(role,proposal)] = true
+	return keys
+
+func _new_council_agendas(before: Dictionary, after: Dictionary) -> int:
+	var count := 0
+	for key: String in after:
+		count += int(not before.has(key))
+	return count
+
 func _execute_advice(authorized: bool = false) -> bool:
 	if advisor_scene_step<2 or advisor_terms.is_empty() or not advisor_dialog.visible or not advisor_details_open:
 		return false
@@ -6327,7 +6383,8 @@ func _execute_advice(authorized: bool = false) -> bool:
 	var role: String = entry["role"]
 	var p: Dictionary = entry["proposal"]
 	var r: Dictionary = campaign.economy.resources
-	var current: Dictionary = _first_move_offer(int(p.get("fleet",-1))) if playtest_session and role == "operations" else _staff_proposals().get(role,{})
+	var current_offers: Dictionary = _staff_proposals()
+	var current: Dictionary = _first_move_offer(int(p.get("fleet",-1))) if playtest_session and role == "operations" else current_offers.get(role,{})
 	if playtest_session and role == "operations" and p.get("directive",false):
 		current = _directive_move_offer()
 	if playtest_session and role == "finance" and p.get("action","") != "oil_route":
@@ -6405,6 +6462,10 @@ func _execute_advice(authorized: bool = false) -> bool:
 				trial_merit_events[event] = true
 				trial_merits[name] = int(trial_merits.get(name,0))+1
 	advisor_result = "명령 집행 완료 · "+_advisor_title(role,p) if ok else "명령을 실행하지 못했습니다. 현재 조건을 확인하세요."
+	if ok and not playtest_session:
+		var change := _new_council_agendas(_current_agenda_keys(current_offers),_current_agenda_keys(_staff_proposals()))
+		if change>0:
+			advisor_result += "\n상황을 다시 검토한 결과 새 안건 %d건이 올라왔습니다." % change
 	_finish_command(ok,("지휘관 발의" if alternative and entry["motion_author"]=="player" else COUNCIL_OFFICES[role]+" 제안"))
 	if not first_panel.visible:
 		_close_council()
@@ -6450,12 +6511,12 @@ func _refresh_first_turn() -> void:
 	var count := additional_moves
 	for offer_data: Dictionary in proposals.values():
 		count += int(not offer_data.is_empty())
-	advisor_toggle.text = ("기본 인사 검토 후 회의" if not opening_network.get("staff",[]).is_empty() else "인사 배치 후 회의") if playtest_session and not opening_staff_confirmed else "참모회의 열기 · %d건" % count
+	advisor_toggle.text = ("기본 인사 검토 후 회의" if not opening_network.get("staff",[]).is_empty() else "인사 배치 후 회의") if playtest_session and not opening_staff_confirmed else "참모회의 열기 · 현재 안건 %d건" % count
 	if playtest_session and _headquarters_due():
 		advisor_toggle.text = "상부 보고 후 참모회의"
 	if not advisor_details_open:
 		return
-	advisor_dialog.title = "%d턴 해군 참모회의" % campaign.turn if playtest_session else "%d턴 해군 참모회의 · 7개 보직" % campaign.turn
+	advisor_dialog.title = "%d턴 해군 참모회의" % campaign.turn if playtest_session else "%d턴 참모회의 · 상설 7개 보직" % campaign.turn
 	var debating := not advisor_terms.is_empty()
 	regular_council_personnel.visible = not playtest_session and not debating
 	strategy_resources.visible = playtest_session
@@ -6465,7 +6526,7 @@ func _refresh_first_turn() -> void:
 		if strategy_trial.warning_turn == campaign.turn:
 			strategy_resources.text += "\n해임 경고 · 다음 월말에 재심사"
 	var lane_title: String = {"priority":"우선 과제","fleets":"함대·군수","home":"내정·재정","foreign":"외교·정보"}.get(advisor_category,"참모회의")
-	advisor_note.text = ["1. 제안 · 아직 집행 전","2. 토론 · 참모들의 판단","3. 결정 · 집행 또는 보류"][advisor_scene_step] if debating else ("%s · 전체 제안 %d건" % [lane_title,count] if advisor_result.is_empty() else advisor_result)
+	advisor_note.text = ["1. 제안 · 아직 집행 전","2. 토론 · 참모들의 판단","3. 결정 · 집행 또는 보류"][advisor_scene_step] if debating else ("%s · 현재 안건 %d건" % [lane_title,count] if advisor_result.is_empty() else advisor_result+"\n현재 안건 %d건" % count)
 	advisor_decision.visible = debating
 	advisor_back_button.visible = debating
 	advisor_execute_button.visible = debating
@@ -7114,13 +7175,15 @@ func _read_type_choice() -> void:
 
 func _set_type_choice(value: int) -> void:
 	type_choice = clampi(value,0,2)
+	var body: Font = BodyFont
+	body.fallbacks = [LatinFont]
 	theme.default_font = TechFont if type_choice == 2 else BodyFont
 	if setup_theme != null:
 		setup_theme.default_font = theme.default_font
 	var technical: Font = TechFont
-	technical.fallbacks = [BodyFont]
+	technical.fallbacks = [BodyFont,LatinFont]
 	var serif: Font = DisplayFont
-	serif.fallbacks = [BodyFont]
+	serif.fallbacks = [BodyFont,LatinFont]
 	ThemeDB.fallback_font = BodyFont
 	for title in get_tree().get_nodes_in_group("sd_display_font"):
 		if title is Label and is_ancestor_of(title):

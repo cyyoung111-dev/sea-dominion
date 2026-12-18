@@ -69,6 +69,7 @@ func _run() -> void:
 	await _test_regular_personnel(ui)
 	await _test_civil_and_supply(ui)
 	await _test_civil_access_and_canals(ui)
+	await _test_glyphs_and_safe_dropdowns(ui)
 	print("MONTHLY_COMMAND_BUDGET_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)
 
@@ -651,3 +652,56 @@ func _test_civil_access_and_canals(ui) -> void:
 		ui._open_civil_access_review()
 		ui.civil_confirmation.confirmed.emit()
 		check(ui.campaign.economy.gold==cash-40 and ui.civil_access_action.text.contains("식량"),"confirmation commits once and reveals civilian resupply")
+
+func _test_glyphs_and_safe_dropdowns(ui) -> void:
+	var samples := ["Şükür Okan","Tınaztepe","ORP Błyskawica","Mărăști","ş"]
+	var fallback: Font = preload("res://assets/ui/sd-latin-fallback.ttf")
+	check(fallback.get_font_name()=="Sea Dominion Latin","modified Latin subset cannot use reserved upstream name")
+	for sample: String in samples:
+		for character: String in sample:
+			check(fallback.has_char(character.unicode_at(0)),"bundled Latin glyph "+character)
+	var previous: int = ui.type_choice
+	for style: int in range(3):
+		ui._set_type_choice(style)
+		for font: Font in [ui.theme.default_font,ui.DisplayFont if style!=0 else ui.theme.default_font]:
+			for sample: String in samples:
+				var line := TextLine.new()
+				line.add_string(sample,font,16)
+				var glyphs := TextServerManager.get_primary_interface().shaped_text_get_glyphs(line.get_rid())
+				var complete := not glyphs.is_empty()
+				for glyph: Dictionary in glyphs:
+					complete = complete and int(glyph["index"])>0 and glyph["font_rid"].is_valid()
+				check(complete,"text is shaped for body and headers, style %d: %s" % [style,sample])
+	ui._set_type_choice(previous)
+
+	ui.playtest_session = false
+	ui.campaign.start("uk",0,["uk","de","jp","us"])
+	ui._show_game()
+	ui._refresh_campaign()
+	for width: int in [320,360,430,1366]:
+		root.size = Vector2i(width,768)
+		ui._set_game_page(0)
+		await process_frame
+		await process_frame
+		check(ui.destination_choice.item_count>0 and ui.destination_choice.selected==-1 and ui.destination_choice.text=="인접 항구 선택","destination cannot arm itself at "+str(width))
+		check(not ui.fleet_choice.text.is_empty() and ui.build_ship.selected==-1 and not ui.build_ship.text.is_empty(),"fleet and shipyard labels visible without arming construction at "+str(width))
+		check(ui.enemy_choice.selected==-1 and not ui.enemy_choice.text.is_empty(),"opponent prompt remains unarmed at "+str(width))
+		var item: String = ui.fleet_choice.get_item_text(ui.fleet_choice.selected)
+		check(ui.fleet_choice.tooltip_text.contains(item) and ui.fleet_choice.get_item_tooltip(ui.fleet_choice.selected)==item,"same full fleet label available in control and popup at "+str(width))
+		check(ui.build_ship.size.x>=ui.fleet_choice.size.x*0.75 and ui.fleet_choice.size.x<float(width),"larger standalone ship selector fits available width "+str(width))
+		ui._set_game_page(1)
+		await process_frame
+		check(ui.trade_route.selected==-1 and ui.trade_route.text=="기존 교역로 없음","no existing contract prompt at "+str(width))
+	var before: Dictionary = ui.campaign.monthly_snapshot()
+	ui._fleet_command("move")
+	ui._fleet_command("build")
+	ui._trade_remove()
+	check(ui.campaign.monthly_snapshot()==before,"an unselected destination, ship or trade route cannot commit an action")
+	ui._set_game_page(-1)
+	ui._toggle_advisors()
+	await process_frame
+	check(ui.advisor_dialog.title.contains("상설 7개 보직") and ui.advisor_toggle.text.contains("현재 안건"),"standing roles and actionable agendas are separately labelled")
+	var before_keys: Dictionary = ui._current_agenda_keys({"diplomacy":{"action":"treaty","target":"us"},"finance":{"action":"reserve"}})
+	var after_keys: Dictionary = ui._current_agenda_keys({"diplomacy":{"action":"treaty","target":"jp"},"finance":{"action":"reserve"},"logistics":{"port":5,"fleet":1}})
+	check(ui._new_council_agendas(before_keys,after_keys)==2,"replacement and newly available cards are counted without altering valid agendas")
+	ui._close_council()
