@@ -761,6 +761,7 @@ func _advance_turn() -> void:
 		council_month_result = "지난달 정산: 자금 %+d백만 · 석유 %s · 부품 %s" % [
 			campaign.economy.gold-last_cash,_tonnes(campaign.economy.resources["oil"]-last_oil,true),_tonnes(campaign.economy.resources["parts"]-last_parts,true)]
 	if playtest_session:
+		council_choices.settle_reserve(campaign.turn,int(campaign.economy.gold),int(campaign.trade.cash_reserve))
 		council_choices.roll(campaign.turn)
 		OpeningNetwork.lapse(campaign)
 		strategy_trial.evaluate_review(campaign)
@@ -5065,10 +5066,62 @@ func _render_advice() -> void:
 		_label(stakes,_forecast_delta(baseline,projection))
 	else:
 		_label(stakes,"외교·정보 결과는 예측할 수 없습니다.")
+	if playtest_session and role=="finance" and proposal.has("reserve"):
+		_render_reserve_pledge_option(stakes,int(proposal["reserve"]))
 	if role=="diplomacy" and playtest_session:
 		_label(stakes,"집행을 선택하면 상부에 먼저 보고합니다. 재가 전에는 명령을 실행하지 않습니다.")
 	if role=="operations" and playtest_session:
 		_label(stakes,strategy_trial.compatibility(campaign,int(proposal["fleet"])))
+
+func _toggle_reserve_pledge() -> void:
+	if not playtest_session or not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=2 or advisor_terms.get("role","")!="finance":
+		return
+	var target: int = int(advisor_terms["proposal"].get("reserve",0))
+	if int(advisor_terms["turn"])!=campaign.turn or not council_choices.can_pledge_reserve(campaign.turn,target):
+		return
+	var location := advisor_scroll.scroll_vertical
+	advisor_terms["reserve_pledge"] = not bool(advisor_terms.get("reserve_pledge",false))
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",location)
+
+func _render_reserve_pledge_option(panel: Control, target: int) -> void:
+	if not council_choices.can_pledge_reserve(campaign.turn,target):
+		if not council_choices.reserve_pledge.is_empty():
+			_label(panel,"다음 회의에 보고할 예비금 약속이 이미 있습니다.")
+		return
+	_display_heading(_label(panel,"다음 회의에 보고할 약속"),16)
+	_label(panel,"다음 달 정산 직후, 교역 예비금 설정과 실제 남은 자금이 각각 %d백만 이상인지 확인합니다." % target)
+	var armed := bool(advisor_terms.get("reserve_pledge",false))
+	var option := _button(panel,"약속 예정 · 취소" if armed else "다음 달 예비금 %d백만을 약속" % target,_toggle_reserve_pledge)
+	option.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_label(panel,"약속 예정 · 명령을 실제 집행해야 등록됩니다." if armed else "선택 사항입니다. 약속을 하거나 보류해도 즉시 신임은 바뀌지 않습니다.")
+
+func _render_reserve_pledge_report() -> void:
+	var pending: Dictionary = council_choices.reserve_pledge
+	var report: Dictionary = council_choices.reserve_review
+	if pending.is_empty() and (report.is_empty() or int(report["reviewed"])!=campaign.turn):
+		return
+	var card := _paper(advisor_details,Color("#293d46"),true)
+	_display_heading(_label(card,"회의 약속과 이행 보고"),16)
+	if not report.is_empty() and int(report["reviewed"])==campaign.turn:
+		var target: int = int(report["target"])
+		var flags: Array[String] = []
+		if not report["kept_policy"]:
+			flags.append("예비금 설정이 약속보다 낮음")
+		if not report["has_cash"]:
+			flags.append("정산 뒤 자금이 약속보다 부족")
+		var staff := _council_speaker("finance")
+		var line := "지난달 약속 %d백만 · 예비금 설정 %d백만 · 정산 뒤 자금 %d백만" % [target,int(report["reserve"]),int(report["cash"])]
+		var conclusion := "이행" if flags.is_empty() else "미이행"
+		if not staff.is_empty():
+			_dialogue_bubble(card,COUNCIL_OFFICES["finance"],OFFICE_ICONS["finance"],line,conclusion,staff)
+		else:
+			_label(card,conclusion+" · "+line)
+		if not flags.is_empty():
+			_label(card," · ".join(flags))
+		_label(card,"실제 월말 결과입니다. 다른 명령·수입·정산 영향도 포함됩니다.")
+	if not pending.is_empty():
+		_label(card,"보고 예정 · %d턴 정산 뒤 예비금 설정과 실제 자금 %d백만 이상 확인" % [int(pending["due"]),int(pending["target"])])
 
 func _council_choice_key(role: String, proposal: Dictionary) -> String:
 	return JSON.stringify([role,proposal.get("action",""),proposal.get("fleet",-1),proposal.get("port",-1),proposal.get("ship",""),proposal.get("target",""),proposal.get("route",{}).get("partner","")])
@@ -5171,6 +5224,8 @@ func _execute_advice(authorized: bool = false) -> bool:
 				ok = true
 	if ok and playtest_session:
 		strategy_trial.spent += points
+		if role=="finance" and p.has("reserve") and bool(entry.get("reserve_pledge",false)):
+			council_choices.pledge_reserve(campaign.turn,int(p["reserve"]))
 		council_choices.record(campaign.turn,_council_choice_key(role,p),_council_choice_title(role,p),true,expected_now,before_choice,_council_choice_resources())
 		var seat: String = "fleet:%d:admiral" % p["fleet"] if role == "operations" else role
 		var name: String = strategy_trial.posting(campaign,seat)
@@ -5559,6 +5614,7 @@ func _render_directive() -> void:
 
 func _render_priorities(proposals: Dictionary) -> void:
 	var estimate := BudgetPlan.forecast(campaign)
+	_render_reserve_pledge_report()
 	_render_directive()
 	if not council_month_result.is_empty() and campaign.turn > 1:
 		_label(advisor_details,council_month_result)
