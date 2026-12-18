@@ -1735,5 +1735,23 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:RADM_John_E._Wilkes.jpg",
     "credit": "Original period-style illustration from an archival likeness; no archive photo bundled. Uniform or clothing in the source is representative; not a scenario-dated uniform claim."
+  },
+  "Georges Cabanier": {
+    "slug": "georges-cabanier-fr",
+    "civilian": false,
+    "reference": "https://www.ordredelaliberation.fr/fr/compagnons/georges-cabanier",
+    "credit": "Ordre de la Libération, portrait reference (630e777b18d4961067de2ef3); original painted interpretation, not a record of exact wartime rank insignia."
+  },
+  "Georges Thierry d’Argenlieu": {
+    "slug": "thierry-d-argenlieu-fr",
+    "civilian": false,
+    "reference": "https://www.ordredelaliberation.fr/fr/compagnons/georges-thierry-dargenlieu",
+    "credit": "Ordre de la Libération, portrait reference (630f743918d4961067e797a3); original painted interpretation, not a dated archive photograph."
+  },
+  "Jean L’Herminier": {
+    "slug": "jean-l-herminier-fr",
+    "civilian": false,
+    "reference": "https://museedelaresistanceenligne.org/media2772-Commandant-Lherminier",
+    "credit": "Musée de l’Ordre de la Libération, reproduced at Musée de la Résistance en ligne; original illustration without including the reserved-rights archive image."
   }
 }

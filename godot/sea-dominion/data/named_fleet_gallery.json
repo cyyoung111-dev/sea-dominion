@@ -1258,5 +1258,11 @@
     "credit": "Imperial War Museums FL 192; intact HHMS Adrias. Original game illustration."
   },
   "nlPiet Hein": {"slug": "piet-hein-nh80907", "reference": "https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-80000/NH-80907.html", "credit": "NHHC NH 80907, period photograph reference; original daylight illustration, record photo not bundled.", "archive_mode": "reference_only"},
-  "grVasilissa Olga": {"slug": "vasilissa-olga-nh89012", "reference": "https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89012.html", "credit": "NHHC NH 89012: 1938 destroyer, not earlier namesake. Original daylight illustration, record photo not bundled.", "archive_mode": "reference_only"}
+  "grVasilissa Olga": {"slug": "vasilissa-olga-nh89012", "reference": "https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89012.html", "credit": "NHHC NH 89012: 1938 destroyer, not earlier namesake. Original daylight illustration, record photo not bundled.", "archive_mode": "reference_only"},
+  "grHydra": {
+    "slug": "hydra-d97-daylight",
+    "archive_mode": "reference_only",
+    "reference": "https://laskaridisfoundationarchives.org/omeka/pdfs/navagia/HYDRA.pdf#page=6",
+    "credit": "Historical photo marked RHNS Hydra, Aikaterini Laskaridis Foundation archives; original sea painting, no archival photo embedded."
+  }
 }
