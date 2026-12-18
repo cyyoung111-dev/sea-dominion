@@ -9,6 +9,8 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 	economy.policy = game.economy.policy
 	economy.gold = game.economy.gold
 	economy.resources = game.economy.resources.duplicate(true)
+	economy.projects_enabled = game.economy.projects_enabled
+	economy.facilities = game.economy.facilities.duplicate(true)
 	var lengths: Array = game.naval.lengths(game.side)
 	var ports: Array = game.ports
 	match str(adjustment.get("role","")):

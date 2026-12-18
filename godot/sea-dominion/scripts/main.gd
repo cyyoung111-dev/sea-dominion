@@ -83,8 +83,7 @@ const MEETING_ART := {
 }
 var meeting_art_cache: Dictionary = {}
 var advisor_banner: TextureRect
-var advisor_scene_button: Button
-var meeting_art_popup: AcceptDialog
+var council_footer_buttons: Array[Button] = []
 var advisor_category: String = "fleets"
 var advisor_category_buttons: Dictionary = {}
 var advisor_terms: Dictionary = {}
@@ -232,6 +231,9 @@ var enemy_choice: OptionButton
 var port_choice: OptionButton
 var development_note: Label
 var civil_programs: VBoxContainer
+var infrastructure_panel: VBoxContainer
+var infrastructure_expanded := false
+var civic_review: ConfirmationDialog
 var supply_planner: VBoxContainer
 var supply_confirmation: ConfirmationDialog
 var civil_confirmation: ConfirmationDialog
@@ -1872,6 +1874,8 @@ func _build_economy_tab(panel: VBoxContainer) -> void:
 	development_note = _label(develop)
 	civil_programs = VBoxContainer.new()
 	develop.add_child(civil_programs)
+	infrastructure_panel = VBoxContainer.new()
+	develop.add_child(infrastructure_panel)
 	development_art_button = _button(develop,"선택 항구 그림 보기",_open_development_art)
 	port_choice.item_selected.connect(func(_i): _refresh_development_note())
 	var trade := _game_section(panel,"경제 정책·교역")
@@ -2169,6 +2173,7 @@ func _refresh_development_note() -> void:
 	if trial_button != null:
 		trial_button.visible = playtest_session
 	_refresh_civil_programs(id)
+	_refresh_infrastructure(id)
 	if development_art_button.disabled:
 		development_note.text = "개발할 자국 항구를 선택하세요."
 		return
@@ -2181,6 +2186,85 @@ func _refresh_development_note() -> void:
 	development_note.text = " · ".join(fields)
 	if campaign.government.used.get(str(id),0) == campaign.turn:
 		development_note.text += "\n이 항구의 이번 턴 개발은 끝났습니다."
+
+func _refresh_infrastructure(id: int) -> void:
+	for child in infrastructure_panel.get_children():
+		infrastructure_panel.remove_child(child)
+		child.queue_free()
+	infrastructure_panel.visible = not playtest_session
+	if not infrastructure_panel.visible:
+		return
+	var economy = campaign.economy
+	var title := "중장기 민간 기반시설 · 완공 %d/4" % economy.facilities.size()
+	var p: Dictionary = economy.project
+	_button(infrastructure_panel,("접기 · " if infrastructure_expanded else "열기 · ")+title,func():
+		infrastructure_expanded = not infrastructure_expanded
+		_refresh_infrastructure(id)).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not p.is_empty():
+		_label(infrastructure_panel,"%s · %s%s · %d턴 남음" % [_port_name(int(p["id"])),economy.INFRASTRUCTURE[p["kind"]][0]," 확장" if p["upgrade"] else "",int(p["ready"])-campaign.turn])
+	elif not economy.project_notice.is_empty():
+		_label(infrastructure_panel,economy.project_notice)
+	if not infrastructure_expanded:
+		return
+	_label(infrastructure_panel,"전국 동시 1건 · 항구당 1곳 · 비용 선납 · 완공 후 다음 월말부터 반영. 피해·치안 기준 미달 시 효과 중단.")
+	if id<0 or id>=campaign.ports.size():
+		_label(infrastructure_panel,"먼저 개발할 자국 항구를 선택하세요.")
+		return
+	var built: Dictionary = economy.facilities.get(str(id),{})
+	for kind: String in economy.INFRASTRUCTURE if built.is_empty() else [built["kind"]]:
+		var spec: Array = economy.INFRASTRUCTURE[kind]
+		var upgrade := not built.is_empty()
+		var quote: Dictionary = economy.project_quote(campaign,id,kind,upgrade)
+		var resource: String = {"gold":"세입","steel":"철강","food":"식량","oil":"석유","parts":"부품"}[spec[5]]
+		var units := "백만" if spec[5]=="gold" else "톤"
+		var scale := 1 if spec[5]=="gold" else 100
+		var title_line := "%s%s · %s %+d%s/월" % [spec[0]," 확장" if upgrade else "",resource,int(spec[6])*scale*(2 if upgrade else 1),units]
+		if upgrade:
+			_label(infrastructure_panel,"현재 %d단계 · %s" % [built["level"],"가동 중" if not economy.effective_facility(campaign.ports[id]).is_empty() else "정지"])
+		if quote.has("cash"):
+			title_line += "\n%d백만 / 철강 %d톤 / 부품 %d톤 · %d턴" % [quote["cash"],int(quote["steel"])*100,int(quote["parts"])*100,int(quote["ready"])-campaign.turn]
+		if quote.has("error"):
+			title_line += "\n"+str(quote["error"])
+		var control := _button(infrastructure_panel,title_line,_review_infrastructure.bind(id,kind,upgrade))
+		control.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		control.disabled = quote.has("error")
+
+func _review_infrastructure(id: int, kind: String, upgrade: bool) -> void:
+	if playtest_session or not _action_allowed():
+		return
+	var quote: Dictionary = campaign.economy.project_quote(campaign,id,kind,upgrade)
+	if quote.has("error"):
+		return
+	var spec: Array = campaign.economy.INFRASTRUCTURE[kind]
+	_open_civic_review(str(spec[0])+(" 확장" if upgrade else ""),"자금 %d백만 · 철강 %d톤 · 부품 %d톤\n집행 후 자금 %d백만 / 예비금 %d백만\n%d턴 뒤 완공 · 이번 턴 항구 개발권 사용 · 취소 시 차감 없음" % [quote["cash"],int(quote["steel"])*100,int(quote["parts"])*100,quote["balance"],quote["reserve"],int(quote["ready"])-campaign.turn],
+		func(): return int(_selected(port_choice,-1))==id and campaign.economy.confirm_project(campaign,quote))
+
+func _open_civic_review(title: String, terms: String, apply: Callable) -> void:
+	if is_instance_valid(civic_review):
+		return
+	var token = campaign
+	var opened_turn: int = campaign.turn
+	var dialog := ConfirmationDialog.new()
+	civic_review = dialog
+	dialog.title = title
+	dialog.dialog_text = terms
+	dialog.dialog_autowrap = true
+	dialog.get_ok_button().text = "확인하고 집행"
+	dialog.get_cancel_button().text = "취소"
+	add_child(dialog)
+	var close := func():
+		civic_review = null
+		dialog.queue_free()
+	dialog.canceled.connect(close)
+	dialog.close_requested.connect(close)
+	dialog.confirmed.connect(func():
+		close.call()
+		if campaign==token and campaign.turn==opened_turn and _action_allowed():
+			if bool(apply.call()):
+				_finish_command(true,title)
+			else:
+				_show_blocker(title,"검토 시점과 현재 조건이 다릅니다. 다시 열어 주세요."))
+	dialog.popup_centered(Vector2i(mini(int(size.x)-24,390),230))
 
 func _refresh_civil_programs(id: int) -> void:
 	for child in civil_programs.get_children():
@@ -2354,7 +2438,7 @@ func _build_government_tab(panel: VBoxContainer) -> void:
 	partner_choice = _option(row,"상대국")
 	command_choice = _option(row,"외교·정보 작전")
 	for command in ["treaty","recon","counterintelligence","break_alliance","provoke","coup","war","peace","ally","truce","extend","neutral"]:
-		_item(command_choice,{"treaty":"통상협정","recon":"정찰","counterintelligence":"방첩","break_alliance":"동맹 이간 80금·기본 35%","provoke":"분쟁 유도 100금·기본 30%","coup":"가상 정부 위기 120금·기본 25%","war":"선전포고","peace":"평화","ally":"동맹","truce":"휴전 (6턴)","extend":"휴전 갱신 (45금)","neutral":"중립"}[command],command)
+		_item(command_choice,{"treaty":"통상협정","recon":"정찰","counterintelligence":"방첩","break_alliance":"동맹 이간 80금·기본 35%","provoke":"분쟁 유도 100금·기본 30%","coup":"가상 정부 위기 120금·기본 25%","war":"선전포고","peace":"평화","ally":"동맹","truce":"휴전 (6턴)","extend":"휴전 갱신 (45백만)" if playtest_session else "휴전 갱신 조건 보기","neutral":"중립"}[command],command)
 	intel_other = _option(row,"제3국 (이간·분쟁)")
 	_button(row,"실행",_government_command)
 	var personnel := _game_section(panel,"참모 인사")
@@ -2559,6 +2643,15 @@ func _government_command() -> void:
 		if not reason.is_empty():
 			_finish_command(false,"통상협정",reason)
 			return
+	if not playtest_session and (command=="extend" or (command=="peace" and campaign.diplomacy.relation(campaign.side,partner) in ["truce","war"])):
+		var quote: Dictionary = campaign.government.settlement_quote(campaign,partner,command)
+		if quote.has("error"):
+			_show_blocker("휴전·평화 협상",quote["error"])
+			return
+		var title := "휴전 6턴 갱신" if command=="extend" else "평화 협정"
+		_open_civic_review(title,"%s · 상대 동의\n수락 기준 %d / 현재 %d · 기존 휴전 %d턴 남음\n지급 %d백만 · 집행 후 자금 %d백만\n예비금 %d백만 · 취소 시 차감 없음" % [_nation_name(partner),quote["minimum"],quote["response"],quote["remaining"],quote["cost"],quote["balance"],quote["reserve"]],
+			func(): return str(_selected(partner_choice,""))==partner and str(_selected(command_choice,""))==command and campaign.government.confirm_settlement(campaign,quote))
+		return
 	if playtest_session and not command in ["recon","counterintelligence"]:
 		if partner.is_empty() or partner==campaign.side:
 			return
@@ -4906,67 +4999,57 @@ func _meeting_art_texture(scene: String) -> Texture2D:
 		meeting_art_cache[scene] = load(MEETING_ART[scene]) as Texture2D
 	return meeting_art_cache[scene] as Texture2D
 
+func _meeting_art_height() -> float:
+	# Keep the existing 1050×460 art intact while leaving the proposals in reach.
+	var device := get_window().size
+	return clampf(device.x*0.21,72.0,108.0) if device.x<device.y else (72.0 if device.y<520 else 108.0)
+
 func _meeting_art_banner(scene: String, parent: Control) -> TextureRect:
 	var banner := TextureRect.new()
 	banner.name = "CouncilSceneBanner" if scene=="council" else "HeadquartersSceneBanner"
 	banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	banner.custom_minimum_size.y = 106
-	banner.hide()
+	banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	banner.custom_minimum_size.y = _meeting_art_height()
 	parent.add_child(banner)
 	return banner
 
-func _inline_meeting_art() -> bool:
-	var actual := get_window().size
-	return actual.x>=740 and actual.y>=520 and actual.x>actual.y
-
 func _sync_council_scene() -> void:
-	if not is_instance_valid(advisor_banner):
+	if not is_instance_valid(advisor_banner) or not advisor_details_open:
 		return
-	var in_overview := advisor_details_open and advisor_terms.is_empty()
-	var wide := _inline_meeting_art()
-	advisor_banner.visible = in_overview and wide and advisor_category!="priority"
-	advisor_scene_button.visible = in_overview and not advisor_banner.visible
-	if advisor_banner.visible and advisor_banner.texture==null:
+	# Resize the same scroll-owned scene; changing lanes only rebuilds the agenda below.
+	advisor_banner.custom_minimum_size.y = _meeting_art_height()
+	if advisor_banner.texture==null:
 		advisor_banner.texture = _meeting_art_texture("council")
 
-func _open_meeting_art(scene: String, parent: Window) -> void:
-	if not is_instance_valid(parent) or is_instance_valid(meeting_art_popup):
-		return
-	var dialog := AcceptDialog.new()
-	meeting_art_popup = dialog
-	dialog.name = "MeetingScenePreview"
-	dialog.title = "참모회의 전경" if scene=="council" else "상부 보고 장면"
-	dialog.ok_button_text = "닫기"
-	parent.add_child(dialog)
-	var body := VBoxContainer.new()
-	dialog.add_child(body)
-	var picture := _meeting_art_banner(scene,body)
-	picture.texture = _meeting_art_texture(scene)
-	picture.show()
-	_label(body,"게임 분위기를 위한 창작 삽화입니다. 실제 인물 정보는 회의의 초상과 대화에서 확인할 수 있습니다.")
-	var area := get_viewport_rect().size
-	var width := int(minf(690,area.x-24))
-	picture.custom_minimum_size.y = floorf((width-22)*460.0/1050.0)
-	var close := func():
-		meeting_art_popup = null
-		dialog.hide()
-		dialog.queue_free()
-	dialog.confirmed.connect(close)
-	dialog.canceled.connect(close)
-	dialog.close_requested.connect(close)
-	dialog.popup_centered(Vector2i(width,0))
-
-func _headquarters_scene(body: Control, dialog: AcceptDialog) -> void:
+func _headquarters_scene(body: Control) -> void:
 	var banner := _meeting_art_banner("headquarters",body)
-	if _inline_meeting_art():
-		banner.texture = _meeting_art_texture("headquarters")
-		banner.show()
-	else:
-		var button := _button(body,"보고 장면 보기",_open_meeting_art.bind("headquarters",dialog))
-		button.name = "HeadquartersSceneButton"
-		_compact_setup_button(button,36,UI_DETAIL_SIZE)
+	banner.texture = _meeting_art_texture("headquarters")
+
+func _compact_meeting_layout(node: Node, compact: bool) -> void:
+	# Only hierarchy inside the meeting and report is fitted here.
+	if node is AcceptDialog or node is PanelContainer:
+		if not node.has_meta("meeting_panel_base"):
+			node.set_meta("meeting_panel_base",node.get_theme_stylebox("panel"))
+		var base: StyleBox = node.get_meta("meeting_panel_base")
+		if compact and not node.get_meta("meeting_panel_compact",false):
+			var inset := base.duplicate() as StyleBox
+			inset.content_margin_left = minf(8.0,base.get_margin(SIDE_LEFT))
+			inset.content_margin_right = minf(8.0,base.get_margin(SIDE_RIGHT))
+			inset.content_margin_top = minf(4.0,base.get_margin(SIDE_TOP))
+			inset.content_margin_bottom = minf(4.0,base.get_margin(SIDE_BOTTOM))
+			node.add_theme_stylebox_override("panel",inset)
+		elif not compact and node.get_meta("meeting_panel_compact",false):
+			node.add_theme_stylebox_override("panel",base)
+		node.set_meta("meeting_panel_compact",compact)
+	if node is VBoxContainer or node is HBoxContainer:
+		if not node.has_meta("meeting_spacing_base"):
+			node.set_meta("meeting_spacing_base",node.get_theme_constant("separation"))
+		var gap: int = node.get_meta("meeting_spacing_base")
+		node.add_theme_constant_override("separation",mini(gap,4 if node is VBoxContainer else 6) if compact else gap)
+	for child in node.get_children():
+		_compact_meeting_layout(child,compact)
 
 func _build_first_turn(parent: Control) -> void:
 	var brief := _paper(parent,Color("#253e46"))
@@ -5005,17 +5088,11 @@ func _build_first_turn(parent: Control) -> void:
 		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_compact_setup_button(control,46,UI_CONTROL_SIZE)
 	tools_row.hide()
-	advisor_banner = _meeting_art_banner("council",council)
 	var summary := HBoxContainer.new()
 	council.add_child(summary)
 	advisor_note = _label(summary,"오늘의 제안 · 검토할 안을 선택하세요.")
 	advisor_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	advisor_note.add_theme_font_size_override("font_size",UI_CONTROL_SIZE)
-	advisor_scene_button = _button(summary,"전경 보기",_open_meeting_art.bind("council",advisor_dialog))
-	advisor_scene_button.name = "CouncilSceneButton"
-	advisor_scene_button.tooltip_text = "회의 전경 삽화 보기"
-	_compact_setup_button(advisor_scene_button,36,UI_DETAIL_SIZE)
-	advisor_scene_button.hide()
 	var lanes := HBoxContainer.new()
 	lanes.add_theme_constant_override("separation",4)
 	council.add_child(lanes)
@@ -5035,10 +5112,16 @@ func _build_first_turn(parent: Control) -> void:
 	advisor_scroll = CouncilTouchScroll.new()
 	_configure_meeting_scroll(advisor_scroll)
 	council.add_child(advisor_scroll)
+	var scroll_content := VBoxContainer.new()
+	scroll_content.name = "CouncilScrollContent"
+	scroll_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_content.add_theme_constant_override("separation",5)
+	advisor_scroll.add_child(scroll_content)
+	advisor_banner = _meeting_art_banner("council",scroll_content)
 	advisor_details = VBoxContainer.new()
 	advisor_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	advisor_details.add_theme_constant_override("separation",5)
-	advisor_scroll.add_child(advisor_details)
+	scroll_content.add_child(advisor_details)
 	# Keep paging controls in the window-owned footer, not below the list.
 	var up := advisor_dialog.add_button("↑",true,"page_up")
 	var down := advisor_dialog.add_button("↓",true,"page_down")
@@ -5074,7 +5157,9 @@ func _build_first_turn(parent: Control) -> void:
 		elif action in ["page_up","page_down"]:
 			var sign_y := -1 if action == "page_up" else 1
 			advisor_scroll.scroll_vertical = clampi(advisor_scroll.scroll_vertical + sign_y*maxi(55,roundi(advisor_scroll.size.y)-35),0,maxi(0,roundi(bar.max_value-bar.page))))
-	for button in [up,down,advisor_back_button,advisor_execute_button,advisor_dialog.get_ok_button()]:
+	council_footer_buttons = [up,down,advisor_back_button,advisor_execute_button]
+	_compact_setup_button(advisor_dialog.get_ok_button(),54,UI_CONTROL_SIZE)
+	for button in council_footer_buttons:
 		_compact_setup_button(button,54,UI_CONTROL_SIZE)
 	advisor_back_button.hide()
 	advisor_execute_button.hide()
@@ -5306,7 +5391,7 @@ func _open_headquarters(continue_to_council: bool = true) -> void:
 	var ui := _headquarters_window("긴급 상부 보고" if emergency else ("초기 상부 지시" if campaign.turn==1 else "분기 상부 보고"))
 	var dialog: AcceptDialog = ui[0]
 	var body: VBoxContainer = ui[1]
-	_headquarters_scene(body,dialog)
+	_headquarters_scene(body)
 	var next: int = campaign.turn-((campaign.turn-1)%3)+3
 	_label(body,"다음 정기 보고: %d턴 · 3개월 주기" % next)
 	for line: String in headquarters_emergency:
@@ -5346,6 +5431,18 @@ func _open_headquarters(continue_to_council: bool = true) -> void:
 		if continue_to_council:
 			_toggle_advisors.call_deferred())
 	_fit_headquarters(dialog)
+	# The embedded dialog can initially open at its minimum while its scroll frame
+	# is still measuring, so fit it again once the report body has been laid out.
+	_fit_headquarters_report.call_deferred(dialog)
+
+func _fit_headquarters_report(dialog: AcceptDialog) -> void:
+	if not is_instance_valid(dialog) or not dialog.visible:
+		return
+	var pixels := get_window().size
+	_compact_meeting_layout(dialog,pixels.x<=500 or pixels.y<440)
+	var area := get_viewport_rect().size
+	dialog.size = Vector2i(int(minf(650,area.x-16)),int(minf(620,area.y-54)))
+	dialog.move_to_center()
 
 func _render_previous_directive_exchange(body: Control, last: Dictionary) -> void:
 	var status := str(last.get("checkpoint_state",""))
@@ -6698,6 +6795,19 @@ func _fit_advisor_frame() -> void:
 	var portrait := area.x < area.y
 	var pixels := get_window().size
 	var compact_landscape := not portrait and pixels.y<440
+	var compact_mobile := pixels.x<=500 or compact_landscape
+	_compact_meeting_layout(advisor_dialog,compact_mobile)
+	var touch_min := ceilf(44*maxf(area.x/maxi(pixels.x,1),area.y/maxi(pixels.y,1)))
+	for button in council_footer_buttons:
+		button.custom_minimum_size.y = (maxf(46,touch_min) if button==advisor_execute_button else 46) if compact_mobile else 54
+	for button: Button in advisor_priority_button.get_parent().get_children():
+		button.custom_minimum_size.y = 44 if compact_mobile else UI_TAP_HEIGHT
+	for button in [trial_office_button,council_budget_button]:
+		button.custom_minimum_size.y = 44 if compact_mobile else 46
+	if compact_mobile:
+		for entry in advisor_details.find_children("*","Button",true,false):
+			var button := entry as Button
+			button.custom_minimum_size.y = maxf(touch_min,button.custom_minimum_size.y)
 	_fit_advisor_type(advisor_dialog,compact_landscape)
 	var wide: float = 850 if compact_landscape else 690
 	var desired := Vector2i(int(minf(wide,area.x-18)),int(minf(640,area.y-45))) if not portrait else Vector2i(int(minf(720,area.x-12)),int(minf(700,area.y-56)))

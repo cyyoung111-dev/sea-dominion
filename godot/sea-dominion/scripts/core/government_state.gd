@@ -444,6 +444,51 @@ func negotiate(game, partner: String, relation: String) -> bool:
 		armistices.erase(partner)
 	return true
 
+# Deterministic opponent decision derived from save-visible game facts. No random re-roll.
+func settlement_quote(game, partner: String, command: String) -> Dictionary:
+	if game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or partner==game.side or not game.participants.has(partner) or not game.trade.treasury.has(partner) or not command in ["extend","peace"]:
+		return {"error":"협상 상대와 제안을 선택하세요."}
+	var remaining := int(armistices.get(partner,0))-int(game.turn)
+	var trust := civil_affinity(game,partner)+12*(1 if treaties.has(partner) else 0)
+	var response := trust+int(bonus(game,"diplomacy"))*4
+	var cost := clampi(45-ceili(response/4.0),30,60) if command=="extend" else clampi(110-ceili(response/2.0),65,150)
+	var q := {"partner":partner,"command":command,"turn":game.turn,"remaining":remaining,"cost":cost,
+		"response":response,"minimum":-30 if command=="extend" else -12,"reserve":game.trade.cash_reserve,
+		"balance":int(game.economy.gold)-cost,"until":game.turn+6 if command=="extend" else 0}
+	if not game.alternate_history and game.goal.get("mode","national")!="world":
+		q["error"] = "역사 모드의 진영 유지 규칙으로 이 협상을 진행할 수 없습니다."
+	elif not game.ports.any(func(port): return port["owner"]==partner):
+		q["error"] = "상대국이 운영하는 항구가 없습니다."
+	elif game.diplomacy.relation(game.side,partner)!="truce" or remaining<1:
+		q["error"] = "만료일이 기록된 유효한 휴전이 필요합니다."
+	elif command=="extend" and remaining>3:
+		q["error"] = "휴전이 3턴 이하 남았을 때만 갱신할 수 있습니다."
+	elif used.get("diplomacy",0)==game.turn:
+		q["error"] = "이번 턴 외교 명령을 이미 집행했습니다."
+	elif response<int(q["minimum"]):
+		q["error"] = "상대가 현재 제안을 거절합니다. 자금은 차감되지 않습니다."
+	elif int(q["balance"])<int(q["reserve"]):
+		q["error"] = "협정비를 지불하면 예비 자금이 부족합니다."
+	return q
+
+func confirm_settlement(game, quote: Dictionary) -> bool:
+	var q := settlement_quote(game,str(quote.get("partner","")),str(quote.get("command","")))
+	if q.has("error") or q!=quote:
+		return false
+	var partner: String = q["partner"]
+	if q["command"]=="peace":
+		if not game.diplomacy.change(game.side,partner,"peace"):
+			return false
+		armistices.erase(partner)
+	else:
+		armistices[partner] = q["until"]
+	game.economy.gold -= int(q["cost"])
+	# The offer states this as a payment to the other side, not a fee sink.
+	game.trade.treasury[partner] = int(game.trade.treasury[partner])+int(q["cost"])
+	used["diplomacy"] = game.turn
+	reconcile_civil_access(game)
+	return true
+
 # Only armistices negotiated in Godot are timed; older saves are not assigned invented dates.
 func expire_armistices(game) -> void:
 	for partner in armistices.keys():
