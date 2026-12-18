@@ -5215,12 +5215,31 @@ func _restore_motion_origin() -> void:
 func _motion_press(plan: Dictionary, by_player: bool, memo: LineEdit) -> void:
 	_choose_motion_alternative(plan,by_player,memo.text if is_instance_valid(memo) else "")
 
+func _render_motion_comparison(box: Control, proposal: Dictionary, offers: Array[Dictionary]) -> void:
+	var baseline := BudgetPlan.forecast(campaign)
+	var options: Array[Dictionary] = [{"label":"원안 · 함대 이동","role":"operations","proposal":proposal}]
+	options.append_array(offers)
+	_display_heading(_label(box,"원안·대안 한눈에 비교"),16)
+	_label(box,"비교 기준: 이번 안건 보류. 아래 수치는 다른 명령을 내리지 않았을 때의 예상입니다.")
+	for plan: Dictionary in options:
+		var role: String = plan["role"]
+		var order: Dictionary = plan["proposal"]
+		var forecast := BudgetPlan.alternatives(campaign,role,order)
+		var card := _paper(box,Color("#214552"),true)
+		_display_heading(_label(card,_with_cp(str(plan["label"]),_advisor_points(role,order))),15)
+		_label(card,_review_consequence(role,order))
+		if not forecast.is_empty():
+			_label(card,"보류 대비 다음 정산 · "+_forecast_delta(baseline,forecast))
+		else:
+			_label(card,"다음 정산 예상 없음")
+
 func _render_motion_choices(proposal: Dictionary) -> void:
 	var offers := _motion_alternatives(proposal)
 	if offers.is_empty():
 		return
 	var box := _paper(advisor_details,Color("#263a49"),true)
 	_display_heading(_label(box,"원안 말고 다른 길"),16)
+	_render_motion_comparison(box,proposal,offers)
 	for plan: Dictionary in offers:
 		var staff := _council_speaker(plan["author"])
 		if not staff.is_empty():
