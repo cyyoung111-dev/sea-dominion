@@ -66,6 +66,7 @@ func _run() -> void:
 	await _test_regular_opening_and_settlement(ui)
 	await _test_regular_council_dispatch(ui)
 	await _test_mobile_resources(ui)
+	await _test_regular_personnel(ui)
 	print("MONTHLY_COMMAND_BUDGET_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)
 
@@ -387,3 +388,74 @@ func _test_mobile_resources(ui) -> void:
 	await process_frame
 	check(ui.resource_values["desktop"].is_visible_in_tree() and not ui.resource_values["mobile"].visible and ui.resource_values["oil"]["label"].text=="석유 123,456,700톤","desktop names and units remain unchanged")
 	check(game.economy.resources["oil"]==1234567,"abbreviation and detail taps never change stock")
+
+func _test_regular_personnel(ui) -> void:
+	ui.playtest_session = false
+	var game = Campaign.new()
+	check(game.start("uk",0,["uk","de","fr"]),"personnel campaign starts")
+	ui.campaign = game
+	ui._show_game()
+	ui._refresh_campaign()
+	var gov = game.government
+	var fleets: Array = game.naval.fleets.filter(func(f): return f["side"]==game.side)
+	check(not fleets.is_empty(),"personnel has a player fleet")
+	if fleets.is_empty():
+		return
+	var id: int = fleets[0]["id"]
+	var home: int = game.goal["home"]
+	var a := "fleet:%d:admiral" % id
+	var d := "fleet:%d:deputy" % id
+	var p := "port:%d:administrator" % home
+	var roster: Array = gov.ROSTER.data["people"].filter(func(row): return gov.field_candidate(game,a,row["en"]))
+	check(roster.size()>3,"personnel candidates exist")
+	if roster.size()<4:
+		return
+	var admiral: String = roster[0]["en"]
+	var deputy: String = roster[1]["en"]
+	var administrator: String = roster[2]["en"]
+	var free: String = roster[3]["en"]
+	var normal: int = Budget.forecast(game)["income"]
+	check(gov.post_field(game,a,admiral) and not gov.post_field(game,d,admiral),"cannot assign same officer to two seats")
+	check(gov.post_field(game,d,deputy) and gov.post_field(game,p,administrator),"fleet deputy and port administrator assigned")
+	check(not gov.post_field(game,a,free) and not gov.assign(game,admiral,"operations"),"same-turn change and parallel headquarters duty blocked")
+	check(not gov.post_field(game,"port:9999:administrator",free),"cannot assign a missing port")
+	check(ui._council_speaker("operations",{"fleet":id}).get("key")==admiral and ui._council_speaker("logistics",{"fleet":id}).get("key")==deputy and ui._council_speaker("administration",{"port":home}).get("key")==administrator,"assigned officers speak on their own agenda")
+	var before: int = game.economy.gold
+	check(gov.begin_education(game,administrator) and game.economy.gold==before-30 and int(gov.education["ready"])==3,"education charge and two-turn deadline")
+	check(not gov.begin_education(game,free) and game.economy.gold==before-30,"no duplicate paid education")
+	var snapshot: Dictionary = ui.saver.snapshot(game)
+	var resumed = Campaign.new()
+	check(ui.saver.restore(resumed,JSON.parse_string(JSON.stringify(snapshot))),"personnel save restores from serialized JSON")
+	check(resumed.government.field_person(resumed,a)==admiral and resumed.government.field_person(resumed,d)==deputy and resumed.government.field_person(resumed,p)==administrator and resumed.government.education.get("person")==administrator,"postings and education restore together")
+	check(not resumed.government.post_field(resumed,a,free),"same-turn posting lock survives save")
+	var legacy: Dictionary = snapshot.duplicate(true)
+	legacy["government"].erase("personnel")
+	var old = Campaign.new()
+	check(ui.saver.restore(old,legacy) and old.government.field_postings.is_empty() and old.government.education.is_empty() and Budget.forecast(old)["income"]==normal,"old format stays valid without personnel")
+	legacy["government"]["personnel"] = {"postings":{p:"unknown","port:9999:administrator":free},"education":{"person":free,"ready":900},"graduates":"invalid"}
+	check(ui.saver.restore(old,legacy) and old.government.field_postings.is_empty() and old.government.education.is_empty(),"invalid optional personnel is ignored")
+	check(Budget.forecast(resumed)["income"]==normal+1 and resumed.advance() and resumed.economy.last_income==normal+1,"administrator income forecast matches actual settlement")
+	check(resumed.government.education.has("person") and resumed.advance() and resumed.government.graduates.has(administrator) and resumed.government.education.is_empty(),"education completes once after two turns")
+	check(resumed.government.administrator_income(resumed)==2 and resumed.government.post_field(resumed,a,free),"graduate raises next-month income; posting unlocks next turn")
+	var previous_owner: String = resumed.ports[home]["owner"]
+	resumed.ports[home]["owner"]="de"
+	check(resumed.government.administrator_income(resumed)==0,"lost port pays no administrator income")
+	resumed.ports[home]["owner"]=previous_owner
+	for width in [320,360,430]:
+		root.size = Vector2i(width,740)
+		await process_frame
+		await process_frame
+		ui._open_regular_personnel()
+		await process_frame
+		var dialog: AcceptDialog = ui.regular_personnel_dialog
+		if not is_instance_valid(dialog):
+			check(false,"personnel dialog available")
+			return
+		check(dialog.visible and dialog.size.x<=ui.get_viewport_rect().size.x and dialog.find_child("FieldSeat",true,false).item_count>0,"personnel controls fit and show at %dpx" % width)
+		check(dialog.find_child("EducationConfirm",true,false).disabled and dialog.find_child("EducationStatus",true,false).text.contains("2턴"),"active training visible at %dpx" % width)
+		dialog.confirmed.emit()
+		await process_frame
+	ui.playtest_session = true
+	ui._open_regular_personnel()
+	check(not is_instance_valid(ui.regular_personnel_dialog),"unsaved trial personnel interface unchanged")
+	ui.playtest_session = false

@@ -243,6 +243,7 @@ func restore(game, data: Dictionary) -> bool:
 	game.combat.reports = data["combat_reports"].duplicate(true)
 	game.ai.last_actions = data.get("ai_actions",[]).duplicate(true)
 	game.government.restore(data.get("government", {}))
+	game.government.restore_field_personnel(game,data.get("government",{}).get("personnel",{}))
 	game.outcome = game.victory.evaluate(game)
 	return true
 

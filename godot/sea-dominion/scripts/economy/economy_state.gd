@@ -56,9 +56,9 @@ func monthly_finances(ports: Array, side: String, fleet_lengths: Array, command_
 	var upkeep: int = ceili(total)
 	return {"income":income,"upkeep":upkeep,"net":income-upkeep}
 
-func settle(ports: Array, side: String, fleet_lengths: Array, production_multiplier: float = 1.0, command_budget: bool = false) -> void:
+func settle(ports: Array, side: String, fleet_lengths: Array, production_multiplier: float = 1.0, command_budget: bool = false, administrator_income: int = 0) -> void:
 	var budget := monthly_finances(ports,side,fleet_lengths,command_budget)
-	last_income = budget["income"]
+	last_income = int(budget["income"]) + maxi(0,administrator_income)
 	last_upkeep = budget["upkeep"]
 	for port in ports:
 		if port["owner"] != side:
@@ -66,7 +66,7 @@ func settle(ports: Array, side: String, fleet_lengths: Array, production_multipl
 		var r := production(port)
 		for key in resources:
 			resources[key] = mini(9999, int(resources[key]) + floori(int(r[key]) * production_multiplier))
-	gold += budget["net"]
+	gold += last_income-last_upkeep
 
 func development_cost(port: Dictionary, field: String) -> int:
 	if not field in ["commerce", "industry", "port"]:

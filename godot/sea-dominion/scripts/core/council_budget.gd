@@ -24,7 +24,7 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 				economy.resources["steel"] -= int(adjustment.get("steel",0))
 			else:
 				economy.resources["parts"] -= 2
-	economy.settle(ports,game.side,lengths,1.0,true)
+	economy.settle(ports,game.side,lengths,1.0,true,game.government.administrator_income(game))
 	var produced: Dictionary = {}
 	for key in economy.resources:
 		produced[key] = int(economy.resources[key])-int(game.economy.resources[key])

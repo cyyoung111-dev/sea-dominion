@@ -9,6 +9,12 @@ var intelligence: Array = []
 var used: Dictionary = {}
 var cabinet: Dictionary = {}
 var armistices: Dictionary = {}
+const EDUCATION_COST := 30
+const EDUCATION_TURNS := 2
+var field_postings: Dictionary = {}
+var posting_turns: Dictionary = {}
+var education: Dictionary = {}
+var graduates: Dictionary = {}
 
 func reset() -> void:
 	treaties.clear()
@@ -19,6 +25,10 @@ func reset() -> void:
 	used.clear()
 	cabinet.clear()
 	armistices.clear()
+	field_postings.clear()
+	posting_turns.clear()
+	education.clear()
+	graduates.clear()
 
 func invest(game, port_id: int, kind: String) -> bool:
 	if game.battle_active or port_id < 0 or port_id >= game.ports.size() or used.get(str(port_id), 0) == game.turn:
@@ -83,6 +93,109 @@ static func person_entry(person: String, side: String, year: int) -> Dictionary:
 			return entry
 	return {}
 
+# Field assignments are regular-campaign slots, separate from the unsaved trial.
+func field_role(game, slot: String) -> String:
+	var tokens := slot.split(":")
+	if tokens.size() != 3 or not tokens[1].is_valid_int() or str(int(tokens[1]))!=tokens[1]:
+		return ""
+	var id := int(tokens[1])
+	if tokens[0]=="fleet" and tokens[2] in ["admiral","deputy"] and id>=0:
+		var fleet: Dictionary = game.naval.find_fleet(id)
+		if fleet.get("side","")==game.side and not fleet.get("ships",[]).is_empty():
+			return tokens[2]
+	if tokens[0]=="port" and tokens[2]=="administrator" and id>=0 and id<game.ports.size() and game.ports[id]["owner"]==game.side:
+		return tokens[2]
+	return ""
+
+func field_candidate(game, slot: String, person: String) -> bool:
+	var role := field_role(game,slot)
+	var entry := person_entry(person,game.side,game.current_date()[0])
+	return not entry.is_empty() and role!="" and (role=="administrator" or not bool(entry.get("civilian",entry.get("expertise","") in ["finance","administration","diplomacy"])))
+
+func field_person(game, slot: String) -> String:
+	var person: String = field_postings.get(slot,"")
+	return person if not person.is_empty() and field_candidate(game,slot,person) else ""
+
+func _field_occupied(game, person: String) -> bool:
+	for slot: String in field_postings:
+		if field_person(game,slot)==person:
+			return true
+	return false
+
+func post_field(game, slot: String, person: String) -> bool:
+	if game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or field_role(game,slot).is_empty() or int(posting_turns.get(slot,0))==game.turn:
+		return false
+	var previous := field_person(game,slot)
+	if previous==person:
+		return false
+	if person.is_empty():
+		field_postings.erase(slot)
+	else:
+		if not field_candidate(game,slot,person) or _field_occupied(game,person) or person in appointments.values():
+			return false
+		field_postings[slot] = person
+	posting_turns[slot] = game.turn
+	return true
+
+func begin_education(game, person: String) -> bool:
+	if game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or not education.is_empty() or graduates.has(person) or game.economy.gold<EDUCATION_COST:
+		return false
+	if person_entry(person,game.side,game.current_date()[0]).is_empty():
+		return false
+	game.economy.gold -= EDUCATION_COST
+	education = {"person":person,"ready":game.turn+EDUCATION_TURNS}
+	return true
+
+func finish_personnel_turn(game) -> void:
+	for slot: String in field_postings.keys():
+		if field_person(game,slot).is_empty():
+			field_postings.erase(slot)
+	posting_turns.clear()
+	if not education.is_empty() and int(education["ready"])<=game.turn:
+		var person: String = education["person"]
+		if not person_entry(person,game.side,game.current_date()[0]).is_empty():
+			graduates[person] = true
+		education.clear()
+
+func administrator_income(game) -> int:
+	var bonus_cash := 0
+	for slot: String in field_postings:
+		if not slot.begins_with("port:"):
+			continue
+		var person := field_person(game,slot)
+		if not person.is_empty():
+			bonus_cash += 2 if graduates.has(person) else 1
+	return bonus_cash
+
+# Optional saved data is never allowed to invalidate or alter an old campaign.
+func restore_field_personnel(game, raw: Variant) -> void:
+	field_postings.clear()
+	posting_turns.clear()
+	education.clear()
+	graduates.clear()
+	if not raw is Dictionary:
+		return
+	var people: Variant = raw.get("graduates",{})
+	if people is Dictionary and people.size()<=ROSTER.data["people"].size():
+		for person in people:
+			if person is String and people[person]==true and not person_entry(person,game.side,game.current_date()[0]).is_empty():
+				graduates[person] = true
+	var seats: Variant = raw.get("postings",{})
+	if seats is Dictionary and seats.size()<=game.ports.size()+game.naval.fleets.size()*2:
+		for slot in seats:
+			if slot is String and seats[slot] is String and field_candidate(game,slot,seats[slot]) and not _field_occupied(game,seats[slot]) and not seats[slot] in appointments.values():
+				field_postings[slot] = seats[slot]
+	var locks: Variant = raw.get("locks",{})
+	if locks is Dictionary and locks.size()<=game.ports.size()+game.naval.fleets.size()*2:
+		for slot in locks:
+			if slot is String and locks[slot]==game.turn and not field_role(game,slot).is_empty():
+				posting_turns[slot] = game.turn
+	var course: Variant = raw.get("education",{})
+	if course is Dictionary and course.get("person") is String and not graduates.has(course["person"]):
+		var ready: Variant = course.get("ready")
+		if (ready is int or ready is float) and (ready==game.turn+1 or ready==game.turn+2) and not person_entry(course["person"],game.side,game.current_date()[0]).is_empty():
+			education = {"person":course["person"],"ready":int(ready)}
+
 func assign(game, person: String, role: String) -> bool:
 	if game.battle_active or not ROLES.has(role) or used.get("appointment",0) == game.turn:
 		return false
@@ -91,7 +204,7 @@ func assign(game, person: String, role: String) -> bool:
 			return false
 		appointments.erase(role)
 	else:
-		if person_entry(person,game.side,game.current_date()[0]).is_empty() or appointments.get(role,"") == person:
+		if person_entry(person,game.side,game.current_date()[0]).is_empty() or appointments.get(role,"") == person or _field_occupied(game,person):
 			return false
 		for existing in appointments.keys():
 			if appointments[existing] == person:
@@ -107,7 +220,7 @@ func bonus(game, role: String) -> int:
 	var entry: Dictionary = person_entry(person,game.side,game.current_date()[0])
 	if entry.is_empty():
 		return 0
-	return clampi(int(entry.get(ROLES[role],0))/20 + int(staff.get(person,0)),0,8)
+	return clampi(int(entry.get(ROLES[role],0))/20 + int(staff.get(person,0)) + int(graduates.has(person)),0,8)
 
 func promote(game, person: String) -> bool:
 	var eligible: bool = not person_entry(person,game.side,game.current_date()[0]).is_empty()
@@ -161,7 +274,7 @@ func intelligence_operation(game, partner: String, kind: String, other: String =
 	return true
 
 func snapshot() -> Dictionary:
-	return {"treaties": treaties, "civil": civil, "staff": staff, "appointments": appointments, "intelligence": intelligence, "used": used, "cabinet": cabinet, "armistices": armistices}.duplicate(true)
+	return {"treaties": treaties, "civil": civil, "staff": staff, "appointments": appointments, "intelligence": intelligence, "used": used, "cabinet": cabinet, "armistices": armistices, "personnel": {"postings":field_postings,"locks":posting_turns,"education":education,"graduates":graduates}}.duplicate(true)
 
 func restore(data: Dictionary) -> void:
 	treaties = data.get("treaties", []).duplicate(true)

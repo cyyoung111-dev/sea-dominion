@@ -76,12 +76,13 @@ func advance() -> bool:
 	if battle_active or side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
 		return false
 	var before: Dictionary = monthly_snapshot()
-	economy.settle(ports, side, naval.lengths(side), 1.0, true)
+	economy.settle(ports, side, naval.lengths(side), 1.0, true, government.administrator_income(self))
 	trade.settle(side, ports, economy, diplomacy)
 	ai.advance(self)
 	turn += 1
 	council_dispatches = council_dispatches.filter(func(row): return int(row["turn"])>=turn-1)
 	government.expire_armistices(self)
+	government.finish_personnel_turn(self)
 	naval.recover_crews()
 	naval.finish_orders(turn, ports)
 	chronicle.append({"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep})
