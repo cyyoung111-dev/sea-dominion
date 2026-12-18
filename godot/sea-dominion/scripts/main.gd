@@ -108,7 +108,10 @@ var turn_digest: Label
 var settlement_panel: Control
 var settlement_cash: Label
 var settlement_goods: Label
-var resource_strip: HFlowContainer
+var resource_strip: VBoxContainer
+var mobile_resource_detail: AcceptDialog
+const RESOURCE_KEYS := ["gold","steel","food","oil","parts"]
+const RESOURCE_NAMES := {"gold":"자금","steel":"철강","food":"식량","oil":"석유","parts":"부품"}
 var resource_values: Dictionary = {}
 var council_resource_values: Dictionary = {}
 var regional_focus: Label
@@ -870,21 +873,29 @@ func _load_campaign() -> void:
 	_refresh_campaign()
 	message.text = "불러오기 완료"
 
-func _build_resource_strip(parent: Control, values: Dictionary) -> HFlowContainer:
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation",7)
-	row.add_theme_constant_override("v_separation",2)
-	parent.add_child(row)
+func _build_resource_strip(parent: Control, values: Dictionary) -> VBoxContainer:
+	var strip := VBoxContainer.new()
+	parent.add_child(strip)
+	var desktop := HFlowContainer.new()
+	desktop.add_theme_constant_override("h_separation",7)
+	desktop.add_theme_constant_override("v_separation",2)
+	strip.add_child(desktop)
+	var mobile := HBoxContainer.new()
+	mobile.add_theme_constant_override("separation",3)
+	strip.add_child(mobile)
+	mobile.hide()
+	values["desktop"] = desktop
+	values["mobile"] = mobile
 	var art: Texture2D = preload("res://assets/interface/resources.svg")
-	for i in range(5):
-		var key: String = ["gold","steel","food","oil","parts"][i]
-		var cell := HBoxContainer.new()
-		cell.add_theme_constant_override("separation",2)
-		row.add_child(cell)
-		var icon := TextureRect.new()
+	for i in range(RESOURCE_KEYS.size()):
+		var key: String = RESOURCE_KEYS[i]
 		var tile := AtlasTexture.new()
 		tile.atlas = art
 		tile.region = Rect2(i*20,0,20,20)
+		var cell := HBoxContainer.new()
+		cell.add_theme_constant_override("separation",2)
+		desktop.add_child(cell)
+		var icon := TextureRect.new()
 		icon.texture = tile
 		icon.custom_minimum_size = Vector2(14,14)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -893,9 +904,77 @@ func _build_resource_strip(parent: Control, values: Dictionary) -> HFlowContaine
 		var label := _label(cell)
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		label.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
-		label.tooltip_text = "백만 단위의 게임 공통 화폐" if key == "gold" else "환산 재고 · 게임 물자 1단위 = 100톤"
-		values[key] = label
-	return row
+		var touch := _button(mobile,"",_open_exact_resource.bind(key,parent))
+		touch.icon = tile
+		touch.expand_icon = true
+		touch.add_theme_constant_override("icon_max_width",14)
+		touch.add_theme_constant_override("h_separation",2)
+		touch.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
+		touch.custom_minimum_size.y = 44
+		touch.clip_text = true
+		touch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for state in ["normal","hover","pressed","focus"]:
+			var style := _command_style(Color("#273c44") if state!="pressed" else Color("#38505b"),Color("#b5cfcc") if state=="focus" else Color("#526563"))
+			style.content_margin_left = 2
+			style.content_margin_right = 2
+			touch.add_theme_stylebox_override(state,style)
+		values[key] = {"label":label,"touch":touch}
+	mobile.resized.connect(_refresh_mobile_resource_numbers.bind(values))
+	return strip
+
+func _resource_amount(key: String) -> int:
+	return int(campaign.economy.gold) if key=="gold" else int(campaign.economy.resources.get(key,0))
+
+func _exact_resource_text(key: String) -> String:
+	var amount := _resource_amount(key)
+	return "%s %s" % [RESOURCE_NAMES[key],"%d백만" % amount if key=="gold" else _tonnes(amount)]
+
+func _open_exact_resource(key: String, owner: Control) -> void:
+	if campaign.side.is_empty() or not owner.is_visible_in_tree() or is_instance_valid(mobile_resource_detail):
+		return
+	var dialog := AcceptDialog.new()
+	mobile_resource_detail = dialog
+	dialog.title = "자원 상세"
+	dialog.ok_button_text = "닫기"
+	dialog.dialog_text = _exact_resource_text(key)
+	dialog.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	owner.add_child(dialog)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.close_requested.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(int(minf(290,get_viewport_rect().size.x-20)),0))
+
+func _compact_resource_text(number: int, exact: String, button: Button, budget: float) -> String:
+	var font: Font = button.get_theme_font("font")
+	var px := button.get_theme_font_size("font_size")
+	if font.get_string_size(exact,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x<=budget:
+		return exact
+	for scale in [[1000000000000,"조"],[100000000,"억"],[10000,"만"],[1000,"천"]]:
+		if absi(number)<int(scale[0]):
+			continue
+		var signed_value := float(number)/float(scale[0])
+		var small := "%.1f%s" % [signf(signed_value)*floorf(absf(signed_value)*10.0)/10.0,scale[1]]
+		small = small.replace(".0"+str(scale[1]),str(scale[1]))
+		if font.get_string_size(small,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x<=budget:
+			return small
+		small = "%d%s" % [int(signed_value),scale[1]]
+		if font.get_string_size(small,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x<=budget:
+			return small
+	return exact
+
+func _refresh_mobile_resource_numbers(values: Dictionary) -> void:
+	if not values.has("mobile") or campaign.side.is_empty():
+		return
+	var row: HBoxContainer = values["mobile"]
+	if not row.visible:
+		return
+	var width := minf(row.size.x if row.size.x>150 else INF,get_viewport_rect().size.x-38)
+	var budget := maxf(20,(width-12.0)/5.0-22.0)
+	for key: String in RESOURCE_KEYS:
+		var amount := _resource_amount(key)
+		var exact: String = str(amount) if key=="gold" else _tonnes(amount).trim_suffix("톤")
+		var b: Button = values[key]["touch"]
+		b.text = _compact_resource_text(amount if key=="gold" else amount*100,exact,b,budget)
 
 func _tonnes(value: int, signed: bool = false) -> String:
 	var digits := str(absi(value)*100)
@@ -916,11 +995,21 @@ func _forecast_delta(base: Dictionary, later: Dictionary) -> String:
 		_tonnes(int(later["resources"]["parts"])-int(base["resources"]["parts"]),true)]
 
 func _refresh_resource_strip(values: Dictionary) -> void:
-	for key: String in values:
-		var count: int = campaign.economy.gold if key == "gold" else int(campaign.economy.resources[key])
-		var name: String = {"gold":"자금","steel":"철강","food":"식량","oil":"석유","parts":"부품"}[key]
-		var label: Label = values[key]
-		label.text = "%s %s" % [name,"%d백만" % count if key == "gold" else _tonnes(count)]
+	if not values.has("mobile"):
+		return
+	var screen := get_window().size
+	var compact := screen.x<screen.y or screen.x<720
+	values["desktop"].visible = not compact
+	values["mobile"].visible = compact
+	for key: String in RESOURCE_KEYS:
+		var exact := _exact_resource_text(key)
+		var label: Label = values[key]["label"]
+		var touch: Button = values[key]["touch"]
+		label.text = exact
+		label.tooltip_text = "백만 단위의 게임 공통 화폐" if key == "gold" else "환산 재고 · 게임 물자 1단위 = 100톤"
+		touch.tooltip_text = exact
+		touch.accessibility_name = exact
+	_refresh_mobile_resource_numbers(values)
 
 func _refresh_campaign() -> void:
 	for entry: Dictionary in tactical_cost_buttons:
@@ -2757,7 +2846,7 @@ func _run_smoke_test() -> void:
 		get_tree().quit(1)
 		return
 	var harbor_hits := _port_finder_ids(map_view.current_ports,"요코 스카",campaign.side,int(campaign.goal["home"]))
-	if harbor_hits.size() != 1 or _port_name(harbor_hits[0]) != "요코스카" or not resource_values["steel"].text.begins_with("철강") or not resource_values["parts"].text.begins_with("부품") or navigation_expanded:
+	if harbor_hits.size() != 1 or _port_name(harbor_hits[0]) != "요코스카" or not resource_values["steel"]["label"].text.begins_with("철강") or not resource_values["parts"]["label"].text.begins_with("부품") or navigation_expanded:
 		push_error("Port finder, full resource summary and collapsed navigation must work on opening")
 		get_tree().quit(1)
 		return
@@ -3193,6 +3282,9 @@ func _responsive_layout() -> void:
 	home_cover.custom_minimum_size.y = 230 if actual.x < actual.y else 318
 	home_actions.columns = 2 if actual.x < actual.y else 4
 	_setup_columns()
+	if not campaign.side.is_empty():
+		_refresh_resource_strip(resource_values)
+		_refresh_resource_strip(council_resource_values)
 	if setup_frame.is_visible_in_tree():
 		_render_setup_cards()
 	if is_instance_valid(advisor_dialog) and advisor_dialog.visible:
