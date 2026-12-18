@@ -315,6 +315,19 @@ func _exercise() -> void:
 			var blocked: String = ui.campaign.combat.capture_blocker(offer_plan["fleet"],offer_plan["port"],"us",prior_turn,ui.campaign.ports,ui.campaign.naval,ui.campaign.diplomacy,ui.campaign.economy)
 			check(not blocked.is_empty() and not ui.campaign.capture_port(offer_plan["fleet"],offer_plan["port"]),"the real starting target cannot bypass its defense")
 			check(ui.campaign.owned_count()==prior_owned and ui.campaign.economy.resources["oil"]==remaining_oil,"rejected capture neither consumes oil nor changes ownership")
+		if not offer_plan["staging"]:
+			ui._explain_capture_blocker(offer_plan["fleet"],offer_plan["port"])
+			check(ui.blocked_capture_review.visible and ui.blocked_capture_review.text.contains(ui._port_name(target)),"a confirmed defender block exposes a target-specific review entry")
+			ui._open_blocked_capture_review()
+			check(ui.active_game_page==3 and ui.battle_choice_note.visible and ui.battle_choice_note.text.contains("직접전투") and ui.battle_choice_note.text.contains("자동전투"),"existing battle tab offers distinct direct and auto controls")
+			check(not ui.campaign.battle_active and ui.campaign.economy.resources["oil"]==remaining_oil and not is_instance_valid(ui.headquarters_dialog),"navigation cannot begin combat, spend oil, or reuse the capture approval")
+			var enemy: int = ui._selected(ui.enemy_choice,-1)
+			var opposing: Dictionary = ui.campaign.naval.find_fleet(enemy) if enemy>=0 else {}
+			check((not opposing.is_empty() and opposing["port"]==target) or (enemy<0 and ui.battle_choice_note.text.contains("여럿")),"review uses only the target's defenders and leaves multiple choices to the player")
+			ui._open_tab(0)
+			ui.blocked_capture["turn"] = prior_turn-1
+			ui._open_blocked_capture_review()
+			check(ui.active_game_page==0 and not ui.blocked_capture_review.visible,"expired review goes nowhere and removes its control")
 		ui.campaign.economy.resources["oil"]=0
 		check(ui._victory_operations().is_empty(),"unaffordable options are not advertised")
 		ui.playtest_session=false
