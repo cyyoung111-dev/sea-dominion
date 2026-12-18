@@ -65,6 +65,10 @@ var first_title: Label
 var first_prepare: Button
 var advisor_details: VBoxContainer
 var advisor_scroll: ScrollContainer
+var headquarters_seen := 0
+var headquarters_emergency: Array[String] = []
+var headquarters_dialog: AcceptDialog
+var headquarters_revision := 0
 var advisor_note: Label
 var advisor_banner: TextureRect
 var advisor_category: String = "fleets"
@@ -640,6 +644,9 @@ func _start_campaign() -> void:
 	trial_merits.clear()
 	trial_merit_events.clear()
 	opening_staff_confirmed = false
+	headquarters_seen = 0
+	headquarters_emergency.clear()
+	headquarters_revision += 1
 	council_month_result = ""
 	opening_network.clear()
 	if playtest_session:
@@ -648,6 +655,7 @@ func _start_campaign() -> void:
 		opening_network = OpeningNetwork.seed(campaign,strategy_trial)
 		campaign.outcome = campaign.victory.evaluate(campaign)
 		strategy_trial.seed_review(campaign)
+		strategy_trial.offer_directive(campaign)
 	_show_game()
 	_refresh_campaign()
 	message.text = "" if campaign.turn == 1 else "함대를 선택해 작전을 시작하세요."
@@ -710,6 +718,9 @@ func _show_game() -> void:
 func _confirm_turn() -> void:
 	if end_turn.disabled or campaign.side.is_empty():
 		return
+	if playtest_session and _headquarters_due():
+		_open_headquarters(false)
+		return
 	var available: int = 0
 	for fleet in campaign.naval.fleets:
 		if fleet["side"] == campaign.side and fleet["used"] != campaign.turn and campaign.combat.strength(fleet,campaign.naval.ships) > 0:
@@ -732,8 +743,12 @@ func _advance_turn() -> void:
 	var last_cash: int = campaign.economy.gold
 	var last_oil: int = campaign.economy.resources["oil"]
 	var last_parts: int = campaign.economy.resources["parts"]
+	var prior_wars := _enemy_roster() if playtest_session else [] as Array[String]
+	var former_ports: int = campaign.owned_count() if playtest_session else 0
 	if not campaign.advance():
 		return
+	if playtest_session:
+		_detect_emergency(prior_wars,former_ports)
 	if playtest_session:
 		council_month_result = "지난달 정산: 자금 %+d백만 · 석유 %+d · 부품 %+d" % [
 			campaign.economy.gold-last_cash,campaign.economy.resources["oil"]-last_oil,campaign.economy.resources["parts"]-last_parts]
@@ -759,6 +774,8 @@ func _advance_turn() -> void:
 		result.popup_centered(Vector2i(int(minf(450,get_viewport_rect().size.x-24)),0))
 	elif playtest_session and strategy_trial.warning_turn == campaign.turn:
 		message.text = "해임 경고 · 다음 월말까지 신임을 기준 위로 회복하세요."
+	if playtest_session and _action_allowed() and not headquarters_emergency.is_empty():
+		_open_headquarters.call_deferred(false)
 	_autosave()
 	action_feedback.text = message.text
 
@@ -1218,7 +1235,7 @@ class CouncilTouchScroll extends ScrollContainer:
 			return
 		if event is InputEventScreenTouch:
 			if event.pressed:
-				if finger != -1 or not get_global_rect().has_point(event.position):
+				if finger != -1 or not get_global_rect().has_point(event.position) or get_v_scroll_bar().get_global_rect().has_point(event.position) and get_v_scroll_bar().visible:
 					return
 				finger = event.index
 				origin = event.position
@@ -1227,6 +1244,7 @@ class CouncilTouchScroll extends ScrollContainer:
 				candidate = _button_at(self,event.position)
 				get_viewport().set_input_as_handled()
 			elif event.index == finger:
+				dragged = dragged or (origin-event.position).length() >= 7.0
 				var target := candidate
 				finger = -1
 				candidate = null
@@ -1240,7 +1258,36 @@ class CouncilTouchScroll extends ScrollContainer:
 				var bar := get_v_scroll_bar()
 				scroll_vertical = clampi(origin_scroll+roundi(difference.y),0,maxi(0,roundi(bar.max_value-bar.page)))
 			get_viewport().set_input_as_handled()
-		elif event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION and (finger != -1 or get_global_rect().has_point(event.position)):
+		elif event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION and finger >= 0:
+			get_viewport().set_input_as_handled()
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed and finger == -1 and get_global_rect().has_point(event.position):
+				if get_v_scroll_bar().visible and get_v_scroll_bar().get_global_rect().has_point(event.position):
+					return
+				finger = -2
+				origin = event.position
+				origin_scroll = scroll_vertical
+				dragged = false
+				candidate = _button_at(self,event.position)
+				get_viewport().set_input_as_handled()
+			elif not event.pressed and finger == -2:
+				finger = -1
+				var target := candidate
+				candidate = null
+				get_viewport().set_input_as_handled()
+				if not dragged and (origin-event.position).length()<7.0 and is_instance_valid(target) and not target.disabled and get_global_rect().has_point(event.position) and _button_at(self,event.position)==target:
+					target.grab_focus()
+					target.pressed.emit()
+		elif event is InputEventMouseMotion and finger == -2:
+			if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+				finger = -1
+				candidate = null
+				return
+			var delta: Vector2 = origin-event.position
+			dragged = dragged or delta.length()>=7.0
+			if dragged:
+				var bar := get_v_scroll_bar()
+				scroll_vertical = clampi(origin_scroll+roundi(delta.y),0,maxi(0,roundi(bar.max_value-bar.page)))
 			get_viewport().set_input_as_handled()
 
 func _configure_meeting_scroll(scroll: ScrollContainer) -> void:
@@ -1396,6 +1443,12 @@ func _fleet_command(command: String) -> void:
 	var id: int = int(_selected(fleet_choice,-1))
 	var dst: int = int(_selected(destination_choice,-1))
 	var key: String = str(_selected(ship_choice,""))
+	if playtest_session and command=="capture":
+		if dst < 0 or dst >= campaign.ports.size() or id<0:
+			return
+		_request_headquarters("항구 점령 · "+_port_name(dst),"attack",id,func():
+			_finish_command(campaign.capture_port(id,dst),"점령"))
+		return
 	var cost := _cp("shipbuilding" if command=="build" else "")
 	if cost > strategy_trial.remaining():
 		action_feedback.text = "지휘점 부족 · 건조 발주 2점"
@@ -1676,14 +1729,29 @@ func _government_command() -> void:
 		return
 	var command: String = str(_selected(command_choice,""))
 	var partner: String = str(_selected(partner_choice,""))
+	var other := str(_selected(intel_other,""))
+	if playtest_session and not command in ["recon","counterintelligence"]:
+		if partner.is_empty() or partner==campaign.side:
+			return
+		var topic: String = command_choice.get_item_text(command_choice.selected)
+		_request_headquarters(topic+" · "+_nation_name(partner),"war" if command in ["war","provoke"] else "diplomacy",-1,_apply_government.bind(command,partner,other))
+		return
+	_apply_government(command,partner,other)
+
+func _apply_government(command: String, partner: String, other: String) -> void:
+	var prior := _enemy_roster()
 	var ok: bool
 	if command == "treaty":
 		ok = campaign.government.treaty(campaign,partner)
 	elif command in ["recon","counterintelligence","break_alliance","provoke","coup"]:
-		ok = campaign.government.intelligence_operation(campaign,partner,command,str(_selected(intel_other,"")))
+		ok = campaign.government.intelligence_operation(campaign,partner,command,other)
 	else:
 		ok = campaign.government.negotiate(campaign,partner,command)
+	if ok and playtest_session:
+		_detect_emergency(prior,campaign.owned_count())
 	_finish_command(ok,"외교·정보 작전")
+	if ok and playtest_session and not headquarters_emergency.is_empty():
+		_open_headquarters.call_deferred(false)
 
 func _promote() -> void:
 	if _action_allowed():
@@ -1721,8 +1789,17 @@ func _start_battle() -> void:
 		return
 	var a: int = int(_selected(fleet_choice,-1))
 	var b: int = int(_selected(enemy_choice,-1))
+	var posture := str(_selected(posture_choice,"balanced"))
+	if playtest_session:
+		if a<0 or b<0:
+			return
+		_request_headquarters("직접전투 · 제%d함대 → 상대 제%d함대" % [a,b],"attack",a,_apply_battle.bind(a,b,posture))
+		return
+	_apply_battle(a,b,posture)
+
+func _apply_battle(a: int, b: int, posture: String) -> void:
 	if campaign.begin_battle(a,b,[Vector2i(5,4),Vector2i(5,5),Vector2i(6,5)]):
-		campaign.tactical.set_posture(str(_selected(posture_choice,"balanced")))
+		campaign.tactical.set_posture(posture)
 		battle_panel.show()
 		end_turn.disabled = true
 		mobile_turn.disabled = true
@@ -1732,9 +1809,20 @@ func _start_battle() -> void:
 		message.text = "전투 불가: 전쟁·거리·보급·행동 조건을 확인하세요."
 
 func _auto_battle() -> void:
-	if _action_allowed():
-		var report: Dictionary = campaign.combat.engage(int(_selected(fleet_choice,-1)),int(_selected(enemy_choice,-1)),campaign.side,campaign.turn,campaign.naval,campaign.diplomacy,campaign.economy)
-		_finish_command(not report.is_empty(),"자동전투")
+	if not _action_allowed():
+		return
+	var a := int(_selected(fleet_choice,-1))
+	var b := int(_selected(enemy_choice,-1))
+	if a<0 or b<0:
+		return
+	if playtest_session:
+		_request_headquarters("자동전투 · 제%d함대 → 상대 제%d함대" % [a,b],"attack",a,_apply_auto_battle.bind(a,b))
+		return
+	_apply_auto_battle(a,b)
+
+func _apply_auto_battle(a: int, b: int) -> void:
+	var report: Dictionary = campaign.combat.engage(a,b,campaign.side,campaign.turn,campaign.naval,campaign.diplomacy,campaign.economy)
+	_finish_command(not report.is_empty(),"자동전투")
 
 func _end_phase() -> void:
 	if campaign.battle_active:
@@ -4049,9 +4137,162 @@ func _close_council() -> void:
 	if advisor_dialog != null:
 		advisor_dialog.hide()
 
+func _enemy_roster() -> Array[String]:
+	var result: Array[String] = []
+	for nation: String in campaign.participants:
+		if campaign.diplomacy.relation(campaign.side,nation)=="war":
+			result.append(nation)
+	return result
+
+func _detect_emergency(previous: Array[String], ports_before: int) -> void:
+	var added := false
+	for nation: String in _enemy_roster():
+		var report := "새 교전 상대 · "+_nation_name(nation)
+		if not previous.has(nation) and not headquarters_emergency.has(report):
+			headquarters_emergency.append(report)
+			added = true
+	if campaign.owned_count()<ports_before:
+		var report := "아군 항구 상실 · %d곳" % (ports_before-campaign.owned_count())
+		if not headquarters_emergency.has(report):
+			headquarters_emergency.append(report)
+			added = true
+	if added:
+		headquarters_revision += 1
+
+func _headquarters_due() -> bool:
+	return not headquarters_emergency.is_empty() or headquarters_seen < campaign.turn-((campaign.turn-1)%3)
+
+func _headquarters_window(title: String) -> Array:
+	var dialog := AcceptDialog.new()
+	headquarters_dialog = dialog
+	dialog.title = title
+	dialog.add_theme_stylebox_override("panel",_command_style(Color("#162e38"),Color("#88998e")))
+	# Child of the visible modal when reporting a council proposal.
+	var parent: Node = advisor_dialog if advisor_dialog.visible else self
+	parent.add_child(dialog)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.close_requested.connect(dialog.queue_free)
+	var frame := VBoxContainer.new()
+	dialog.add_child(frame)
+	var scroll := CouncilTouchScroll.new()
+	_configure_meeting_scroll(scroll)
+	frame.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(body)
+	_meeting_scroll_buttons(frame,scroll)
+	return [dialog,body]
+
+func _fit_headquarters(dialog: AcceptDialog) -> void:
+	var area := get_viewport_rect().size
+	dialog.popup_centered(Vector2i(int(minf(650,area.x-16)),int(minf(620,area.y-54))))
+
+func _open_headquarters(continue_to_council: bool = true) -> void:
+	if is_instance_valid(headquarters_dialog):
+		return
+	var emergency := not headquarters_emergency.is_empty()
+	var due: bool = headquarters_seen < campaign.turn-((campaign.turn-1)%3)
+	var ui := _headquarters_window("긴급 상부 보고" if emergency else ("초기 상부 지시" if campaign.turn==1 else "분기 상부 보고"))
+	var dialog: AcceptDialog = ui[0]
+	var body: VBoxContainer = ui[1]
+	var next: int = campaign.turn-((campaign.turn-1)%3)+3
+	_label(body,"다음 정기 보고: %d턴 · 3개월 주기" % next)
+	for line: String in headquarters_emergency:
+		_display_heading(_label(body,line),16)
+	if due and campaign.turn>1:
+		var report_text: String = strategy_trial.review_reason
+		_label(body,"경과 보고 · 보유 항구 %d곳 · 상부 신임 %d" % [campaign.owned_count(),strategy_trial.confidence])
+		if not report_text.is_empty():
+			_label(body,report_text)
+	var order: Dictionary = strategy_trial.directive
+	if not order.is_empty():
+		_display_heading(_label(body,strategy_trial.order_title(order["kind"])+" · %d턴까지" % (int(order["deadline"])-1)),16)
+		_render_leadership_dialogue(body,order,strategy_trial.order_is_met(campaign))
+	else:
+		_leadership_exchange(body,"교전과 보급 여건을 다시 살피시오." if emergency else "현재 방침을 유지하고 다음 보고 때 경과를 알려주시오.","신규 지시 없이 현재 자원과 거점 상태를 참모진과 검토하십시오.")
+	dialog.ok_button_text = "지시 확인 · 회의로" if continue_to_council else "보고 완료"
+	_enable_setup_touch_scroll(body,false)
+	dialog.confirmed.connect(func():
+		headquarters_seen = campaign.turn
+		headquarters_emergency.clear()
+		headquarters_revision += 1
+		dialog.hide()
+		dialog.queue_free()
+		_refresh_first_turn()
+		if continue_to_council:
+			_toggle_advisors.call_deferred())
+	_fit_headquarters(dialog)
+
+func _leadership_exchange(parent: Control, national: String, operational: String) -> void:
+	var date: Array = campaign.current_date()
+	var roster := Representative.leadership(campaign.side,int(date[0])*100+int(date[1]))
+	var head: Array = roster["head"]
+	var cabinet: Array = roster["cabinet"]
+	_label(parent,"게임 내 대화 · 실제 발언 인용 아님")
+	if not head.is_empty():
+		_dialogue_bubble(parent,"국가 대표자 · "+str(head[2]),"diplomacy","“"+national+(" "+operational if cabinet.is_empty() else "")+"”","국가 방침",_leader_speaker(head))
+	if not cabinet.is_empty():
+		_dialogue_bubble(parent,"내각책임자 · "+str(cabinet[2]),"home","“"+operational+"”","집행 판단",_leader_speaker(cabinet))
+	elif head.is_empty():
+		_label(parent,national+" "+operational)
+
+func _request_headquarters(topic: String, category: String, fleet_id: int, action: Callable) -> void:
+	if is_instance_valid(headquarters_dialog) or not _action_allowed():
+		return
+	if _headquarters_due():
+		_open_headquarters(false)
+		return
+	var turn: int = campaign.turn
+	var side: String = campaign.side
+	var revision := headquarters_revision
+	var hostilities := _enemy_roster()
+	var policy: Dictionary = strategy_trial.board_policy(campaign)
+	var fleet: Dictionary = campaign.naval.find_fleet(fleet_id) if fleet_id>=0 else {}
+	var fuel: int = int(campaign.economy.resources["oil"])
+	var floor_supply: int = {"전력":25,"거점":35,"재정":30}.get(policy["focus"],20)
+	var reason := ""
+	var national := "이 결정이 지금의 외교 관계를 어떻게 바꿀지 살피시오."
+	var operational := "다른 안건과 비교해 검토했습니다. 이 건만 진행하십시오."
+	if category=="attack":
+		national = "교전이 길어지더라도 본거지를 비워서는 안 됩니다."
+		if fleet.is_empty() or int(fleet.get("supply",0))<floor_supply:
+			reason = "함대 보급률 %d%% 이상 필요 · 현재 %d%%" % [floor_supply,int(fleet.get("supply",0))]
+		elif fuel<3:
+			reason = "작전용 석유 3 이상 확보 필요 · 현재 %d" % fuel
+	elif category=="war":
+		national = "협상 여지를 버리는 결정을 서두르지 마시오."
+		var floor_oil: int = {"재정":20,"거점":18,"전력":14}.get(policy["focus"],12)
+		if fuel<floor_oil:
+			reason = "새 전선을 열기 전에 석유 %d 이상 비축 · 현재 %d" % [floor_oil,fuel]
+	if not reason.is_empty():
+		operational = "지금은 보류합니다. "+reason+"."
+	elif category in ["war","attack"]:
+		operational = "신중론은 이해합니다. 현재 보급이면 이 건에 한해 승인할 수 있습니다."
+	var ui := _headquarters_window("상부 승인 · "+("작전" if category=="attack" else "외교"))
+	var dialog: AcceptDialog = ui[0]
+	var body: VBoxContainer = ui[1]
+	_display_heading(_label(body,topic),17)
+	_label(body,"결정권자: %s · %s 중시" % [policy["officer"],policy["focus"]])
+	_leadership_exchange(body,national,operational)
+	_label(body,"아직 집행하지 않았습니다. 승인 효력은 지금 검토한 명령 한 건뿐입니다.")
+	_enable_setup_touch_scroll(body,false)
+	dialog.ok_button_text = "승인 받고 집행" if reason.is_empty() else "안건으로 돌아가기"
+	var cancel := dialog.add_cancel_button("보류")
+	cancel.visible = reason.is_empty()
+	dialog.confirmed.connect(func():
+		dialog.hide()
+		dialog.queue_free()
+		if reason.is_empty() and _action_allowed() and campaign.turn==turn and campaign.side==side and headquarters_revision==revision and _enemy_roster()==hostilities:
+			headquarters_revision += 1
+			action.call())
+	_fit_headquarters(dialog)
+
 func _toggle_advisors() -> void:
 	if advisor_dialog.visible:
 		_close_council()
+		return
+	if playtest_session and _headquarters_due():
+		_open_headquarters()
 		return
 	if playtest_session and not opening_staff_confirmed:
 		_trial_management(true)
@@ -4386,8 +4627,12 @@ func _render_advice() -> void:
 		if role=="operations":
 			_label(paper,strategy_trial.compatibility(campaign,int(proposal["fleet"])))
 
-func _execute_advice() -> bool:
+func _execute_advice(authorized: bool = false) -> bool:
 	if advisor_terms.is_empty() or not advisor_dialog.visible or not advisor_details_open:
+		return false
+	if playtest_session and not authorized and advisor_terms["role"] == "diplomacy":
+		var motion: Dictionary = advisor_terms["proposal"]
+		_request_headquarters(_advisor_title("diplomacy",motion),"diplomacy",-1,_execute_advice.bind(true))
 		return false
 	var entry := advisor_terms.duplicate(true)
 	advisor_terms.clear()
@@ -4485,6 +4730,8 @@ func _refresh_first_turn() -> void:
 	for offer_data: Dictionary in proposals.values():
 		count += int(not offer_data.is_empty())
 	advisor_toggle.text = ("기본 인사 검토 후 회의" if not opening_network.get("staff",[]).is_empty() else "인사 배치 후 회의") if playtest_session and not opening_staff_confirmed else "참모회의 열기 · %d건" % count
+	if playtest_session and _headquarters_due():
+		advisor_toggle.text = "상부 보고 후 참모회의"
 	if not advisor_details_open:
 		return
 	advisor_dialog.title = "%d턴 해군 참모회의" % campaign.turn if playtest_session else "%d턴 해군 참모회의 · 7개 보직" % campaign.turn
@@ -4492,7 +4739,7 @@ func _refresh_first_turn() -> void:
 	strategy_resources.visible = playtest_session
 	trial_office_button.get_parent().visible = playtest_session and not debating
 	if playtest_session:
-		strategy_resources.text = "지휘점 %d/%d · 최대 10\n%s" % [strategy_trial.remaining(),strategy_trial.capacity,strategy_trial.review_text(campaign)]
+		strategy_resources.text = "지휘점 %d/%d · 신임 %d" % [strategy_trial.remaining(),strategy_trial.capacity,strategy_trial.confidence]
 		if strategy_trial.warning_turn == campaign.turn:
 			strategy_resources.text += "\n해임 경고 · 다음 월말에 재심사"
 	var lane_title: String = {"priority":"우선 과제","fleets":"함대·군수","home":"내정·재정","foreign":"외교·정보"}.get(advisor_category,"참모회의")
@@ -4701,9 +4948,19 @@ func _render_directive() -> void:
 	var card := _paper(advisor_details,Color("#303e42"),true)
 	var kind: String = str(o["kind"])
 	var met: bool = strategy_trial.order_is_met(campaign)
-	_display_heading(_label(card,"상부 지시 · %d턴까지" % (int(o["deadline"])-1)),16)
+	_display_heading(_label(card,"상부 지시 이행 · %d턴까지" % (int(o["deadline"])-1)),16)
 	_label(card,"%s · %s" % [strategy_trial.order_title(kind),"현재 요건 충족" if met else "미충족"])
-	_render_leadership_dialogue(card,o,met)
+	_label(card,strategy_trial.order_explanation(kind,campaign))
+	var estimate := BudgetPlan.forecast(campaign)
+	if not met:
+		var operations := _council_speaker("operations")
+		if not operations.is_empty():
+			var operational := "“요새를 강화하면 본거지를 지키면서 함대를 다른 항구에 남겨둘 수 있습니다.”" if kind=="fortify" else ("“본거지 주둔을 택하면 다른 항구에 대응할 가용 함대가 줄어듭니다.”" if kind=="ready" else "“출항을 줄여 석유를 남기면 외곽 거점의 대응은 늦어집니다.”")
+			_dialogue_bubble(card,COUNCIL_OFFICES["operations"],OFFICE_ICONS["operations"],operational,"작전 검토",operations)
+		var finance := _council_speaker("finance")
+		if not finance.is_empty():
+			var funds: String = "“다음 달 가용 자금 전망은 %d백만입니다. 이번 지시에 예산을 쓰면 교역과 수리 여유가 줄어듭니다.”" % int(estimate["cash_due"])
+			_dialogue_bubble(card,COUNCIL_OFFICES["finance"],OFFICE_ICONS["finance"],funds,"예산 검토",finance)
 	_label(card,"기한 평가: 충족 +%d / 미충족 -6 · 다른 전황과 별개" % (3 if o.get("response","")=="extend" else 5))
 	var other: String = str(o.get("alternate",""))
 	if not other.is_empty() and o.get("response","")=="" and not met:
