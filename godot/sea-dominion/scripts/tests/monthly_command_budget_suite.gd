@@ -65,6 +65,7 @@ func _run() -> void:
 	await _test_mobile_battle_and_council(ui)
 	await _test_regular_opening_and_settlement(ui)
 	await _test_regular_council_dispatch(ui)
+	await _test_mobile_resources(ui)
 	print("MONTHLY_COMMAND_BUDGET_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)
 
@@ -334,3 +335,55 @@ func _test_regular_council_dispatch(ui) -> void:
 		ui._close_council()
 	var restored = ui.campaign
 	check(restored.advance() and restored.last_council_dispatches().is_empty() and restored.council_dispatches.is_empty(),"after another month outdated records expire")
+
+func _test_mobile_resources(ui) -> void:
+	ui.playtest_session = false
+	var game = Campaign.new()
+	check(game.start("jp",2,["jp","us","uk"]),"resource display scenario starts")
+	ui.campaign = game
+	game.economy.resources["oil"] = 42
+	ui._show_game()
+	ui._refresh_campaign()
+	for width in [320,360,430]:
+		root.size = Vector2i(width,740)
+		await process_frame
+		await process_frame
+		ui._toggle_advisors()
+		await process_frame
+		await process_frame
+		for values: Dictionary in [ui.resource_values,ui.council_resource_values]:
+			var row: HBoxContainer = values["mobile"]
+			var buttons: Array[Node] = row.get_children()
+			check(row.is_visible_in_tree() and not values["desktop"].is_visible_in_tree() and buttons.size()==5,"main and council show five compact resources at %dpx" % width)
+			var line_y: float = buttons[0].get_global_rect().position.y
+			check(buttons.all(func(b): return b.icon!=null and b.text!="" and b.get_global_rect().position.y==line_y and b.get_global_rect().end.x<=ui.get_viewport_rect().size.x and b.size.y>=44),"every resource is in one visible tappable row at %dpx" % width)
+			check(values["oil"]["touch"].text=="4,200" and values["oil"]["touch"].tooltip_text=="석유 4,200톤","ordinary stock uses the exact number without duplicate unit")
+		ui._close_council()
+	# Counts, display format and the tap target are independent of the ledger.
+	game.economy.resources["oil"] = 1234567
+	ui._refresh_campaign()
+	await process_frame
+	var oil: Button = ui.resource_values["oil"]["touch"]
+	check(oil.text!="123,456,700" and oil.accessibility_name=="석유 123,456,700톤","only large stock is abbreviated, accessible number stays exact")
+	oil.pressed.emit()
+	await process_frame
+	var details: AcceptDialog = ui.mobile_resource_detail
+	check(is_instance_valid(details) and details.visible and details.dialog_text=="석유 123,456,700톤","main icon tap reveals exact name, amount and unit")
+	if is_instance_valid(details):
+		details.confirmed.emit()
+	await process_frame
+	ui._toggle_advisors()
+	await process_frame
+	ui.council_resource_values["oil"]["touch"].pressed.emit()
+	await process_frame
+	details = ui.mobile_resource_detail
+	check(is_instance_valid(details) and details.visible and details.dialog_text=="석유 123,456,700톤","council icon tap reveals exact amount over the council")
+	if is_instance_valid(details):
+		details.confirmed.emit()
+	await process_frame
+	ui._close_council()
+	root.size = Vector2i(1280,740)
+	await process_frame
+	await process_frame
+	check(ui.resource_values["desktop"].is_visible_in_tree() and not ui.resource_values["mobile"].visible and ui.resource_values["oil"]["label"].text=="석유 123,456,700톤","desktop names and units remain unchanged")
+	check(game.economy.resources["oil"]==1234567,"abbreviation and detail taps never change stock")
