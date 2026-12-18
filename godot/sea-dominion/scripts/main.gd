@@ -1275,6 +1275,7 @@ class CouncilTouchScroll extends ScrollContainer:
 	var dragged := false
 	var candidate: BaseButton
 	var edit_candidate: LineEdit
+	var consumed_touch := false
 
 	func _button_at(node: Node, point: Vector2) -> BaseButton:
 		if node is Control and not node.is_visible_in_tree():
@@ -1311,11 +1312,22 @@ class CouncilTouchScroll extends ScrollContainer:
 			finger = -1
 			candidate = null
 			edit_candidate = null
+			consumed_touch = false
+			return
+		# Godot Web may deliver the matching emulated mouse event after touch-up.
+		# The touch path owns activation, even after the finger is cleared.
+		if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+			if consumed_touch or (event is InputEventMouseButton and get_global_rect().has_point(event.position)):
+				get_viewport().set_input_as_handled()
 			return
 		if event is InputEventScreenTouch:
 			if event.pressed:
-				if finger != -1 or not get_global_rect().has_point(event.position) or get_v_scroll_bar().get_global_rect().has_point(event.position) and get_v_scroll_bar().visible:
+				if finger != -1:
 					return
+				consumed_touch = false
+				if not get_global_rect().has_point(event.position) or get_v_scroll_bar().get_global_rect().has_point(event.position) and get_v_scroll_bar().visible:
+					return
+				consumed_touch = true
 				finger = event.index
 				origin = event.position
 				origin_scroll = scroll_vertical
@@ -1324,7 +1336,11 @@ class CouncilTouchScroll extends ScrollContainer:
 				edit_candidate = _line_at(self,event.position)
 				get_viewport().set_input_as_handled()
 			elif event.index == finger:
-				dragged = dragged or (origin-event.position).length() >= 7.0
+				var release_delta: Vector2 = origin-event.position
+				if not dragged and release_delta.length() >= 7.0:
+					dragged = true
+					var limit := get_v_scroll_bar()
+					scroll_vertical = clampi(origin_scroll+roundi(release_delta.y),0,maxi(0,roundi(limit.max_value-limit.page)))
 				var target := candidate
 				var editor := edit_candidate
 				edit_candidate = null
@@ -1341,8 +1357,6 @@ class CouncilTouchScroll extends ScrollContainer:
 			if dragged:
 				var bar := get_v_scroll_bar()
 				scroll_vertical = clampi(origin_scroll+roundi(difference.y),0,maxi(0,roundi(bar.max_value-bar.page)))
-			get_viewport().set_input_as_handled()
-		elif event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION and finger >= 0:
 			get_viewport().set_input_as_handled()
 		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed and finger == -1 and get_global_rect().has_point(event.position):
@@ -1537,7 +1551,18 @@ func _fleet_command(command: String) -> void:
 		if dst < 0 or dst >= campaign.ports.size() or id<0:
 			return
 		_request_headquarters("항구 점령 · "+_port_name(dst),"attack",id,func():
-			_finish_command(campaign.capture_port(id,dst),"점령"))
+			var before_goal: Array = campaign.victory.council_progress(campaign)["rows"]
+			var ok: bool = campaign.capture_port(id,dst)
+			if ok:
+				council_choices.record_victory(campaign.turn,_port_name(dst)+" 점령",before_goal,campaign.victory.council_progress(campaign)["rows"])
+			_finish_command(ok,"점령")
+			if not ok:
+				var reason: String = campaign.combat.capture_blocker(id,dst,campaign.side,campaign.turn,campaign.ports,campaign.naval,campaign.diplomacy,campaign.economy)
+				action_feedback.text = {"defender":"점령 보류: 방어 함대가 남아 있습니다. 전투 메뉴에서 교전 여부를 검토하세요.",
+					"strength":"점령 보류: 요새에 비해 함대 전력이 부족합니다. 정비하거나 다른 함대를 검토하세요.",
+					"supply":"점령 보류: 보급률 25% 이상이 필요합니다. 함대를 먼저 보급하세요.",
+					"oil":"점령 보류: 석유 300톤이 필요합니다.", "used":"점령 보류: 이 함대는 이번 턴에 이미 행동했습니다.",
+					"relation":"점령 보류: 현재 외교 관계로는 점령할 수 없습니다.", "range":"점령 보류: 현재 위치에서 인접한 항구가 아닙니다."}.get(reason,action_feedback.text))
 		return
 	var cost := _cp("shipbuilding" if command=="build" else "")
 	if cost > strategy_trial.remaining():
@@ -3448,6 +3473,14 @@ func _enable_setup_touch_scroll(control: Control, compact: bool = true) -> void:
 		control.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
 		if compact:
 			_compact_setup_button(control,UI_TAP_HEIGHT,UI_CONTROL_SIZE)
+		# The enclosing gesture handler delivers clicks once; native mouse
+		# activation can otherwise bypass it on a browser's synthesized click.
+		var parent := control.get_parent()
+		while parent != null and not parent is Window:
+			if parent is CouncilTouchScroll:
+				control.button_mask = 0
+				break
+			parent = parent.get_parent()
 	for child in control.get_children():
 		if child is Control:
 			_enable_setup_touch_scroll(child,compact)
@@ -5648,18 +5681,107 @@ func _council_home_map() -> void:
 	_set_game_page(-1)
 	_focus_home()
 
+# Only public port ownership and graph adjacency enter the recommendation.
+# A candidate is preparation, never a claim that an unresolved attack will win.
+func _victory_operations() -> Array[Dictionary]:
+	var plans: Array[Dictionary] = []
+	if not playtest_session or not _action_allowed():
+		return plans
+	var need_owned := false
+	var need_region := false
+	var need_home := false
+	for row: Dictionary in campaign.victory.council_progress(campaign)["rows"]:
+		if int(row["missing"])<=0:
+			continue
+		need_owned = need_owned or row["name"]=="자국 항구"
+		need_region = need_region or row["name"]=="해역 확보"
+		need_home = need_home or row["name"]=="본토 유지"
+	if not (need_owned or need_region or need_home):
+		return plans
+	var region: int = campaign.goal["region"]
+	var home: int = campaign.goal["home"]
+	var oil: int = campaign.economy.resources["oil"]
+	var best_by_target: Dictionary = {}
+	for fleet: Dictionary in campaign.naval.fleets:
+		if not _advisor_base_fleet_ok(fleet) or int(fleet["used"])==campaign.turn:
+			continue
+		var origin: int = fleet["port"]
+		var supply: int = fleet["supply"]
+		for target: int in campaign.ai.adjacent_ports(origin):
+			var owner: String = campaign.ports[target]["owner"]
+			for next_target: int in ([target] if owner!=campaign.side else campaign.ai.adjacent_ports(target)):
+				var objective: Dictionary = campaign.ports[next_target]
+				var holder: String = objective["owner"]
+				if holder in [campaign.side,"neutral"] or campaign.diplomacy.relation(campaign.side,holder)!="war":
+					continue
+				var counts_home: bool = need_home and next_target==home
+				var counts_region: bool = need_region and int(objective["region"])==region
+				if not (counts_home or counts_region or need_owned):
+					continue
+				var staging: bool = target!=next_target
+				# Do not rank unavailable orders ahead of actions that can be prepared now.
+				if (staging and (oil<2 or supply<10)) or (not staging and (oil<3 or supply<25)):
+					continue
+				var id: int = fleet["id"]
+				var score := 500*int(counts_home) + 150*int(counts_region) + 120*int(not staging) + supply
+				var proposal := {"turn":campaign.turn,"fleet":id,"origin":origin,"port":target,
+					"objective":next_target,"home":counts_home,"regional":counts_region,"staging":staging,"score":score}
+				var previous: Dictionary = best_by_target.get(next_target,{})
+				if previous.is_empty() or score>int(previous["score"]) or (score==int(previous["score"]) and id<int(previous["fleet"])):
+					best_by_target[next_target] = proposal
+	for proposal: Dictionary in best_by_target.values():
+		plans.append(proposal)
+	plans.sort_custom(func(a: Dictionary,b: Dictionary): return int(a["objective"])<int(b["objective"]) if a["score"]==b["score"] else int(a["score"])>int(b["score"]))
+	if plans.size()>2:
+		plans.resize(2)
+	return plans
+
+func _prepare_victory_operation(plan: Dictionary) -> void:
+	if not advisor_dialog.visible or plan not in _victory_operations():
+		return
+	if not _select_value(fleet_choice,plan["fleet"]):
+		_refresh_fleets()
+	if not _select_value(fleet_choice,plan["fleet"]):
+		return
+	_fleet_details()
+	if not _select_value(destination_choice,plan["port"]):
+		return
+	_close_council()
+	_open_tab(0)
+	if plan["staging"]:
+		action_feedback.text = "출항 준비: 이동은 아직 실행하지 않았습니다."
+	else:
+		action_feedback.text = "점령 준비: 방어 상황을 확인하고 점령을 누르면 상부 승인 절차로 이어집니다."
+
+func _render_victory_operations(panel: VBoxContainer, plans: Array[Dictionary]) -> void:
+	for plan: Dictionary in plans:
+		var objective := _port_name(plan["objective"])
+		var result := "본토 회복" if plan["home"] else ("목표 해역 확보에 기여" if plan["regional"] else "자국 항구 확보에 기여")
+		_label(panel,"제%d함대 · %s · %s" % [plan["fleet"],objective,result])
+		var cost := "이동 석유 200톤" if plan["staging"] else "점령 석유 300톤"
+		var label := "%s 경유 준비" % _port_name(plan["port"]) if plan["staging"] else "%s 점령 준비" % objective
+		_button(panel,label+" · "+cost,_prepare_victory_operation.bind(plan.duplicate(true))).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_label(panel,"이동만으로 승리 수치는 늘지 않습니다." if plan["staging"] else "점령 가능 여부는 방어 전력과 상부 승인에 따라 결정됩니다.")
+
 func _render_victory_progress() -> void:
 	var data: Dictionary = campaign.victory.council_progress(campaign)
 	var panel := _paper(advisor_details,Color("#263b49"),true)
-	_button(panel,"승리까지 · 남은 조건 %d개 %s" % [data["remaining"],"▴" if council_victory_expanded else "▾"],_toggle_victory_progress).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_button(panel,"승리까지 · 남은 조건 %d개 · %s" % [data["remaining"],"접기" if council_victory_expanded else "보기"],_toggle_victory_progress).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var next_operations := _victory_operations()
 	if not council_victory_expanded:
+		if not next_operations.is_empty():
+			_render_victory_operations(panel,[next_operations[0]])
 		return
 	_display_heading(_label(panel,data["title"]),16)
+	if not next_operations.is_empty():
+		_display_heading(_label(panel,"승리 우선 안건"),15)
+		_render_victory_operations(panel,next_operations)
 	var categories: Dictionary = {}
 	for row: Dictionary in data["rows"]:
 		var name: String = row["name"]
 		var missing: int = row["missing"]
-		_label(panel,"%s · %d / %d · %s" % [name,row["actual"],row["target"],"충족" if missing==0 else "%d 부족" % missing])
+		var gap := "충족" if missing==0 else ("%d턴 더 진행" % missing if name=="경과 턴" else "%d 부족" % missing)
+		_label(panel,"%s · %d / %d · %s" % [name,row["actual"],row["target"],gap])
 		if missing==0:
 			continue
 		match name:

@@ -279,6 +279,47 @@ func _exercise() -> void:
 	check(advanced==24 and ui.campaign.outcome["win"] and ui.campaign.turn==25,"normal campaign reaches real victory after advancing 24 turns")
 	check(ui.campaign.victory.targets==targets and ui.campaign.victory.council_progress(ui.campaign)["remaining"]==0,"victory requirements remain unchanged")
 
+	check(ui.campaign.start("us",3,["us","jp","uk"]),"US 1942 war baseline starts with actual objective and graph")
+	ui.active_game_page = -1
+	ui.advisor_detail_turn = ui.campaign.turn
+	ui.advisor_category = "priority"
+	ui.advisor_details_open = true
+	ui.advisor_dialog.show()
+	ui._refresh_fleets()
+	ui._refresh_first_turn()
+	var proposals: Array[Dictionary] = ui._victory_operations()
+	check(not proposals.is_empty() and proposals.size() <= 2,"objective recommendations use the real map and cap the list")
+	if not proposals.is_empty():
+		var offer_plan: Dictionary = proposals[0]
+		var target: int = offer_plan["objective"]
+		var owner: String = ui.campaign.ports[target]["owner"]
+		check(ui.campaign.diplomacy.relation("us",owner)=="war" and owner!="neutral","target is an already opposing public port, never a neutral or ally")
+		check(labels(ui.advisor_details).contains("준비") and labels(ui.advisor_details).contains(ui._port_name(target)),"compact priority points to specific target before expanding")
+		ui._toggle_victory_progress()
+		if not ui.council_victory_expanded:
+			ui._toggle_victory_progress()
+		check(labels(ui.advisor_details).contains("승리 우선 안건"),"expanded view includes ranked objectives")
+		var points: int = ui.strategy_trial.remaining()
+		var remaining_oil: int = ui.campaign.economy.resources["oil"]
+		var prior_owned: int = ui.campaign.owned_count()
+		var prior_turn: int = ui.campaign.turn
+		var prior_isolation: bool = ui.advisor_dialog.visible
+		var stale := offer_plan.duplicate()
+		stale["turn"] -= 1
+		ui._prepare_victory_operation(stale)
+		check(prior_isolation and ui.advisor_dialog.visible,"outdated proposal cannot change the screen or arm an order")
+		ui._prepare_victory_operation(offer_plan)
+		check(ui.active_game_page==0 and not ui.advisor_dialog.visible and ui._selected(ui.fleet_choice)==offer_plan["fleet"] and ui._selected(ui.destination_choice)==offer_plan["port"],"review opens exact matching existing fleet command")
+		check(ui.campaign.turn==prior_turn and ui.campaign.owned_count()==prior_owned and ui.campaign.economy.resources["oil"]==remaining_oil and ui.strategy_trial.remaining()==points,"navigation has no battle, spend, capture or writes")
+		if not offer_plan["staging"]:
+			var blocked: String = ui.campaign.combat.capture_blocker(offer_plan["fleet"],offer_plan["port"],"us",prior_turn,ui.campaign.ports,ui.campaign.naval,ui.campaign.diplomacy,ui.campaign.economy)
+			check(not blocked.is_empty() and not ui.campaign.capture_port(offer_plan["fleet"],offer_plan["port"]),"the real starting target cannot bypass its defense")
+			check(ui.campaign.owned_count()==prior_owned and ui.campaign.economy.resources["oil"]==remaining_oil,"rejected capture neither consumes oil nor changes ownership")
+		ui.campaign.economy.resources["oil"]=0
+		check(ui._victory_operations().is_empty(),"unaffordable options are not advertised")
+		ui.playtest_session=false
+		check(ui._victory_operations().is_empty(),"legacy campaigns retain their behavior")
+
 	print("COUNCIL_EXPERT_UI_CHECKS ",total," failures ",fails)
 	ui.free()
 	quit(1 if fails else 0)
