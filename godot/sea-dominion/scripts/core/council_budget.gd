@@ -129,3 +129,13 @@ static func short_comparison(base: Dictionary, later: Dictionary) -> String:
 		int(later["cash_due"])-int(base["cash_due"]),
 		int(later["resources"]["oil"])-int(base["resources"]["oil"]),
 		int(later["resources"]["parts"])-int(base["resources"]["parts"])]
+
+
+# Separate a proposal's forecast and the projected reserve. This is advice,
+# never a spending gate or a forecast of enemy actions.
+static func reserve_comparison(held: Dictionary, adopted: Dictionary) -> Dictionary:
+	if not held.has("cash_due") or not held.has("reserve") or not adopted.has("cash_due") or not adopted.has("reserve"):
+		return {}
+	var without: int = int(held["cash_due"])-int(held["reserve"])
+	var with_plan: int = int(adopted["cash_due"])-int(adopted["reserve"])
+	return {"held_buffer":without,"adopted_buffer":with_plan,"crosses_floor":without>=0 and with_plan<0}

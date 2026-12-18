@@ -326,6 +326,9 @@ func _run() -> void:
 	institutional_portrait_refs["Gabriel Auphan"] = "https://museedesetoiles.fr/piece/contre-amiral-auphan/"
 	institutional_portrait_refs["Louis Kahn"] = "https://museedesetoiles.fr/piece/ingenieur-general-marine-kahn-2/"
 	institutional_portrait_refs["Henri Nomy"] = "https://museedesetoiles.fr/piece/amiral-nomy/"
+	institutional_portrait_refs["René Godfroy"] = "https://museedesetoiles.fr/piece/vice-amiral-godfroy/"
+	institutional_portrait_refs["Georges Robert"] = "https://museedesetoiles.fr/piece/amiral-robert/"
+	institutional_portrait_refs["Pierre Barjot"] = "https://museedesetoiles.fr/piece/amiral-barjot-3/"
 	for name_key: String in ["Jean Abrial","Gabriel Auphan","Louis Kahn","Henri Nomy"]:
 		check(art.portrait(name_key,false,0,"","fr",false).get_size()==Vector2(500,625) and not preload("res://data/historical_portraits.json").data.has(name_key),"French museum portrait is full size with no packaged documentary photo "+name_key)
 	var named_people_hashes: Array[String] = []

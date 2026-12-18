@@ -1,4 +1,5 @@
 extends RefCounted
+const COMMAND_COMMERCE_BONUS := 6
 const SPECIALIZATIONS = preload("res://data/economic_specializations.json")
 var nation: String = ""
 var gold: int = 340
@@ -39,9 +40,7 @@ func production(port: Dictionary) -> Dictionary:
 			r[resource] += maxi(1, floori(r[resource] * float(profile[3])))
 	return r
 
-func settle(ports: Array, side: String, fleet_lengths: Array, production_multiplier: float = 1.0, command_budget: bool = false) -> void:
-	last_income = 0
-	last_upkeep = 0
+func monthly_finances(ports: Array, side: String, fleet_lengths: Array, command_budget: bool) -> Dictionary:
 	var civilian_base := 0
 	var commerce_delta := 0
 	for port in ports:
@@ -50,16 +49,24 @@ func settle(ports: Array, side: String, fleet_lengths: Array, production_multipl
 		var level: int = int(port["size"])
 		civilian_base += [0, 22, 35, 55][level] + (10 if port["kind"] == "무역항" else 0)
 		commerce_delta += int(port["commerce"]) - level
-		var r := production(port)
-		for key in resources:
-			resources[key] = mini(9999, int(resources[key]) + floori(int(r[key]) * production_multiplier))
-	# National tax base is not fully available to naval command. AI funding is unchanged.
-	last_income = maxi(0, (roundi(civilian_base * 0.25) + 6 * commerce_delta) if command_budget else (civilian_base + 8 * commerce_delta))
+	var income: int = maxi(0, (roundi(civilian_base * 0.25) + COMMAND_COMMERCE_BONUS * commerce_delta) if command_budget else (civilian_base + 8 * commerce_delta))
 	var total: float = 0.0
 	for length in fleet_lengths:
 		total += float(length) * 0.55
-	last_upkeep = ceili(total)
-	gold += last_income - last_upkeep
+	var upkeep: int = ceili(total)
+	return {"income":income,"upkeep":upkeep,"net":income-upkeep}
+
+func settle(ports: Array, side: String, fleet_lengths: Array, production_multiplier: float = 1.0, command_budget: bool = false) -> void:
+	var budget := monthly_finances(ports,side,fleet_lengths,command_budget)
+	last_income = budget["income"]
+	last_upkeep = budget["upkeep"]
+	for port in ports:
+		if port["owner"] != side:
+			continue
+		var r := production(port)
+		for key in resources:
+			resources[key] = mini(9999, int(resources[key]) + floori(int(r[key]) * production_multiplier))
+	gold += budget["net"]
 
 func development_cost(port: Dictionary, field: String) -> int:
 	if not field in ["commerce", "industry", "port"]:

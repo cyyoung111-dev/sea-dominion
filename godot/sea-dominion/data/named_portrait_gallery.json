@@ -1850,4 +1850,23 @@
     "reference": "https://museedesetoiles.fr/piece/amiral-nomy/",
     "credit": "Musée des Étoiles. Original late-war interpretation; far-right sitter in 1952 museum photo used for likeness only, not as wartime uniform evidence."
   }
+,
+  "René Godfroy": {
+    "slug": "rene-godfroy",
+    "civilian": false,
+    "reference": "https://museedesetoiles.fr/piece/vice-amiral-godfroy/",
+    "credit": "Musée des Étoiles. Museum photo of French service dress model 1927; original character painting, not an embedded photograph."
+  },
+  "Georges Robert": {
+    "slug": "georges-robert",
+    "civilian": false,
+    "reference": "https://museedesetoiles.fr/piece/amiral-robert/",
+    "credit": "Musée des Étoiles. Museum likeness and tropical dress reference; original interpretation, not an embedded photograph."
+  },
+  "Pierre Barjot": {
+    "slug": "pierre-barjot",
+    "civilian": false,
+    "reference": "https://museedesetoiles.fr/piece/amiral-barjot-3/",
+    "credit": "Musée des Étoiles. Museum postwar likeness only; younger appearance and wartime clothing are an artistic interpretation, not a claim of exact rank or decorations."
+  }
 }
