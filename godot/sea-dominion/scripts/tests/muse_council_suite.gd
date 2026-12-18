@@ -66,6 +66,22 @@ func _run() -> void:
 	for corner in [Vector2(0,0),Vector2(map_size.x-1,map_size.y-1)]:
 		var layout: Dictionary=ui.map_view._selected_label_layout(corner,map_size.x+30)
 		check(Rect2(Vector2.ZERO,map_size).encloses(layout["rect"]),"Long selected label remains contained at a chart corner")
+	var map = ui.map_view
+	var edge: Vector2 = map._compass_bounds().get_center()
+	var corner_label: Dictionary = map._selected_label_layout(edge,115)
+	check(not map._compass_bounds().intersects(corner_label["rect"]),"selected label does not land over the compass")
+	var taken: Array[Rect2] = [Rect2(Vector2(32,23),Vector2(84,22))]
+	var alternative: Dictionary = map._context_label_layout(Vector2(55,40),51,taken)
+	check(not alternative.is_empty() and not taken[0].grow(2).intersects(alternative["rect"]),"a context label searches for a nearby free position")
+	var blocked: Array[Rect2] = [Rect2(Vector2.ZERO,map.size)]
+	check(map._context_label_layout(Vector2(55,40),51,blocked).is_empty(),"a crowded context label is omitted rather than overlaid")
+	map.reset_view()
+	var plain: Array[Rect2] = [map._compass_bounds()]
+	var chart_context: Array[Dictionary] = map._chart_context_labels(plain)
+	check(not chart_context.is_empty(),"ocean names are still visible when there is room")
+	for label: Dictionary in chart_context:
+		check(Rect2(Vector2.ZERO,map.size).encloses(label["rect"]) and not plain.any(func(rect: Rect2): return rect.intersects(label["rect"])),"ocean name is readable in the viewport and does not overlap another label")
+		plain.append(label["rect"])
 	ui.campaign=Game.new()
 	ui.campaign.start("uk",0,["uk","de","us","jp"])
 	ui._show_game()
