@@ -182,7 +182,7 @@ func _run() -> void:
 	var detail_records: Dictionary = preload("res://data/web_entity_archive.json").data["ships"]
 	var named_assets: Array[String] = []
 	var named_digests: Array[String] = []
-	check(named_hulls.size() == 241 and named_hulls.has("fiIku-Turso") and named_hulls.has("noUla"),"241 named ships receive sourced art")
+	check(named_hulls.size() == 242 and named_hulls.has("fiIku-Turso") and named_hulls.has("noUla"),"242 named ships receive sourced art")
 	for named_key: String in named_hulls:
 		var named_slug: String = named_hulls[named_key]["slug"]
 		check(art.named_ship_has_reference(named_key) and not str(named_hulls[named_key].get("credit","")).is_empty(),"archive provenance recorded "+named_key)
@@ -196,6 +196,7 @@ func _run() -> void:
 		named_assets.append(named_slug)
 		named_digests.append(image_hash)
 	check(art.ship_gallery_cache.size() <= 12,"named ship cache remains bounded")
+	check(art.named_ship_illustration("grHydra").get_size()==Vector2(650,406) and not detail_records.has("grHydra"),"Hydra has dedicated 650x406 art and no embedded archive photo")
 	check(art.named_ship_illustration("fiIku-Turso").get_size() == Vector2(650,406),"Iku-Turso standard ship plate")
 	for hull_key_148: String in ["frLe Malin","nzKiwi","grAdrias","nlPiet Hein","grVasilissa Olga"]:
 		check(art.named_ship_illustration(hull_key_148).get_size()==Vector2(650,406),"standard complete hull plate "+hull_key_148)
@@ -267,6 +268,12 @@ func _run() -> void:
 	check(port_photo_records.has("산투스") and not port_photo_records.has("벨렝"),"Santos archive is never displayed on repurposed scenery in Belém")
 	for previous in ["fortaleza","funchal-period-archive","ponta-delgada-reused","natal","porto","recife","alesund-reused","bodo-reused","santos-reused","darwin-reused","belem"]:
 		check(FileAccess.file_exists("res://assets/harbor-gallery/"+previous+".portart") and FileAccess.file_exists("res://assets/harbor-gallery/"+previous+"-expanded.portart"),"previous original stages retained: "+previous)
+	var brest := {"name":"브레스트","kind":"무역항","port":3,"damage":0}
+	var brest_basic: Image = art.harbor(brest).get_image()
+	brest["port"]=4
+	var brest_developed: Image = art.harbor(brest).get_image()
+	check(art.uses_archive_harbor_reference(brest) and art.harbor_scene(brest)=="brest-1940-archive-expanded" and brest_basic.get_size()==Vector2i(700,438) and brest_developed.get_size()==brest_basic.get_size() and brest_developed.get_data()!=brest_basic.get_data(),"Brest documented basic and developed standard plates are distinct")
+	check(FileAccess.file_exists("res://assets/harbor-gallery/brest.portart") and FileAccess.file_exists("res://assets/harbor-gallery/brest-expanded.portart"),"Brest previous scene pair retained")
 	var pearl := {"name":"진주만","kind":"본토 군항","port":4,"damage":0}
 	var pearl_early: Image = art.harbor(pearl).get_image()
 	pearl["port"] = 5
@@ -305,9 +312,9 @@ func _run() -> void:
 				check(ResourceLoader.exists("res://assets/portrait-daylight/%s-%s-%d.webp" % [dress,region,variant]),"new role portrait loads")
 	check(art.portrait_painting("빌헬미나",true,"nl").ends_with("civil-royal.webp"),"queen uses the role-appropriate dedicated illustration")
 	var documented_people: Dictionary = preload("res://data/named_portrait_gallery.json").data
-	var institutional_portrait_refs := {"Marcel Gensoul":"https://museedesetoiles.fr/piece/amiral-gensoul-3/", "Robert Sherbrooke":"https://www.npg.org.uk/collections/search/portrait/mw102968/Robert-Rupert-St-Vincent-Sherbrooke", "Philippe Auboyneau":"https://www.ordredelaliberation.fr/fr/collection/630f095a18d4961067e38359","Rollo Mainguy":"https://www.canada.ca/en/navy/services/history/leaders/commanders-list/edmond-rollo-mainguy.html","Victor Brodeur":"https://www.warmuseum.ca/cwm/exhibitions/navy/print_description-e.aspx%40source%3Dsearch%26section%3D4%26h_number%3D4-A-15-m%26img_file%3De-20000209-005_front.html","Frederick Getting": "https://collection.awm.gov.au/C324532", "Harold Showers": "https://www.awm.gov.au/collection/C358723","Harry DeWolf": "https://www.canada.ca/en/navy/services/history/leaders/commanders-list/harry-george-dewolf.html", "Jorge Dodsworth Martins": "https://www.marinha.mil.br/com1dn/conteudo/contra-almirante-jorge-dodsworth-martins", "Alfredo Carlos Soares Dutra": "https://repositoriodphdm.marinha.mil.br/bitstream/handle/123456789/849673/Alfredo%20Carlos%20Soares%20Dutra%20-%20AE.pdf?isAllowed=y&sequence=3", "Julio Allard Pinto": "https://arhisar.infodi.cl/items/show/10511", "Ary dos Santos Rangel": "https://hotsites.marinha.mil.br/construcao-naval/ary-rongel.html"}
+	var institutional_portrait_refs := {"Georges Cabanier":"https://www.ordredelaliberation.fr/fr/compagnons/georges-cabanier", "Georges Thierry d’Argenlieu":"https://www.ordredelaliberation.fr/fr/compagnons/georges-thierry-dargenlieu", "Jean L’Herminier":"https://museedelaresistanceenligne.org/media2772-Commandant-Lherminier", "Marcel Gensoul":"https://museedesetoiles.fr/piece/amiral-gensoul-3/", "Robert Sherbrooke":"https://www.npg.org.uk/collections/search/portrait/mw102968/Robert-Rupert-St-Vincent-Sherbrooke", "Philippe Auboyneau":"https://www.ordredelaliberation.fr/fr/collection/630f095a18d4961067e38359","Rollo Mainguy":"https://www.canada.ca/en/navy/services/history/leaders/commanders-list/edmond-rollo-mainguy.html","Victor Brodeur":"https://www.warmuseum.ca/cwm/exhibitions/navy/print_description-e.aspx%40source%3Dsearch%26section%3D4%26h_number%3D4-A-15-m%26img_file%3De-20000209-005_front.html","Frederick Getting": "https://collection.awm.gov.au/C324532", "Harold Showers": "https://www.awm.gov.au/collection/C358723","Harry DeWolf": "https://www.canada.ca/en/navy/services/history/leaders/commanders-list/harry-george-dewolf.html", "Jorge Dodsworth Martins": "https://www.marinha.mil.br/com1dn/conteudo/contra-almirante-jorge-dodsworth-martins", "Alfredo Carlos Soares Dutra": "https://repositoriodphdm.marinha.mil.br/bitstream/handle/123456789/849673/Alfredo%20Carlos%20Soares%20Dutra%20-%20AE.pdf?isAllowed=y&sequence=3", "Julio Allard Pinto": "https://arhisar.infodi.cl/items/show/10511", "Ary dos Santos Rangel": "https://hotsites.marinha.mil.br/construcao-naval/ary-rongel.html"}
 	var named_people_hashes: Array[String] = []
-	check(documented_people.size() == 292 and documented_people.has("Frederick Getting") and documented_people.has("André Lemonnier"),"292 documented individual portrait subjects")
+	check(documented_people.size() == 295 and documented_people.has("Frederick Getting") and documented_people.has("André Lemonnier"),"295 documented individual portrait subjects")
 	for name_key: String in documented_people:
 		var entry: Dictionary = documented_people[name_key]
 		var civil_dress: bool = bool(entry["civilian"])
@@ -318,6 +325,8 @@ func _run() -> void:
 		named_people_hashes.append(named_file_hash)
 	for adviser: String in ["Alexander H. Van Keuren","Daniel W. Bell","James Fife Jr.","John Wilkes"]:
 		check(art.portrait(adviser,adviser=="Daniel W. Bell",0,"","us",false).get_size()==Vector2(500,625),"new council adviser portrait "+adviser)
+	for person: String in ["Georges Cabanier","Georges Thierry d’Argenlieu","Jean L’Herminier"]:
+		check(art.portrait(person,false,0,"","fr",false).get_size()==Vector2(500,625) and not preload("res://data/historical_portraits.json").data.has(person),"new French portrait uses standard artwork without an embedded archive photo "+person)
 	check(art.portrait("Marcel Gensoul",false,0,"","uk",false).get_size()==Vector2(500,625),"standard new portrait Marcel Gensoul")
 	check(art.portrait("Eugene Esmonde",false,0,"","uk",false).get_size()==Vector2(500,625),"standard new portrait Eugene Esmonde")
 	check(art.portrait("Robert Sherbrooke",false,0,"","uk",false).get_size()==Vector2(500,625),"standard new portrait Robert Sherbrooke")

@@ -1,0 +1,166 @@
+{
+  "프랭클린 D. 루스벨트": {
+    "birth": 1882,
+    "death": 1945,
+    "overview": "미국 제32대 대통령. 대공황기에 뉴딜 정책을 추진했고, 재임 중 미국의 전시 동원과 연합국 협력을 이끌었다.",
+    "milestones": [
+      "1933년 대통령 취임",
+      "1941년 무기대여법 서명. 12월 진주만 피격 뒤 의회에 대일 선전포고를 요청했다.",
+      "1945년 4월 재임 중 사망"
+    ],
+    "source_name": "미국 루스벨트 대통령도서관",
+    "source_url": "https://www.fdrlibrary.org/en_US/fdr-biography"
+  },
+  "히로히토": {
+    "birth": 1901,
+    "death": 1989,
+    "overview": "일본의 제124대 천황. 1926년에 즉위해 쇼와 시대를 열었다. 전시 내각의 총리직과는 구별된다.",
+    "milestones": [
+      "1926년 다이쇼 천황 사망 후 즉위",
+      "1945년 8월 방송으로 전쟁 종결을 알렸다."
+    ],
+    "source_name": "일본 궁내청",
+    "source_url": "https://www.kunaicho.go.jp/en/learn/about/history/history11.html"
+  },
+  "도조 히데키": {
+    "birth": 1884,
+    "death": 1948,
+    "overview": "일본 육군 장성이자 전시 내각 총리. 1941년 고노에 내각을 이어 총리와 육군대신을 겸직했다.",
+    "milestones": [
+      "1941년 10월 총리 취임",
+      "1944년 내각 총사직. 전후 극동국제군사재판에서 유죄 판결을 받았다."
+    ],
+    "source_name": "일본 국립국회도서관",
+    "source_url": "https://www.ndl.go.jp/portrait/e/datas/142/"
+  },
+  "윈스턴 처칠": {
+    "birth": 1874,
+    "death": 1965,
+    "overview": "영국의 전시 총리. 1940년 초당적 연립정부를 이끌기 시작했고, 전쟁 중 연합국 지도자들과 협력했다.",
+    "milestones": [
+      "1940년 5월 총리 취임",
+      "1945년 총선 뒤 총리직을 떠났으며 1951년 다시 총리가 됐다."
+    ],
+    "source_name": "영국 정부",
+    "source_url": "https://www.gov.uk/government/history/past-prime-ministers/winston-churchill"
+  },
+  "샤를 드골": {
+    "birth": 1890,
+    "death": 1970,
+    "overview": "프랑스 군인·정치가. 프랑스 정부가 휴전을 추진하자 런던에서 항전을 호소하고 자유 프랑스를 이끌었다.",
+    "milestones": [
+      "1940년 6월 18일 런던 방송에서 항전을 호소했다.",
+      "1944년 해방된 파리로 돌아왔으며, 전후 프랑스 제5공화국 대통령이 됐다."
+    ],
+    "source_name": "샤를 드골 재단",
+    "source_url": "https://www.charles-de-gaulle.org/lhomme-et-son-oeuvre/biographie/"
+  },
+  "Ernest King": {
+    "birth": 1878,
+    "death": 1956,
+    "overview": "미국 해군 장성. 전시 미 함대의 지휘와 해군 전체의 운영을 맡았다.",
+    "milestones": [
+      "1941년 말 미 함대 총사령관에 임명됐다.",
+      "1942년 3월 해군작전부장을 겸임했다."
+    ],
+    "source_name": "미 해군 역사유산사령부",
+    "source_url": "https://www.history.navy.mil/browse-by-topic/people/chiefs-of-naval-operations/fleet-admiral-ernest-j--king.html"
+  },
+  "Chester Nimitz": {
+    "birth": 1885,
+    "death": 1966,
+    "overview": "미국 해군 장성. 잠수함 근무를 거쳐 태평양함대 지휘를 맡았다.",
+    "milestones": [
+      "1941년 12월 태평양함대 총사령관에 임명됐다.",
+      "전시 태평양에서 연합군 해군을 지휘했고, 1945년 해군작전부장에 올랐다."
+    ],
+    "source_name": "미 해군 역사유산사령부",
+    "source_url": "https://www.history.navy.mil/research/library/biographical-files/modern-biographical-files-ndl/modern-bios-n/nimitz-chester-william.html"
+  },
+  "Richmond Kelly Turner": {
+    "birth": 1885,
+    "death": 1961,
+    "overview": "미국 해군의 상륙작전 지휘관. 전쟁 초기 해군의 작전 계획을 맡았고, 이후 태평양에서 상륙부대를 지휘했다.",
+    "milestones": [
+      "1941년 미 해군 전쟁계획 부문에서 근무",
+      "1942년 과달카날 상륙에서 해군 상륙부대를 지휘했다."
+    ],
+    "source_name": "미 해군 역사유산사령부",
+    "source_url": "https://www.history.navy.mil/our-collections/photography/us-people/t/turner-richmond-k.html"
+  },
+  "Henry Morgenthau Jr.": {
+    "birth": 1891,
+    "death": 1967,
+    "overview": "루스벨트 행정부의 미 재무장관. 전쟁 비용을 조달하기 위한 국채 판매를 추진했다.",
+    "milestones": [
+      "1934년 재무장관 취임",
+      "1944년 브레턴우즈 회의 의장을 맡았다."
+    ],
+    "source_name": "미 재무부",
+    "source_url": "https://home.treasury.gov/about/history/prior-secretaries/henry-morgenthau-jr-1934-1945"
+  },
+  "John Wilkes": {
+    "birth": 1895,
+    "death": 1957,
+    "overview": "미국 해군의 잠수함 지휘관. 전쟁 초기에는 아시아함대, 이후에는 유럽 방면 상륙 작전과 군수 업무에 관여했다.",
+    "milestones": [
+      "1939년 아시아함대 잠수함 부대 지휘",
+      "1944년 유럽 상륙 작전 준비에 참여했고 프랑스의 미군 항구와 기지 운영을 맡았다."
+    ],
+    "source_name": "미 해군 역사유산사령부",
+    "source_url": "https://www.history.navy.mil/our-collections/photography/us-people/w/wilkes-john.html"
+  },
+  "Georges Cabanier": {
+    "birth": 1906,
+    "death": 1976,
+    "overview": "자유 프랑스 해군 장교. 잠수함 루비를 지휘했고, 이후 태평양 방면 자유 프랑스 해군에서 근무했다.",
+    "milestones": [
+      "1940년 루비와 함께 자유 프랑스에 합류",
+      "1941년 말 태평양 방면에 부임했다."
+    ],
+    "source_name": "프랑스 해방훈장 박물관",
+    "source_url": "https://www.ordredelaliberation.fr/fr/compagnons/georges-cabanier"
+  },
+  "Georges Thierry d’Argenlieu": {
+    "birth": 1889,
+    "death": 1964,
+    "overview": "자유 프랑스 해군 장성. 수도회에 들어간 뒤 전시 해군에 복귀했으며, 자유 프랑스의 태평양 행정을 맡았다.",
+    "milestones": [
+      "1941년 해방훈장 최초의 총재로 임명됐다.",
+      "전시 프랑스령 태평양 지역의 고등판무관을 지냈다."
+    ],
+    "source_name": "프랑스 해방훈장 박물관",
+    "source_url": "https://www.ordredelaliberation.fr/fr/compagnons/georges-thierry-dargenlieu"
+  },
+  "Jean L’Herminier": {
+    "birth": 1902,
+    "death": 1953,
+    "overview": "프랑스 해군의 잠수함 지휘관. 마르티니크에서 태어나 잠수함 카사비앙카를 지휘했다.",
+    "milestones": [
+      "1942년 카사비앙카 함장으로 툴롱을 떠나 알제에 합류했다.",
+      "1943년 코르시카 해방을 지원했다."
+    ],
+    "source_name": "프랑스 레지스탕스 온라인 박물관",
+    "source_url": "https://museedelaresistanceenligne.org/media10194-Le-commandant-LHerminier-promu-commandeur-de-la-Lgion-dhonneur"
+  },
+  "Daniel W. Bell": {
+    "birth": 1891,
+    "death": 1971,
+    "overview": "미국의 민간 재정 관료. 연방 예산국장 대행으로 정부 예산 업무를 맡았다.",
+    "milestones": [
+      "1934~1939년 연방 예산국장 대행"
+    ],
+    "source_name": "세인트루이스 연방준비은행 FRASER",
+    "source_url": "https://fraser.stlouisfed.org/author/bell-daniel-w-daniel-wafena"
+  },
+  "Alexander H. Van Keuren": {
+    "birth": 1881,
+    "death": 1966,
+    "overview": "미 해군 조선기술 장교. 함정의 설계와 조선 행정에 관여했다.",
+    "milestones": [
+      "런던 해군 군축 회의 관련 문서와 해군 조선 자료가 개인 문서군에 남아 있다."
+    ],
+    "source_name": "캘리포니아 온라인 아카이브",
+    "source_url": "https://oac.cdlib.org/findaid/ark:/13030/tf5v19n7x5"
+  }
+}

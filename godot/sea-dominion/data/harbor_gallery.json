@@ -329,11 +329,7 @@
     "port",
     4
   ],
-  "브레스트": [
-    "brest",
-    "port",
-    4
-  ],
+  "브레스트": ["brest-1940-archive", "port", 4, "archive-reference"],
   "노퍽": [
     "norfolk",
     "industry",

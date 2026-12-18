@@ -75,6 +75,7 @@ func _exercise() -> void:
 		await process_frame
 		var leader_popup := leader_owner.get_node_or_null("CouncilPersonDetails") as AcceptDialog
 		check(leader_popup!=null and labels(leader_popup).contains("대표자") and not labels(leader_popup).contains("게임 능력치"),"leader info shows office without fabricated stats")
+		check(leader_popup!=null and labels(leader_popup).contains("1882–1945") and labels(leader_popup).contains("주요 이력") and labels(leader_popup).contains("루스벨트 대통령도서관"),"historical leader biography presents lifetime, context and an authoritative source in the mobile popup")
 		if leader_popup != null:
 			leader_popup.canceled.emit()
 			await process_frame
@@ -145,6 +146,16 @@ func _exercise() -> void:
 		ui._restore_motion_origin()
 		ui._choose_motion_alternative(alternative,true,"보급하고 다음 달 재검토")
 		check(ui.advisor_terms.get("motion_author","")=="player" and labels(ui.advisor_details).contains("보급하고 다음 달 재검토") and labels(ui.advisor_details).contains("비교할 원안"),"commander's alternative and rationale enter the debate")
+		if ui._council_speaker("operations").is_empty():
+			check(ui.strategy_trial.post(ui.campaign,"operations","Ernest King"),"appointed operations officer can be questioned")
+		ui._refresh_first_turn()
+		check(labels(ui.advisor_details).contains("원안을 미루면 무엇을 놓치나?") and labels(ui.advisor_details).contains("대안으로 얻는 것은?"),"revision shows questions for available offices")
+		ui._ask_revision_question("risk")
+		check(labels(ui.advisor_details).contains("석유 200톤과 해당 함대의 이동 기회") and int(ui.advisor_scene_step)==1,"original officer explains cost of deferring without advancing the decision")
+		ui._ask_revision_question("gain")
+		check(labels(ui.advisor_details).contains("부품 200톤을 쓰면") and str(ui.advisor_terms.get("revision_question"))=="gain","second answer gives measured supply benefit and replaces the previous answer")
+		ui._ask_revision_question("unrecognized")
+		check(str(ui.advisor_terms.get("revision_question"))=="gain","unknown question cannot mutate the motion")
 		check(not ui._execute_advice() and active_fleet["port"]==base_port and ui.campaign.economy.resources["parts"]==parts and ui.strategy_trial.confidence==trust and ui.strategy_trial.remaining()==cp,"filing or reviewing makes no changes")
 		ui._restore_motion_origin()
 		check(ui.advisor_terms.get("proposal",{})==candidate and ui.advisor_scene_step==1,"return restores the original without an implicit hold")

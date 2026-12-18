@@ -11,6 +11,7 @@ const ScenarioState = preload("res://scripts/core/scenario_state.gd")
 const WORLD = preload("res://data/world_registry.json")
 const ROSTER = preload("res://data/naval_roster.json")
 const PORTRAITS = preload("res://data/historical_portraits.json")
+const MEETING_BIOGRAPHIES = preload("res://data/meeting_biographies.json")
 const WEB_ARCHIVE = preload("res://data/web_entity_archive.json")
 const BudgetPlan = preload("res://scripts/core/council_budget.gd")
 const OpeningNetwork = preload("res://scripts/core/historic_opening_network.gd")
@@ -4633,7 +4634,7 @@ func _dialogue_bubble(parent: Control, role_title: String, icon: String, line: S
 	_label(report,line).add_theme_color_override("font_color",Color("#edf4f7"))
 
 func _person_name_button(parent: Control, caption: String, speaker: Dictionary, role_title: String, tint: Color) -> void:
-	var button := _button(parent,caption+"  ⓘ",func(): _meeting_person_details(speaker,role_title,parent.get_window()))
+	var button := _button(parent,caption+" · 정보",func(): _meeting_person_details(speaker,role_title,parent.get_window()))
 	button.set_meta("council_person_key",speaker["key"])
 	button.tooltip_text = "인물 정보 · "+str(speaker["name"])
 	button.accessibility_name = str(speaker["name"])+" 인물 정보"
@@ -4652,9 +4653,12 @@ func _meeting_person_details(speaker: Dictionary, role_title: String, owner: Win
 	dialog.title = "인물 정보"
 	dialog.ok_button_text = "회의로 돌아가기"
 	dialog.add_theme_stylebox_override("panel",_command_style(Color("#132935"),Color("#71827b")))
-	var scroll := ScrollContainer.new()
+	var frame := VBoxContainer.new()
+	dialog.add_child(frame)
+	var scroll := CouncilTouchScroll.new()
 	_configure_meeting_scroll(scroll)
-	dialog.add_child(scroll)
+	frame.add_child(scroll)
+	_meeting_scroll_buttons(frame,scroll)
 	var details := VBoxContainer.new()
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details.add_theme_constant_override("separation",8)
@@ -4663,18 +4667,41 @@ func _meeting_person_details(speaker: Dictionary, role_title: String, owner: Win
 	var side: String = campaign.side
 	var role: String = str(speaker.get("role_id",""))
 	var entry: Dictionary = strategy_trial.person_entry(campaign,key) if playtest_session else campaign.government.person_entry(key,side,campaign.current_date()[0])
-	_display_heading(_label(details,str(speaker["name"])),19)
-	_label(details,"%s · %s" % [_nation_name(side),role_title])
+	var bio_key: String = {"Franklin D. Roosevelt":"프랭클린 D. 루스벨트","Winston Churchill":"윈스턴 처칠","Charles de Gaulle":"샤를 드골","Hirohito":"히로히토","Hideki Tojo":"도조 히데키"}.get(key,key)
+	var bio: Dictionary = MEETING_BIOGRAPHIES.data.get(bio_key,MEETING_BIOGRAPHIES.data.get(str(speaker["name"]),{}))
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation",12)
+	details.add_child(heading)
+	var written := VBoxContainer.new()
+	written.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(written)
+	_display_heading(_label(written,str(speaker["name"])),18)
+	_label(written,"%s · %s" % [_nation_name(side),role_title])
+	if not bio.is_empty():
+		_label(written,"생몰연도 · %d–%d년" % [bio["birth"],bio["death"]])
+	else:
+		var known_birth: int = int(ROSTER.data["birth_years"].get(key,0))
+		_label(written,"출생 · %d년 / 사망 연도 미확인" % known_birth if known_birth>0 else "생몰연도 · 자료 미등록")
 	var portrait := TextureRect.new()
 	portrait.texture = ART.portrait(key,speaker["civilian"],0,str(speaker.get("office_mark","")),side,false)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.custom_minimum_size.y = 132
+	portrait.custom_minimum_size = Vector2(70,89)
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	details.add_child(portrait)
+	heading.add_child(portrait)
+	heading.move_child(portrait,0)
 	if ART.documented_portrait_path(key,speaker["civilian"]).is_empty() and key!="Chester Nimitz":
 		_label(details,"대체 삽화 · 실물 초상이 아닙니다.")
+	if not bio.is_empty():
+		var history := _paper(details,Color("#213e4a"),true)
+		_display_heading(_label(history,"어떤 인물인가"),16)
+		_label(history,str(bio["overview"]))
+		_display_heading(_label(history,"주요 이력"),16)
+		for event: String in bio["milestones"]:
+			_label(history,"• "+event)
+		_button(history,"출처: "+str(bio["source_name"]),func(): OS.shell_open(str(bio["source_url"]))).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not entry.is_empty():
+		_display_heading(_label(details,"게임 보직·능력치"),16)
 		var fields := {"command":"지휘","logistics":"군수","politics":"내정","diplomacy":"외교","intel":"정보","aviation":"항공","submarine":"잠수함","navalEngineering":"조선","publicFinance":"재정"}
 		var values: PackedStringArray = []
 		for stat: String in fields:
@@ -4691,7 +4718,7 @@ func _meeting_person_details(speaker: Dictionary, role_title: String, owner: Win
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	var area := get_viewport_rect().size
-	dialog.popup_centered(Vector2i(int(minf(420,area.x-26)),int(minf(310 if entry.is_empty() else 370,area.y-50))))
+	dialog.popup_centered(Vector2i(int(minf(420,area.x-26)),int(minf(435 if not bio.is_empty() else (300 if entry.is_empty() else 365),area.y-50))))
 
 func _council_reactions(role: String, proposal: Dictionary, baseline: Dictionary, projection: Dictionary) -> Array[Dictionary]:
 	var reactions: Array[Dictionary] = []
@@ -4840,6 +4867,57 @@ func _review_consequence(role: String, proposal: Dictionary) -> String:
 		_:
 			return "즉시: 자금 %d → %d백만" % [cash,cash-cost]
 
+# Questions explain trade-offs, but never write an order, a promise, or a confidence change.
+func _revision_answers() -> Dictionary:
+	if not playtest_session or not advisor_terms.has("motion_origin"):
+		return {}
+	var origin: Dictionary = advisor_terms["motion_origin"]
+	var old: Dictionary = origin["proposal"]
+	var current: Dictionary = advisor_terms["proposal"]
+	var role: String = str(advisor_terms["role"])
+	var answers := {}
+	if not _council_speaker("operations").is_empty():
+		var directive := " 기한은 여전히 %d턴입니다." % (int(strategy_trial.directive.get("deadline",1))-1) if old.get("directive",false) else ""
+		answers["risk"] = {"role":"operations","label":"원안을 미루면 무엇을 놓치나?",
+			"text":"“이번 명령만으로는 %s에 함대를 배치하지 못합니다. 석유 200톤과 해당 함대의 이동 기회를 남기는 대신, 배치는 따로 명령해야 합니다.%s”" % [_port_name(int(old["port"])),directive]}
+	if role=="logistics" and not _council_speaker("logistics").is_empty():
+		var before: int = int(current["supply"])
+		var after: int = mini(100,before+30+clampi(campaign.government.bonus(campaign,"logistics"),0,8))
+		answers["gain"] = {"role":"logistics","label":"대안으로 얻는 것은?",
+			"text":"“현재 거점에서 부품 200톤을 쓰면 보급이 %d%%에서 %d%%로 오릅니다. 이동에 쓰려던 석유는 그대로입니다.”" % [before,after]}
+	elif role=="finance" and not _council_speaker("finance").is_empty():
+		var line := ""
+		if current.get("action","")=="oil_route":
+			line = "“지금은 수입로만 엽니다. 다음 정산에 석유 %s가 들어올 것으로 보지만, 거래 상대의 재고와 우리 예산이 맞아야 합니다.”" % _tonnes(int(current["delivered"]))
+		else:
+			line = "“교역 예비금 %d백만을 보호합니다. 자금을 새로 쓰는 건 아니지만, 정산 때 수입에 투입할 수 있는 돈은 줄 수 있습니다.”" % int(current["reserve"])
+		answers["gain"] = {"role":"finance","label":"대안으로 얻는 것은?","text":line}
+	return answers
+
+func _ask_revision_question(key: String) -> void:
+	if not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=1 or not _revision_answers().has(key):
+		return
+	advisor_terms["revision_question"] = key
+	var scroll_before := advisor_scroll.scroll_vertical
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",scroll_before)
+
+func _render_revision_questions() -> void:
+	var answers := _revision_answers()
+	if answers.is_empty():
+		return
+	var panel := _paper(advisor_details,Color("#263a49"),true)
+	_display_heading(_label(panel,"대안 재검토"),16)
+	for key: String in ["risk","gain"]:
+		if not answers.has(key):
+			continue
+		var row: Dictionary = answers[key]
+		var button := _button(panel,row["label"],_ask_revision_question.bind(key))
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if str(advisor_terms.get("revision_question",""))==key:
+			var role: String = row["role"]
+			_dialogue_bubble(panel,COUNCIL_OFFICES[role],OFFICE_ICONS[role],row["text"],"답변",_council_speaker(role))
+
 func _render_advice() -> void:
 	var role: String = advisor_terms["role"]
 	var proposal: Dictionary = advisor_terms["proposal"]
@@ -4901,7 +4979,8 @@ func _render_advice() -> void:
 		if playtest_session and role=="operations" and not revised:
 			_render_motion_choices(proposal)
 		if revised:
-			_label(advisor_details,"이 안을 택하면 최초 이동안은 실행되지 않습니다. 원안으로 돌아가거나 이 대안을 결정할 수 있습니다.")
+			_render_revision_questions()
+			_label(advisor_details,"이 안을 택하면 최초 이동안은 자동 집행되지 않습니다. 원안으로 돌아가거나 이 대안을 결정할 수 있습니다.")
 		_label(advisor_details,"찬반은 조언입니다. 최종 결정은 지휘관이 내립니다.")
 		return
 	var stakes := _paper(advisor_details,Color("#263a49"),true)
