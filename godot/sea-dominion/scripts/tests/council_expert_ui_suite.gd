@@ -357,6 +357,81 @@ func _exercise() -> void:
 	check(delegated.get("action")=="delegated_engagement" and delegated["loss_cap"]==25 and delegated["damage_attacker"]==standard["damage_attacker"] and delegated["damage_defender"]==standard["damage_defender"],"25% cap authorizes same historical combat and does not alter damage calculation")
 	check(pressure.economy.resources["oil"]==normal.economy.resources["oil"] and pressure.owned_count()==normal.owned_count() and not standard.has("loss_cap"),"delegated engagement keeps original resource and victory behavior")
 
+	ui.playtest_session=false
+	check(ui.campaign.start("uk",0,["uk","de","ca"]),"Muse fixture opens the normal 1939 UK campaign")
+	root.size = Vector2i(1920,959)
+	ui._show_game()
+	ui._refresh_campaign()
+	ui._open_tab(1)
+	var costs_ok := true
+	for item in ui.tactical_cost_buttons:
+		var button: Button = item["button"]
+		var required: float = button.get_theme_font("font").get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,button.get_theme_font_size("font_size")).x
+		costs_ok = costs_ok and button.get_combined_minimum_size().x>=required and not button.tooltip_text.is_empty()
+	check(costs_ok,"command labels keep an intrinsic width and tooltip at desktop size")
+	var uk_port: int = ui.campaign.goal["home"]
+	check(ui._select_value(ui.port_choice,uk_port),"normal development port is selectable")
+	var demand: Dictionary = ui._spending_quote("commerce")
+	var cash_start: int = ui.campaign.economy.gold
+	var level_start: int = ui.campaign.ports[uk_port]["commerce"]
+	ui._invest("commerce")
+	check(is_instance_valid(ui.spending_confirmation) and ui.campaign.economy.gold==cash_start and ui.campaign.ports[uk_port]["commerce"]==level_start,"commercial development opens a quote and spends nothing before confirmation")
+	if is_instance_valid(ui.spending_confirmation):
+		ui.spending_confirmation.canceled.emit()
+	check(ui.campaign.economy.gold==cash_start and ui.campaign.ports[uk_port]["commerce"]==level_start,"cancel preserves money and port level")
+	ui._invest("commerce")
+	if is_instance_valid(ui.spending_confirmation):
+		ui.spending_confirmation.confirmed.emit()
+	check(ui.campaign.economy.gold==cash_start-int(demand.get("cash",-99)) and ui.campaign.ports[uk_port]["commerce"]==level_start+1,"accepted commercial development matches the exact quote once")
+	ui._open_tab(0)
+	ui._select_value(ui.build_port,uk_port)
+	ui._build_choices()
+	if ui.build_ship.item_count>0:
+		ui.build_ship.select(0)
+		var hull_price: Dictionary = ui._spending_quote("build")
+		var steel_start: int = ui.campaign.economy.resources["steel"]
+		cash_start = ui.campaign.economy.gold
+		var queue_start: int = ui.campaign.naval.construction.size()
+		ui._fleet_command("build")
+		check(is_instance_valid(ui.spending_confirmation) and ui.campaign.naval.construction.size()==queue_start and ui.campaign.economy.resources["steel"]==steel_start,"build review consumes neither material nor queue entry")
+		if is_instance_valid(ui.spending_confirmation):
+			ui.spending_confirmation.confirmed.emit()
+		check(ui.campaign.economy.gold==cash_start-int(hull_price.get("cash",-99)) and ui.campaign.economy.resources["steel"]==steel_start-int(hull_price.get("steel",-99)) and ui.campaign.naval.construction.size()==queue_start+1,"accepted build charges quoted costs and queues exactly one hull")
+	else:
+		check(false,"test must exercise actual available build")
+	var tactics = preload("res://scripts/naval/tactical_battle.gd").new()
+	var game_fixture = preload("res://scripts/core/campaign_state.gd").new()
+	game_fixture.start("us",3,["us","jp","uk"])
+	game_fixture.naval.add_trial_detachments(game_fixture.side,game_fixture.year,game_fixture.ports)
+	var self_fleet: Dictionary = game_fixture.naval.find_fleet(1)
+	var other_fleet: Dictionary = game_fixture.naval.find_fleet(8)
+	var one_attacker: Dictionary = self_fleet.duplicate(true)
+	var one_defender: Dictionary = other_fleet.duplicate(true)
+	one_attacker["ships"] = [self_fleet["ships"][0]]
+	one_defender["ships"] = [other_fleet["ships"][0]]
+	check(tactics.setup(one_attacker,one_defender,game_fixture.naval.ships,[Vector2i(10,0)]),"tactical battle uses real ships and a controlled navigation obstacle")
+	tactics.units[one_attacker["ships"][0]]["cell"] = Vector2i(4,0)
+	tactics.end_phase()
+	tactics.ai_phase()
+	check(tactics.recent_events.size()>0 and tactics.recent_events[0].get("cell")==Vector2i(11,1) and tactics.recent_events[0]["side"]=="jp","enemy takes a real detour even when the first step increases Manhattan distance")
+	var shooter: String = self_fleet["ships"][0]
+	var target: String = other_fleet["ships"][0]
+	tactics.units[shooter]["cell"]=Vector2i(4,4)
+	tactics.units[target]["cell"]=Vector2i(6,4)
+	var before_hp: int = tactics.units[target]["hp"]
+	check(tactics.fire(shooter,target) and tactics.units[target]["hp"]<before_hp and tactics.recent_events[-1].get("damage",0)==before_hp-tactics.units[target]["hp"],"legal shot records the real damage and remaining hull")
+
+	tactics.end_phase()
+	tactics.ai_phase()
+	check(tactics.recent_events.any(func(e): return e["type"]=="fire" and e["side"]=="jp" and e["damage"]>0),"opposing force fires and records damage once in range")
+	ui.campaign = game_fixture
+	ui.campaign.tactical = tactics
+	ui.campaign.battle_active = true
+	ui._open_tab(3)
+	ui.selected_unit = shooter
+	ui._paint_battle()
+	check(ui.battle_status.text.contains("행동력은 함대가 공유") and ui.battle_status.text.contains("적군") and ui.battle_status.text.contains("피해") and ui.battle_status.text.contains("내구도"),"actual tactical panel displays shared action rule, opponent feedback and hull points")
+
 	print("COUNCIL_EXPERT_UI_CHECKS ",total," failures ",fails)
 	ui.free()
 	quit(1 if fails else 0)

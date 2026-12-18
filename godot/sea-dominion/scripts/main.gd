@@ -243,6 +243,7 @@ var navigation_expanded := false
 var navigation_tabs: Array[Button] = []
 const MENU_PLATES = ["fleet","economy","diplomacy","tactical","chronicle"]
 var action_feedback: Label
+var spending_confirmation: ConfirmationDialog
 var blocked_capture_review: Button
 var battle_choice_note: Label
 var delegation_order: OptionButton
@@ -812,7 +813,16 @@ func _save_campaign() -> void:
 	if playtest_session:
 		return
 	message.show()
-	message.text = "저장 완료" if saver.save(campaign) else "현재 저장할 수 없습니다."
+	if OS.has_feature("web") and not OS.is_userfs_persistent():
+		message.text = "이 브라우저에서 기기 저장이 제한돼 새로고침 뒤에는 남지 않을 수 있습니다."
+	elif not saver.save(campaign):
+		message.text = "현재 저장할 수 없습니다."
+	elif OS.has_feature("web"):
+		JavaScriptBridge.force_fs_sync()
+		message.text = "기기 저장 기록 완료 · 브라우저 동기화 중입니다. 바로 새로고침하지 마세요."
+	else:
+		message.text = "저장 완료"
+	action_feedback.text = message.text
 
 func _load_campaign() -> void:
 	if playtest_session:
@@ -866,7 +876,7 @@ func _tonnes(value: int, signed: bool = false) -> String:
 		parts.insert(0,digits.right(3))
 		digits=digits.left(digits.length()-3)
 	parts.insert(0,digits)
-	var prefix := "−" if value<0 else ("+" if signed and value>0 else "")
+	var prefix := "-" if value<0 else ("+" if signed and value>0 else "")
 	return prefix+",".join(parts)+"톤"
 
 func _forecast_delta(base: Dictionary, later: Dictionary) -> String:
@@ -1267,7 +1277,11 @@ func _with_cp(label: String, points: int) -> String:
 
 func _cost_button(parent: Control, label: String, action: Callable, key: String = "") -> Button:
 	var button := _button(parent,_with_cp(label,_cp(key)),action)
-	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Flow items need an intrinsic text width; wrapping alone previously reduced
+	# short command buttons to their background margins.
+	button.autowrap_mode = TextServer.AUTOWRAP_OFF
+	button.custom_minimum_size.x = 72
+	button.tooltip_text = label
 	tactical_cost_buttons.append({"button":button,"label":label,"key":key})
 	return button
 
@@ -1555,8 +1569,10 @@ func _finish_command(ok: bool, label: String) -> void:
 	_autosave()
 	action_feedback.text = message.text
 
-func _fleet_command(command: String) -> void:
+func _fleet_command(command: String, reviewed: Dictionary = {}) -> void:
 	if not _action_allowed():
+		return
+	if command=="build" and not _require_spending_review("build",reviewed):
 		return
 	_clear_blocked_capture()
 	var id: int = int(_selected(fleet_choice,-1))
@@ -1746,8 +1762,99 @@ func _open_development_art() -> void:
 	_map_port(id)
 	_open_chart_port_art()
 
-func _invest(kind: String) -> void:
-	if not _action_allowed():
+func _spending_quote(kind: String) -> Dictionary:
+	var build: bool = kind=="build"
+	var id: int = int(_selected(build_port if build else port_choice,-1))
+	if id<0 or id>=campaign.ports.size() or campaign.ports[id]["owner"]!=campaign.side:
+		return {"error":"내가 보유한 항구를 먼저 선택하세요."}
+	var port: Dictionary = campaign.ports[id]
+	var cp := _cp("shipbuilding" if build else ("fortify" if kind=="defense" else kind))
+	var cash := 0
+	var steel := 0
+	var parts := 0
+	var hull := ""
+	var title: String = {"commerce":"상업 개발","industry":"산업 개발","port":"항만 개발","defense":"요새 강화","civil":"민생 개선","repair":"시설 복구"}.get(kind,"건조 발주")
+	if build:
+		hull = str(_selected(build_ship,""))
+		var spec: Dictionary = ROSTER.data["ships"].get(hull,{})
+		if spec.is_empty():
+			return {"error":"건조할 함정을 먼저 선택하세요."}
+		var dates: Array = ROSTER.data["ship_dates"].get(hull,[1939,9999])
+		var year: int = campaign.current_date()[0]
+		if spec["side"]!=campaign.side or int(port["industry"])<int(spec["req"]) or year<int(dates[0]) or year>int(dates[1]) or campaign.naval.ships.has(hull):
+			return {"error":"건조 가능 연도·국가·산업 단계 또는 보유 여부가 맞지 않습니다."}
+		for order: Dictionary in campaign.naval.construction:
+			if order["key"]==hull:
+				return {"error":"이 함정은 이미 건조 중입니다."}
+		title += " · "+str(spec["name"])
+		cash = int(spec["cost"])
+		steel = int(spec["len"])*5
+	else:
+		if campaign.government.used.get(str(id),0)==campaign.turn:
+			return {"error":"이 항구는 이번 턴에 이미 개발했습니다."}
+		match kind:
+			"commerce","industry","port": cash = campaign.economy.development_cost(port,kind)
+			"defense": cash = 60*(int(port.get("fort",0))+1) if int(port.get("fort",0))<3 else -1
+			"civil": cash = 50
+			"repair":
+				cash = 35 if int(port["damage"])>0 else -1
+				parts = 5
+			_: return {"error":"지원하지 않는 개발입니다."}
+		if cash<0:
+			return {"error":"최대 단계거나 복구할 피해가 없습니다."}
+	var r: Dictionary = campaign.economy.resources
+	if campaign.economy.gold<cash or int(r["steel"])<steel or int(r["parts"])<parts or strategy_trial.remaining()<cp:
+		return {"error":"필요: 자금 %d백만 · 철강 %s · 부품 %s · 지휘점 %d" % [cash,_tonnes(steel),_tonnes(parts),cp]}
+	return {"turn":campaign.turn,"side":campaign.side,"port":id,"hull":hull,"kind":kind,"title":title,
+		"cash":cash,"steel":steel,"parts":parts,"cp":cp,"money_now":campaign.economy.gold,
+		"materials_now":[int(r["steel"]) if steel>0 else 0,int(r["parts"]) if parts>0 else 0]}
+
+func _require_spending_review(kind: String, reviewed: Dictionary) -> bool:
+	var quote := _spending_quote(kind)
+	if not reviewed.is_empty():
+		if quote!=reviewed:
+			action_feedback.text = "대상이나 비용이 바뀌었습니다. 다시 검토하세요."
+			return false
+		return not quote.has("error")
+	if quote.has("error"):
+		action_feedback.text = quote["error"]
+		return false
+	if is_instance_valid(spending_confirmation):
+		return false
+	var dialog := ConfirmationDialog.new()
+	spending_confirmation = dialog
+	dialog.title = "비용 확인"
+	var costs: PackedStringArray = ["자금 %d백만" % quote["cash"]]
+	if quote["steel"]>0:
+		costs.append("철강 "+_tonnes(quote["steel"]))
+	if quote["parts"]>0:
+		costs.append("부품 "+_tonnes(quote["parts"]))
+	if playtest_session:
+		costs.append("지휘점 %d" % quote["cp"])
+	dialog.dialog_text = "%s\n%s\n%s\n집행 후 자금 %d백만" % [quote["title"],_port_name(quote["port"])," · ".join(costs),quote["money_now"]-quote["cash"]]
+	dialog.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialog.ok_button_text = "확인하고 집행"
+	dialog.get_cancel_button().text = "취소"
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		spending_confirmation = null
+		dialog.hide()
+		dialog.queue_free()
+		if kind=="build":
+			_fleet_command("build",quote)
+		else:
+			_invest(kind,quote))
+	var close := func():
+		spending_confirmation = null
+		dialog.hide()
+		dialog.queue_free()
+	dialog.canceled.connect(close)
+	dialog.close_requested.connect(close)
+	dialog.popup_centered(Vector2i(int(minf(450,get_viewport_rect().size.x-24)),0))
+	return false
+
+func _invest(kind: String, reviewed: Dictionary = {}) -> void:
+	if not _action_allowed() or not _require_spending_review(kind,reviewed):
 		return
 	var id: int = int(_selected(port_choice,-1))
 	var port: Dictionary = campaign.ports[id] if id >= 0 and id < campaign.ports.size() else {}
@@ -1969,9 +2076,12 @@ func _build_battle_tab(panel: VBoxContainer) -> void:
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size.y = 420
 	battle_panel.add_child(scroll)
+	var middle := CenterContainer.new()
+	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(middle)
 	battle_grid = GridContainer.new()
 	battle_grid.columns = 12
-	scroll.add_child(battle_grid)
+	middle.add_child(battle_grid)
 	row = _row(battle_panel)
 	_button(row,"페이즈 종료",_end_phase)
 	_button(row,"후퇴",func():
@@ -2044,16 +2154,28 @@ func _paint_battle() -> void:
 	battle_status.text = "라운드 %d | 행동력 %d | 선택: %s" % [campaign.tactical.round_number,campaign.tactical.points,ROSTER.data["ships"][selected_unit]["name"] if ROSTER.data["ships"].has(selected_unit) else "없음"]
 	if campaign.tactical.units.has(selected_unit):
 		battle_status.text += " · HP %d · 사거리 %d" % [campaign.tactical.units[selected_unit]["hp"],campaign.tactical.reach(selected_unit)]
-	battle_status.text += "\n녹색 + 이동 가능 · 붉은 타일 공격 가능"
+	battle_status.text += "\n녹색 + 이동 가능 · 붉은 타일 공격 가능 · 행동력은 함대가 공유"
+	if not selected_unit.is_empty() and campaign.tactical.units.has(selected_unit):
+		var hp: Dictionary = campaign.tactical.units[selected_unit]
+		battle_status.text += "\n%s 내구도 %d/%d" % [ROSTER.data["ships"][selected_unit]["name"],hp["hp"],hp["max_hp"]]
+	for event: Dictionary in campaign.tactical.recent_events.slice(-4):
+		var who := "아군" if event["side"]==campaign.side else "적군"
+		match event["type"]:
+			"fire":
+				battle_status.text += "\n%s %s 사격: %s 피해 %d · 잔여 %d" % [who,ROSTER.data["ships"][event["actor"]]["name"],ROSTER.data["ships"][event["target"]]["name"],event["damage"],event["hp"]]
+			"move":
+				battle_status.text += "\n%s %s 이동" % [who,ROSTER.data["ships"][event["actor"]]["name"]]
+			"hold":
+				battle_status.text += "\n%s: 유효한 이동·사격 없음" % who
+	var occupied: Dictionary = {}
+	for key: String in campaign.tactical.units:
+		var u: Dictionary = campaign.tactical.units[key]
+		if u["hp"]>0:
+			occupied[u["cell"]] = key
 	for y in range(12):
 		for x in range(12):
 			var cell := Vector2i(x,y)
-			var occupant: String = ""
-			for key in campaign.tactical.units:
-				var unit: Dictionary = campaign.tactical.units[key]
-				if unit["hp"] > 0 and unit["cell"] == cell:
-					occupant = key
-					break
+			var occupant: String = occupied.get(cell,"")
 			var button := Button.new()
 			button.custom_minimum_size = Vector2(34,34)
 			button.add_theme_font_size_override("font_size", 13)
@@ -2189,6 +2311,9 @@ func _smoke_ui_commands() -> bool:
 	_select_value(port_choice,base)
 	var prior: int = int(campaign.ports[base]["commerce"])
 	_press("상업")
+	if campaign.ports[base]["commerce"] != prior or not is_instance_valid(spending_confirmation):
+		return false
+	spending_confirmation.confirmed.emit()
 	if campaign.ports[base]["commerce"] != prior + 1:
 		return false
 	# Controlled battle fixture: put an existing adversary near the active fleet.
