@@ -33,6 +33,8 @@ func run() -> void:
 	await process_frame
 	check(scene.campaign.turn==1 and scene._headquarters_due(),"briefing is due before the first council")
 	check(not scene.strategy_trial.directive.is_empty(),"initial order exists")
+	check(scene._with_cp("실행",0)=="실행 · 지휘력 소모 없음" and scene._with_cp("실행",2)=="실행 · 지휘력 2 소모","Zero and nonzero costs are clearly distinguished")
+	check(scene._cp("shipbuilding")==2 and scene.strategy_trial.capacity>=5 and scene.strategy_trial.capacity<=10,"The visible wording does not change command cost or capacity")
 	scene._toggle_advisors()
 	check(is_instance_valid(scene.headquarters_dialog) and scene.headquarters_dialog.visible and not scene.advisor_dialog.visible,"headquarters opens first")
 	var intro: String = visible_text(scene.headquarters_dialog)
@@ -44,7 +46,7 @@ func run() -> void:
 		check(visible_text(terms).contains(literal) and not intro.contains("“"+literal),"Initial briefing keeps the real rule text outside quotation marks")
 		for part: String in intro.split("“").slice(1):
 			var speech := part.get_slice("”",0)
-			check(not speech.contains("백만") and not speech.contains("지휘점"),"Leadership speaks about priorities rather than currency or action points")
+			check(not speech.contains("백만") and not speech.contains("지휘력"),"Leadership speaks about priorities rather than currency or action points")
 	scene.headquarters_dialog.get_ok_button().pressed.emit()
 	await process_frame
 	await process_frame
@@ -139,12 +141,12 @@ func run() -> void:
 	var effects = late.headquarters_dialog.find_child("HeadquartersDirectiveTerms",true,false)
 	check(brief.contains("루스벨트") and brief.contains("3턴까지") and effects!=null and late.headquarters_dialog.size.x<int(late.get_viewport_rect().size.x),"Mobile Roosevelt scene keeps the actual deadline and a separate rule card")
 	if effects!=null:
-		check(visible_text(effects).contains("지휘점 1") and visible_text(effects).contains("자금 %d백만" % (60*(fort+1))),"Actual upgrade cost remains visible outside character dialogue")
+		check(visible_text(effects).contains("지휘력 1") and visible_text(effects).contains("자금 %d백만" % (60*(fort+1))),"Actual upgrade cost remains visible outside character dialogue")
 		home["fort"] = fort+1
 		var achieved := VBoxContainer.new()
 		late.add_child(achieved)
 		late._render_leadership_dialogue(achieved,late.strategy_trial.directive,late.strategy_trial.order_is_met(late.campaign))
-		check(visible_text(achieved).contains("현재 충족") and not visible_text(achieved).contains("지휘점"),"Fulfilled condition does not advertise another charge")
+		check(visible_text(achieved).contains("현재 충족") and not visible_text(achieved).contains("지휘력"),"Fulfilled condition does not advertise another charge")
 	late.free()
 	print("HEADQUARTERS_UI_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)
