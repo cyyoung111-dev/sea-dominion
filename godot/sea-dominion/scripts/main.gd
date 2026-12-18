@@ -743,7 +743,9 @@ func _advance_turn() -> void:
 	var last_cash: int = campaign.economy.gold
 	var last_oil: int = campaign.economy.resources["oil"]
 	var last_parts: int = campaign.economy.resources["parts"]
-	var prior_wars := _enemy_roster() if playtest_session else [] as Array[String]
+	var prior_wars: Array[String] = []
+	if playtest_session:
+		prior_wars = _enemy_roster()
 	var former_ports: int = campaign.owned_count() if playtest_session else 0
 	if not campaign.advance():
 		return
