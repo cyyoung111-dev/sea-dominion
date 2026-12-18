@@ -136,5 +136,24 @@ func _run() -> void:
 		only_war = only_war and america.diplomacy.relation("us",enemy.get("side",""))=="war"
 	check(only_war,"Allied and neutral fleets never appear as targets; hostile fleets remain")
 	chart.free()
+	var mobile=Scene.instantiate()
+	root.add_child(mobile)
+	await process_frame
+	var wrap:=VBoxContainer.new()
+	mobile.add_child(wrap)
+	var selector: OptionButton=mobile._roomy_option(wrap,"작전")
+	mobile._item(selector,"먼 항구를 잇는 아주 긴 작전 이름의 함대 12345",44)
+	mobile._item(selector,"짧은",55)
+	var detail: Label=selector.get_meta("selection_detail")
+	mobile._select_value(selector,44)
+	await process_frame
+	check(detail.visible and detail.text==selector.get_item_text(0),"Long selected values are fully readable without widening the mobile panel")
+	mobile._select_value(selector,55)
+	wrap.size.x=300
+	await process_frame
+	check(not detail.visible and mobile._selected(selector)==55 and selector.get_popup().max_size.y==340,"Short choices use no extra space and retain a bounded popup")
+	mobile._unselect_option(selector)
+	check(not detail.visible and mobile._selected(selector)==null,"Empty selection has no stale caption and cannot pass a command ID")
+	mobile.free()
 	print("COUNCIL_FOLLOWUP_CHECKS ",count," failures ",fails)
 	quit(1 if fails else 0)

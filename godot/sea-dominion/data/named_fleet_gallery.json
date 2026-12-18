@@ -1354,5 +1354,35 @@
     "reference": "https://commons.wikimedia.org/wiki/File:CT_Greenhalgh_D24.jpg",
     "credit": "Marinha do Brasil historic D24 photograph catalogued 1944; used only to identify hull and outline; composition is newly drawn",
     "archive_mode": "reference_only"
+  },
+  "grSpetsai": {
+    "slug": "gr-spetsai-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:Spetsai_-_Brassey%27s_Naval_Annual_1890.jpg",
+    "credit": "W. F. Mitchell, Brassey’s Naval Annual, 1890 (public domain); original appearance, not WWII service; reference only",
+    "archive_mode": "reference_only"
+  },
+  "brCabedelo": {
+    "slug": "br-cabedelo-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:NM_Cabedelo_(C-4).jpg",
+    "credit": "Marinha do Brasil / Serviço de Divulgação da Marinha; attribution-only archive; reference only",
+    "archive_mode": "reference_only"
+  },
+  "clSerrano": {
+    "slug": "cl-serrano-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:Chilean_destroyer_Serrano_(1928).jpg",
+    "credit": "Laird shipyard launch postcard, Serrano (1928, second vessel); Public Domain Mark; reference only",
+    "archive_mode": "reference_only"
+  },
+  "suOktyabrskaya Revolutsiya": {
+    "slug": "su-oktyabrskaya-revolutsiya-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:Oktyabrskaya_Revolutsiya_interwar.jpg",
+    "credit": "Finnish military observers, interwar Gulf of Finland (PD Finland); reference only",
+    "archive_mode": "reference_only"
+  },
+  "seEhrensköld": {
+    "slug": "se-ehrenskold-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Ehrensk%C3%B6ld.jpg",
+    "credit": "Swedish Naval Museum, off Karlskrona in 1944 (PD Sweden photo); reference only",
+    "archive_mode": "reference_only"
   }
 }

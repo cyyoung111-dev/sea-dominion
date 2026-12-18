@@ -376,6 +376,13 @@ func _update_option_caption(option: OptionButton) -> void:
 	if option.selected<0:
 		option.text = caption + (" 선택" if option.item_count>0 else " 없음")
 	option.tooltip_text = caption + ("\n"+full if not full.is_empty() else "\n"+option.text)
+	var detail = option.get_meta("selection_detail") if option.has_meta("selection_detail") else null
+	if is_instance_valid(detail):
+		detail.text = full
+		var available := option.size.x - 64.0 # arrow, icon and theme padding
+		var font := option.get_theme_font("font")
+		var required := font.get_string_size(full,HORIZONTAL_ALIGNMENT_LEFT,-1,option.get_theme_font_size("font_size")).x
+		detail.visible = not full.is_empty() and required > available
 	if option.has_method("set_accessibility_name"):
 		option.call("set_accessibility_name",caption)
 		option.call("set_accessibility_description",full if not full.is_empty() else option.text)
@@ -1499,6 +1506,12 @@ func _roomy_option(parent: Control, title: String) -> OptionButton:
 	option.custom_minimum_size.x = 0
 	option.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	option.get_popup().max_size = Vector2i(0,340)
+	var detail := _label(parent)
+	detail.add_theme_font_size_override("font_size",UI_CONTROL_SIZE)
+	detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	detail.hide()
+	option.set_meta("selection_detail",detail)
+	option.resized.connect(func(): _update_option_caption(option))
 	return option
 
 # Browser touch gestures in an embedded Window must be captured before
@@ -2058,6 +2071,10 @@ func _refresh_economy() -> void:
 	for i in range(campaign.trade.routes.size()):
 		var route: Dictionary = campaign.trade.routes[i]
 		var summary: String = "%s %s %s %s" % [_nation_name(route["partner"]),RES[route["resource"]],"매입" if route["direction"]=="buy" else "판매",_tonnes(int(route["quantity"]))]
+		var origin := int(route.get("origin",-1))
+		var destination := int(route.get("destination",-1))
+		if origin>=0 and destination>=0:
+			summary = "%s → %s · %s" % [_port_name(destination if route["direction"]=="buy" else origin),_port_name(origin if route["direction"]=="buy" else destination),summary]
 		if route.get("opening_expired",false):
 			summary += " [갱신 필요]"
 		elif route.get("paused",false):
@@ -6783,6 +6800,9 @@ func _render_advice() -> void:
 		_label(advisor_details,"찬반은 조언입니다. 최종 결정은 지휘관이 내립니다.")
 		return
 	var stakes := _paper(advisor_details,Color("#263a49"),true)
+	var decision_title := _council_choice_title(role,proposal)
+	if not decision_title.is_empty():
+		_display_heading(_label(stakes,decision_title),16)
 	if playtest_session:
 		_button(stakes,"← 토론 다시 듣기",_go_back_to_council_discussion)
 		for reply: Dictionary in replies:
