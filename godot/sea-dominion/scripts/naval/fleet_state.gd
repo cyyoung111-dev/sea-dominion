@@ -165,31 +165,72 @@ func find_fleet(id: int) -> Dictionary:
 			return fleet
 	return {}
 
-func move(id: int, destination: int, side: String, turn: int, ports: Array, diplomacy, economy) -> bool:
+const MOVE_OIL := 2
+const MOVE_SUPPLY := 10
+const MOVE_FATIGUE := 15
+
+func move_blocker(id: int, destination: int, side: String, turn: int, ports: Array, diplomacy, economy) -> String:
 	var fleet := find_fleet(id)
-	if fleet.is_empty() or fleet["side"] != side or fleet["used"] == turn or crew_summary(fleet)["count"] == 0 or destination < 0 or destination >= ports.size() or fleet["supply"] < 10:
-		return false
+	if fleet.is_empty() or fleet["side"] != side or crew_summary(fleet)["count"] == 0:
+		return "fleet"
+	if destination < 0 or destination >= ports.size():
+		return "port"
+	if fleet["used"] == turn:
+		return "used"
+	if fleet["supply"] < MOVE_SUPPLY:
+		return "supply"
 	var origin: int = fleet["port"]
-	var adjacent: bool = false
+	var adjacent := false
 	for edge in WORLD.data["edges"]:
 		if (int(edge[0]) == origin and int(edge[1]) == destination) or (int(edge[1]) == origin and int(edge[0]) == destination):
 			adjacent = true
 			break
+	if not adjacent:
+		return "range"
 	var owner: String = ports[destination]["owner"]
-	if not adjacent or (owner != side and diplomacy.relation(side, owner) != "ally"):
+	if owner != side and diplomacy.relation(side, owner) != "ally":
+		return "relation"
+	if int(economy.resources["oil"]) < MOVE_OIL:
+		return "oil"
+	return ""
+
+func movement_readiness(fleet: Dictionary) -> Dictionary:
+	# Calculate average after saturation for each surviving ship, as crew_activity does.
+	var totals := crew_summary(fleet)
+	var tired := 0
+	for key in fleet.get("ships",[]):
+		var ship: Dictionary = ships[key]
+		if int(ship["hp"]) > 0:
+			tired += clampi(int(ship.get("fatigue",0)) + MOVE_FATIGUE,0,100)
+	return {"supply":int(fleet["supply"])-MOVE_SUPPLY,"morale":totals["morale"],
+		"fatigue_before":totals["fatigue"],"fatigue_after":roundi(float(tired)/maxi(1,totals["count"]))}
+
+func move(id: int, destination: int, side: String, turn: int, ports: Array, diplomacy, economy) -> bool:
+	if not move_blocker(id,destination,side,turn,ports,diplomacy,economy).is_empty():
 		return false
-	if not economy.consume("oil", 2):
+	var fleet := find_fleet(id)
+	if not economy.consume("oil", MOVE_OIL):
 		return false
 	fleet["port"] = destination
-	fleet["supply"] -= 10
+	fleet["supply"] -= MOVE_SUPPLY
 	fleet["used"] = turn
-	crew_activity(fleet, 15, 0)
+	crew_activity(fleet, MOVE_FATIGUE, 0)
 	return true
 
-func resupply(id: int, side: String, ports: Array, economy, bonus: int = 0) -> bool:
+func resupply_blocker(id: int, side: String, ports: Array, economy) -> String:
 	var fleet := find_fleet(id)
-	if fleet.is_empty() or fleet["side"] != side or ports[fleet["port"]]["owner"] != side or fleet["supply"] >= 100:
+	if fleet.is_empty() or fleet["side"] != side:
+		return "fleet"
+	if ports[fleet["port"]]["owner"] != side:
+		return "supply_ownership"
+	if int(fleet["supply"]) >= 100:
+		return "supply_full"
+	return "parts" if int(economy.resources["parts"]) < 2 else ""
+
+func resupply(id: int, side: String, ports: Array, economy, bonus: int = 0) -> bool:
+	if not resupply_blocker(id,side,ports,economy).is_empty():
 		return false
+	var fleet := find_fleet(id)
 	if not economy.consume("parts", 2):
 		return false
 	fleet["supply"] = mini(100, int(fleet["supply"]) + 30 + clampi(bonus,0,8))

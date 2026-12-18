@@ -14,23 +14,36 @@ func strength(fleet: Dictionary, ships: Dictionary) -> float:
 		total += (float(spec["len"]) + float(spec["armor"])) * float(ship["hp"]) / float(ship["max_hp"]) * clampf(readiness,0.65,1.25)
 	return total * (0.5 + float(fleet["supply"]) / 200.0)
 
+func battle_blocker(attacker_id: int, defender_id: int, side: String, turn: int, naval, diplomacy, economy) -> String:
+	var a: Dictionary = naval.find_fleet(attacker_id)
+	var b: Dictionary = naval.find_fleet(defender_id)
+	if a.is_empty() or b.is_empty() or attacker_id == defender_id or a["side"] != side:
+		return "battle_selection"
+	if a["used"] == turn:
+		return "used"
+	if int(a["supply"]) < 10:
+		return "supply"
+	if diplomacy.relation(side,b["side"]) != "war":
+		return "battle_relation"
+	var adjacent: bool = a["port"] == b["port"]
+	for edge in WORLD.data["edges"]:
+		if (int(edge[0]) == a["port"] and int(edge[1]) == b["port"]) or (int(edge[1]) == a["port"] and int(edge[0]) == b["port"]):
+			adjacent = true
+			break
+	if not adjacent:
+		return "battle_range"
+	if strength(a,naval.ships) <= 0 or strength(b,naval.ships) <= 0:
+		return "battle_strength"
+	return "oil" if int(economy.resources["oil"]) < 2 else ""
+
 func engage(attacker_id: int, defender_id: int, side: String, turn: int, naval, diplomacy, economy, loss_cap: int = 0) -> Dictionary:
-	# Only the two explicit trial command packages are accepted. Old callers
-	# keep the original resolver and the original logging format.
-	if loss_cap not in [0,10,25]:
+	if loss_cap not in [0,10,25] or not battle_blocker(attacker_id,defender_id,side,turn,naval,diplomacy,economy).is_empty():
 		return {}
 	var attacker: Dictionary = naval.find_fleet(attacker_id)
 	var defender: Dictionary = naval.find_fleet(defender_id)
-	if attacker.is_empty() or defender.is_empty() or attacker_id == defender_id or attacker["side"] != side or attacker["used"] == turn or attacker["supply"] < 10 or diplomacy.relation(side, defender["side"]) != "war":
-		return {}
-	var adjacent: bool = attacker["port"] == defender["port"]
-	for edge in WORLD.data["edges"]:
-		if (int(edge[0]) == attacker["port"] and int(edge[1]) == defender["port"]) or (int(edge[1]) == attacker["port"] and int(edge[0]) == defender["port"]):
-			adjacent = true
-			break
-	var a: float = strength(attacker, naval.ships)
-	var b: float = strength(defender, naval.ships)
-	if not adjacent or a <= 0 or b <= 0 or not economy.consume("oil", 2):
+	var a: float = strength(attacker,naval.ships)
+	var b: float = strength(defender,naval.ships)
+	if not economy.consume("oil",2):
 		return {}
 	var damage_a: int = maxi(1, roundi(120.0 * b / (a + b)))
 	var damage_b: int = maxi(1, roundi(120.0 * a / (a + b)))

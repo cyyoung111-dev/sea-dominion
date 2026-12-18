@@ -243,6 +243,9 @@ var navigation_expanded := false
 var navigation_tabs: Array[Button] = []
 const MENU_PLATES = ["fleet","economy","diplomacy","tactical","chronicle"]
 var action_feedback: Label
+var feedback_toast: PanelContainer
+var feedback_text: Label
+var feedback_timer: Timer
 var spending_confirmation: ConfirmationDialog
 var blocked_capture_review: Button
 var battle_choice_note: Label
@@ -260,6 +263,7 @@ func _ready() -> void:
 	_setup_theme()
 	_read_type_choice()
 	_build_campaign_controls()
+	_build_feedback_toast()
 	_build_home($Center/Panel)
 	_set_type_choice(type_choice)
 	_home()
@@ -1457,6 +1461,7 @@ func _build_fleet_tab(panel: VBoxContainer) -> void:
 	var supply_button := _cost_button(row, "보급 (부품 200톤)", _fleet_command.bind("supply"))
 	for command: Button in [move_button,occupy_button,supply_button]:
 		command.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_label(commands,"자국 항구에서는 이동을 마친 뒤에도 보급할 수 있습니다. 보급은 함대 행동을 쓰지 않습니다.")
 	fleet_info = _label(commands)
 	var management := _game_section(panel,"2. 함정·승조원 관리")
 	row = _row(management)
@@ -1558,11 +1563,69 @@ func _build_choices() -> void:
 func _action_allowed() -> bool:
 	return not (playtest_session and strategy_trial.dismissed) and not campaign.side.is_empty() and not campaign.battle_active and not campaign.outcome.get("win", false) and not campaign.outcome.get("defeat",false)
 
-func _finish_command(ok: bool, label: String) -> void:
+const ACTION_BLOCKERS := {
+	"fleet":"작전 가능한 아군 함대를 선택하세요.","port":"먼저 목적지 항구를 선택하세요.",
+	"used":"이 함대는 이번 턴에 이미 행동했습니다. 다른 함대를 고르거나 다음 턴에 다시 시도하세요.",
+	"supply":"보급률 10% 이상이 필요합니다. 함대를 먼저 보급하세요.",
+	"range":"현재 위치와 목적지가 항로로 연결되어 있지 않습니다.",
+	"relation":"이동은 아군 또는 동맹 항구로만 가능합니다. 적 항구는 전투·점령을 검토하세요.",
+	"oil":"석유 200톤이 필요합니다.","parts":"부품 200톤이 필요합니다.",
+	"supply_ownership":"자국 항구에 정박한 함대만 보급할 수 있습니다.","supply_full":"이미 보급률 100%입니다.",
+	"battle_selection":"아군 함대와 교전할 상대 함대를 선택하세요.",
+	"battle_relation":"현재 전쟁 중인 상대와만 교전할 수 있습니다.",
+	"battle_range":"상대 함대가 같은 항구나 인접 항로에 있지 않습니다.",
+	"battle_strength":"양쪽에 전투 가능한 함정이 한 척 이상 있어야 합니다.",
+	"battle_active":"진행 중인 전투를 먼저 끝내세요.",
+	"trade_partner":"거래할 상대국을 선택하세요.",
+	"trade_relation":"교역·통상협정은 평화·휴전·동맹 관계에서만 가능합니다.",
+	"trade_terms":"품목·수량·매입 또는 판매 방향을 확인하세요.",
+	"trade_limit":"교역로가 최대 4개입니다. 기존 교역로를 폐쇄한 뒤 추가하세요.",
+	"trade_ports":"출발 항구와 상대국 도착 항구를 선택하세요.",
+	"trade_owner":"출발지는 아군 항구, 도착지는 선택한 상대국 항구여야 합니다.",
+	"trade_duplicate":"같은 항구·품목·방향의 교역로가 이미 있습니다.",
+	"treaty_exists":"이 국가와 통상협정이 이미 체결되어 있습니다.",
+	"treaty_cash":"통상협정에는 자금 30백만이 필요합니다."
+}
+
+func _build_feedback_toast() -> void:
+	feedback_toast = PanelContainer.new()
+	add_child(feedback_toast)
+	feedback_toast.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	feedback_toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	feedback_toast.offset_left = 10
+	feedback_toast.offset_right = -10
+	feedback_toast.offset_top = -50
+	feedback_toast.offset_bottom = -12
+	feedback_toast.z_index = 8
+	feedback_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var skin := _command_style(Color("#35251d"),Color("#d59864"))
+	skin.content_margin_left = 12
+	skin.content_margin_right = 12
+	skin.content_margin_top = 7
+	skin.content_margin_bottom = 7
+	feedback_toast.add_theme_stylebox_override("panel",skin)
+	feedback_text = _label(feedback_toast)
+	feedback_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	feedback_text.add_theme_color_override("font_color",Color("#fff2de"))
+	feedback_text.add_theme_font_size_override("font_size",UI_BODY_SIZE)
+	feedback_timer = Timer.new()
+	feedback_timer.one_shot = true
+	add_child(feedback_timer)
+	feedback_timer.timeout.connect(feedback_toast.hide)
+	feedback_toast.hide()
+
+func _show_blocker(label: String, feedback: String) -> void:
+	message.text = label + " 불가: " + feedback
+	action_feedback.text = message.text
+	feedback_text.text = message.text
+	feedback_toast.show()
+	feedback_timer.start(6.0)
+
+func _finish_command(ok: bool, label: String, reason: String = "") -> void:
 	if not ok:
-		message.text = label + " 불가: 대상·자원·행동 조건을 확인하세요."
-		action_feedback.text = message.text
+		_show_blocker(label,ACTION_BLOCKERS.get(reason,"선택한 대상과 남은 자원을 확인하세요."))
 		return
+	feedback_toast.hide()
 	campaign.outcome = campaign.victory.evaluate(campaign)
 	_refresh_campaign()
 	message.text = label + " 완료"
@@ -1595,18 +1658,25 @@ func _fleet_command(command: String, reviewed: Dictionary = {}) -> void:
 		action_feedback.text = "지휘점 부족 · 건조 발주 2점"
 		return
 	var ok := false
+	var reason := ""
 	match command:
 		"rest", "train": ok = campaign.naval.crew_command(id,command,campaign.side,campaign.turn,campaign.ports,campaign.economy,campaign.government.bonus(campaign,"operations"))
-		"move": ok = campaign.naval.move(id,dst,campaign.side,campaign.turn,campaign.ports,campaign.diplomacy,campaign.economy)
+		"move":
+			reason = campaign.naval.move_blocker(id,dst,campaign.side,campaign.turn,campaign.ports,campaign.diplomacy,campaign.economy)
+			ok = reason.is_empty() and campaign.naval.move(id,dst,campaign.side,campaign.turn,campaign.ports,campaign.diplomacy,campaign.economy)
 		"capture": ok = campaign.capture_port(id,dst)
-		"supply": ok = campaign.naval.resupply(id,campaign.side,campaign.ports,campaign.economy,campaign.government.bonus(campaign,"logistics"))
+		"supply":
+			reason = campaign.naval.resupply_blocker(id,campaign.side,campaign.ports,campaign.economy)
+			ok = reason.is_empty() and campaign.naval.resupply(id,campaign.side,campaign.ports,campaign.economy,campaign.government.bonus(campaign,"logistics"))
 		"repair": ok = campaign.naval.repair(id,key,campaign.side,campaign.ports,campaign.economy)
 		"split": ok = campaign.naval.split_fleet(id,key,campaign.side)
 		"transfer": ok = campaign.naval.transfer_ship(id,int(_selected(transfer_choice,-1)),key,campaign.side)
 		"build": ok = campaign.naval.order_ship(str(_selected(build_ship,"")),campaign.side,int(_selected(build_port,-1)),campaign.current_date()[0],campaign.turn,campaign.ports,campaign.economy)
 	if ok and playtest_session:
 		strategy_trial.spent += cost
-	_finish_command(ok,{"rest":"승조원 휴식","train":"승조원 교육","move":"이동","capture":"점령","supply":"보급","repair":"수리","split":"분리","transfer":"전속","build":"건조 발주"}[command])
+	_finish_command(ok,{"rest":"승조원 휴식","train":"승조원 교육","move":"이동","capture":"점령","supply":"보급","repair":"수리","split":"분리","transfer":"전속","build":"건조 발주"}[command],reason)
+	if not ok and command=="capture":
+		_explain_capture_blocker(id,dst)
 
 func _build_economy_tab(panel: VBoxContainer) -> void:
 	var develop := _game_section(panel,"항구 개발","항구를 먼저 고르면 시설과 비용을 확인할 수 있습니다.")
@@ -1710,8 +1780,17 @@ func _trade_ports() -> void:
 			_item(trade_destination,port["name"],int(port["id"]))
 
 func _trade_add() -> void:
-	if _action_allowed():
-		_finish_command(campaign.trade.add_route(campaign.side,str(_selected(trade_partner,"")),str(_selected(trade_resource,"")),int(trade_quantity.value),str(_selected(trade_direction,"")),int(_selected(trade_origin,-1)),int(_selected(trade_destination,-1)),campaign.ports,campaign.diplomacy),"교역로 개설")
+	if not _action_allowed():
+		return
+	var partner := str(_selected(trade_partner,""))
+	var resource := str(_selected(trade_resource,""))
+	var amount := int(trade_quantity.value)
+	var direction := str(_selected(trade_direction,""))
+	var origin := int(_selected(trade_origin,-1))
+	var destination := int(_selected(trade_destination,-1))
+	var reason: String = campaign.trade.route_blocker(campaign.side,partner,resource,amount,direction,origin,destination,campaign.ports,campaign.diplomacy)
+	var ok: bool = reason.is_empty() and campaign.trade.add_route(campaign.side,partner,resource,amount,direction,origin,destination,campaign.ports,campaign.diplomacy)
+	_finish_command(ok,"교역로 개설",reason)
 
 func _trade_pause() -> void:
 	if _action_allowed():
@@ -1960,6 +2039,11 @@ func _government_command() -> void:
 	var command: String = str(_selected(command_choice,""))
 	var partner: String = str(_selected(partner_choice,""))
 	var other := str(_selected(intel_other,""))
+	if command == "treaty":
+		var reason: String = campaign.government.treaty_blocker(campaign,partner)
+		if not reason.is_empty():
+			_finish_command(false,"통상협정",reason)
+			return
 	if playtest_session and not command in ["recon","counterintelligence"]:
 		if partner.is_empty() or partner==campaign.side:
 			return
@@ -1971,15 +2055,17 @@ func _government_command() -> void:
 func _apply_government(command: String, partner: String, other: String) -> void:
 	var prior := _enemy_roster()
 	var ok: bool
+	var reason := ""
 	if command == "treaty":
-		ok = campaign.government.treaty(campaign,partner)
+		reason = campaign.government.treaty_blocker(campaign,partner)
+		ok = reason.is_empty() and campaign.government.treaty(campaign,partner)
 	elif command in ["recon","counterintelligence","break_alliance","provoke","coup"]:
 		ok = campaign.government.intelligence_operation(campaign,partner,command,other)
 	else:
 		ok = campaign.government.negotiate(campaign,partner,command)
 	if ok and playtest_session:
 		_detect_emergency(prior,campaign.owned_count())
-	_finish_command(ok,"외교·정보 작전")
+	_finish_command(ok,"통상협정" if command=="treaty" else "외교·정보 작전",reason)
 	if ok and playtest_session and not headquarters_emergency.is_empty():
 		_open_headquarters.call_deferred(false)
 
@@ -1998,11 +2084,12 @@ func _clear_blocked_capture() -> void:
 
 func _explain_capture_blocker(attacker: int, port: int) -> void:
 	var reason: String = campaign.combat.capture_blocker(attacker,port,campaign.side,campaign.turn,campaign.ports,campaign.naval,campaign.diplomacy,campaign.economy)
-	action_feedback.text = {"defender":"점령 보류: 방어 함대가 남아 있습니다.",
-		"strength":"점령 보류: 요새에 비해 함대 전력이 부족합니다. 정비하거나 다른 함대를 검토하세요.",
-		"supply":"점령 보류: 보급률 25% 이상이 필요합니다. 함대를 먼저 보급하세요.",
-		"oil":"점령 보류: 석유 300톤이 필요합니다.", "used":"점령 보류: 이 함대는 이번 턴에 이미 행동했습니다.",
-		"relation":"점령 보류: 현재 외교 관계로는 점령할 수 없습니다.", "range":"점령 보류: 현재 위치에서 인접한 항구가 아닙니다."}.get(reason,action_feedback.text)
+	var caption: String = {"defender":"방어 함대가 남아 있습니다.",
+		"strength":"요새에 비해 함대 전력이 부족합니다. 정비하거나 다른 함대를 검토하세요.",
+		"supply":"보급률 25% 이상이 필요합니다. 함대를 먼저 보급하세요.",
+		"oil":"석유 300톤이 필요합니다.", "used":"이 함대는 이번 턴에 이미 행동했습니다.",
+		"relation":"현재 외교 관계로는 점령할 수 없습니다.", "range":"현재 위치에서 인접한 항구가 아닙니다."}.get(reason,"작전 가능한 함대와 목적지 항구를 확인하세요.")
+	_show_blocker("점령",caption)
 	if playtest_session and reason=="defender" and active_game_page==0:
 		blocked_capture = {"turn":campaign.turn,"side":campaign.side,"attacker":attacker,"port":port}
 		blocked_capture_review.text = "%s 방어 함대 검토" % _port_name(port)
@@ -2089,20 +2176,29 @@ func _build_battle_tab(panel: VBoxContainer) -> void:
 	)
 	battle_panel.hide()
 
+func _battle_blocker(a: int, b: int) -> String:
+	return campaign.combat.battle_blocker(a,b,campaign.side,campaign.turn,campaign.naval,campaign.diplomacy,campaign.economy)
+
 func _start_battle() -> void:
 	if not _action_allowed():
 		return
 	var a: int = int(_selected(fleet_choice,-1))
 	var b: int = int(_selected(enemy_choice,-1))
 	var posture := str(_selected(posture_choice,"balanced"))
+	var reason := _battle_blocker(a,b)
+	if not reason.is_empty():
+		_finish_command(false,"직접전투",reason)
+		return
 	if playtest_session:
-		if a<0 or b<0:
-			return
 		_request_headquarters("직접전투 · 제%d함대 → 상대 제%d함대" % [a,b],"attack",a,_apply_battle.bind(a,b,posture))
 		return
 	_apply_battle(a,b,posture)
 
 func _apply_battle(a: int, b: int, posture: String) -> void:
+	var reason := _battle_blocker(a,b)
+	if not reason.is_empty():
+		_finish_command(false,"직접전투",reason)
+		return
 	if campaign.begin_battle(a,b,[Vector2i(5,4),Vector2i(5,5),Vector2i(6,5)]):
 		campaign.tactical.set_posture(posture)
 		battle_panel.show()
@@ -2111,14 +2207,16 @@ func _apply_battle(a: int, b: int, posture: String) -> void:
 		selected_unit = ""
 		_paint_battle()
 	else:
-		message.text = "전투 불가: 전쟁·거리·보급·행동 조건을 확인하세요."
+		_show_blocker("직접전투","전장을 준비하지 못했습니다. 대상 함대를 다시 선택하세요.")
 
 func _auto_battle() -> void:
 	if not _action_allowed():
 		return
 	var a := int(_selected(fleet_choice,-1))
 	var b := int(_selected(enemy_choice,-1))
-	if a<0 or b<0:
+	var reason := _battle_blocker(a,b)
+	if not reason.is_empty():
+		_finish_command(false,"자동전투",reason)
 		return
 	if playtest_session:
 		var cap: int = int(_selected(delegation_order,10))
@@ -2129,6 +2227,10 @@ func _auto_battle() -> void:
 	_apply_auto_battle(a,b)
 
 func _apply_auto_battle(a: int, b: int, loss_cap: int = 0) -> void:
+	var reason := _battle_blocker(a,b)
+	if not reason.is_empty():
+		_finish_command(false,"자동전투",reason)
+		return
 	var report: Dictionary = campaign.combat.engage(a,b,campaign.side,campaign.turn,campaign.naval,campaign.diplomacy,campaign.economy,loss_cap if playtest_session else 0)
 	_finish_command(not report.is_empty(),"자동전투")
 	if report.get("action","")=="delegated_withdrawal":
@@ -3078,6 +3180,7 @@ func _build_home(panel: VBoxContainer) -> void:
 	academy.hide()
 
 func _home() -> void:
+	feedback_toast.hide()
 	for child in $Center/Panel.get_children():
 		if child is Control:
 			child.visible = child == home_screen
@@ -5105,7 +5208,11 @@ func _review_consequence(role: String, proposal: Dictionary) -> String:
 	var cost: int = int(p.get("cost",0))
 	match role:
 		"operations":
-			return "즉시: 석유 %s → %s · 보급 %d%% → %d%%" % [_tonnes(int(r["oil"])),_tonnes(int(r["oil"])-2),p["supply"],int(p["supply"])-10]
+			var fleet: Dictionary = campaign.naval.find_fleet(int(p["fleet"]))
+			if fleet.is_empty():
+				return "즉시 효과 확인 불가: 함대가 변경되었습니다."
+			var after: Dictionary = campaign.naval.movement_readiness(fleet)
+			return "이동 직후: 석유 %s → %s · 보급 %d%% → %d%% · 사기 %d 유지 · 피로 %d → %d" % [_tonnes(int(r["oil"])),_tonnes(int(r["oil"])-campaign.naval.MOVE_OIL),fleet["supply"],after["supply"],after["morale"],after["fatigue_before"],after["fatigue_after"]]
 		"logistics":
 			var boost: int = clampi(campaign.government.bonus(campaign,"logistics"),0,8)
 			return "즉시: 부품 %s → %s · 보급 %d%% → %d%%" % [_tonnes(int(r["parts"])),_tonnes(int(r["parts"])-2),p["supply"],mini(100,int(p["supply"])+30+boost)]
@@ -5115,8 +5222,8 @@ func _review_consequence(role: String, proposal: Dictionary) -> String:
 			return "즉시 자금 차감 없음 · 교역 예비금 %d백만 설정" % int(p["reserve"])
 		"shipyard":
 			if p["action"]=="repair":
-				return "즉시: 자금 −%d백만 · 부품 −200톤 · 내구도 %d → %d" % [cost,p["hp"],p["after"]]
-			return "즉시: 자금 −%d백만 · 철강 −%s / %d턴 인도 예정" % [cost,_tonnes(int(p["steel"])),p["ready"]]
+				return "즉시: 자금 -%d백만 · 부품 -200톤 · 내구도 %d → %d" % [cost,p["hp"],p["after"]]
+			return "즉시: 자금 -%d백만 · 철강 -%s / %d턴 인도 예정" % [cost,_tonnes(int(p["steel"])),p["ready"]]
 		"administration":
 			return "즉시: 자금 %d → %d백만 / 보유 시 다음 턴부터 세입 +8백만" % [cash,cash-cost]
 		_:

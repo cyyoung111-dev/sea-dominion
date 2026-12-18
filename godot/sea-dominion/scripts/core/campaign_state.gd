@@ -100,16 +100,10 @@ func capture_port(fleet_id: int, destination: int) -> bool:
 func begin_battle(attacker_id: int, defender_id: int, obstacles: Array = []) -> bool:
 	if battle_active or side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
 		return false
+	if not combat.battle_blocker(attacker_id,defender_id,side,turn,naval,diplomacy,economy).is_empty():
+		return false
 	var a: Dictionary = naval.find_fleet(attacker_id)
 	var b: Dictionary = naval.find_fleet(defender_id)
-	if a.is_empty() or b.is_empty() or a["side"] != side or a["used"] == turn or a["supply"] < 10 or diplomacy.relation(side, b["side"]) != "war":
-		return false
-	var nearby: bool = a["port"] == b["port"]
-	for edge in WORLD.data["edges"]:
-		if (edge[0] == a["port"] and edge[1] == b["port"]) or (edge[1] == a["port"] and edge[0] == b["port"]):
-			nearby = true
-	if not nearby or combat.strength(a, naval.ships) <= 0 or combat.strength(b, naval.ships) <= 0:
-		return false
 	if not tactical.setup(a, b, naval.ships, obstacles) or not economy.consume("oil", 2):
 		return false
 	battle_active = true

@@ -21,16 +21,27 @@ func initialize(nations: Array) -> void:
 	for side in nations:
 		foreign[side] = {"steel": 80, "food": 90, "oil": 60, "parts": 60}
 		treasury[side] = 340
-func add_route(side: String, partner: String, resource: String, quantity: int, direction: String, origin: int, destination: int, ports: Array, diplomacy) -> bool:
-	if side == partner or not foreign.has(partner) or not foreign[partner].has(resource) or quantity <= 0 or quantity > 9999 or not direction in ["buy", "sell"] or routes.size() >= 4:
-		return false
+func route_blocker(side: String, partner: String, resource: String, quantity: int, direction: String, origin: int, destination: int, ports: Array, diplomacy) -> String:
+	if side == partner or not foreign.has(partner):
+		return "trade_partner"
+	if not diplomacy.relation(side,partner) in ["ally","peace","truce"]:
+		return "trade_relation"
+	if not foreign[partner].has(resource) or quantity <= 0 or quantity > 9999 or not direction in ["buy","sell"]:
+		return "trade_terms"
+	if routes.size() >= 4:
+		return "trade_limit"
 	if origin < 0 or destination < 0 or origin >= ports.size() or destination >= ports.size():
-		return false
-	if ports[origin]["owner"] != side or ports[destination]["owner"] != partner or not diplomacy.relation(side, partner) in ["ally", "peace", "truce"]:
-		return false
+		return "trade_ports"
+	if ports[origin]["owner"] != side or ports[destination]["owner"] != partner:
+		return "trade_owner"
 	for route in routes:
 		if route["partner"] == partner and route["resource"] == resource and route["direction"] == direction and route["origin"] == origin and route["destination"] == destination:
-			return false
+			return "trade_duplicate"
+	return ""
+
+func add_route(side: String, partner: String, resource: String, quantity: int, direction: String, origin: int, destination: int, ports: Array, diplomacy) -> bool:
+	if not route_blocker(side,partner,resource,quantity,direction,origin,destination,ports,diplomacy).is_empty():
+		return false
 	routes.append({"partner": partner, "resource": resource, "quantity": quantity, "direction": direction, "origin": origin, "destination": destination, "paused": false})
 	return true
 func toggle_route(index: int) -> bool:

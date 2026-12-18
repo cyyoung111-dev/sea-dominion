@@ -54,8 +54,19 @@ func invest(game, port_id: int, kind: String) -> bool:
 	used[str(port_id)] = game.turn
 	return true
 
+func treaty_blocker(game, partner: String) -> String:
+	if game.battle_active:
+		return "battle_active"
+	if partner == game.side or not game.participants.has(partner):
+		return "trade_partner"
+	if not game.diplomacy.relation(game.side,partner) in ["peace","ally","truce"]:
+		return "trade_relation"
+	if treaties.has(partner):
+		return "treaty_exists"
+	return "treaty_cash" if game.economy.gold < 30 else ""
+
 func treaty(game, partner: String) -> bool:
-	if game.battle_active or partner == game.side or not game.participants.has(partner) or not game.diplomacy.relation(game.side, partner) in ["peace", "ally", "truce"] or treaties.has(partner) or game.economy.gold < 30:
+	if not treaty_blocker(game,partner).is_empty():
 		return false
 	game.economy.gold -= 30
 	treaties.append(partner)
