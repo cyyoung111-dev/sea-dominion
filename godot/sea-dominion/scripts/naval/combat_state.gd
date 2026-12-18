@@ -43,26 +43,42 @@ func engage(attacker_id: int, defender_id: int, side: String, turn: int, naval, 
 	reports.append(report)
 	return report
 
-func capture(fleet_id: int, destination: int, side: String, turn: int, ports: Array, naval, diplomacy, economy) -> bool:
+# Shared check for actual capture and its post-attempt explanation. Do not
+# call this from adviser ranking; it inspects defenders hidden on the map.
+func capture_blocker(fleet_id: int, destination: int, side: String, turn: int, ports: Array, naval, diplomacy, economy) -> String:
 	var fleet: Dictionary = naval.find_fleet(fleet_id)
-	if fleet.is_empty() or fleet["side"] != side or fleet["used"] == turn or fleet["supply"] < 25 or destination < 0 or destination >= ports.size() or strength(fleet, naval.ships) <= 0:
-		return false
+	if fleet.is_empty() or fleet["side"] != side or destination < 0 or destination >= ports.size() or strength(fleet,naval.ships)<=0:
+		return "invalid"
+	if fleet["used"] == turn:
+		return "used"
+	if fleet["supply"] < 25:
+		return "supply"
 	var port: Dictionary = ports[destination]
 	var owner: String = port["owner"]
-	if owner == side or (owner != "neutral" and diplomacy.relation(side, owner) != "war"):
-		return false
-	var adjacent: bool = false
+	if owner == side or (owner != "neutral" and diplomacy.relation(side,owner)!="war"):
+		return "relation"
+	var adjacent := false
 	for edge in WORLD.data["edges"]:
-		if (int(edge[0]) == fleet["port"] and int(edge[1]) == destination) or (int(edge[1]) == fleet["port"] and int(edge[0]) == destination):
+		if (int(edge[0])==fleet["port"] and int(edge[1])==destination) or (int(edge[1])==fleet["port"] and int(edge[0])==destination):
 			adjacent = true
 			break
 	if not adjacent:
+		return "range"
+	for defender: Dictionary in naval.fleets:
+		if defender["port"]==destination and defender["side"]!=side and strength(defender,naval.ships)>0:
+			return "defender"
+	if strength(fleet,naval.ships)<float(port["size"])*2.0+float(port.get("fort",0))*2.0:
+		return "strength"
+	if int(economy.resources.get("oil",0))<3:
+		return "oil"
+	return ""
+
+func capture(fleet_id: int, destination: int, side: String, turn: int, ports: Array, naval, diplomacy, economy) -> bool:
+	if not capture_blocker(fleet_id,destination,side,turn,ports,naval,diplomacy,economy).is_empty() or not economy.consume("oil",3):
 		return false
-	for defender in naval.fleets:
-		if defender["port"] == destination and defender["side"] != side and strength(defender, naval.ships) > 0:
-			return false
-	if strength(fleet, naval.ships) < float(port["size"]) * 2.0 + float(port.get("fort", 0)) * 2.0 or not economy.consume("oil", 3):
-		return false
+	var fleet: Dictionary = naval.find_fleet(fleet_id)
+	var port: Dictionary = ports[destination]
+	var owner: String = port["owner"]
 	port["owner"] = side
 	port["damage"] = mini(100, int(port["damage"]) + 15)
 	port["order"] = maxi(0, int(port["order"]) - 20)
