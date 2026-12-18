@@ -2856,7 +2856,7 @@ func _art_panel(parent: Control,kind: String = "") -> TextureRect:
 		art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		art.set_meta("art_kind",kind)
 		var frame := StyleBoxFlat.new()
-		frame.bg_color = Color("#152630")
+		frame.draw_center = false
 		frame.border_color = Color("#4a6367")
 		frame.set_border_width_all(1)
 		art.draw.connect(func(): art.draw_style_box(frame,Rect2(Vector2.ZERO,art.size)))
