@@ -129,12 +129,30 @@ func _run() -> void:
 	america.diplomacy.change("us","au","ally")
 	america.diplomacy.change("us","jp","war")
 	chart.campaign=america
+	var friendly: Dictionary = america.naval.fleets.filter(func(f):return f["side"]=="us")[0]
+	var hostile: Array = america.naval.fleets.filter(func(f):return f["side"]=="jp")
+	var close_id:int=int(friendly["port"])
+	var far_id:int=0
+	while america.combat.in_battle_range(close_id,far_id):
+		far_id+=1
+	for enemy: Dictionary in hostile:
+		enemy["port"]=far_id
+	hostile[0]["port"]=close_id
+	var allies: Array = america.naval.fleets.filter(func(f):return f["side"]=="au")
+	allies[0]["port"]=close_id
 	chart._refresh_campaign()
-	var only_war: bool = chart.enemy_choice.item_count>0
-	for i in chart.enemy_choice.item_count:
-		var enemy: Dictionary = america.naval.find_fleet(int(chart.enemy_choice.get_item_metadata(i)))
-		only_war = only_war and america.diplomacy.relation("us",enemy.get("side",""))=="war"
-	check(only_war,"Allied and neutral fleets never appear as targets; hostile fleets remain")
+	chart._select_value(chart.fleet_choice,int(friendly["id"]))
+	chart._fleet_details()
+	check(chart.enemy_choice.item_count==1 and chart.enemy_choice.get_item_metadata(0)==hostile[0]["id"],"same-port hostile appears; same-port allies and distant hostiles do not")
+	hostile[0]["port"]=far_id
+	chart._open_tab(3)
+	check(chart.enemy_choice.item_count==0 and chart.enemy_choice.disabled,"no local opponent leaves the list visibly inactive")
+	var neighbor: int = int(america.ai.adjacent_ports(close_id)[0])
+	hostile[0]["port"]=neighbor
+	chart._open_tab(3)
+	check(chart.enemy_choice.item_count==1 and not chart.enemy_choice.disabled,"adjacent hostile appears on roster refresh")
+	check(chart._opening_threshold_text("자국 항구",8,6,"곳").contains("기준 6곳 이상") and not chart._opening_threshold_text("자국 항구",8,6,"곳").contains("→"),"already-met objective never shows a downward arrow")
+	check(chart._opening_threshold_text("자국 항구",3,6,"곳").contains("목표 6곳 이상"),"unmet objective remains visible")
 	chart.free()
 	var mobile=Scene.instantiate()
 	root.add_child(mobile)

@@ -22,6 +22,8 @@ var last_income: int = 0
 var last_upkeep: int = 0
 # New historical September 1939 starts opt in. Save files without the flag retain prior rules.
 var material_storage_balance := false
+var port_overhead_balance := false
+const PORT_OVERHEAD_RULE_NOTE := "일반 항구 세입 중 50백만 초과분의 60%는 항만 운영비로 정산됩니다. 시설·연구 추가 세입과 교역은 별도입니다."
 const STORAGE_RESERVES := {"steel":113,"food":125,"parts":75}
 const STORAGE_RULE_NOTE := "철강·식량·부품은 비축 기준(11,300·12,500·7,500톤)을 넘는 일반 항구 생산분의 60%만 입고됩니다. 기존 재고·석유·교역·시설·연구 보너스는 그대로입니다."
 
@@ -32,6 +34,7 @@ func initialize(ports: Array, side: String) -> void:
 	project_notice = ""
 	nation = side
 	material_storage_balance = false
+	port_overhead_balance = false
 	policy = "balanced"
 	gold = 340
 	resources = {"steel": 90, "food": 100, "oil": 45, "parts": 60}
@@ -85,6 +88,8 @@ func monthly_finances(ports: Array, side: String, fleet_lengths: Array, command_
 	for length in fleet_lengths:
 		total += float(length) * 0.55
 	var upkeep: int = ceili(total)
+	if command_budget and port_overhead_balance:
+		upkeep += roundi(maxi(0,income-50)*0.60)
 	if side==nation and research.completed.has("market"):
 		income += int(Research.PROGRAMS["market"][3])
 	return {"income":income+facility_income,"upkeep":upkeep,"net":income+facility_income-upkeep}

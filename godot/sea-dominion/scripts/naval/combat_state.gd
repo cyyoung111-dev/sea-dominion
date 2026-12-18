@@ -15,6 +15,16 @@ func strength(fleet: Dictionary, ships: Dictionary) -> float:
 		total += (float(spec["len"]) + float(spec["armor"])) * float(ship["hp"]) / float(ship["max_hp"]) * clampf(readiness,0.65,1.25)
 	return total * (0.5 + float(fleet["supply"]) / 200.0)
 
+func in_battle_range(a: int, b: int) -> bool:
+	if a < 0 or b < 0:
+		return false
+	if a == b:
+		return true
+	for edge in WORLD.data["edges"]:
+		if (int(edge[0]) == a and int(edge[1]) == b) or (int(edge[1]) == a and int(edge[0]) == b):
+			return true
+	return false
+
 func battle_blocker(attacker_id: int, defender_id: int, side: String, turn: int, naval, diplomacy, economy) -> String:
 	var a: Dictionary = naval.find_fleet(attacker_id)
 	var b: Dictionary = naval.find_fleet(defender_id)
@@ -26,12 +36,7 @@ func battle_blocker(attacker_id: int, defender_id: int, side: String, turn: int,
 		return "supply"
 	if diplomacy.relation(side,b["side"]) != "war":
 		return "battle_relation"
-	var adjacent: bool = a["port"] == b["port"]
-	for edge in WORLD.data["edges"]:
-		if (int(edge[0]) == a["port"] and int(edge[1]) == b["port"]) or (int(edge[1]) == a["port"] and int(edge[0]) == b["port"]):
-			adjacent = true
-			break
-	if not adjacent:
+	if not in_battle_range(int(a["port"]),int(b["port"])):
 		return "battle_range"
 	if strength(a,naval.ships) <= 0 or strength(b,naval.ships) <= 0:
 		return "battle_strength"

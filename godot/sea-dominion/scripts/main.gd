@@ -1343,6 +1343,8 @@ func _open_tab(index: int) -> void:
 	if campaign.side.is_empty() or index < 0 or index >= MENU_PLATES.size():
 		return
 	tabs.current_tab = index
+	if index == 3:
+		_refresh_battle_opponents(campaign.naval.find_fleet(int(_selected(fleet_choice,-1))))
 	_set_game_page(index)
 	_display_heading(action_feedback,25)
 	action_feedback.text = ["함대 작전","내정·교역","외교·정보국","전투","작전 기록"][index]
@@ -1735,20 +1737,11 @@ func _build_fleet_tab(panel: VBoxContainer) -> void:
 
 func _refresh_fleets() -> void:
 	var old = _selected(fleet_choice, -1)
-	var enemy_old = _selected(enemy_choice,-1)
 	_clear_option(fleet_choice)
-	_clear_option(enemy_choice)
 	for fleet in campaign.naval.fleets:
-		if campaign.combat.strength(fleet, campaign.naval.ships) <= 0:
-			continue
-		if fleet["side"] != campaign.side and campaign.diplomacy.relation(campaign.side,fleet["side"]) != "war":
-			continue
-		var option := fleet_choice if fleet["side"] == campaign.side else enemy_choice
-		var caption := "제%d함대 · %s" % [int(fleet["id"]),_port_name(fleet["port"])] if fleet["side"] == campaign.side else "%s #%s · %s" % [_nation_name(fleet["side"]),fleet["id"],_port_name(fleet["port"])]
-		_item(option,caption,int(fleet["id"]))
+		if fleet["side"] == campaign.side and campaign.combat.strength(fleet,campaign.naval.ships) > 0:
+			_item(fleet_choice,"제%d함대 · %s" % [int(fleet["id"]),_port_name(fleet["port"])],int(fleet["id"]))
 	_select_value(fleet_choice, old)
-	if not _select_value(enemy_choice,enemy_old):
-		_unselect_option(enemy_choice)
 	_fleet_details()
 	var prior = _selected(build_port,-1)
 	_clear_option(build_port)
@@ -1758,8 +1751,23 @@ func _refresh_fleets() -> void:
 	_select_value(build_port, prior)
 	_build_choices()
 
+func _refresh_battle_opponents(fleet: Dictionary) -> void:
+	var previous = _selected(enemy_choice,-1)
+	_clear_option(enemy_choice)
+	if not fleet.is_empty():
+		for opponent: Dictionary in campaign.naval.fleets:
+			if opponent["side"] == campaign.side or campaign.diplomacy.relation(campaign.side,opponent["side"]) != "war" or campaign.combat.strength(opponent,campaign.naval.ships) <= 0:
+				continue
+			if campaign.combat.in_battle_range(int(fleet["port"]),int(opponent["port"])):
+				_item(enemy_choice,"%s #%s · %s" % [_nation_name(opponent["side"]),opponent["id"],_port_name(opponent["port"])],int(opponent["id"]))
+	if not _select_value(enemy_choice,previous):
+		_unselect_option(enemy_choice)
+	enemy_choice.disabled = enemy_choice.item_count==0
+	enemy_choice.tooltip_text = "현재 함대 위치에서 교전 가능한 상대가 없습니다." if enemy_choice.disabled else "같은 항구 또는 인접 항로의 교전 함대만 표시합니다."
+
 func _fleet_details() -> void:
 	var fleet: Dictionary = campaign.naval.find_fleet(int(_selected(fleet_choice,-1)))
+	_refresh_battle_opponents(fleet)
 	var previous = _selected(destination_choice,-1)
 	var previous_ship = _selected(ship_choice,"")
 	var previous_transfer = _selected(transfer_choice,-1)
@@ -3522,6 +3530,7 @@ func _smoke_ui_commands() -> bool:
 		if enemy["side"] == "us":
 			enemy["port"] = fleet["port"]
 			fleet["used"] = 0
+			_refresh_battle_opponents(fleet)
 			_select_value(enemy_choice,int(enemy["id"]))
 			_press("직접전투")
 			if not campaign.battle_active or not battle_panel.visible or not end_turn.disabled or not mobile_turn.disabled:
@@ -4542,11 +4551,12 @@ func _brief_preview() -> void:
 		var stock: Dictionary = trial.economy.resources
 		_label(strength,"시작 자금 %d백만 · 철강 %s · 식량 %s · 석유 %s · 부품 %s" % [trial.economy.gold,_tonnes(stock["steel"]),_tonnes(stock["food"]),_tonnes(stock["oil"]),_tonnes(stock["parts"])])
 		var first_month := BudgetPlan.forecast(trial)
-		var summary := _label(strength,"첫 월말 예상 · 순자금 %+d백만 · 석유 %s\n새 명령 없이 정산할 때의 예상입니다." % [first_month["cash_delta"],_tonnes(int(first_month["delta"]["oil"]),true)])
+		var summary := _label(strength,_opening_forecast_text(first_month))
 		summary.name = "OpeningCashForecast"
 		if trial.economy.material_storage_balance:
-			_label(strength,"다음 달 재고 변동 · 철강 %s · 식량 %s · 부품 %s" % [_tonnes(first_month["delta"]["steel"],true),_tonnes(first_month["delta"]["food"],true),_tonnes(first_month["delta"]["parts"],true)])
 			_label(strength,trial.economy.STORAGE_RULE_NOTE)
+		if trial.economy.port_overhead_balance:
+			_label(strength,trial.economy.PORT_OVERHEAD_RULE_NOTE)
 		if not starting_profile.is_empty():
 			_label(strength,starting_profile["challenge"])
 			_label(strength,"플레이 비교를 위한 조정값이며 실제 보급량이 아닙니다." if y==1939 else "역사 배경을 반영한 게임 조정값이며 실제 보급량이나 편제표가 아닙니다.")
@@ -4600,7 +4610,7 @@ func _brief_preview() -> void:
 			elif measure == "비교전 상태":
 				target = "비교전 유지"
 			elif measure in ["자국 항구","해역 확보","보유 자금","본토 상업","국가 발전 과제"]:
-				target = "%s  %s → %s%s" % [measure,str(condition[1]),str(condition[2]),units.get(measure,"")]
+				target = _opening_threshold_text(measure,int(condition[1]),int(condition[2]),units[measure])
 			var label := _label(goals,target)
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			label.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
@@ -4610,6 +4620,15 @@ func _brief_preview() -> void:
 	else:
 		_label(brief_body,"플레이 국가를 포함해 참가국을 두 나라 이상 선택하세요.")
 	_brief_historical_sources(historical_sources)
+
+func _opening_forecast_text(estimate: Dictionary) -> String:
+	var rates: Dictionary = estimate["delta"]
+	return "첫 월말 예상 · 순자금 %+d백만 · 유지비 %d백만\n철강 %s · 식량 %s · 석유 %s · 부품 %s\n현재 배치·등록 교역 기준. 턴 중 명령과 사건에 따라 달라질 수 있습니다." % [estimate["cash_delta"],estimate["upkeep"],_tonnes(rates["steel"],true),_tonnes(rates["food"],true),_tonnes(rates["oil"],true),_tonnes(rates["parts"],true)]
+
+func _opening_threshold_text(measure: String, current: int, target: int, unit: String) -> String:
+	if current >= target:
+		return "%s · 충족 (현재 %d%s, 기준 %d%s 이상)" % [measure,current,unit,target,unit]
+	return "%s · 현재 %d%s / 목표 %d%s 이상" % [measure,current,unit,target,unit]
 
 func _brief_ports(trial, references: Array, year: int) -> void:
 	_brief_heading(brief_body,"주요 항구")
