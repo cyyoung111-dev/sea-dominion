@@ -72,6 +72,19 @@ func run() -> void:
 		check(not scene._headquarters_due(),"emergency does not change quarterly cycle")
 	scene.campaign.turn=4
 	check(scene._headquarters_due(),"another regular report on turn 4")
+	scene.strategy_trial.last_directive_outcome = {"kind":"fortify","met":false,"trust":-6,
+		"hearing":"중간 보고를 약속한 한 달 연장","conditional_report":"중간 보고 미달","checkpoint_state":"missed"}
+	scene._open_headquarters(false)
+	var report := visible_text(scene.headquarters_dialog)
+	check(report.contains("정산 전에 예비금") and report.contains("중간에 무엇을 확인"),"missed checkpoint prompts a distinct exchange at next report")
+	scene.headquarters_dialog.confirmed.emit()
+	await process_frame
+	scene.campaign.turn=7
+	scene.strategy_trial.last_directive_outcome = {"kind":"fortify","met":true,"trust":4,
+		"hearing":"중간 보고를 약속한 한 달 연장","conditional_report":"중간 보고 통과","checkpoint_state":"kept"}
+	scene._open_headquarters(false)
+	report = visible_text(scene.headquarters_dialog)
+	check(report.contains("기한 안에 달성") and not report.contains("정산 전에 예비금"),"success acknowledges previous decision without repeating failure advice")
 	scene.free()
 	root.size = Vector2i(320,640)
 	var narrow = load("res://scenes/main.tscn").instantiate()
