@@ -1264,5 +1264,10 @@
     "archive_mode": "reference_only",
     "reference": "https://laskaridisfoundationarchives.org/omeka/pdfs/navagia/HYDRA.pdf#page=6",
     "credit": "Historical photo marked RHNS Hydra, Aikaterini Laskaridis Foundation archives; original sea painting, no archival photo embedded."
+  },
+  "seGustaf V": {
+    "slug": "gustaf-v-1944",
+    "reference": "https://commons.wikimedia.org/wiki/File:H_M_S_Gustaf_V.jpg",
+    "credit": "Ernfrid Bogstedt, 1944 / Sjöhistoriska museet via DigitaltMuseum 011014895782, CC0."
   }
 }

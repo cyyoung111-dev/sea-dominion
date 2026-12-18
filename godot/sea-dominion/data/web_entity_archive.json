@@ -1,6 +1,12 @@
 {
   "source": "c070824486ce104c74e6cf82eca5c712268db500",
   "ships": {
+    "seGustaf V": {
+      "file": "H M S Gustaf V.jpg",
+      "credit": "Ernfrid Bogstedt, 1944 / Sjöhistoriska museet, DigitaltMuseum 011014895782",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
     "usWichita": {
       "file": "USS Wichita CA-45.jpg",
       "credit": "U.S. Navy / NHHC 80-G-21010, 22 Apr 1942",
@@ -1357,6 +1363,11 @@
       "license": "PD-UKGov; PD-scan"
     },
     "클레먼트 애틀리": {
+      "file": "Clement Attlee Potsdam 1945.jpg",
+      "credit": "U.S. Army Signal Corps / NARA NAID 198848, 1 Aug 1945; cropped",
+      "license": "PD-USGov-Military-Army"
+    },
+    "클레멘트 애틀리": {
       "file": "Clement Attlee Potsdam 1945.jpg",
       "credit": "U.S. Army Signal Corps / NARA NAID 198848, 1 Aug 1945; cropped",
       "license": "PD-USGov-Military-Army"
