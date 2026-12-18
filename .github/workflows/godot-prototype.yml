@@ -113,6 +113,13 @@ jobs:
           godot --headless --path godot/sea-dominion --script res://scripts/tests/capital_council_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-capital-council.log"
           grep -Eq '^CAPITAL_COUNCIL_CHECKS [1-9][0-9]+ failures 0' "$RUNNER_TEMP/godot-capital-council.log"
 
+      - name: Verify council settlements and actual shipyard outcomes
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path godot/sea-dominion --script res://scripts/tests/council_followup_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-council-followup.log"
+          grep -Eq '^COUNCIL_FOLLOWUP_CHECKS [1-9][0-9]+ failures 0' "$RUNNER_TEMP/godot-council-followup.log"
+
       - name: Export standalone Web prototype
         shell: bash
         run: |

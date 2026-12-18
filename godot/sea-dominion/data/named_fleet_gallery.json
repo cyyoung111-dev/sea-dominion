@@ -1269,5 +1269,17 @@
     "slug": "gustaf-v-1944",
     "reference": "https://commons.wikimedia.org/wiki/File:H_M_S_Gustaf_V.jpg",
     "credit": "Ernfrid Bogstedt, 1944 / Sjöhistoriska museet via DigitaltMuseum 011014895782, CC0."
+  },
+  "roMărăști": {
+    "slug": "ro-marasti-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:Romanian_scout_cruiser_M%C4%83r%C4%83%C8%99ti_at_sea.jpg",
+    "credit": "Photographer unknown; Mărăști at sea, 1944 / Wikimedia Commons; illustration reference only",
+    "archive_mode": "reference_only"
+  },
+  "roMărășești": {
+    "slug": "ro-marasesti-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:Marasesti1918-1944-2.jpg",
+    "credit": "Photographer unknown; Mărășești, archival dating 1918–1944 / Wikimedia Commons; illustration reference only",
+    "archive_mode": "reference_only"
   }
 }

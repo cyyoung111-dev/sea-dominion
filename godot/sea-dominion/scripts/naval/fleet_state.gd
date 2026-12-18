@@ -292,10 +292,12 @@ func order_repeat(id: String, side: String, port: int, year: int, turn: int, por
 	construction.append({"key":id,"side":side,"port":port,"ready":turn+int(spec["len"])})
 	return true
 
-func finish_orders(turn: int, ports: Array) -> void:
+func finish_orders(turn: int, ports: Array) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
 	for i in range(construction.size() - 1, -1, -1):
 		var order: Dictionary = construction[i]
 		if ports[order["port"]]["owner"] != order["side"]:
+			events.push_front({"key":order["key"],"side":order["side"],"port":order["port"],"state":"lost_yard"})
 			construction.remove_at(i)
 			continue
 		if turn < order["ready"]:
@@ -305,7 +307,9 @@ func finish_orders(turn: int, ports: Array) -> void:
 		ships[key] = {"side": order["side"], "hp": hp, "max_hp": hp, "xp": 20, "morale": 75, "fatigue": 0, "trained": -1}
 		fleets.append({"id": next_id, "side": order["side"], "port": order["port"], "supply": 100, "used": 0, "ships": [key]})
 		next_id += 1
+		events.push_front({"key":key,"side":order["side"],"port":order["port"],"state":"delivered"})
 		construction.remove_at(i)
+	return events
 
 func repair(id: int, key: String, side: String, ports: Array, economy) -> bool:
 	var fleet := find_fleet(id)

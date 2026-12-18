@@ -80,3 +80,9 @@ Card images are painted only. Archival photographs are requested only in the ind
 - USS 머핸: [미 국립문서기록관리청 19-N-29528](https://commons.wikimedia.org/wiki/File:USS_Mahan_%28DD-364%29_-_19-N-29528.jpg) · PD-USGov-Military-Navy
 - HMAS 퍼스: [호주 전쟁기념관 C230856 · 1942](https://commons.wikimedia.org/wiki/File:Perth_in_February_1942.jpg) · PD-Australia
 - HMAS 슈롭셔: [호주 전쟁기념관 AWM 123797](https://commons.wikimedia.org/wiki/File:HMAS_Shropshire_%28123797%29.jpg) · PD-Australia
+
+
+### Romanian sister ships · original 650 × 406 paintings
+- [Mărăști, 1944](https://commons.wikimedia.org/wiki/File:Romanian_scout_cruiser_M%C4%83r%C4%83%C8%99ti_at_sea.jpg) informed the off-axis hull silhouette.
+- [Mărășești, catalogue date range 1918–1944](https://commons.wikimedia.org/wiki/File:Marasesti1918-1944-2.jpg) informed the broadside silhouette. The painting does not claim an exact date or location.
+Both ship photographs are references only; neither is bundled, and the existing class art and other ships are preserved.

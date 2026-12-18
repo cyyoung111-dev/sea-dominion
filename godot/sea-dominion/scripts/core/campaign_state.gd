@@ -1,6 +1,7 @@
 extends RefCounted
 const WORLD = preload("res://data/world_registry.json")
 const GOALS = preload("res://data/national_goals.json")
+const Hull = preload("res://scripts/naval/hull_identity.gd")
 const YEARS = [1939, 1940, 1941, 1942, 1943, 1944]
 var scenario = preload("res://scripts/core/scenario_state.gd").new()
 var start_month: int = 1
@@ -91,12 +92,43 @@ func advance() -> bool:
 	economy.finish_project(self)
 	economy.research.finish(turn)
 	naval.recover_crews()
-	naval.finish_orders(turn, ports)
-	chronicle.append({"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep})
+	var finished: Array[Dictionary] = naval.finish_orders(turn,ports)
+	var record := {"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep}
+	var own_order_events := finished.filter(func(event):return event["side"]==side)
+	if not own_order_events.is_empty():
+		record["yard_events"] = own_order_events
+	chronicle.append(record)
 	if chronicle.size() > 12:
 		chronicle.pop_front()
 	outcome = victory.evaluate(self)
 	return true
+
+# Optional display fields: legacy and damaged report data do not affect orders or restoration.
+func last_settlement_record() -> Dictionary:
+	if chronicle.is_empty() or int(chronicle.back().get("turn",0))!=turn:
+		return {}
+	return chronicle.back()
+
+func yard_review() -> Dictionary:
+	var pending: Array[Dictionary] = []
+	for order: Dictionary in naval.construction:
+		if order["side"]==side:
+			pending.append({"key":order["key"],"port":int(order["port"]),"ready":int(order["ready"])})
+	pending.sort_custom(func(a,b):return a["ready"]<b["ready"] if a["ready"]!=b["ready"] else a["key"]<b["key"])
+	var events: Array[Dictionary] = []
+	var raw: Variant = last_settlement_record().get("yard_events",[])
+	if raw is Array and raw.size()<=512:
+		var seen := {}
+		for event in raw:
+			if not event is Dictionary or not event.get("key") is String or event.get("side")!=side or not event.get("state") in ["delivered","lost_yard"]:
+				continue
+			var id: Variant = event.get("port")
+			var key: String = event["key"]
+			if not (id is int or id is float) or not is_finite(float(id)) or id!=floorf(float(id)) or id<0 or id>=ports.size() or seen.has(key) or Hull.spec(key).get("side")!=side:
+				continue
+			seen[key] = true
+			events.append({"key":key,"port":int(id),"state":event["state"]})
+	return {"pending":pending,"events":events}
 
 func record_council_dispatch(title: String, result: String, before: Dictionary) -> void:
 	var after := monthly_snapshot()

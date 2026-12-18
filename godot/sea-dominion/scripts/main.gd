@@ -34,6 +34,7 @@ var opening_network: Dictionary = {}
 var tactical_cost_buttons: Array[Dictionary] = []
 var advisor_execute_button: Button
 var regular_capital_open := false
+var council_settlement_open := false
 var advisor_scene_step := 0
 var advisor_has_debaters := false
 var advisor_back_button: Button
@@ -5715,6 +5716,7 @@ func _finance_offer() -> Dictionary:
 
 func _close_council() -> void:
 	regular_capital_open = false
+	council_settlement_open = false
 	advisor_review_epoch += 1
 	advisor_details_open = false
 	advisor_terms.clear()
@@ -6893,6 +6895,7 @@ func _render_last_council_dispatch() -> void:
 	var panel := _paper(advisor_details,Color("#263a49"),true)
 	var date: Array = CampaignState.date_for_turn(campaign.year,campaign.start_month,campaign.turn-1)
 	_display_heading(_label(panel,"%d년 %02d월 · 지난 회의 집행 보고" % date),16)
+	_render_council_settlement(panel)
 	if records.is_empty():
 		_label(panel,"지난달에 기록된 참모회의 집행 안건이 없습니다.")
 		return
@@ -6916,6 +6919,42 @@ func _render_last_council_dispatch() -> void:
 	if records.size()>3:
 		var toggle := _button(panel,"최근 3건만 보기" if council_dispatch_expanded else "집행 기록 %d건 모두 보기" % records.size(),_toggle_council_dispatch)
 		toggle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+func _render_council_settlement(parent: VBoxContainer) -> void:
+	var settlement: Dictionary = campaign.last_settlement_record()
+	var yard: Dictionary = campaign.yard_review()
+	if settlement.is_empty() and yard["pending"].is_empty():
+		return
+	var toggle := _button(parent,"월말·조선 결과 "+("접기" if council_settlement_open else "보기"),_toggle_council_settlement)
+	toggle.name = "CouncilSettlementToggle"
+	toggle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not council_settlement_open:
+		return
+	var panel := _paper(parent,Color("#2a414b"),true)
+	panel.name = "CouncilSettlementReport"
+	if not settlement.is_empty():
+		var treasury := _label(panel,"실제 월말 자금 %d → %d백만\n%s" % [settlement["before"]["gold"],settlement["after"]["gold"],_settlement_cash_summary(settlement)])
+		treasury.name = "CouncilSettlementTreasury"
+		_label(panel,"턴 종료 직전과 월말 정산 직후를 비교합니다. 개별 안건 집행비는 이미 직전 잔액에 반영됐습니다.")
+	var counts := {"delivered":0,"lost_yard":0}
+	for row: Dictionary in yard["events"]:
+		counts[row["state"]] += 1
+	var header := _label(panel,"조선 · 인도 %d척 · 조선소 상실 %d척 · 건조 중 %d척" % [counts["delivered"],counts["lost_yard"],yard["pending"].size()])
+	header.name = "CouncilYardReport"
+	for entry: Dictionary in yard["events"].slice(0,8):
+		_label(panel,"%s · %s · %s" % [Hull.caption(entry["key"]),_port_name(entry["port"]),"실제 인도" if entry["state"]=="delivered" else "조선소 상실로 발주 종료"])
+	if yard["events"].size()>8:
+		_label(panel,"그 외 지난달 조선 결과 %d건" % (yard["events"].size()-8))
+	for entry: Dictionary in yard["pending"].slice(0,6):
+		_label(panel,"%s · %s · %d턴 인도 예정" % [Hull.caption(entry["key"]),_port_name(entry["port"]),entry["ready"]])
+	if yard["pending"].size()>6:
+		_label(panel,"그 외 건조 중 %d척 · 조선소에서 전체 확인" % (yard["pending"].size()-6))
+
+func _toggle_council_settlement() -> void:
+	var previous := advisor_scroll.scroll_vertical
+	council_settlement_open = not council_settlement_open
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",previous)
 
 func _current_agenda_keys(proposals: Dictionary) -> Dictionary:
 	var keys: Dictionary = {}
