@@ -1385,5 +1385,7 @@
     "credit": "Swedish Naval Museum, off Karlskrona in 1944 (PD Sweden photo); reference only",
     "archive_mode": "reference_only"
   },
-"noUredd": {"slug":"uredd-p41","archive_mode":"reference_only","reference":"https://www.krigsseilerregisteret.no/en/skip/315499","credit":"Krigsseilerregisteret / Thor Eickstedt 소장, 촬영자 미상 사진 및 함력 참조. 원본 미수록; 독자 재구성."}
+"noUredd": {"slug":"uredd-p41","archive_mode":"reference_only","reference":"https://www.krigsseilerregisteret.no/en/skip/315499","credit":"Krigsseilerregisteret / Thor Eickstedt 소장, 촬영자 미상 사진 및 함력 참조. 원본 미수록; 독자 재구성."},
+"grVasilefs Georgios": {"slug":"vasilefs-georgios-d14","reference":"https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89019.html","credit":"NHHC NH 89019, 배경의 D-14 및 그리스 해양사연구소 함력 자료. 1938년 진수 구축함. 사료 기반 창작 삽화, 기록 사진 미수록.","archive_mode":"reference_only"},
+"grPsara": {"slug":"psara-98","reference":"https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89019.html","credit":"NHHC NH 89019, 배경의 98번 함정. 동명 구형 철갑함과 구분한 창작 삽화, 기록 사진 미수록.","archive_mode":"reference_only"}
 }
