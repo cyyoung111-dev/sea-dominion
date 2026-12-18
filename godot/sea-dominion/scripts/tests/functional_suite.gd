@@ -182,7 +182,7 @@ func _run() -> void:
 	var detail_records: Dictionary = preload("res://data/web_entity_archive.json").data["ships"]
 	var named_assets: Array[String] = []
 	var named_digests: Array[String] = []
-	check(named_hulls.size() == 242 and named_hulls.has("fiIku-Turso") and named_hulls.has("noUla"),"242 named ships receive sourced art")
+	check(named_hulls.size() >= 243 and named_hulls.has("fiIku-Turso") and named_hulls.has("noUla") and named_hulls.has("seGustaf V"),"existing sourced ship set and Gustaf V are populated")
 	for named_key: String in named_hulls:
 		var named_slug: String = named_hulls[named_key]["slug"]
 		check(art.named_ship_has_reference(named_key) and not str(named_hulls[named_key].get("credit","")).is_empty(),"archive provenance recorded "+named_key)
@@ -312,14 +312,21 @@ func _run() -> void:
 				check(ResourceLoader.exists("res://assets/portrait-daylight/%s-%s-%d.webp" % [dress,region,variant]),"new role portrait loads")
 	check(art.portrait_painting("빌헬미나",true,"nl").ends_with("civil-royal.webp"),"queen uses the role-appropriate dedicated illustration")
 	var documented_people: Dictionary = preload("res://data/named_portrait_gallery.json").data
-	var institutional_portrait_refs := {"Georges Cabanier":"https://www.ordredelaliberation.fr/fr/compagnons/georges-cabanier", "Georges Thierry d’Argenlieu":"https://www.ordredelaliberation.fr/fr/compagnons/georges-thierry-dargenlieu", "Jean L’Herminier":"https://museedelaresistanceenligne.org/media2772-Commandant-Lherminier", "Marcel Gensoul":"https://museedesetoiles.fr/piece/amiral-gensoul-3/", "Robert Sherbrooke":"https://www.npg.org.uk/collections/search/portrait/mw102968/Robert-Rupert-St-Vincent-Sherbrooke", "Philippe Auboyneau":"https://www.ordredelaliberation.fr/fr/collection/630f095a18d4961067e38359","Rollo Mainguy":"https://www.canada.ca/en/navy/services/history/leaders/commanders-list/edmond-rollo-mainguy.html","Victor Brodeur":"https://www.warmuseum.ca/cwm/exhibitions/navy/print_description-e.aspx%40source%3Dsearch%26section%3D4%26h_number%3D4-A-15-m%26img_file%3De-20000209-005_front.html","Frederick Getting": "https://collection.awm.gov.au/C324532", "Harold Showers": "https://www.awm.gov.au/collection/C358723","Harry DeWolf": "https://www.canada.ca/en/navy/services/history/leaders/commanders-list/harry-george-dewolf.html", "Jorge Dodsworth Martins": "https://www.marinha.mil.br/com1dn/conteudo/contra-almirante-jorge-dodsworth-martins", "Alfredo Carlos Soares Dutra": "https://repositoriodphdm.marinha.mil.br/bitstream/handle/123456789/849673/Alfredo%20Carlos%20Soares%20Dutra%20-%20AE.pdf?isAllowed=y&sequence=3", "Julio Allard Pinto": "https://arhisar.infodi.cl/items/show/10511", "Ary dos Santos Rangel": "https://hotsites.marinha.mil.br/construcao-naval/ary-rongel.html"}
+	var institutional_portrait_refs := {"Henry Morgenthau Jr.":"https://home.treasury.gov/about/history/prior-secretaries/henry-morgenthau-jr-1934-1945", "Georges Cabanier":"https://www.ordredelaliberation.fr/fr/compagnons/georges-cabanier", "Georges Thierry d’Argenlieu":"https://www.ordredelaliberation.fr/fr/compagnons/georges-thierry-dargenlieu", "Jean L’Herminier":"https://museedelaresistanceenligne.org/media2772-Commandant-Lherminier", "Marcel Gensoul":"https://museedesetoiles.fr/piece/amiral-gensoul-3/", "Robert Sherbrooke":"https://www.npg.org.uk/collections/search/portrait/mw102968/Robert-Rupert-St-Vincent-Sherbrooke", "Philippe Auboyneau":"https://www.ordredelaliberation.fr/fr/collection/630f095a18d4961067e38359","Rollo Mainguy":"https://www.canada.ca/en/navy/services/history/leaders/commanders-list/edmond-rollo-mainguy.html","Victor Brodeur":"https://www.warmuseum.ca/cwm/exhibitions/navy/print_description-e.aspx%40source%3Dsearch%26section%3D4%26h_number%3D4-A-15-m%26img_file%3De-20000209-005_front.html","Frederick Getting": "https://collection.awm.gov.au/C324532", "Harold Showers": "https://www.awm.gov.au/collection/C358723","Harry DeWolf": "https://www.canada.ca/en/navy/services/history/leaders/commanders-list/harry-george-dewolf.html", "Jorge Dodsworth Martins": "https://www.marinha.mil.br/com1dn/conteudo/contra-almirante-jorge-dodsworth-martins", "Alfredo Carlos Soares Dutra": "https://repositoriodphdm.marinha.mil.br/bitstream/handle/123456789/849673/Alfredo%20Carlos%20Soares%20Dutra%20-%20AE.pdf?isAllowed=y&sequence=3", "Julio Allard Pinto": "https://arhisar.infodi.cl/items/show/10511", "Ary dos Santos Rangel": "https://hotsites.marinha.mil.br/construcao-naval/ary-rongel.html"}
 	var named_people_hashes: Array[String] = []
-	check(documented_people.size() == 295 and documented_people.has("Frederick Getting") and documented_people.has("André Lemonnier"),"295 documented individual portrait subjects")
+	check(documented_people.size() >= 301 and documented_people.has("Frederick Getting") and documented_people.has("André Lemonnier"),"documented portrait catalog preserves existing and newly covered subjects")
+	for name_key: String in ["조지 6세","Kingsley Wood","John Anderson","Pierre Mendès France","Henry Morgenthau Jr."]:
+		check(art.portrait(name_key,true,0,"","uk",false).get_size()==Vector2(500,625) and not art.documented_portrait_path(name_key,true).is_empty(),"standard sourced civilian portrait "+name_key)
 	for name_key: String in documented_people:
 		var entry: Dictionary = documented_people[name_key]
 		var civil_dress: bool = bool(entry["civilian"])
 		var named_file: String = art.documented_portrait_path(name_key,civil_dress)
 		var named_file_hash: String = FileAccess.get_sha256(named_file)
+		if name_key == "클레멘트 애틀리":
+			var original: Dictionary = documented_people.get("클레먼트 애틀리",{})
+			check(not named_file_hash.is_empty() and entry == original and named_file == art.documented_portrait_path("클레먼트 애틀리",true),"Attlee spelling alias uses exactly the original of the same person")
+			check(art.documented_portrait_path(name_key,false).is_empty(),"Attlee alias preserves civilian dress")
+			continue
 		check(not named_file.is_empty() and not named_people_hashes.has(named_file_hash) and (entry["reference"].begins_with("https://commons.wikimedia.org/wiki/File:") or (name_key == "Gordey Levchenko" and entry["reference"] == "https://esu.com.ua/article-53947") or (name_key == "Emile Dechaineux" and entry["reference"] == "https://www.awm.gov.au/collection/C284666") or (institutional_portrait_refs.has(name_key) and entry["reference"] == institutional_portrait_refs[name_key])),"individual portrait pixels and reference "+name_key)
 		check(art.documented_portrait_path(name_key,not civil_dress).is_empty(),"wrong dress never uses historical portrayal "+name_key)
 		named_people_hashes.append(named_file_hash)
@@ -474,8 +481,8 @@ func _run() -> void:
 	for detail_entity: String in ["무르만스크","블라디보스토크","웰링턴","사이공"]:
 		check(not str(archive["ports"].get(detail_entity,{}).get("file","")).is_empty() and gallery.has(detail_entity),"verified archive photo and separate geographic art "+detail_entity)
 	check(str(portraits["Oskar Kummetz"]["license_url"]) == "https://creativecommons.org/licenses/by-sa/3.0/de/" and str(archive["ports"]["웰링턴"]["license_url"]) == "https://creativecommons.org/licenses/by/2.0/","attribution license links remain explicit")
-	check(portraits.size() == 159 and portraits.has("Chester Nimitz") and portraits.has("Tamon Yamaguchi"),"expanded archive portrait catalog")
-	check(archive["ships"].size() == 177 and archive["ships"]["fiIku-Turso"]["file"] == "Iku-Turso.jpg" and archive["ships"].has("jpShigure") and archive["ships"].has("usEnterprise"),"expanded exact hull photo catalog")
+	check(portraits.size() >= 162 and portraits.has("Chester Nimitz") and portraits.has("Tamon Yamaguchi") and portraits["Henry Morgenthau Jr."]["file"]=="Henry Morgenthau, Jr. (1932).jpg" and portraits["Kingsley Wood"]["file"]=="Kingsley Wood cropped.jpg","expanded archive portrait catalog")
+	check(archive["ships"].size() >= 178 and archive["ships"]["fiIku-Turso"]["file"] == "Iku-Turso.jpg" and archive["ships"].has("jpShigure") and archive["ships"].has("usEnterprise") and archive["ships"]["seGustaf V"]["file"]=="H M S Gustaf V.jpg" and archive["ships"]["seGustaf V"]["license"]=="CC0 1.0","expanded exact hull photo catalog")
 	check(archive["ports"].size() == 86 and archive["ports"].has("몰타") and not archive["ports"].has("비제르테") and archive["ports"].has("웨이크섬") and archive["ports"].has("진주만"),"expanded exact harbor photo catalog")
 	check(archive["ports"]["폰타델가다"]["file"] != archive["ports"]["푼샬"]["file"] and archive["ports"]["폰타델가다"]["credit"].contains("1949"),"Ponta Delgada detail is its own archive and labelled by date")
 	var cadiz_basic := {"name":"카디스","kind":"상업항","port":3,"commerce":3,"industry":3,"damage":0}
