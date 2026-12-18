@@ -64,6 +64,7 @@ func _run() -> void:
 	_test_trade_and_campaign_resume(ui)
 	await _test_mobile_battle_and_council(ui)
 	await _test_regular_opening_and_settlement(ui)
+	await _test_regular_council_dispatch(ui)
 	print("MONTHLY_COMMAND_BUDGET_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)
 
@@ -271,3 +272,65 @@ func _test_regular_opening_and_settlement(ui) -> void:
 		await process_frame
 		await process_frame
 		check(ui.settlement_panel.visible and ui.settlement_cash.get_global_rect().end.x <= ui.get_viewport_rect().size.x and ui.settlement_goods.get_global_rect().end.x <= ui.get_viewport_rect().size.x,"settlement stays within mobile width %d" % width)
+
+func _test_regular_council_dispatch(ui) -> void:
+	ui.playtest_session = false
+	var game = Campaign.new()
+	check(game.start("uk",0,["uk","de","fr"]),"dispatch campaign starts")
+	ui.campaign = game
+	ui.saver.save_path = "user://council_dispatch_%d.json" % Time.get_ticks_usec()
+	ui._show_game()
+	ui._refresh_campaign()
+	await process_frame
+	ui._toggle_advisors()
+	ui._choose_advisor_category("home")
+	ui._open_advisor_role("administration")
+	var p: Dictionary = ui.advisor_terms.get("proposal",{})
+	check(not p.is_empty(),"regular commerce proposal is actionable")
+	if p.is_empty():
+		return
+	var port: int = p["port"]
+	var before: int = game.ports[port]["commerce"]
+	var initial: int = game.economy.gold
+	ui.advisor_scene_step = 2
+	ui._reconsider_advice()
+	check(game.council_dispatches.is_empty() and game.economy.gold==initial,"unexecuted proposal is not saved")
+	ui._open_advisor_role("administration")
+	ui.advisor_scene_step = 2
+	ui.advisor_terms["gold"] = initial+1
+	check(not ui._execute_advice() and game.council_dispatches.is_empty(),"stale proposal does not create a dispatch")
+	ui._open_advisor_role("administration")
+	ui.advisor_scene_step = 2
+	check(ui._execute_advice(),"regular commerce order executes")
+	check(game.council_dispatches.size()==1 and game.council_dispatches[0]["delta"]=={"gold":-int(p["cost"])},"records only actual charged resources")
+	check(game.ports[port]["commerce"]==before+1 and game.council_dispatches[0]["result"]=="상업 %d → %d단계" % [before,before+1],"reports observed development, not preview")
+	check(game.last_council_dispatches().is_empty(),"same turn is not labeled last month")
+	ui._close_council()
+	ui._advance_turn()
+	check(game.last_council_dispatches().size()==1 and game.chronicle.size()==1,"previous dispatch and monthly settlement stay independent")
+	var gold: int = game.economy.gold
+	var record: Dictionary = game.last_council_dispatches()[0].duplicate(true)
+	check(ui.saver.save(game),"dispatch slot saved")
+	ui._load_campaign()
+	check(ui.campaign.last_council_dispatches()==[record] and ui.campaign.economy.gold==gold,"local save restore preserves report and actual balance")
+	var snapshot: Dictionary = ui.saver.snapshot(ui.campaign)
+	var cloud_roundtrip = Campaign.new()
+	check(ui.saver.restore(cloud_roundtrip,JSON.parse_string(JSON.stringify(snapshot))) and cloud_roundtrip.last_council_dispatches()==[record],"shared JSON serializer roundtrip, no live cloud access")
+	var invalid: Dictionary = snapshot.duplicate(true)
+	invalid["council_dispatches"] = [{"turn":99999,"title":"invalid","result":"invalid","delta":{}},null]
+	var old = Campaign.new()
+	check(ui.saver.restore(old,invalid) and old.council_dispatches.is_empty() and old.economy.gold==gold,"invalid optional reports never block the campaign")
+	snapshot.erase("council_dispatches")
+	check(ui.saver.restore(old,snapshot) and old.council_dispatches.is_empty() and old.economy.gold==gold,"older save has no required report field")
+	for width in [320,360,430]:
+		root.size = Vector2i(width,740)
+		await process_frame
+		ui._toggle_advisors()
+		await process_frame
+		await process_frame
+		var txt := _text_under(ui.advisor_details)
+		check(txt.contains("1939년 09월 · 지난 회의 집행 보고") and txt.contains(record["result"]) and txt.contains("월말 세입·유지비·교역 정산은 별도"),"council opens with saved report at %dpx" % width)
+		check(ui.advisor_scroll.get_global_rect().end.x<=ui.get_viewport_rect().size.x and ui.advisor_scroll.horizontal_scroll_mode==ScrollContainer.SCROLL_MODE_DISABLED,"council report stays inside mobile scroll at %dpx" % width)
+		ui._close_council()
+	var restored = ui.campaign
+	check(restored.advance() and restored.last_council_dispatches().is_empty() and restored.council_dispatches.is_empty(),"after another month outdated records expire")
