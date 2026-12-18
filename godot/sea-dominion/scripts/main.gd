@@ -732,7 +732,7 @@ func _preview() -> void:
 	map_view.set_state(chosen_side, preview_ports, preview_relations)
 	map_view.preview_participants = active.duplicate()
 	var year: int = CampaignState.YEARS[chosen_year]
-	setup_selection.text = "%d년 %d월 · %s  /  %s" % [year,campaign.scenario.month(year),campaign.scenario.TITLES[year],WebBrief.name_for(chosen_side,year,chosen_side,campaign.scenario.month(year))]
+	setup_selection.text = "%s · %s  /  %s" % [_opening_reference_date(year),campaign.scenario.TITLES[year],WebBrief.name_for(chosen_side,year,chosen_side,campaign.scenario.month(year))]
 	map_view.set_fleets([],{},-1,[])
 	map_view.select_port(-1)
 	_update_chart_caption()
@@ -4576,6 +4576,10 @@ func _brief_historical_sources(source_ids: Array) -> void:
 		link.tooltip_text = str(source[0])
 		brief_body.add_child(link)
 
+func _opening_reference_date(year: int) -> String:
+	var opening: Dictionary = ScenarioState.period(year)
+	return "%d년 %d월 %d일 기준" % [year,int(opening["month"]),int(opening["day"])]
+
 func _brief_preview() -> void:
 	if brief_body == null:
 		return
@@ -4597,6 +4601,7 @@ func _brief_preview() -> void:
 	_display_heading(name_label,UI_SECTION_SIZE)
 	var context := _paper(brief_body,Color("#263c44"),true)
 	_brief_heading(context,"국가 상황")
+	_label(context,"시작 배치 · "+_opening_reference_date(y))
 	var opening: Dictionary = ScenarioState.period(y)
 	var local: Dictionary = opening.get("country",{})
 	if local.has(side):
