@@ -1293,5 +1293,17 @@
     "reference": "https://commons.wikimedia.org/wiki/File:HMS-G%C3%B6teborg-J5-destroyer-in-the-Swedish-Navy-352042733150.jpg",
     "credit": "Svenska Dagbladet archive via IMS Vintage Photos; anonymous photographer; illustration reference only",
     "archive_mode": "reference_only"
+  },
+  "ptTejo": {
+    "slug": "pt-tejo-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:Contratorpedeiro_Tejo_(5.%C2%BA)_(T)_(D335)_(1933).jpg",
+    "credit": "Arquivo Histórico da Marinha, unidentified photographer, ID 33167 / FileID 56255; illustration reference only",
+    "archive_mode": "reference_only"
+  },
+  "fiRiilahti": {
+    "slug": "fi-riilahti-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:Miinalaiva_Riilahti_(SA-kuva_89415).jpg",
+    "credit": "SA-kuva 89415, Ragnar Meinander, 23 May 1942; illustration reference only",
+    "archive_mode": "reference_only"
   }
 }

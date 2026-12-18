@@ -34,6 +34,7 @@ var opening_network: Dictionary = {}
 var tactical_cost_buttons: Array[Dictionary] = []
 var advisor_execute_button: Button
 var regular_capital_open := false
+var capital_preferred_hull := ""
 var council_settlement_open := false
 var advisor_scene_step := 0
 var advisor_has_debaters := false
@@ -5716,6 +5717,7 @@ func _finance_offer() -> Dictionary:
 
 func _close_council() -> void:
 	regular_capital_open = false
+	capital_preferred_hull = ""
 	council_settlement_open = false
 	advisor_review_epoch += 1
 	advisor_details_open = false
@@ -7262,11 +7264,24 @@ func _render_capital_review(parent: VBoxContainer, held: Dictionary) -> void:
 	var panel := _paper(parent,Color("#233847"),true)
 	panel.name = "CapitalReview"
 	_display_heading(_label(panel,"이번 턴 예산 배분"),15)
-	var options := BudgetPlan.capital_options(campaign,held)
+	var options := BudgetPlan.capital_options(campaign,held,capital_preferred_hull)
 	if options.is_empty():
 		_label(panel,"자국 본거지에서 집행할 수 있는 예산안이 없습니다.")
 		return
 	_label(panel,"예비금 기준 %d백만 · 비교만으로 발주하거나 개발하지 않습니다." % options["reserve_now"])
+	var ship: Dictionary = options["yard"]
+	var alternate: Dictionary = options["alternate"]
+	if not options["choices"].is_empty():
+		_label(panel,"비교할 함정")
+		var pick := _roomy_option(panel,"비교할 함정")
+		pick.name = "CapitalBuildChoice"
+		for possible: Dictionary in options["choices"]:
+			var label := "%s · %d백만 · %d턴 인도" % [Hull.caption(possible["id"]),possible["cost"],possible["due"]]
+			_item(pick,label,possible["id"])
+			pick.set_item_tooltip(pick.item_count-1,label)
+		if not _select_value(pick,ship.get("id","")):
+			_unselect_option(pick)
+		pick.item_selected.connect(func(i:int): _choose_capital_hull(str(pick.get_item_metadata(i))))
 	var guidance: Dictionary = options["guidance"]
 	var hints := {
 		"both":"둘 다 집행해도 현재와 월말 예비금을 지킬 수 있습니다.",
@@ -7277,15 +7292,14 @@ func _render_capital_review(parent: VBoxContainer, held: Dictionary) -> void:
 		"hold_floor":"둘 다 보류해도 예비금 기준에 미달합니다. 새 지출보다 자금 확보가 먼저입니다.",
 		"no_options":"이번 턴에 비교할 집행안이 없습니다."
 	}
-	var advice := _label(panel,hints[guidance["action"]])
+	var advice := _label(panel,hints[guidance["action"]] if alternate.is_empty() else "이 함정으로는 두 안건을 함께 하기 어렵지만, 다른 함정을 고르면 상업 개발도 할 수 있습니다.")
 	advice.name = "CapitalReserveGuidance"
-	var causes := {"cash":"현재 자금이 부족합니다.","reserve_now":"지금 둘 다 집행하면 즉시 예비금이 부족합니다.","reserve_month":"지금 결제는 가능하지만 둘 다 집행하면 월말 예비금이 부족합니다."}
+	var causes := {"cash":"현재 자금이 부족합니다.","steel":"선택한 함정을 발주할 철강이 부족합니다.","reserve_now":"지금 둘 다 집행하면 즉시 예비금이 부족합니다.","reserve_month":"지금 결제는 가능하지만 둘 다 집행하면 월말 예비금이 부족합니다."}
 	var reason: String=guidance["hold_reason"] if guidance["action"]=="hold_floor" else guidance["both_reason"]
 	if guidance["action"]!="hold_floor" and causes.has(reason):
 		_label(panel,causes[reason])
 	elif guidance["action"]=="hold_floor":
 		_label(panel,"지금 잔액이 기준 미만입니다." if reason=="reserve_now" else "월말 예상 잔액이 기준 미만입니다.")
-	var ship: Dictionary = options["yard"]
 	if ship.is_empty():
 		_label(panel,"본거지에 지금 발주 가능한 함정이 없습니다.")
 	else:
@@ -7294,6 +7308,19 @@ func _render_capital_review(parent: VBoxContainer, held: Dictionary) -> void:
 		_label(panel,"본거지 상업 개발은 이번 턴에 할 수 없습니다.")
 	else:
 		_label(panel,"%s 상업 개발 · 보유 시 월 세입 증가" % _port_name(int(options["home"])))
+	if not alternate.is_empty():
+		var alt_panel := _paper(panel,Color("#29463d"),true)
+		alt_panel.name = "CapitalAlternative"
+		var hull: Dictionary = alternate["ship"]
+		_display_heading(_label(alt_panel,"예비금을 지키는 조선 대안"),15)
+		_label(alt_panel,"%s · %s · %d백만 · %d턴 인도" % [Hull.caption(hull["id"]),str(Hull.spec(hull["id"]).get("kind","")),hull["cost"],hull["due"]])
+		var difference:int=alternate["due_delta"]
+		var timing := "인도 시점 같음" if difference==0 else "%d턴 더 빠름" % -difference if difference<0 else "%d턴 더 늦음" % difference
+		_label(alt_panel,"원안보다 %d백만 절약 · %s. 함종에 따른 역할 차이는 별도로 고려하세요." % [alternate["saved"],timing])
+		_label(alt_panel,"이 함정과 상업 개발을 함께 하면 즉시 %d백만 · 월말 예상 %d백만 보유" % [alternate["cash_now"],alternate["cash_due"]])
+		var next := _button(alt_panel,"대안 함정 비용 확인",_review_capital_build.bind(int(options["home"]),str(hull["id"]),true))
+		next.name = "CapitalAlternativeReview"
+		next.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for row: Dictionary in options["rows"]:
 		var info := {"hold":"둘 다 보류","yard":"건조만","commerce":"상업 개발만","both":"이번 턴 둘 다"}
 		var name: String = row["key"]
@@ -7301,7 +7328,12 @@ func _render_capital_review(parent: VBoxContainer, held: Dictionary) -> void:
 		item.name = "Capital_"+name
 		_display_heading(_label(item,info[name]),14)
 		if row["month"].is_empty():
-			_label(item,"지금 집행 불가 · 자금 %d백만 부족. 월말 세입은 당겨 쓸 수 없습니다." % maxi(0,-int(row["cash_now"])))
+			var deficits: PackedStringArray = []
+			if int(row["cash_now"])<0:
+				deficits.append("자금 %d백만" % -int(row["cash_now"]))
+			if int(row["steel_now"])<0:
+				deficits.append("철강 "+_tonnes(-int(row["steel_now"])))
+			_label(item,"지금 집행 불가 · "+" · ".join(deficits)+" 부족. 월말 정산은 당겨 쓸 수 없습니다." if not deficits.is_empty() else "현재 조건에서 예상치를 계산할 수 없습니다.")
 			continue
 		_label(item,"즉시 %d백만 지출 → %d백만 보유 · 철강 %s 남음" % [row["cost"],row["cash_now"],_tonnes(row["steel_now"])])
 		if int(row["reserve_gap"])>0:
@@ -7316,18 +7348,25 @@ func _render_capital_review(parent: VBoxContainer, held: Dictionary) -> void:
 		if shortfall>0:
 			_label(item,"월말 예비금보다 %d백만 적습니다." % shortfall)
 	_label(panel,"현재 생산·교역 기준입니다. 새 명령과 상대 행동은 미반영입니다.")
-	if not ship.is_empty():
+	if not ship.is_empty() and ship["affordable"]:
 		var review := _button(panel,"조선 비용 확인",_review_capital_build.bind(int(options["home"]),str(ship["id"])))
 		review.name = "CapitalYardReview"
 	if int(options["commerce_cost"])>=0 and int(options["commerce_cost"])<=campaign.economy.gold:
 		var debate := _button(panel,"상업 개발 토론",_open_advisor_role.bind("administration"))
 		debate.name = "CapitalCommerceDebate"
 
-func _review_capital_build(home: int, hull: String) -> void:
+func _choose_capital_hull(hull: String) -> void:
+	var position := advisor_scroll.scroll_vertical
+	capital_preferred_hull = hull
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",position)
+
+func _review_capital_build(home: int, hull: String, use_alternate: bool = false) -> void:
 	if playtest_session or not _action_allowed():
 		return
-	var offer := YardReadiness.earliest(YardReadiness.catalog(campaign,home,true))
-	if offer.is_empty() or str(offer["id"])!=hull or not _select_value(build_port,home):
+	var compared := BudgetPlan.capital_options(campaign,{},capital_preferred_hull)
+	var offer: Dictionary = compared.get("alternate",{}).get("ship",{}) if use_alternate else compared.get("yard",{})
+	if offer.is_empty() or not offer["affordable"] or str(offer["id"])!=hull or int(compared.get("home",-1))!=home or not _select_value(build_port,home):
 		_refresh_first_turn()
 		return
 	_build_choices()

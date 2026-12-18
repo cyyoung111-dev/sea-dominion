@@ -79,6 +79,32 @@ func _run() -> void:
 	nz.ports[int(nz.goal["home"])]["owner"]="neutral"
 	check(Budget.capital_options(nz).is_empty(),"Foreign shipyard cannot be used in paired plan")
 
+	var us=open("us")
+	var us_home:int=us.goal["home"]
+	var carrier:String=us.naval.repeat_identity("usEnterprise") if us.naval.ships.has("usEnterprise") else "usEnterprise"
+	var selected := Budget.capital_options(us,{},carrier)
+	var alternative:Dictionary=selected["alternate"]
+	check(selected["yard"]["id"]==carrier and not alternative.is_empty(),"Player can compare an expensive real carrier instead of the default")
+	var cheap:Dictionary=alternative["ship"]
+	check(alternative["saved"]==105 and alternative["due_delta"]==-2 and alternative["cash_now"]==105,"Alternative clearly identifies savings and earlier delivery")
+	check(int(_row(selected,"both")["reserve_gap"])==45 and alternative["cash_due"]>=45,"Only the replacement protects budget at both times")
+	var before_change:=saver.snapshot(us)
+	Budget.capital_options(us,{},carrier)
+	check(before_change==saver.snapshot(us),"Alternative search is read-only")
+	us.economy.resources["steel"]=12
+	var steel:=Budget.capital_options(us,{},carrier)
+	check(steel["guidance"]["both_reason"]=="steel" and not steel["alternate"].is_empty(),"Steel shortage is distinguished from cash and cheaper build is still possible")
+	us.economy.resources["steel"]=4
+	check(Budget.capital_options(us,{},carrier)["alternate"].is_empty(),"No replacement is shown when real steel is insufficient")
+	us.economy.resources["steel"]=120
+	us.economy.gold=400
+	check(Budget.capital_options(us,{},carrier)["alternate"].is_empty(),"No replacement recommendation when selected plan meets reserve")
+	us.economy.gold=270
+	var actual:=Budget.capital_options(us,{},carrier)["alternate"] as Dictionary
+	var item:Dictionary=actual["ship"]
+	var built:bool=us.naval.order_repeat(item["id"],"us",us_home,1939,us.turn,us.ports,us.economy) if item["held"] else us.naval.order_ship(item["id"],"us",us_home,1939,us.turn,us.ports,us.economy)
+	check(built and us.economy.develop(us.ports[us_home],"commerce") and us.economy.gold==actual["cash_now"],"Alternative plus development matches actual immediate charge")
+	check(us.advance() and us.economy.gold==actual["cash_due"],"Alternative month end matches actual settled result")
 	var ui=Scene.instantiate()
 	root.add_child(ui)
 	await process_frame
@@ -123,5 +149,48 @@ func _run() -> void:
 				ui.spending_confirmation.canceled.emit()
 				await process_frame
 				check(not is_instance_valid(ui.spending_confirmation) and before==saver.snapshot(ui.campaign),"Cancellation leaves treasury and queue unchanged")
+	ui.queue_free()
+	await process_frame
+	var us_ui=Scene.instantiate()
+	root.add_child(us_ui)
+	await process_frame
+	root.size=Vector2i(360,740)
+	us_ui.campaign=open("us")
+	us_ui._show_game()
+	us_ui._refresh_campaign()
+	us_ui._toggle_advisors()
+	us_ui._choose_advisor_category("priority")
+	await process_frame
+	var opener:Button=us_ui.advisor_details.find_child("OpenCapitalReview",true,false)
+	check(opener!=null,"Mobile comparison can reopen in a different country")
+	if opener!=null:
+		opener.pressed.emit()
+		await process_frame
+		var choice:OptionButton=us_ui.advisor_details.find_child("CapitalBuildChoice",true,false)
+		check(choice!=null and choice.item_count>=2,"Mobile offers real build candidates")
+		if choice!=null and us_ui._select_value(choice,carrier):
+			choice.item_selected.emit(choice.selected)
+			await process_frame
+			var alt_button:Button=us_ui.advisor_details.find_child("CapitalAlternativeReview",true,false)
+			check(alt_button!=null and alt_button.is_visible_in_tree(),"Mobile surfaces the reserve-safe replacement for the selected carrier")
+			if alt_button!=null:
+				us_ui.campaign.economy.gold=160
+				alt_button.pressed.emit()
+				await process_frame
+				check(not is_instance_valid(us_ui.spending_confirmation) and us_ui.campaign.naval.construction.is_empty(),"Stale replacement cannot open a spending quote")
+				us_ui.campaign.economy.gold=270
+				us_ui._choose_capital_hull(carrier)
+				await process_frame
+				alt_button=us_ui.advisor_details.find_child("CapitalAlternativeReview",true,false)
+				var unchanged:=saver.snapshot(us_ui.campaign)
+				if alt_button!=null:
+					alt_button.pressed.emit()
+					await process_frame
+					check(is_instance_valid(us_ui.spending_confirmation) and us_ui.spending_confirmation.visible and us_ui.spending_confirmation.dialog_text.contains("45백만"),"Alternative opens the normal quote at its own price")
+					check(saver.snapshot(us_ui.campaign)==unchanged,"Alternative confirmation does not spend")
+					if is_instance_valid(us_ui.spending_confirmation):
+						us_ui.spending_confirmation.canceled.emit()
+		else:
+			check(false,"Selected carrier is discoverable in mobile picker")
 	print("CAPITAL_COUNCIL_CHECKS ",count," failures ",fails)
 	quit(1 if fails else 0)
