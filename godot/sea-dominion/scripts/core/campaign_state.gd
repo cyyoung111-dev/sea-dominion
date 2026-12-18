@@ -80,6 +80,7 @@ func advance() -> bool:
 	if battle_active or side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
 		return false
 	var before: Dictionary = monthly_snapshot()
+	var watch := _port_watch()
 	government.record_admin_month(self)
 	economy.settle(ports, side, naval.lengths(side), 1.0, true, government.administrator_income(self))
 	trade.settle(side, ports, economy, diplomacy)
@@ -93,7 +94,7 @@ func advance() -> bool:
 	economy.research.finish(turn)
 	naval.recover_crews()
 	var finished: Array[Dictionary] = naval.finish_orders(turn,ports)
-	var record := {"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep}
+	var record := {"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep,"port_report":_port_turn_report(watch)}
 	var own_order_events := finished.filter(func(event):return event["side"]==side)
 	if not own_order_events.is_empty():
 		record["yard_events"] = own_order_events
@@ -108,6 +109,67 @@ func last_settlement_record() -> Dictionary:
 	if chronicle.is_empty() or int(chronicle.back().get("turn",0))!=turn:
 		return {}
 	return chronicle.back()
+
+# Keep only the month's actual changes to our ports and to coverage in the
+# campaign's target region. Unrelated AI moves never become a capture report.
+func _port_watch() -> Array[Dictionary]:
+	var watch: Array[Dictionary] = []
+	var region: int = int(goal.get("region",-1))
+	for port: Dictionary in ports:
+		var owner: String = port["owner"]
+		var counts: bool = int(port["region"])==region and (owner==side or diplomacy.relation(side,owner)=="ally")
+		watch.append({"owner":owner,"covered":counts})
+	return watch
+
+func _port_turn_report(before: Array[Dictionary]) -> Dictionary:
+	var after := _port_watch()
+	var events: Array[Dictionary] = []
+	var old_region := 0
+	var new_region := 0
+	for i in range(after.size()):
+		var a: Dictionary = before[i]
+		var b: Dictionary = after[i]
+		old_region += int(a["covered"])
+		new_region += int(b["covered"])
+		var own_change: bool = (a["owner"]==side)!=(b["owner"]==side)
+		var region_change: bool = a["covered"]!=b["covered"]
+		if not own_change and not region_change:
+			continue
+		var captured: bool = ai.last_actions.any(func(action):
+			return action.get("action","")=="capture" and int(action.get("port",-1))==i and action.get("side","")==b["owner"])
+		events.append({"port":i,"from":a["owner"],"to":b["owner"],"own":own_change,"region":int(b["covered"])-int(a["covered"]),"captured":captured})
+	return {"region_before":old_region,"region_after":new_region,"events":events}
+
+# This report is optional in old saves. Malformed data cannot affect play
+# and is not presented as confirmed history.
+func port_month_review(record: Dictionary) -> Dictionary:
+	var raw: Variant = record.get("port_report")
+	if not raw is Dictionary or not raw.get("events") is Array or raw["events"].size()>ports.size():
+		return {}
+	for k: String in ["region_before","region_after"]:
+		var n: Variant = raw.get(k)
+		if not (n is int or n is float) or not is_finite(float(n)) or n!=floorf(float(n)) or n<0 or n>ports.size():
+			return {}
+	var seen := {}
+	var valid: Array[Dictionary] = []
+	for event in raw["events"]:
+		if not event is Dictionary:
+			continue
+		var id: Variant = event.get("port")
+		var region: Variant = event.get("region")
+		if not (id is int or id is float) or not is_finite(float(id)) or id!=floorf(float(id)) or id<0 or id>=ports.size() or seen.has(int(id)):
+			continue
+		if not (region is int or region is float) or not is_finite(float(region)) or region!=floorf(float(region)) or not int(region) in [-1,0,1] or not event.get("own") is bool or not event.get("captured") is bool:
+			continue
+		var a: Variant = event.get("from")
+		var b: Variant = event.get("to")
+		if not a is String or not b is String or (a!="neutral" and not GOALS.data.has(a)) or (b!="neutral" and not GOALS.data.has(b)):
+			continue
+		if event["own"]!=((a==side)!=(b==side)) or (not event["own"] and int(region)==0) or (event["captured"] and a==b):
+			continue
+		seen[int(id)] = true
+		valid.append({"port":int(id),"from":a,"to":b,"own":event["own"],"region":int(region),"captured":event["captured"]})
+	return {"region_before":int(raw["region_before"]),"region_after":int(raw["region_after"]),"events":valid}
 
 func yard_review() -> Dictionary:
 	var pending: Array[Dictionary] = []

@@ -80,5 +80,61 @@ func _run() -> void:
 		check(treasury!=null and treasury.text.contains("실제 월말 자금") and yard!=null and yard.text.contains("인도 1척"),"Mobile report distinguishes cash and delivered orders")
 		check(saver.snapshot(nz)==snapshot,"Reviewing results makes no additional charges or game changes")
 	check(nz.advance() and nz.yard_review()["events"].is_empty(),"Events displayed only for the month they occurred")
+	ui.free()
+	var pacific:=Game.new()
+	check(pacific.start("jp",2,["jp","us","uk","au","nl"]),"1941-Pacific report fixture")
+	var all_loss := 0
+	var last_with_changes: Dictionary = {}
+	for month in range(3):
+		var ownership_before := pacific._port_watch()
+		var own_before := pacific.owned_count()
+		check(pacific.advance(),"Real AI month advances")
+		var record: Dictionary = pacific.last_settlement_record()
+		var result: Dictionary = pacific.port_month_review(record)
+		var net := 0
+		var region_net := 0
+		var correct := not result.is_empty()
+		for event: Dictionary in result.get("events",[]):
+			correct = correct and event["from"]==ownership_before[event["port"]]["owner"] and event["to"]==pacific.ports[event["port"]]["owner"]
+			var loss: bool = event["own"] and event["from"]=="jp"
+			all_loss += int(loss)
+			if event["own"]:
+				net += -1 if loss else 1
+			region_net += event["region"]
+			if event["captured"]:
+				correct = correct and pacific.ai.last_actions.any(func(action): return action["action"]=="capture" and action["port"]==event["port"] and action["side"]==event["to"])
+		check(correct and net==pacific.owned_count()-own_before and region_net==result.get("region_after",0)-result.get("region_before",0),"Per-port changes reconcile to the real ownership and coverage deltas")
+		if not result.get("events",[]).is_empty():
+			last_with_changes = record
+	check(all_loss>0 and not last_with_changes.is_empty(),"Real Pacific turns reproduce at least one lost home-side port")
+	var preserved: Dictionary = JSON.parse_string(JSON.stringify(saver.snapshot(pacific)))
+	var reloaded := Game.new()
+	var restore_ok:=saver.restore(reloaded,preserved)
+	check(restore_ok and reloaded.port_month_review(reloaded.chronicle[int(last_with_changes["turn"])-2])==pacific.port_month_review(last_with_changes),"Named changes persist across save and reload")
+	var older: Dictionary = last_with_changes.duplicate(true)
+	older.erase("port_report")
+	check(pacific.port_month_review(older).is_empty(),"Old saves do not infer events that were never recorded")
+	var broken: Dictionary = JSON.parse_string(JSON.stringify(last_with_changes))
+	broken["port_report"]["events"].append_array([null,{"port":-1,"region":1},{"port":1,"region":100}])
+	check(pacific.port_month_review(broken)==pacific.port_month_review(last_with_changes),"Malformed display records do not invent events")
+	var chart=Scene.instantiate()
+	root.add_child(chart)
+	await process_frame
+	chart.campaign=pacific
+	chart._show_game()
+	chart._refresh_campaign()
+	check(chart._monthly_port_lines(last_with_changes,3).size()>1,"Current reports show at least one named port instead of only net counts")
+	var america:=Game.new()
+	check(america.start("us",2,["us","jp","au","uk"]),"US combat dropdown fixture")
+	america.diplomacy.change("us","au","ally")
+	america.diplomacy.change("us","jp","war")
+	chart.campaign=america
+	chart._refresh_campaign()
+	var only_war: bool = chart.enemy_choice.item_count>0
+	for i in chart.enemy_choice.item_count:
+		var enemy: Dictionary = america.naval.find_fleet(int(chart.enemy_choice.get_item_metadata(i)))
+		only_war = only_war and america.diplomacy.relation("us",enemy.get("side",""))=="war"
+	check(only_war,"Allied and neutral fleets never appear as targets; hostile fleets remain")
+	chart.free()
 	print("COUNCIL_FOLLOWUP_CHECKS ",count," failures ",fails)
 	quit(1 if fails else 0)
