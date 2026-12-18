@@ -750,6 +750,8 @@ func _confirm_turn() -> void:
 		return
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "턴 종료"
+	dialog.ok_button_text = "다음 달로"
+	dialog.get_cancel_button().text = "취소"
 	dialog.dialog_text = "행동 가능한 함대 %d개가 남았습니다. 다음 달로 진행할까요?" % available
 	add_child(dialog)
 	dialog.confirmed.connect(func(): _advance_turn(); dialog.queue_free())
@@ -784,7 +786,7 @@ func _advance_turn() -> void:
 		strategy_trial.evaluate_review(campaign)
 		strategy_trial.retain(campaign)
 	_refresh_campaign()
-	message.text = "턴이 진행되었습니다."
+	message.text = _settlement_cash_summary(campaign.chronicle.back())
 	if playtest_session and strategy_trial.dismissed:
 		message.text = "미션 실패: " + str(campaign.outcome["failure_reason"])
 		_set_game_page(-1)
@@ -1564,7 +1566,10 @@ func _build_choices() -> void:
 		for order in campaign.naval.construction:
 			queued = queued or order["key"] == key
 		if not queued:
-			_item(build_ship, "%s (%d백만)" % [spec["name"],spec["cost"]], key)
+			var price: Dictionary = campaign.naval.construction_cost(key)
+			var label := "%d백만 · %s" % [price["cash"],spec["name"]]
+			_item(build_ship, label, key)
+			build_ship.set_item_tooltip(build_ship.item_count-1,label+" · 철강 "+_tonnes(price["steel"]))
 
 func _action_allowed() -> bool:
 	return not (playtest_session and strategy_trial.dismissed) and not campaign.side.is_empty() and not campaign.battle_active and not campaign.outcome.get("win", false) and not campaign.outcome.get("defeat",false)
@@ -1872,8 +1877,9 @@ func _spending_quote(kind: String) -> Dictionary:
 			if order["key"]==hull:
 				return {"error":"이 함정은 이미 건조 중입니다."}
 		title += " · "+str(spec["name"])
-		cash = int(spec["cost"])
-		steel = int(spec["len"])*5
+		var price: Dictionary = campaign.naval.construction_cost(hull)
+		cash = price["cash"]
+		steel = price["steel"]
 	else:
 		if campaign.government.used.get(str(id),0)==campaign.turn:
 			return {"error":"이 항구는 이번 턴에 이미 개발했습니다."}
@@ -2333,6 +2339,12 @@ func _close_battle() -> void:
 	battle_panel.hide()
 	_finish_command(true,"전투 종료")
 
+func _settlement_cash_summary(record: Dictionary) -> String:
+	var cash_change: int = int(record["after"]["gold"])-int(record["before"]["gold"])
+	var allocation: int = record["income"]
+	var upkeep: int = record["upkeep"]
+	return "월말 정산 | 세입 %d · 유지비 %d · 교역 등 %+d → 자금 %+d백만" % [allocation,upkeep,cash_change-allocation+upkeep,cash_change]
+
 func _refresh_logs() -> void:
 	var lines: PackedStringArray = []
 	if not campaign.chronicle.is_empty():
@@ -2340,7 +2352,7 @@ func _refresh_logs() -> void:
 		for record in campaign.chronicle:
 			var a: Dictionary = record["after"]
 			var b: Dictionary = record["before"]
-			lines.append("%d턴 | 세입 %d백만 · 유지비 %d백만 | 자금 %+d백만 · 철강 %s · 식량 %s · 석유 %s · 부품 %s · 항구 %+d · 함정 %+d" % [record["turn"],record["income"],record["upkeep"],a["gold"]-b["gold"],_tonnes(a["steel"]-b["steel"],true),_tonnes(a["food"]-b["food"],true),_tonnes(a["oil"]-b["oil"],true),_tonnes(a["parts"]-b["parts"],true),a["ports"]-b["ports"],a["ships"]-b["ships"]])
+			lines.append("%d턴 | %s | 철강 %s · 식량 %s · 석유 %s · 부품 %s · 항구 %+d · 함정 %+d" % [record["turn"],_settlement_cash_summary(record),_tonnes(a["steel"]-b["steel"],true),_tonnes(a["food"]-b["food"],true),_tonnes(a["oil"]-b["oil"],true),_tonnes(a["parts"]-b["parts"],true),a["ports"]-b["ports"],a["ships"]-b["ships"]])
 		lines.append("")
 	for action in campaign.ai.last_actions:
 		lines.append("상대국 %s · %s%s" % [_nation_name(action["side"]),{"resupply":"보급","rest":"휴식","repair":"함정 수리","engage":"교전","capture":"점령","move":"항로 이동","build":"건조","withdraw":"철수","port_repair":"항구 복구","develop":"항구 개발"}.get(action["action"],action["action"]),(" · "+_port_name(int(action["port"]))) if action.has("port") else ""])

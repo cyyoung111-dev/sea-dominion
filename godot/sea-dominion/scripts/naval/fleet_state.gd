@@ -238,6 +238,12 @@ func resupply(id: int, side: String, ports: Array, economy, bonus: int = 0) -> b
 
 var construction: Array = []
 
+func construction_cost(key: String) -> Dictionary:
+	var spec: Dictionary = ROSTER.data["ships"].get(key,{})
+	if spec.is_empty():
+		return {}
+	return {"cash":int(spec["cost"]),"steel":int(spec["len"])*5}
+
 func order_ship(key: String, side: String, port_id: int, year: int, turn: int, ports: Array, economy) -> bool:
 	if not ROSTER.data["ships"].has(key) or ships.has(key) or port_id < 0 or port_id >= ports.size():
 		return false
@@ -248,8 +254,9 @@ func order_ship(key: String, side: String, port_id: int, year: int, turn: int, p
 	for order in construction:
 		if order["key"] == key:
 			return false
-	var cost: int = int(spec["cost"])
-	var steel: int = int(spec["len"]) * 5
+	var price := construction_cost(key)
+	var cost: int = price["cash"]
+	var steel: int = price["steel"]
 	if economy.gold < cost or int(economy.resources["steel"]) < steel:
 		return false
 	economy.gold -= cost
