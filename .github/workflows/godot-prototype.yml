@@ -80,6 +80,8 @@ jobs:
           godot --headless --path godot/sea-dominion --export-release Web "$out/index.html" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
           if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-export.log"; then exit 1; fi
           for file in index.html index.js index.wasm index.pck; do test -s "$out/$file"; done
+      - name: Validate installable Godot PWA
+        run: python3 godot/sea-dominion/tools/prepare_pwa.py "$RUNNER_TEMP/sea-dominion-web"
       - name: Upload Web build
         uses: actions/upload-artifact@v4
         with:
