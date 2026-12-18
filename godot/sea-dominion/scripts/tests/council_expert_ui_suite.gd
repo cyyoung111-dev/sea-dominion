@@ -212,6 +212,38 @@ func _exercise() -> void:
 				ui._select_reserve_compromise()
 				ui._proceed_advice_scene()
 				check(ui._execute_advice() and not ui._execute_advice() and ui.campaign.trade.cash_reserve==middle["reserve"] and ui.campaign.economy.resources["oil"]==fuel,"only selected reserve amendment takes effect once; deployment remains untouched")
+	var isolated_log = preload("res://scripts/core/council_choices.gd").new()
+	check(isolated_log.pledge_reserve(2,45) and not isolated_log.pledge_reserve(2,60),"one pledge and no overwritten target")
+	check(not isolated_log.settle_reserve(2,45,45) and isolated_log.settle_reserve(3,44,39),"settlement target triggers once on correct turn")
+	check(not isolated_log.reserve_review["has_cash"] and not isolated_log.reserve_review["kept_policy"] and not isolated_log.settle_reserve(3,100,100),"miss reports both dimensions without rewriting")
+	isolated_log.clear()
+	check(isolated_log.reserve_pledge.is_empty() and isolated_log.reserve_review.is_empty(),"pledges never persist into a new trial")
+	var fresh_budget: Dictionary = ui._finance_offer()
+	check(not fresh_budget.is_empty(),"updated financing plan available")
+	if not fresh_budget.is_empty():
+		ui.advisor_details_open=true
+		ui.advisor_dialog.show()
+		ui._open_advisor_role("finance",fresh_budget)
+		ui._proceed_advice_scene()
+		if ui.advisor_scene_step==1:
+			ui._proceed_advice_scene()
+		var initial_confidence: int = ui.strategy_trial.confidence
+		var initial_cash: int = ui.campaign.economy.gold
+		ui._toggle_reserve_pledge()
+		check(bool(ui.advisor_terms.get("reserve_pledge",false)) and logbook.reserve_pledge.is_empty() and ui.strategy_trial.confidence==initial_confidence and ui.campaign.economy.gold==initial_cash and labels(ui.advisor_details).contains("약속 예정"),"review arms a pledge without registering or altering game state")
+		ui._reconsider_advice()
+		check(logbook.reserve_pledge.is_empty(),"holding the motion does not create a promise")
+		ui._open_advisor_role("finance",fresh_budget)
+		ui._proceed_advice_scene()
+		if ui.advisor_scene_step==1:
+			ui._proceed_advice_scene()
+		ui._toggle_reserve_pledge()
+		var issued: int = ui.campaign.turn
+		check(ui._execute_advice() and logbook.reserve_pledge.get("due",0)==issued+1 and logbook.reserve_pledge.get("target",0)==fresh_budget["reserve"],"explicitly executed financing registers the matching pledge")
+		ui._advance_turn()
+		check(ui.campaign.turn==issued+1 and logbook.reserve_pledge.is_empty() and logbook.reserve_review.get("cash",-1)==ui.campaign.economy.gold and logbook.reserve_review.get("reserve",-1)==ui.campaign.trade.cash_reserve,"next actual monthly settlement independently evaluates policy and cash")
+		ui._render_reserve_pledge_report()
+		check(labels(ui.advisor_details).contains("회의 약속과 이행 보고") and labels(ui.advisor_details).contains("다른 명령·수입·정산"),"next council labels real values and avoids implying causality")
 	print("COUNCIL_EXPERT_UI_CHECKS ",total," failures ",fails)
 	ui.free()
 	quit(1 if fails else 0)

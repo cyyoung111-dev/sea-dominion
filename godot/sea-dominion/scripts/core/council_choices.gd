@@ -4,16 +4,23 @@ const MAX_VISIBLE := 3
 var current: Array[Dictionary] = []
 var previous: Array[Dictionary] = []
 var active_turn := 0
+var reserve_pledge: Dictionary = {}
+var reserve_review: Dictionary = {}
 
 func clear() -> void:
 	current.clear()
 	previous.clear()
 	active_turn = 0
+	reserve_pledge.clear()
+	reserve_review.clear()
 
 func roll(turn: int) -> void:
 	if turn <= active_turn:
 		return
-	previous = current.duplicate(true) if turn==active_turn+1 else []
+	if turn==active_turn+1:
+		previous = current.duplicate(true)
+	else:
+		previous.clear()
 	current.clear()
 	active_turn = turn
 
@@ -31,3 +38,23 @@ func record(turn: int, key: String, title: String, executed: bool, expected: Str
 	current.append({"key":key,"title":title,"executed":executed,"expected":expected,"actual":actual})
 	if current.size()>MAX_VISIBLE:
 		current.pop_front()
+
+
+func can_pledge_reserve(turn: int, target: int) -> bool:
+	return turn>0 and turn>=active_turn and target>0 and reserve_pledge.is_empty()
+
+func pledge_reserve(turn: int, target: int) -> bool:
+	if not can_pledge_reserve(turn,target):
+		return false
+	roll(turn)
+	reserve_pledge = {"offered":turn,"due":turn+1,"target":target}
+	return true
+
+func settle_reserve(next_turn: int, actual_cash: int, actual_reserve: int) -> bool:
+	if reserve_pledge.is_empty() or next_turn!=int(reserve_pledge["due"]):
+		return false
+	var target: int = reserve_pledge["target"]
+	reserve_review = {"offered":reserve_pledge["offered"],"reviewed":next_turn,"target":target,
+		"cash":actual_cash,"reserve":actual_reserve,"has_cash":actual_cash>=target,"kept_policy":actual_reserve>=target}
+	reserve_pledge.clear()
+	return true
