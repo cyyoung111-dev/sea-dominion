@@ -155,5 +155,57 @@ func _run() -> void:
 	mobile._unselect_option(selector)
 	check(not detail.visible and mobile._selected(selector)==null,"Empty selection has no stale caption and cannot pass a command ID")
 	mobile.free()
+	await _check_portrait_navigation()
 	print("COUNCIL_FOLLOWUP_CHECKS ",count," failures ",fails)
 	quit(1 if fails else 0)
+
+
+func _check_portrait_navigation() -> void:
+	root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
+	root.min_size=Vector2i.ZERO
+	root.size=Vector2i(320,720)
+	var ui=Scene.instantiate()
+	root.add_child(ui)
+	await process_frame
+	await process_frame
+	check(ui.campaign.start("jp",2,["jp","us","uk"]),"Portrait navigation fixture loads")
+	ui._show_game()
+	ui._refresh_campaign()
+	var shell:ScrollContainer=ui.get_node("Center")
+	for width in [320,390,1280]:
+		root.size=Vector2i(width,720)
+		await process_frame
+		await process_frame
+		for tab in range(5):
+			ui._open_tab(tab)
+			await process_frame
+			await process_frame
+			check(shell.offset_left==(4.0 if width<540 else 0.0) and shell.get_h_scroll_bar().max_value==shell.get_h_scroll_bar().page,"All tabs fit the touch inset or original desktop width")
+	root.size=Vector2i(320,720)
+	ui._set_game_page(-1)
+	await process_frame
+	await process_frame
+	shell.get_node("Panel").custom_minimum_size.x=410.0
+	await process_frame
+	await process_frame
+	shell.scroll_horizontal=42
+	check(shell.scroll_horizontal>0,"Oversized content reproduces a sideways mobile scroll offset")
+	ui._scroll_to_game_map()
+	check(shell.scroll_horizontal==0,"Map shortcut cannot leave the portrait layout scrolled sideways")
+	shell.scroll_horizontal=42
+	ui._open_tab(1)
+	await process_frame
+	await process_frame
+	check(shell.scroll_horizontal==0 and shell.scroll_vertical==0,"Tab navigation clears stale scroll offsets")
+	ui._set_game_page(-1)
+	ui._toggle_advisors()
+	ui._choose_advisor_category("foreign")
+	ui._close_council()
+	ui._toggle_advisors()
+	check(ui.advisor_category=="foreign" and ui.advisor_terms.is_empty(),"Reopening the council restores only the same-turn tab, not a pending approval")
+	ui._close_council()
+	ui.campaign.turn+=1
+	ui._toggle_advisors()
+	check(ui.council_last_tab_turn!=ui.campaign.turn and ui.advisor_category!="foreign","New turn opens current business instead of a stale tab")
+
+	ui.free()
