@@ -4427,9 +4427,12 @@ func _office_heading(parent: Control, role: String) -> void:
 		face.custom_minimum_size = Vector2(34,42)
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(face)
-	var heading := _label(row,_advisor_office(role))
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_display_heading(heading,15)
+	if speaker.is_empty():
+		var heading := _label(row,_advisor_office(role))
+		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_display_heading(heading,15)
+	else:
+		_person_name_button(row,_advisor_office(role),speaker,COUNCIL_OFFICES[role],Color("#fff0c4"))
 
 func _change_council_fleet(step: int) -> void:
 	council_fleet_page += step
@@ -4546,7 +4549,7 @@ func _council_speaker(role: String) -> Dictionary:
 	var title := str(entry.get("name",key))
 	if playtest_session:
 		title = OpeningNetwork.display_name(str(entry.get("en",key)),title)
-	return {"key":key,"name":title,"civilian":civilian}
+	return {"key":key,"name":title,"civilian":civilian,"role_id":role}
 
 func _council_reply(role: String, line: String, stance: String, speaker: Dictionary, caption: String = "") -> void:
 	_dialogue_bubble(advisor_details,str(COUNCIL_OFFICES.get(role,GUEST_ROLES.get(role,role))),OFFICE_ICONS[role],line,stance,speaker,caption)
@@ -4577,16 +4580,80 @@ func _dialogue_bubble(parent: Control, role_title: String, icon: String, line: S
 	var who: String = role_title if speaker.is_empty() else str(speaker["name"])
 	if stance == "직접 지시":
 		who = "지휘관"
-	var header := _label(text,stance+" · "+who)
-	header.add_theme_font_size_override("font_size",16)
 	var emphasis: Color = {"찬성":Color("#b8f4ce"),"신중":Color("#fff0b4"),"반대":Color("#ffd0bd")}.get(stance,Color("#f3e3b8"))
-	header.add_theme_color_override("font_color",emphasis)
+	if not speaker.is_empty() and stance!="직접 지시":
+		_person_name_button(text,stance+" · "+who,speaker,role_title,emphasis)
+	else:
+		var header := _label(text,stance+" · "+who)
+		header.add_theme_font_size_override("font_size",16)
+		header.add_theme_color_override("font_color",emphasis)
 	if not speaker.is_empty():
 		_label(text,role_title+(" · 대체 삽화" if fallback else "")).add_theme_color_override("font_color",Color("#d2e1e7"))
 	if not caption.is_empty():
 		_label(text,caption).add_theme_color_override("font_color",Color("#eef8fb"))
 	# Put the body at full card width. Narrow screens no longer sacrifice every line to the portrait column.
 	_label(report,line).add_theme_color_override("font_color",Color("#edf4f7"))
+
+func _person_name_button(parent: Control, caption: String, speaker: Dictionary, role_title: String, tint: Color) -> void:
+	var button := _button(parent,caption+"  ⓘ",func(): _meeting_person_details(speaker,role_title,parent.get_window()))
+	button.set_meta("council_person_key",speaker["key"])
+	button.tooltip_text = "인물 정보 · "+str(speaker["name"])
+	button.accessibility_name = str(speaker["name"])+" 인물 정보"
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size = Vector2(0,38)
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.add_theme_font_size_override("font_size",15)
+	button.add_theme_color_override("font_color",tint)
+
+func _meeting_person_details(speaker: Dictionary, role_title: String, owner: Window) -> void:
+	if speaker.is_empty() or not is_instance_valid(owner):
+		return
+	var dialog := AcceptDialog.new()
+	dialog.name = "CouncilPersonDetails"
+	dialog.title = "인물 정보"
+	dialog.ok_button_text = "회의로 돌아가기"
+	dialog.add_theme_stylebox_override("panel",_command_style(Color("#132935"),Color("#71827b")))
+	var scroll := ScrollContainer.new()
+	_configure_meeting_scroll(scroll)
+	dialog.add_child(scroll)
+	var details := VBoxContainer.new()
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	details.add_theme_constant_override("separation",8)
+	scroll.add_child(details)
+	var key: String = speaker["key"]
+	var side: String = campaign.side
+	var role: String = str(speaker.get("role_id",""))
+	var entry: Dictionary = strategy_trial.person_entry(campaign,key) if playtest_session else campaign.government.person_entry(key,side,campaign.current_date()[0])
+	_display_heading(_label(details,str(speaker["name"])),19)
+	_label(details,"%s · %s" % [_nation_name(side),role_title])
+	var portrait := TextureRect.new()
+	portrait.texture = ART.portrait(key,speaker["civilian"],0,str(speaker.get("office_mark","")),side,false)
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.custom_minimum_size.y = 132
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	details.add_child(portrait)
+	if ART.documented_portrait_path(key,speaker["civilian"]).is_empty() and key!="Chester Nimitz":
+		_label(details,"대체 삽화 · 실물 초상이 아닙니다.")
+	if not entry.is_empty():
+		var fields := {"command":"지휘","logistics":"군수","politics":"내정","diplomacy":"외교","intel":"정보","aviation":"항공","submarine":"잠수함","navalEngineering":"조선","publicFinance":"재정"}
+		var values: PackedStringArray = []
+		for stat: String in fields:
+			if entry.has(stat):
+				values.append("%s %d" % [fields[stat],int(entry[stat])])
+		if not values.is_empty():
+			_label(details,"게임 능력치 · "+" · ".join(values))
+		if playtest_session and not role.is_empty():
+			_label(details,"이 보직 적합도 %d · 현재 신뢰 %d" % [strategy_trial.quality(campaign,role,key),int(strategy_trial.loyalty.get(key,50))])
+	if GUEST_ROLES.has(role):
+		_label(details,"전문 분야 · "+GUEST_ROLES[role]+" · 관련 안건에만 참석")
+	_enable_setup_touch_scroll(details,false)
+	owner.add_child(dialog)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	var area := get_viewport_rect().size
+	dialog.popup_centered(Vector2i(int(minf(420,area.x-26)),int(minf(310 if entry.is_empty() else 370,area.y-50))))
 
 func _council_reactions(role: String, proposal: Dictionary, baseline: Dictionary, projection: Dictionary) -> Array[Dictionary]:
 	var reactions: Array[Dictionary] = []
