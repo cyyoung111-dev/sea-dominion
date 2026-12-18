@@ -1711,5 +1711,29 @@
   },
   "Marcel Gensoul": {"slug": "marcel-gensoul-musee", "civilian": false, "reference": "https://museedesetoiles.fr/piece/amiral-gensoul-3/", "credit": "Musée des Étoiles photographic reference of Gensoul; original painting, no archive photo bundled."},
   "Eugene Esmonde": {"slug": "eugene-esmonde-iwm", "civilian": false, "reference": "https://commons.wikimedia.org/wiki/File:Bismarck_aircrew_rewarded.jpg", "credit": "IWM A 5826, Esmonde is second from left. Original painting, no archive photo bundled."},
-  "Robert Sherbrooke": {"slug": "robert-sherbrooke-npg", "civilian": false, "reference": "https://www.npg.org.uk/collections/search/portrait/mw102968/Robert-Rupert-St-Vincent-Sherbrooke", "credit": "National Portrait Gallery x91399 used as an identity reference only; original period-style painting; no archive photo bundled."}
+  "Robert Sherbrooke": {"slug": "robert-sherbrooke-npg", "civilian": false, "reference": "https://www.npg.org.uk/collections/search/portrait/mw102968/Robert-Rupert-St-Vincent-Sherbrooke", "credit": "National Portrait Gallery x91399 used as an identity reference only; original period-style painting; no archive photo bundled."},
+  "Alexander H. Van Keuren": {
+    "slug": "alexander-van-keuren-navy",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:80-G-K-13853_Rear_Admiral_Alexander_H._Van_Keuren,_USN.jpg",
+    "credit": "Original period-style illustration from an archival likeness; no archive photo bundled. Uniform or clothing in the source is representative; not a scenario-dated uniform claim."
+  },
+  "Daniel W. Bell": {
+    "slug": "daniel-w-bell-loc",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:DanielWafenaBell.jpg",
+    "credit": "Original period-style illustration from an archival likeness; no archive photo bundled. Uniform or clothing in the source is representative; not a scenario-dated uniform claim."
+  },
+  "James Fife Jr.": {
+    "slug": "james-fife-navy",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Rear_Admiral_James_Fife_Jr.jpg",
+    "credit": "Original period-style illustration from an archival likeness; no archive photo bundled. Uniform or clothing in the source is representative; not a scenario-dated uniform claim."
+  },
+  "John Wilkes": {
+    "slug": "john-wilkes-navy",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:RADM_John_E._Wilkes.jpg",
+    "credit": "Original period-style illustration from an archival likeness; no archive photo bundled. Uniform or clothing in the source is representative; not a scenario-dated uniform claim."
+  }
 }

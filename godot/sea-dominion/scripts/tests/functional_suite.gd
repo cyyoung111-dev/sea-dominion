@@ -307,7 +307,7 @@ func _run() -> void:
 	var documented_people: Dictionary = preload("res://data/named_portrait_gallery.json").data
 	var institutional_portrait_refs := {"Marcel Gensoul":"https://museedesetoiles.fr/piece/amiral-gensoul-3/", "Robert Sherbrooke":"https://www.npg.org.uk/collections/search/portrait/mw102968/Robert-Rupert-St-Vincent-Sherbrooke", "Philippe Auboyneau":"https://www.ordredelaliberation.fr/fr/collection/630f095a18d4961067e38359","Rollo Mainguy":"https://www.canada.ca/en/navy/services/history/leaders/commanders-list/edmond-rollo-mainguy.html","Victor Brodeur":"https://www.warmuseum.ca/cwm/exhibitions/navy/print_description-e.aspx%40source%3Dsearch%26section%3D4%26h_number%3D4-A-15-m%26img_file%3De-20000209-005_front.html","Frederick Getting": "https://collection.awm.gov.au/C324532", "Harold Showers": "https://www.awm.gov.au/collection/C358723","Harry DeWolf": "https://www.canada.ca/en/navy/services/history/leaders/commanders-list/harry-george-dewolf.html", "Jorge Dodsworth Martins": "https://www.marinha.mil.br/com1dn/conteudo/contra-almirante-jorge-dodsworth-martins", "Alfredo Carlos Soares Dutra": "https://repositoriodphdm.marinha.mil.br/bitstream/handle/123456789/849673/Alfredo%20Carlos%20Soares%20Dutra%20-%20AE.pdf?isAllowed=y&sequence=3", "Julio Allard Pinto": "https://arhisar.infodi.cl/items/show/10511", "Ary dos Santos Rangel": "https://hotsites.marinha.mil.br/construcao-naval/ary-rongel.html"}
 	var named_people_hashes: Array[String] = []
-	check(documented_people.size() == 288 and documented_people.has("Frederick Getting") and documented_people.has("André Lemonnier"),"288 documented individual portrait subjects")
+	check(documented_people.size() == 292 and documented_people.has("Frederick Getting") and documented_people.has("André Lemonnier"),"292 documented individual portrait subjects")
 	for name_key: String in documented_people:
 		var entry: Dictionary = documented_people[name_key]
 		var civil_dress: bool = bool(entry["civilian"])
@@ -316,6 +316,8 @@ func _run() -> void:
 		check(not named_file.is_empty() and not named_people_hashes.has(named_file_hash) and (entry["reference"].begins_with("https://commons.wikimedia.org/wiki/File:") or (name_key == "Gordey Levchenko" and entry["reference"] == "https://esu.com.ua/article-53947") or (name_key == "Emile Dechaineux" and entry["reference"] == "https://www.awm.gov.au/collection/C284666") or (institutional_portrait_refs.has(name_key) and entry["reference"] == institutional_portrait_refs[name_key])),"individual portrait pixels and reference "+name_key)
 		check(art.documented_portrait_path(name_key,not civil_dress).is_empty(),"wrong dress never uses historical portrayal "+name_key)
 		named_people_hashes.append(named_file_hash)
+	for adviser: String in ["Alexander H. Van Keuren","Daniel W. Bell","James Fife Jr.","John Wilkes"]:
+		check(art.portrait(adviser,adviser=="Daniel W. Bell",0,"","us",false).get_size()==Vector2(500,625),"new council adviser portrait "+adviser)
 	check(art.portrait("Marcel Gensoul",false,0,"","uk",false).get_size()==Vector2(500,625),"standard new portrait Marcel Gensoul")
 	check(art.portrait("Eugene Esmonde",false,0,"","uk",false).get_size()==Vector2(500,625),"standard new portrait Eugene Esmonde")
 	check(art.portrait("Robert Sherbrooke",false,0,"","uk",false).get_size()==Vector2(500,625),"standard new portrait Robert Sherbrooke")

@@ -1,0 +1,5 @@
+# Council decision review and adviser portraits
+
+The play test keeps up to three recent decisions from this turn and last turn. Returning from preliminary discussion is not a hold. Explicit hold is recorded without pretending resources changed. A successful execution replaces a previous hold for the same motion and displays only observed before/after values, including command points. The month settlement remains a separate collective result, not a causal attribution to one order. Records are not written to existing saves.
+
+Archive likenesses for the four new appointees, listed in the gallery metadata: Alexander H. Van Keuren, US Navy 80-G-K-13853; Daniel W. Bell, Harris & Ewing / Library of Congress hec.27879 (civilian); James Fife Jr., US Navy NH 89398; John E. Wilkes (left in photograph), US Navy / NARA 80-G-252063. None of the archive photos are embedded, and period clothing is not presented as a reconstruction of the exact clothing on each campaign start day. Each original illustrated portrait is 500×625, preserving the existing 288 registered portraits.

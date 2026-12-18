@@ -34,6 +34,7 @@ var advisor_has_debaters := false
 var advisor_back_button: Button
 var advisor_priority_button: Button
 var council_month_result := ""
+var council_choices := preload("res://scripts/core/council_choices.gd").new()
 var council_budget_button: Button
 var chart_art_button: Button
 var chart_art_id := -1
@@ -651,6 +652,7 @@ func _start_campaign() -> void:
 	headquarters_emergency.clear()
 	headquarters_revision += 1
 	council_month_result = ""
+	council_choices.clear()
 	opening_network.clear()
 	if playtest_session:
 		campaign.naval.add_trial_detachments(campaign.side,campaign.year,campaign.ports)
@@ -758,6 +760,7 @@ func _advance_turn() -> void:
 		council_month_result = "지난달 정산: 자금 %+d백만 · 석유 %s · 부품 %s" % [
 			campaign.economy.gold-last_cash,_tonnes(campaign.economy.resources["oil"]-last_oil,true),_tonnes(campaign.economy.resources["parts"]-last_parts,true)]
 	if playtest_session:
+		council_choices.roll(campaign.turn)
 		OpeningNetwork.lapse(campaign)
 		strategy_trial.evaluate_review(campaign)
 		strategy_trial.retain(campaign)
@@ -4476,6 +4479,11 @@ func _reconsider_advice() -> void:
 	var previous := advisor_return_scroll
 	var epoch := advisor_review_epoch
 	var tab := advisor_category
+	if playtest_session and advisor_scene_step==2 and not advisor_terms.is_empty() and int(advisor_terms["turn"])==campaign.turn:
+		var role: String = advisor_terms["role"]
+		var plan: Dictionary = advisor_terms["proposal"]
+		var resources := _council_choice_resources()
+		council_choices.record(campaign.turn,_council_choice_key(role,plan),_advisor_title(role,plan).get_slice(" · ",0),false,_review_consequence(role,plan),resources,resources)
 	advisor_terms.clear()
 	advisor_scene_step = 0
 	advisor_result = ""
@@ -4793,6 +4801,31 @@ func _render_advice() -> void:
 	if role=="operations" and playtest_session:
 		_label(stakes,strategy_trial.compatibility(campaign,int(proposal["fleet"])))
 
+func _council_choice_key(role: String, proposal: Dictionary) -> String:
+	return JSON.stringify([role,proposal.get("action",""),proposal.get("fleet",-1),proposal.get("port",-1),proposal.get("ship",""),proposal.get("target",""),proposal.get("route",{}).get("partner","")])
+
+func _council_choice_resources() -> Dictionary:
+	return {"cash":int(campaign.economy.gold),"oil":int(campaign.economy.resources["oil"]),"parts":int(campaign.economy.resources["parts"]),"steel":int(campaign.economy.resources["steel"]),"cp":strategy_trial.remaining()}
+
+func _render_choice_summary() -> void:
+	if council_choices.previous.is_empty() and council_choices.current.is_empty():
+		return
+	var card := _paper(advisor_details,Color("#263a49"),true)
+	_display_heading(_label(card,"최근 회의 결정"),16)
+	for i in range(2):
+		var group: Array = council_choices.previous if i==0 else council_choices.current
+		if group.is_empty():
+			continue
+		_label(card,"지난달 결정" if i==0 else "이번 달 결정")
+		for row: Dictionary in group:
+			_label(card,("집행" if row["executed"] else "보류")+" · "+str(row["title"]))
+			if row["executed"]:
+				var d: Dictionary = row["actual"]
+				_label(card,"직후 변화: 자금 %+d백만 · 석유 %s · 부품 %s · 철강 %s · 지휘점 %+d" % [d["cash"],_tonnes(d["oil"],true),_tonnes(d["parts"],true),_tonnes(d["steel"],true),d["cp"]])
+			else:
+				_label(card,"미집행 · 당시 예상: "+str(row["expected"]))
+	_label(card,"위 기록은 해당 안건 직후만 비교합니다. 월말 정산에는 교역·생산·다른 명령도 함께 반영됩니다.")
+
 func _execute_advice(authorized: bool = false) -> bool:
 	if advisor_scene_step<2 or advisor_terms.is_empty() or not advisor_dialog.visible or not advisor_details_open:
 		return false
@@ -4818,6 +4851,8 @@ func _execute_advice(authorized: bool = false) -> bool:
 		advisor_result = "조건이 바뀌었습니다. 새 제안을 검토하세요."
 		_refresh_first_turn()
 		return false
+	var before_choice: Dictionary = _council_choice_resources() if playtest_session else {}
+	var expected_now := _review_consequence(role,p) if playtest_session else ""
 	var ok := false
 	match role:
 		"operations": ok = campaign.naval.move(p["fleet"],p["port"],campaign.side,campaign.turn,campaign.ports,campaign.diplomacy,campaign.economy)
@@ -4843,6 +4878,7 @@ func _execute_advice(authorized: bool = false) -> bool:
 				ok = true
 	if ok and playtest_session:
 		strategy_trial.spent += points
+		council_choices.record(campaign.turn,_council_choice_key(role,p),_advisor_title(role,p).get_slice(" · ",0),true,expected_now,before_choice,_council_choice_resources())
 		var seat: String = "fleet:%d:admiral" % p["fleet"] if role == "operations" else role
 		var name: String = strategy_trial.posting(campaign,seat)
 		if not name.is_empty():
@@ -5233,6 +5269,7 @@ func _render_priorities(proposals: Dictionary) -> void:
 	_render_directive()
 	if not council_month_result.is_empty() and campaign.turn > 1:
 		_label(advisor_details,council_month_result)
+	_render_choice_summary()
 	var future_oil: int = estimate["resources"]["oil"]
 	var need: int = estimate["fleet_oil"]
 	var heading := "이번 달, 무엇을 우선할까요?"
