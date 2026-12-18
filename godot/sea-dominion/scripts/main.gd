@@ -245,6 +245,7 @@ const MENU_PLATES = ["fleet","economy","diplomacy","tactical","chronicle"]
 var action_feedback: Label
 var blocked_capture_review: Button
 var battle_choice_note: Label
+var delegation_order: OptionButton
 var blocked_capture: Dictionary = {}
 var mobile_turn: Button
 var intel_other: OptionButton
@@ -961,6 +962,8 @@ func _set_game_page(index: int) -> void:
 		blocked_capture_review.visible = index==0 and not blocked_capture.is_empty() and blocked_capture.get("turn",-1)==campaign.turn and blocked_capture.get("side","")==campaign.side and _action_allowed()
 	if battle_choice_note != null and (index!=3 or blocked_capture.get("turn",-1)!=campaign.turn or blocked_capture.get("side","")!=campaign.side):
 		battle_choice_note.hide()
+	if delegation_order != null:
+		delegation_order.get_parent().visible = index==3 and playtest_session
 	chart_page_button.disabled = index < 0
 	_refresh_first_turn()
 
@@ -1946,8 +1949,18 @@ func _build_battle_tab(panel: VBoxContainer) -> void:
 	posture_choice = _option(row,"첫 라운드 방침")
 	for posture in ["balanced","scan","rush","guard"]:
 		_item(posture_choice,{"balanced":"균형","scan":"탐색: 사거리 +2 / 행동 -1","rush":"공격: 행동 +1 / 사거리 -1","guard":"방어: 첫 피해 -25 / 행동 -1"}[posture],posture)
-	_button(row,"직접전투",_start_battle)
-	_button(row,"자동전투",_auto_battle)
+	var appoint := VBoxContainer.new()
+	readiness.add_child(appoint)
+	_label(appoint,"자동전투 방침 · 현재 함대 내구도 기준")
+	delegation_order = _option(appoint,"자동전투 방침")
+	_item(delegation_order,"전력 보존 · 손실 한도 10%",10)
+	_item(delegation_order,"적 함대 압박 · 손실 한도 25%",25)
+	delegation_order.select(0)
+	_label(appoint,"한도 초과 시 포격 없이 철수. 석유 200톤·보급 5%p·함대 행동 사용.")
+	appoint.hide()
+	var choices := _row(readiness)
+	_button(choices,"직접전투",_start_battle)
+	_button(choices,"자동전투",_auto_battle)
 	battle_choice_note = _label(readiness)
 	battle_choice_note.hide()
 	battle_panel = VBoxContainer.new()
@@ -1998,13 +2011,20 @@ func _auto_battle() -> void:
 	if a<0 or b<0:
 		return
 	if playtest_session:
-		_request_headquarters("자동전투 · 제%d함대 → 상대 제%d함대" % [a,b],"attack",a,_apply_auto_battle.bind(a,b))
+		var cap: int = int(_selected(delegation_order,10))
+		var intent := "전력 보존" if cap==10 else "적 함대 압박"
+		var title := "자동전투 · 제%d함대 → 상대 제%d함대" % [a,b]
+		_request_headquarters(title+" · "+intent+" · 손실 한도 %d%%" % cap,"attack",a,_apply_auto_battle.bind(a,b,cap))
 		return
 	_apply_auto_battle(a,b)
 
-func _apply_auto_battle(a: int, b: int) -> void:
-	var report: Dictionary = campaign.combat.engage(a,b,campaign.side,campaign.turn,campaign.naval,campaign.diplomacy,campaign.economy)
+func _apply_auto_battle(a: int, b: int, loss_cap: int = 0) -> void:
+	var report: Dictionary = campaign.combat.engage(a,b,campaign.side,campaign.turn,campaign.naval,campaign.diplomacy,campaign.economy,loss_cap if playtest_session else 0)
 	_finish_command(not report.is_empty(),"자동전투")
+	if report.get("action","")=="delegated_withdrawal":
+		action_feedback.text = "한도 %d%% 초과 판단으로 교전 없이 철수. 석유 200톤·이 함대의 이번 턴 행동을 사용했습니다." % report["loss_cap"]
+	elif report.get("action","")=="delegated_engagement":
+		action_feedback.text = "손실 한도 %d%% 이내로 교전했습니다. 항구를 확보하려면 별도 점령이 필요합니다." % report["loss_cap"]
 
 func _end_phase() -> void:
 	if campaign.battle_active:
@@ -2106,7 +2126,10 @@ func _refresh_logs() -> void:
 			"tactical":
 				lines.append("%s · 전술 전투 · %s" % [stamp,"후퇴" if report.get("retreat",false) else "승자: "+_nation_name(str(report.get("winner","")))])
 			_:
-				lines.append("%s · 함대 #%s 대 #%s · 피해 %s / %s" % [stamp,report.get("attacker","—"),report.get("defender","—"),report.get("damage_attacker","—"),report.get("damage_defender","—")])
+				if report.get("action","")=="delegated_withdrawal":
+					lines.append("%s · 함대 #%s · 손실 한도 %d%% 초과로 미교전 철수" % [stamp,report["attacker"],report["loss_cap"]])
+				else:
+					lines.append("%s · 함대 #%s 대 #%s · 피해 %s / %s" % [stamp,report.get("attacker","—"),report.get("defender","—"),report.get("damage_attacker","—"),report.get("damage_defender","—")])
 	if not campaign.government.intelligence.is_empty():
 		lines.append("정보 보고")
 	for report in campaign.government.intelligence.slice(-8):

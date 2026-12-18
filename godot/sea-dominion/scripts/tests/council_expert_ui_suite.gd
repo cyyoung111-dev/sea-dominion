@@ -333,6 +333,30 @@ func _exercise() -> void:
 		ui.playtest_session=false
 		check(ui._victory_operations().is_empty(),"legacy campaigns retain their behavior")
 
+	var Game = preload("res://scripts/core/campaign_state.gd")
+	var protected = Game.new()
+	var pressure = Game.new()
+	var normal = Game.new()
+	for match_game in [protected,pressure,normal]:
+		match_game.start("us",3,["us","jp","uk"])
+		match_game.naval.add_trial_detachments(match_game.side,match_game.year,match_game.ports)
+	var af: Dictionary = protected.naval.find_fleet(1)
+	var df: Dictionary = protected.naval.find_fleet(8)
+	check(af["side"]=="us" and df["side"]=="jp" and df["port"] in protected.ai.adjacent_ports(af["port"]),"real Wake scenario has a legal battle with no inferred enemies")
+	var oil_before: int = protected.economy.resources["oil"]
+	var first_hp: int = protected.naval.ships[af["ships"][0]]["hp"]
+	var defence_hp: int = protected.naval.ships[df["ships"][0]]["hp"]
+	var ports_before: int = protected.owned_count()
+	var withdrawal: Dictionary = protected.combat.engage(1,8,"us",1,protected.naval,protected.diplomacy,protected.economy,10)
+	check(withdrawal.get("action")=="delegated_withdrawal" and withdrawal["loss_cap"]==10,"10% cap refuses real hypothetical loss above the agreed limit")
+	check(protected.naval.ships[af["ships"][0]]["hp"]==first_hp and protected.naval.ships[df["ships"][0]]["hp"]==defence_hp and protected.owned_count()==ports_before,"withdrawal deals no damage and never captures")
+	check(protected.economy.resources["oil"]==oil_before-2 and af["used"]==1 and af["supply"]==95,"a withdrawn sortie still spends fuel, supply and this turn's action")
+	check(protected.combat.engage(1,8,"us",1,protected.naval,protected.diplomacy,protected.economy,25).is_empty() and protected.economy.resources["oil"]==oil_before-2,"loss threshold cannot be probed by resubmitting this turn")
+	var delegated: Dictionary = pressure.combat.engage(1,8,"us",1,pressure.naval,pressure.diplomacy,pressure.economy,25)
+	var standard: Dictionary = normal.combat.engage(1,8,"us",1,normal.naval,normal.diplomacy,normal.economy)
+	check(delegated.get("action")=="delegated_engagement" and delegated["loss_cap"]==25 and delegated["damage_attacker"]==standard["damage_attacker"] and delegated["damage_defender"]==standard["damage_defender"],"25% cap authorizes same historical combat and does not alter damage calculation")
+	check(pressure.economy.resources["oil"]==normal.economy.resources["oil"] and pressure.owned_count()==normal.owned_count() and not standard.has("loss_cap"),"delegated engagement keeps original resource and victory behavior")
+
 	print("COUNCIL_EXPERT_UI_CHECKS ",total," failures ",fails)
 	ui.free()
 	quit(1 if fails else 0)
