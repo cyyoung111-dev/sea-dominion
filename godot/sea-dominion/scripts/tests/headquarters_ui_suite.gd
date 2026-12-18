@@ -106,6 +106,22 @@ func run() -> void:
 	check(narrow.campaign.start("us",2,["us","jp","uk","au","nl"]),"mobile council fixture")
 	narrow.strategy_trial.seed_review(narrow.campaign)
 	narrow.strategy_trial.offer_directive(narrow.campaign)
+	var posting_before: Dictionary = narrow.strategy_trial.directive.duplicate(true)
+	narrow._trial_management(true)
+	await process_frame
+	var posting_box = narrow.find_child("TrialPostingContent",true,false)
+	var posting_order = narrow.find_child("PostingDirectiveFirst",true,false)
+	var posting_form = narrow.find_child("PostingAssignmentPrompt",true,false)
+	check(posting_box!=null and posting_order!=null and posting_form!=null and posting_box.get_child(0)==posting_order.get_parent() and posting_order.get_parent().get_index()<posting_form.get_index(),"mobile opening orders are the first card before appointment controls")
+	check(posting_order!=null and visible_text(posting_order).contains("상부 지시") and visible_text(posting_order).contains("이행 조건") and narrow.strategy_trial.directive==posting_before,"rule card remains visible without confirming or changing the order")
+	if posting_box!=null:
+		var posting_window: Node = posting_box.get_parent().get_parent().get_parent()
+		if posting_window is AcceptDialog:
+			posting_window.hide()
+			posting_window.canceled.emit()
+	narrow._render_priorities({})
+	var council_order = narrow.advisor_details.find_child("CouncilCurrentDirective",true,false)
+	check(council_order!=null and narrow.advisor_details.get_child(0)==council_order.get_parent(),"council priority shows the current directive before strategic options when no warning is active")
 	var budget = load("res://scripts/core/council_budget.gd")
 	var offers: Array = narrow.strategy_trial.hearing_options(narrow.campaign,budget.forecast(narrow.campaign))
 	check(offers.size()==3 and offers[2]["id"]=="conditional" and offers[2]["approved"],"real budget offers another decision route")
