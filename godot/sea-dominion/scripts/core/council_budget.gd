@@ -7,6 +7,7 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 	var economy := Economy.new()
 	economy.nation = game.economy.nation
 	economy.policy = game.economy.policy
+	economy.material_storage_balance = game.economy.material_storage_balance
 	economy.gold = game.economy.gold
 	economy.resources = game.economy.resources.duplicate(true)
 	economy.projects_enabled = game.economy.projects_enabled

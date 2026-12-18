@@ -20,6 +20,10 @@ var facilities: Dictionary = {}
 var project_notice := ""
 var last_income: int = 0
 var last_upkeep: int = 0
+# New historical September 1939 starts opt in. Save files without the flag retain prior rules.
+var material_storage_balance := false
+const STORAGE_RESERVES := {"steel":113,"food":125,"parts":75}
+const STORAGE_RULE_NOTE := "철강·식량·부품은 비축 기준(11,300·12,500·7,500톤)을 넘는 일반 항구 생산분의 60%만 입고됩니다. 기존 재고·석유·교역·시설·연구 보너스는 그대로입니다."
 
 func initialize(ports: Array, side: String) -> void:
 	research = Research.new()
@@ -27,6 +31,7 @@ func initialize(ports: Array, side: String) -> void:
 	facilities.clear()
 	project_notice = ""
 	nation = side
+	material_storage_balance = false
 	policy = "balanced"
 	gold = 340
 	resources = {"steel": 90, "food": 100, "oil": 45, "parts": 60}
@@ -88,12 +93,30 @@ func settle(ports: Array, side: String, fleet_lengths: Array, production_multipl
 	var budget := monthly_finances(ports,side,fleet_lengths,command_budget)
 	last_income = int(budget["income"]) + maxi(0,administrator_income)
 	last_upkeep = budget["upkeep"]
+	var ordinary := {"steel":0,"food":0,"parts":0}
+	var facility_bonus := ordinary.duplicate()
 	for port in ports:
 		if port["owner"] != side:
 			continue
 		var r := production(port)
+		var facility := effective_facility(port) if material_storage_balance else {}
 		for key in resources:
-			resources[key] = mini(9999, int(resources[key]) + floori(int(r[key]) * production_multiplier))
+			var amount := floori(int(r[key])*production_multiplier)
+			if material_storage_balance and ordinary.has(key):
+				var extra := 0
+				if not facility.is_empty():
+					var spec: Array = INFRASTRUCTURE[facility["kind"]]
+					if spec[5]==key:
+						extra = mini(amount,floori(int(spec[6])*int(facility["level"])*production_multiplier))
+				ordinary[key] += amount-extra
+				facility_bonus[key] += extra
+				continue
+			resources[key] = mini(9999,int(resources[key])+amount)
+	if material_storage_balance:
+		for key in ordinary:
+			var intake := int(ordinary[key])
+			var full := clampi(int(STORAGE_RESERVES[key])-int(resources[key]),0,intake)
+			resources[key] = mini(9999,int(resources[key])+full+ceili((intake-full)*0.6)+int(facility_bonus[key]))
 	if side==nation:
 		for id in ["food","industry"]:
 			if research.completed.has(id):
