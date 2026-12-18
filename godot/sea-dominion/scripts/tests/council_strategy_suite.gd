@@ -81,6 +81,7 @@ func _initialize() -> void:
 	check(c.quality(game,"finance","Okinori Kaya")>0 and c.quality(game,"admiral","Okinori Kaya")==0,"verified specialist eligibility is limited by office")
 	_review_suite(game)
 	_tradeoff_suite()
+	_hearing_suite()
 	print("COUNCIL_STRATEGY_CHECKS ",total," failures ",fails)
 	quit(1 if fails else 0)
 
@@ -211,3 +212,41 @@ func _tradeoff_suite() -> void:
 	jp.turn=5
 	j.evaluate_review(jp)
 	check(j.confidence==53 and j.resolved_approaches.has("fuel"),"deferred fulfillment credits three")
+
+func _hearing_suite() -> void:
+	var g := Game.new()
+	g.start("us",2,["us","jp","uk","au","nl"])
+	var council := Council.new()
+	council.seed_review(g)
+	council.offer_directive(g)
+	var estimate := {"cash_due":g.economy.gold+30,"resources":{"oil":g.economy.resources["oil"]}}
+	var options := council.hearing_options(g,estimate)
+	check(options.size()==2,"physical alternative and an extension are distinct requests")
+	if options.size()!=2:
+		return
+	var initial: Dictionary = g.monthly_snapshot().duplicate(true)
+	var requested := options[0]
+	check(requested["approved"] and requested["kind"]=="ready","US power policy considers real redeployment")
+	var tampered := requested.duplicate(true)
+	tampered["deadline"]=18
+	check(council.lodge_hearing(g,estimate,tampered).is_empty(),"modified or stale request cannot apply")
+	check(council.lodge_hearing(g,estimate,requested).get("approved",false),"records approved grounds once")
+	check(council.directive["kind"]=="ready" and council.directive["deadline"]==4 and g.monthly_snapshot()==initial and council.confidence==50,"appeal changes order, not spending, position or confidence")
+	check(council.hearing_options(g,estimate).is_empty() and council.lodge_hearing(g,estimate,requested).is_empty(),"same order cannot be appealed twice")
+	g.turn=4
+	council.offer_directive(g)
+	check(council.last_directive_outcome.get("hearing","").contains("대안") and not council.last_directive_outcome.get("met",true) and council.confidence==44,"next superior report scores actual execution not the argument")
+	var same_game := Game.new()
+	same_game.start("us",2,["us","jp","uk","au","nl"])
+	var refusal := Council.new()
+	refusal.offer_directive(same_game)
+	var plain := refusal.hearing_options(same_game,estimate)[1]
+	check(not plain["approved"] and not refusal.lodge_hearing(same_game,estimate,plain).get("approved",true),"extension without actual forecast constraint is refused")
+	check(refusal.directive["kind"]=="fortify" and refusal.directive["deadline"]==4 and refusal.confidence==50,"refusal leaves the original conditions in force")
+	var relief := Council.new()
+	relief.offer_directive(same_game)
+	same_game.economy.gold=30
+	var bridge: Dictionary = {"cash_due":160,"resources":{"oil":80}}
+	var timed := relief.hearing_options(same_game,bridge)[1]
+	check(timed["approved"] and relief.lodge_hearing(same_game,bridge,timed).get("approved",false),"projected cash actually clears the shortfall")
+	check(relief.directive["deadline"]==5 and relief.directive["response"]=="extend" and relief.confidence==50,"valid case gets another month and existing reduced award")

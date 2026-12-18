@@ -22,6 +22,7 @@ var loyalty: Dictionary = {}
 var confidence := 50
 var directive: Dictionary = {}
 var last_directive := 0
+var last_directive_outcome: Dictionary = {}
 var last_review := 0
 var warning_turn := 0
 var warning_authority := ""
@@ -277,7 +278,7 @@ func order_explanation(kind: String, game) -> String:
 		"ready":
 			return "본거지에 보급 60%% 이상 함대 %d개 필요(현재 %d개). 추가 배치는 다른 항구의 가용 함대와 석유를 씁니다." % [int(directive.get("ready_goal",0)),home_ready(game)]
 		"fuel":
-			return "석유 %d 이상·예비금 %d백만 필요. 출항을 줄이면 석유는 남지만 외곽에 대응할 기회가 줄어듭니다." % [int(directive.get("oil_floor",0)),int(directive.get("cash_floor",0))]
+			return "석유 %d톤 이상·예비금 %d백만 필요. 출항을 줄이면 석유는 남지만 외곽에 대응할 기회가 줄어듭니다." % [int(directive.get("oil_floor",0))*100,int(directive.get("cash_floor",0))]
 		"reserve":
 			return "비축 정책과 예비금 %d백만 유지. 교역에 즉시 쓸 수 있는 자금이 줄어듭니다." % int(directive.get("cash_floor",0))
 	return ""
@@ -292,8 +293,11 @@ func offer_directive(game) -> void:
 		var award := 3 if directive.get("response","") == "extend" else 5
 		if met:
 			resolved_approaches[str(directive["kind"])] = true
+		var before_confidence := confidence
 		confidence = clampi(confidence + (award if met else -6),0,100)
 		review_reason = "상부 지시 이행 +%d" % award if met else "기한 내 상부 지시 미이행 -6"
+		last_directive_outcome = {"kind":directive["kind"],"met":met,"trust":confidence-before_confidence,
+			"hearing":directive.get("hearing",{}).get("title","")}
 		directive.clear()
 	if dismissed or not directive.is_empty() or (game.turn-1)%3!=0 or game.turn==last_directive or home["owner"]!=game.side:
 		return
@@ -342,6 +346,65 @@ func answer(choice: String) -> bool:
 	elif choice == "alternative":
 		directive["kind"] = alternate
 	return true
+
+# A recorded hearing changes the directive, not the treasury, fleet or trust.
+# The next report still scores real execution; one hearing per issued order.
+func hearing_options(game, forecast: Dictionary) -> Array[Dictionary]:
+	if directive.is_empty() or directive.get("response","")!="" or directive.has("hearing") or game.turn>=int(directive["deadline"]):
+		return []
+	var home_id: int = int(game.goal["home"])
+	var home: Dictionary = game.ports[home_id]
+	if home["owner"]!=game.side or order_is_met(game):
+		return []
+	var kind: String = directive["kind"]
+	var alternative: String = directive.get("alternate","")
+	var focus: String = board_policy(game)["focus"]
+	var gold: int = game.economy.gold
+	var cost: int = 60*(int(home.get("fort",0))+1)
+	var min_cash: int = int(directive.get("cash_floor",0))
+	var oil: int = int(game.economy.resources["oil"])
+	var oil_next: int = int(forecast.get("resources",{}).get("oil",oil))
+	var cash_next: int = int(forecast.get("cash_due",gold))
+	var fleet_gap := maxi(0,int(directive.get("ready_goal",0))-home_ready(game))
+	var options: Array[Dictionary] = []
+	if not alternative.is_empty():
+		var possible := _approach_possible(game,alternative,home)
+		var accept := false
+		var basis := ""
+		var decision := ""
+		match alternative:
+			"ready":
+				basis = "요새에 쓸 자금 %d백만 대신, 함대를 본거지에 배치하겠습니다." % cost
+				accept = possible and (focus=="전력" or gold-cost<min_cash or (focus!="거점" and int(home.get("fort",0))>=1))
+				decision = "가용 함대를 재배치하는 조건으로 변경합니다." if accept else "주둔 가능한 전력 또는 기존 방비가 충분하지 않습니다. 원안을 유지합니다."
+			"fortify":
+				basis = "요새를 보강하고 함대는 외곽에 남기겠습니다. 공사비는 %d백만입니다." % cost
+				accept = possible and gold-cost>=min_cash and cash_next-cost>=min_cash and (focus!="전력" or oil_next<=int(directive.get("oil_floor",0)))
+				decision = "예비금을 지킬 수 있으니 요새 보강으로 바꿉니다." if accept else "예비금이나 가용 전력 기준을 충족하지 못합니다. 원안을 유지합니다."
+			"reserve","fuel":
+				basis = "출동과 공사를 줄이고 예비금 %d백만을 지키겠습니다." % min_cash
+				accept = possible and cash_next>=min_cash and home_ready(game)>0 and (focus!="거점" or int(home.get("fort",0))>=1)
+				decision = "현 방비를 유지한다는 전제로 비축안을 채택합니다." if accept else "본거지 방비 또는 향후 예산 근거가 부족합니다. 원안을 유지합니다."
+		options.append({"id":"alternative","approved":accept,"title":"대안: "+order_title(alternative),"basis":basis,
+			"decision":decision,"kind":alternative,"deadline":int(directive["deadline"]),"credit":5})
+	var recovering := (kind=="fortify" and gold<cost and cash_next>=cost) or 		(kind=="ready" and fleet_gap>0 and _approach_possible(game,kind,home) and oil_next>=2) or 		(kind=="fuel" and (oil<int(directive["oil_floor"]) or gold<min_cash) and oil_next>=int(directive["oil_floor"]) and cash_next>=min_cash) or 		(kind=="reserve" and gold<min_cash and cash_next>=min_cash)
+	var shortfall := "이번 달 자금 %d백만, 다음 달 예상 %d백만입니다." % [gold,cash_next]
+	if kind in ["ready","fuel"]:
+		shortfall += " 석유 %d톤에서 %d톤으로 전망됩니다." % [oil*100,oil_next*100]
+	options.append({"id":"extend","approved":recovering,"title":"같은 목표, 한 달 연장","basis":shortfall+" 한 달 더 주시면 같은 목표를 이행하겠습니다.",
+		"decision":"한 달 연장합니다. 기한 내 달성 시 신임 +3입니다." if recovering else "한 달 연장이 실제로 부족분을 메운다는 근거가 없습니다. 원래 기한을 유지합니다.",
+		"kind":kind,"deadline":int(directive["deadline"])+1,"credit":3})
+	return options
+
+func lodge_hearing(game, forecast: Dictionary, expected: Dictionary) -> Dictionary:
+	for offer: Dictionary in hearing_options(game,forecast):
+		if offer!=expected:
+			continue
+		if offer["approved"] and not answer(offer["id"]):
+			return {}
+		directive["hearing"] = offer.duplicate(true)
+		return offer
+	return {}
 
 func coordinated_move(game, moves: Array, reviewed_turn: int) -> bool:
 	var price := command_price("dispatch_pair")
