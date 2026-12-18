@@ -11,12 +11,22 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 	economy.resources = game.economy.resources.duplicate(true)
 	economy.projects_enabled = game.economy.projects_enabled
 	economy.facilities = game.economy.facilities.duplicate(true)
+	economy.research.completed.assign(game.economy.research.completed)
 	var lengths: Array = game.naval.lengths(game.side)
 	var ports: Array = game.ports
 	match str(adjustment.get("role","")):
 		"administration":
 			ports = game.ports.duplicate(true)
 			if not economy.develop(ports[int(adjustment["port"])],"commerce"):
+				return {}
+		"civil_investment":
+			var q: Dictionary = adjustment["quote"]
+			var id: int = int(q["id"])
+			if q.has("error") or game.government.civil_investment_quote(game,id,str(q["kind"]))!=q:
+				return {}
+			ports = game.ports.duplicate()
+			ports[id] = ports[id].duplicate(true)
+			if not game.government.apply_civil_investment_terms(economy,ports[id],q):
 				return {}
 		"operations": economy.resources["oil"] -= 2
 		"logistics": economy.resources["parts"] -= 2
@@ -59,6 +69,34 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 			fleets += 1
 	var reserve: int = maxi(45,int(trade.cash_reserve)+economy.last_upkeep*(1 if trade.policy=="liquidity" else 0))
 	return {"trade_flows":trade_flows,"last_trade":trade.last,"cash_delta":economy.gold-game.economy.gold,"cash_due":economy.gold,"income":economy.last_income,"upkeep":economy.last_upkeep,"resources":economy.resources,"delta":changes,"production_delta":produced,"fleet_oil":fleets*2,"reserve":reserve,"cash_now":game.economy.gold}
+
+## Rank affordable projects by actual next-month benefit before the one-time cost.
+## Keep category rankings separate; cash and material units are not interchangeable.
+static func civilian_candidates(game, kind: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var base: Dictionary = forecast(game)
+	for port: Dictionary in game.ports:
+		if port["owner"]!=game.side:
+			continue
+		var q: Dictionary = game.government.civil_investment_quote(game,int(port["id"]),kind)
+		if q.has("error"):
+			continue
+		var plan: Dictionary = forecast(game,{},{"role":"civil_investment","quote":q})
+		if plan.is_empty():
+			continue
+		var cash: int = int(plan["income"])-int(base["income"])
+		var resources := {}
+		for key in plan["resources"]:
+			resources[key] = int(plan["production_delta"][key])-int(base["production_delta"][key])+(int(q["parts"]) if key=="parts" else 0)
+		var gain: int = cash if kind=="commerce" else int(resources["steel"])+int(resources["food"])+int(resources["parts"])+int(resources["oil"])
+		out.append({"quote":q,"rank":gain,"cash":cash,"resources":resources,"cash_due":plan["cash_due"]})
+	out.sort_custom(func(a,b):
+		if a["rank"]!=b["rank"]:
+			return a["rank"]>b["rank"]
+		if a["quote"]["cash"]!=b["quote"]["cash"]:
+			return a["quote"]["cash"]<b["quote"]["cash"]
+		return a["quote"]["id"]<b["quote"]["id"])
+	return out
 
 ## Actual settlement estimates for all resources, not contracted tonnage.
 static func resource_supply(game, budget: Dictionary) -> Array[Dictionary]:

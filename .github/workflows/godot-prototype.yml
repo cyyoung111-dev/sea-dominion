@@ -78,6 +78,13 @@ jobs:
           godot --headless --path godot/sea-dominion --script res://scripts/tests/monthly_command_budget_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-monthly-budget.log"
           if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-monthly-budget.log"; then exit 1; fi
           grep -E '^MONTHLY_COMMAND_BUDGET_CHECKS [0-9]+ failures 0$' "$RUNNER_TEMP/godot-monthly-budget.log"
+      - name: Verify civilian planning, mobile confirmation and save compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path godot/sea-dominion --script res://scripts/tests/civil_planning_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-civil-planning.log"
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-civil-planning.log"; then exit 1; fi
+          grep -E '^CIVIL_PLANNING_CHECKS [0-9]+ failures 0$' "$RUNNER_TEMP/godot-civil-planning.log"
       - name: Export standalone Web prototype
         shell: bash
         run: |

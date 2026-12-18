@@ -68,13 +68,54 @@ func civil_program_quote(game, port_id: int, kind: String) -> Dictionary:
 		quote["error"] = "이 사업으로 더 회복할 수 있는 민심이나 치안이 없습니다."
 	return quote
 
+const CIVIL_INVESTMENTS := {"commerce":"상업 개발","industry":"산업 개발","repair":"민간 시설 복구"}
+
+func civil_investment_terms(economy, port: Dictionary, kind: String) -> Dictionary:
+	if kind=="repair":
+		var damage := int(port["damage"])
+		return {"cash":35,"parts":5,"field":"damage","was":damage,"next":maxi(0,damage-25)} if damage>0 else {}
+	if not kind in ["commerce","industry"]:
+		return {}
+	var level := int(port[kind])
+	var cost: int = economy.development_cost(port,kind)
+	return {"cash":cost,"parts":0,"field":kind,"was":level,"next":level+1} if cost>=0 else {}
+
+func civil_investment_quote(game, id: int, kind: String) -> Dictionary:
+	if not CIVIL_INVESTMENTS.has(kind) or game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or id<0 or id>=game.ports.size():
+		return {"error":"현재 민간 투자 불가"}
+	var port: Dictionary = game.ports[id]
+	if port["owner"]!=game.side or int(used.get(str(id),0))==game.turn:
+		return {"error":"자국 항구에서 턴당 한 번만 집행할 수 있습니다."}
+	var q := civil_investment_terms(game.economy,port,kind)
+	if q.is_empty():
+		return {"error":"수리나 개발 가능한 단계가 아닙니다."}
+	q.merge({"id":id,"kind":kind,"turn":game.turn,"balance":game.economy.gold-int(q["cash"]),"reserve":game.trade.cash_reserve})
+	if int(q["balance"])<int(q["reserve"]) or int(game.economy.resources["parts"])<int(q["parts"]):
+		q["error"] = "설정한 예비금 또는 필요한 부품이 부족합니다."
+	return q
+
+func apply_civil_investment_terms(economy, port: Dictionary, q: Dictionary) -> bool:
+	if q.is_empty() or economy.gold<int(q["cash"]) or int(economy.resources["parts"])<int(q["parts"]):
+		return false
+	economy.gold -= int(q["cash"])
+	economy.consume("parts",int(q["parts"]))
+	port[q["field"]] = int(q["next"])
+	return true
+
+func confirm_civil_investment(game, approved: Dictionary) -> bool:
+	var q := civil_investment_quote(game,int(approved.get("id",-1)),str(approved.get("kind","")))
+	return q==approved and not q.has("error") and invest(game,int(q["id"]),str(q["kind"]))
+
 func invest(game, port_id: int, kind: String) -> bool:
 	if game.battle_active or port_id < 0 or port_id >= game.ports.size() or used.get(str(port_id), 0) == game.turn:
 		return false
 	var port: Dictionary = game.ports[port_id]
 	if port["owner"] != game.side:
 		return false
-	if kind in ["commerce", "industry", "port"]:
+	if CIVIL_INVESTMENTS.has(kind):
+		if not apply_civil_investment_terms(game.economy,port,civil_investment_terms(game.economy,port,kind)):
+			return false
+	elif kind=="port":
 		if not game.economy.develop(port, kind):
 			return false
 	elif kind == "defense":
@@ -83,12 +124,6 @@ func invest(game, port_id: int, kind: String) -> bool:
 			return false
 		game.economy.gold -= 60 * (fort + 1)
 		port["fort"] = fort + 1
-	elif kind == "repair":
-		if int(port["damage"]) <= 0 or game.economy.gold < 35 or int(game.economy.resources["parts"]) < 5:
-			return false
-		game.economy.gold -= 35
-		game.economy.consume("parts",5)
-		port["damage"] = maxi(0,int(port["damage"])-25)
 	elif CIVIL_PROGRAMS.has(kind):
 		var quote := civil_program_quote(game,port_id,kind)
 		if quote.has("error"):
