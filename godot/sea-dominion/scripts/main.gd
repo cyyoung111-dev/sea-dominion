@@ -15,6 +15,7 @@ const ROSTER = preload("res://data/naval_roster.json")
 const PORTRAITS = preload("res://data/historical_portraits.json")
 const MEETING_BIOGRAPHIES = preload("res://data/meeting_biographies.json")
 const WEB_ARCHIVE = preload("res://data/web_entity_archive.json")
+const YardReadiness = preload("res://scripts/core/yard_readiness.gd")
 const BudgetPlan = preload("res://scripts/core/council_budget.gd")
 const OpeningNetwork = preload("res://scripts/core/historic_opening_network.gd")
 const HistoricOpening = preload("res://scripts/core/historic_opening.gd")
@@ -149,6 +150,8 @@ var briefing_link: LinkButton
 var setup_section_buttons: Dictionary = {}
 var setup_settings: Array[Control] = []
 var setup_selection: Label
+var setup_map_home_key := ""
+var setup_country_pinned := false
 var setup_title: Label
 var faction_filters: GridContainer
 var time_cards: GridContainer
@@ -229,6 +232,10 @@ var ship_choice: OptionButton
 var transfer_choice: OptionButton
 var build_port: OptionButton
 var build_ship: OptionButton
+var yard_note: Label
+var yard_status_button: Button
+var yard_status_panel: VBoxContainer
+var yard_status_expanded := false
 var enemy_choice: OptionButton
 var port_choice: OptionButton
 var development_note: Label
@@ -719,6 +726,10 @@ func _preview() -> void:
 	if setup_section == "factions":
 		_refresh_faction_choices(preview_relations)
 		_enable_setup_touch_scroll(faction_panel.get_parent(),false)
+	if setup_section=="map":
+		var home_key := "%s:%d" % [chosen_side,year]
+		if home_key!=setup_map_home_key:
+			_focus_setup_map()
 
 func _active_participants() -> Array:
 	if participant_toggle.button_pressed and _selected(start_goal,"national") != "world":
@@ -1665,6 +1676,16 @@ func _build_fleet_tab(panel: VBoxContainer) -> void:
 	row = _row(yard)
 	build_port = _option(row, "건조 항구")
 	build_ship = _roomy_option(yard, "건조 함정")
+	yard_note = _label(yard)
+	yard_note.name = "YardAvailabilitySummary"
+	yard_status_button = _button(yard,"설계별 발주 조건 보기",func():
+		yard_status_expanded = not yard_status_expanded
+		_refresh_yard_status())
+	yard_status_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	yard_status_panel = VBoxContainer.new()
+	yard_status_panel.name = "YardAvailabilityDetails"
+	yard_status_panel.add_theme_constant_override("separation",3)
+	yard.add_child(yard_status_panel)
 	row = _row(yard)
 	_cost_button(row, "건조 발주", _fleet_command.bind("build"), "shipbuilding")
 	ship_choice.item_selected.connect(func(_i): _refresh_ship_art())
@@ -1736,31 +1757,53 @@ func _build_choices() -> void:
 	var previous = _selected(build_ship,"")
 	_clear_option(build_ship)
 	var id: int = int(_selected(build_port,-1))
-	if id < 0:
-		return
-	var year: int = campaign.current_date()[0]
-	for key in ROSTER.data["ships"]:
-		var spec: Dictionary = ROSTER.data["ships"][key]
-		var dates: Array = ROSTER.data["ship_dates"].get(key,[1939,9999])
-		if spec["side"] != campaign.side or year < int(dates[0]) or year > int(dates[1]) or int(campaign.ports[id]["industry"]) < int(spec["req"]):
-			continue
-		if campaign.naval.ships.has(key):
-			var replica: String = "" if playtest_session else campaign.naval.repeat_identity(key)
-			if not replica.is_empty():
-				var quote: Dictionary = campaign.naval.construction_cost(key)
-				_item(build_ship,"%d백만 · %s" % [quote["cash"],Hull.caption(replica)],replica)
-			continue
-		var queued := false
-		for order in campaign.naval.construction:
-			queued = queued or order["key"] == key
-		if not queued:
-			var price: Dictionary = campaign.naval.construction_cost(key)
-			var label := "%d백만 · %s" % [price["cash"],spec["name"]]
-			_item(build_ship, label, key)
-			build_ship.set_item_tooltip(build_ship.item_count-1,label+" · 철강 "+_tonnes(price["steel"]))
-
+	if id>=0:
+		for design: Dictionary in YardReadiness.catalog(campaign,id,not playtest_session):
+			if design["state"]!="ready":
+				continue
+			var label := "%d백만 · %s" % [design["cost"],Hull.caption(design["id"])]
+			_item(build_ship,label,design["id"])
+			build_ship.set_item_tooltip(build_ship.item_count-1,label+" · 철강 "+_tonnes(design["steel"]))
 	if not _select_value(build_ship,previous):
 		_unselect_option(build_ship)
+	_refresh_yard_status()
+
+func _refresh_yard_status() -> void:
+	for node in yard_status_panel.get_children():
+		yard_status_panel.remove_child(node)
+		node.queue_free()
+	var yard_id := int(_selected(build_port,-1))
+	yard_status_panel.visible = yard_status_expanded and yard_id>=0
+	yard_status_button.visible = yard_id>=0
+	yard_status_button.text = "설계별 조건 접기" if yard_status_expanded else "설계별 발주 조건 보기"
+	if yard_id<0:
+		yard_note.text = "건조할 자국 항구를 먼저 선택하세요."
+		return
+	var rows := YardReadiness.catalog(campaign,yard_id,not playtest_session)
+	var fresh := 0
+	var repeat := 0
+	var pending := 0
+	var future := 0
+	for row: Dictionary in rows:
+		if row["state"]=="ready":
+			if row["held"]:
+				repeat+=1
+			else:
+				fresh+=1
+		future += int(row["state"]=="future")
+		pending += int(row["state"]=="queued")
+		if not yard_status_panel.visible:
+			continue
+		var state: String = {"ready":("재건조" if row["held"] else "신규 발주")+" 가능",
+			"future":"%d년부터 가능" % row["available_year"],"past":"발주 가능 연도 지남",
+			"industry":"항구 산업 %d단계 필요" % row["industry"],"queued":"이미 발주 · %d턴 완공" % row["queue"],
+			"limit":"같은 설계의 재건조 한도 도달","owned":"이미 보유"}.get(row["state"],"검토 필요")
+		if row["state"]=="ready":
+			state += " · %d백만 / 철강 %s · %d턴 완공" % [row["cost"],_tonnes(row["steel"]),row["due"]]
+			if not row["affordable"]:
+				state += " · 자금 또는 철강 부족"
+		_label(yard_status_panel,str(row["name"])+" · "+state)
+	yard_note.text = "산업 %d단계 · 신규 %d종 · 재건조 %d종 · 건조 중 %d종 · 추후 해금 %d종" % [campaign.ports[yard_id]["industry"],fresh,repeat,pending,future]
 
 func _action_allowed() -> bool:
 	return not (playtest_session and strategy_trial.dismissed) and not campaign.side.is_empty() and not campaign.battle_active and not campaign.outcome.get("win", false) and not campaign.outcome.get("defeat",false)
@@ -3558,8 +3601,14 @@ func _run_smoke_test() -> void:
 		get_tree().quit(1)
 		return
 	_date_card(1)
-	if browse_sector != "med" or not "1940년 6월" in setup_selection.text:
-		push_error("Theater recommendations must follow the new opening")
+	if browse_sector != "asia" or chosen_side!="th" or not "1940년 6월" in setup_selection.text:
+		push_error("A date change must retain an explicitly picked country")
+		get_tree().quit(1)
+		return
+	_theater_card("asia")
+	_date_card(1)
+	if browse_sector != "med":
+		push_error("Theater recommendations must follow the new opening when no country is pinned")
 		get_tree().quit(1)
 		return
 	_open_setup_section("factions")
@@ -4225,6 +4274,7 @@ func _show_playtest_setup() -> void:
 	_country_card("us")
 
 func _show_setup() -> void:
+	setup_country_pinned = false
 	_close_navigation_menu()
 	for command_chrome in [turn_digest,resource_strip,settlement_panel,chart_options,chart_options_button,regional_focus,first_panel,navigation]:
 		command_chrome.hide()
@@ -4268,11 +4318,22 @@ func _open_setup_section(section: String) -> void:
 func _focus_setup_map() -> void:
 	if setup_section != "map" or not setup.is_visible_in_tree():
 		return
+	var side := str(_selected(start_nation,chosen_side))
+	var ports: Array = map_view.current_ports
+	var home := int(WORLD.data["homes"].get(side,-1))
+	setup_map_home_key = "%s:%d" % [side,_country_preview_year()]
+	if home<0 or home>=ports.size() or ports[home]["owner"]!=side:
+		home = ports.find_custom(func(port): return port["owner"]==side)
+	if home>=0:
+		map_view.focus_port(home,2.5)
+		map_view.select_port(home)
+		port_info.text = "%s 기준 지도 · %s" % [_nation_name(side),str(ports[home]["name"])]
+		return
 	var theater: Dictionary = _theater_info()
 	var focus: Array = theater["chart_focus"]
 	map_view.focus_geography(float(focus[0]),float(focus[1]),float(focus[2]))
 	map_view.select_port(-1)
-	port_info.text = str(theater["title"])+" · 항구를 눌러 정보 확인"
+	port_info.text = str(theater["title"])+" · 선택 국가의 보유 항구가 없습니다."
 
 func _return_home() -> void:
 	if campaign.battle_active:
@@ -4413,6 +4474,9 @@ func _brief_preview() -> void:
 		_label(strength,_opening_balance(trial))
 		var stock: Dictionary = trial.economy.resources
 		_label(strength,"시작 자금 %d백만 · 철강 %s · 식량 %s · 석유 %s · 부품 %s" % [trial.economy.gold,_tonnes(stock["steel"]),_tonnes(stock["food"]),_tonnes(stock["oil"]),_tonnes(stock["parts"])])
+		var first_month := BudgetPlan.forecast(trial)
+		var summary := _label(strength,"첫 월말 예상 · 순자금 %+d백만 · 석유 %s\n새 명령 없이 정산할 때의 예상입니다." % [first_month["cash_delta"],_tonnes(int(first_month["delta"]["oil"]),true)])
+		summary.name = "OpeningCashForecast"
 		if not starting_profile.is_empty():
 			_label(strength,starting_profile["challenge"])
 			_label(strength,"역사 배경을 반영한 게임 조정값이며 실제 보급량이나 편제표가 아닙니다.")
@@ -4688,10 +4752,18 @@ func _automatic_participants() -> Array:
 func _year_changed(_unused: int) -> void:
 	expanded_choices = false
 	nation_page = 0
+	var keep := str(_selected(start_nation,chosen_side))
 	var opening := ScenarioState.period(_country_preview_year())
-	if not opening["theaters"].has(browse_sector):
+	if not opening["theaters"].has(browse_sector) and (not setup_country_pinned or not _theater_info()["keys"].has(keep)):
 		browse_sector = opening["lead"]
 	_filter_nations()
+	if setup_country_pinned and not _select_value(start_nation,keep) and GOALS.data.has(keep):
+		for sector: Dictionary in CAMPAIGN_THEATERS.data["theaters"]:
+			if sector["keys"].has(keep):
+				browse_sector=sector["key"]
+				_filter_nations()
+				_select_value(start_nation,keep)
+				break
 	_preview()
 
 
@@ -4905,6 +4977,7 @@ func _date_card(yi: int) -> void:
 	_year_changed(yi)
 
 func _theater_card(key: String) -> void:
+	setup_country_pinned = false
 	browse_sector = key
 	nation_page = 0
 	_filter_nations()
@@ -4912,9 +4985,11 @@ func _theater_card(key: String) -> void:
 
 func _country_card(key: String) -> void:
 	if _select_value(start_nation,key):
+		setup_country_pinned = true
 		_preview()
 
 func _country_list_changed(_unused: int) -> void:
+	setup_country_pinned = true
 	_preview()
 
 func _render_setup_cards() -> void:
@@ -7009,7 +7084,7 @@ func _refresh_first_turn() -> void:
 	advisor_back_button.visible = debating
 	advisor_execute_button.visible = debating
 	advisor_dialog.get_ok_button().visible = not debating
-	advisor_priority_button.visible = playtest_session and not debating
+	advisor_priority_button.visible = not debating
 	advisor_priority_button.set_pressed_no_signal(advisor_category == "priority")
 	_sync_council_scene()
 	for category: String in COUNCIL_TABS:
@@ -7038,8 +7113,11 @@ func _refresh_first_turn() -> void:
 		_enable_setup_touch_scroll(advisor_details,false)
 		_fit_advisor_frame.call_deferred()
 		return
-	if playtest_session and advisor_category == "priority":
-		_render_priorities(proposals)
+	if advisor_category == "priority":
+		if playtest_session:
+			_render_priorities(proposals)
+		else:
+			_render_regular_council_comparison(proposals)
 		_enable_setup_touch_scroll(advisor_details,false)
 		_fit_advisor_frame.call_deferred()
 		return
@@ -7082,6 +7160,46 @@ func _refresh_first_turn() -> void:
 		_label(advisor_details,"보고 없음 · "+", ".join(quiet))
 	_enable_setup_touch_scroll(advisor_details,false)
 	_fit_advisor_frame.call_deferred()
+
+# Cross-office trade-offs for the ordinary campaign. Opening a card only reviews it.
+func _render_regular_council_comparison(proposals: Dictionary) -> void:
+	_render_last_council_dispatch()
+	var sheet := _paper(advisor_details,Color("#263a49"),true)
+	sheet.name = "RegularCouncilComparison"
+	_display_heading(_label(sheet,"이번 달 결정 비교"),16)
+	var held := BudgetPlan.forecast(campaign)
+	_label(sheet,"아무 안건도 실행하지 않으면 다음 달 자금 %d백만 · 석유 %s · 부품 %s" % [held["cash_due"],_tonnes(held["resources"]["oil"]),_tonnes(held["resources"]["parts"])])
+	_label(sheet,"각 안건을 따로 실행한 예상입니다. 여러 안건의 수치를 그대로 더할 수 없습니다.")
+	var primary_yard := int(campaign.goal.get("home",-1))
+	var shortest := YardReadiness.earliest(YardReadiness.catalog(campaign,primary_yard,true))
+	if not shortest.is_empty():
+		var yard_line := _label(sheet,"본거지에서 가장 일찍 인도 가능: %s · %d턴 · %d백만 / 철강 %s" % [Hull.caption(shortest["id"]),shortest["due"],shortest["cost"],_tonnes(shortest["steel"])])
+		yard_line.name = "CouncilYardHorizon"
+	var shown := 0
+	for role: String in ["operations","logistics","administration","shipyard","finance","diplomacy","intelligence"]:
+		var plan: Dictionary = proposals.get(role,{})
+		if plan.is_empty():
+			continue
+		shown += 1
+		var card := _paper(sheet,Color("#234048"),true)
+		var title := _advisor_title(role,plan).get_slice(" · ",0)
+		_display_heading(_label(card,COUNCIL_OFFICES[role]+" · "+title),15)
+		_label(card,_review_consequence(role,plan))
+		var relative := BudgetPlan.alternatives(campaign,role,plan)
+		if relative.is_empty():
+			_label(card,"상대 반응과 다음 달 효과를 확정할 수 없습니다.")
+		else:
+			_label(card,"보류와 비교 · "+_forecast_delta(held,relative))
+			var reserve := BudgetPlan.reserve_comparison(held,relative)
+			if int(reserve.get("adopted_buffer",0))<0:
+				_label(card,"참모 예비금 기준에 %d백만 부족합니다." % -int(reserve["adopted_buffer"]))
+			if int(relative["resources"]["oil"])<int(held["fleet_oil"]) and int(relative["resources"]["oil"])<int(held["resources"]["oil"]):
+				_label(card,"남은 석유로는 다음 달 모든 함대의 1회 이동을 충당할 수 없습니다.")
+		var pick := _button(card,"검토 · "+title,_open_advisor_role.bind(role))
+		pick.name = "Compare_"+role
+		pick.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if shown==0:
+		_label(sheet,"지금 검토할 수 있는 안건이 없습니다.")
 
 func _refresh_council_tab_labels() -> void:
 	# Short tab labels keep both words and counts readable at 320–412 CSS px.

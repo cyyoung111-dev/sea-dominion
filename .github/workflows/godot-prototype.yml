@@ -92,6 +92,13 @@ jobs:
           godot --headless --path godot/sea-dominion --script res://scripts/tests/restored_conversion_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-conversion.log"
           if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-conversion.log"; then exit 1; fi
           grep -E '^RESTORED_CONVERSION_CHECKS [0-9]+ failures 0$' "$RUNNER_TEMP/godot-conversion.log"
+      - name: Verify 27-country opening forecasts and council decision review
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path godot/sea-dominion --script res://scripts/tests/muse_council_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-muse-council.log"
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-muse-council.log"; then exit 1; fi
+          grep -E '^MUSE_COUNCIL_CHECKS [0-9]+ failures 0$' "$RUNNER_TEMP/godot-muse-council.log"
       - name: Export standalone Web prototype
         shell: bash
         run: |
