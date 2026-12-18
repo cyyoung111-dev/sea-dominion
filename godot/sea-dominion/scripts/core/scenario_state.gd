@@ -58,7 +58,7 @@ func relations(diplomacy, nations: Array, year: int, legacy: bool = false) -> vo
 			diplomacy.change(sides[0],sides[1],source[pair])
 	if not legacy:
 		var opening := period(year)
-		for state in ["war","ally","peace"]:
+		for state in ["war","ally","peace","truce"]:
 			for sides in opening.get(state,[]):
 				diplomacy.change(sides[0],sides[1],state)
 
@@ -66,7 +66,7 @@ static func opening_relation(a: String, b: String, year: int, legacy: bool = fal
 	if a==b:
 		return "ally"
 	if not legacy:
-		for state: String in ["war","ally","peace"]:
+		for state: String in ["war","ally","peace","truce"]:
 			for sides: Array in period(year).get(state,[]):
 				if (sides[0]==a and sides[1]==b) or (sides[0]==b and sides[1]==a):
 					return state

@@ -4,6 +4,7 @@ const Budget=preload("res://scripts/core/council_budget.gd")
 const Yard=preload("res://scripts/core/yard_readiness.gd")
 const Historic=preload("res://scripts/core/historic_opening.gd")
 const Save=preload("res://scripts/save/campaign_save.gd")
+const WebBrief=preload("res://scripts/ui/web_campaign_brief.gd")
 const Scene=preload("res://scenes/main.tscn")
 var n:=0
 var failures:=0
@@ -110,5 +111,89 @@ func _run() -> void:
 	await process_frame
 	check(ui.yard_status_panel.visible and ui.yard_status_panel.get_child_count()>0,"Mobile yard details are expandable")
 	check(snap==saver.snapshot(ui.campaign),"Mobile yard expansions do not order or charge")
+	var armistice := Game.new()
+	armistice.start("fi",5,all)
+	for partner: String in ["su","uk","ca","au","nz","za"]:
+		check(armistice.diplomacy.relation("fi",partner)=="truce" and armistice.scenario.opening_relation(partner,"fi",1944)=="truce","Historical armistice "+partner)
+	check(armistice.diplomacy.relation("fi","de")=="war" and armistice.diplomacy.relation("fi","us")!="truce","Germany still belligerent; US was not a party")
+	check(ui._opening_relations(armistice,1944).contains("휴전 ·") and saver.restore(armistice,saver.snapshot(armistice)) and armistice.diplomacy.relation("fi","uk")=="truce","Armistice appears in briefing and survives restore")
+	check(armistice.scenario.opening_relation("fi","uk",1944,true)=="war","Legacy relations unchanged")
+	var france := Game.new()
+	france.start("fr",0,all)
+	check(france.diplomacy.relation("fr","pl")=="ally" and france.diplomacy.relation("au","de")=="war","1939 France–Poland and Australia–Germany match the opening date")
+
+	var families := {"uk":["ca","au","nz"],"de":["no"],"su":["ar"]}
+	for year: int in Game.YEARS:
+		var month: int = france.scenario.month(year)
+		for side: String in all:
+			check(WebBrief.flag(side,year,month)!=null,"A naval ensign asset loads for each country/date "+side+str(year))
+		for family: String in families:
+			for peer: String in families[family]:
+				var common := WebBrief.flag(family,year,month)==WebBrief.flag(peer,year,month)
+				check(common==(family=="uk"),"Expected flag asset identity "+family+"/"+peer+str(year))
+	var battle_game = ui.campaign
+	ui._show_setup()
+	ui._country_card("uk")
+	ui._open_setup_section("brief")
+	await process_frame
+	var ensign: Label = ui.brief_body.find_child("HistoricalEnsignCaption",true,false)
+	check(ensign!=null and ensign.text.contains("White Ensign"),"Shared artwork explicitly identified as a naval ensign in the briefing")
+	ui.campaign = battle_game
+	ui._show_game()
+	ui._refresh_campaign()
+
+	await _battle_board(ui)
+	var cloud := preload("res://scripts/save/cloud_dialog.gd").new()
+	check(cloud._server_save_time("2026-12-18T22:05:31.24134+00:00")=="2026-12-19 07:05:31 KST","Supabase timestamp shows KST across midnight")
+	check(cloud._server_save_time("2026-12-19 07:05:31+09:00")=="2026-12-19 07:05:31 KST","Positive offset converted as server time")
+	check(cloud._server_save_time("2026-12-18T17:05:31-05:00")=="2026-12-19 07:05:31 KST","Negative offset converted as server time")
+	check(cloud._server_save_time("2026-12-18T22:05:31Z")=="2026-12-19 07:05:31 KST","UTC Z timestamp handled")
+	check(cloud._server_save_time("bad").is_empty() and cloud._server_status(2,"").contains("시각 미확인"),"Unknown server save time is not synthesized")
+	cloud.free()
+
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
+
+func _battle_board(ui) -> void:
+	ui._open_tab(3)
+	var own: Dictionary = ui.campaign.naval.fleets.filter(func(f):return f["side"]=="uk")[0]
+	var enemy: Dictionary = ui.campaign.naval.fleets.filter(func(f):return f["side"]=="de")[0]
+	enemy["port"] = own["port"]
+	ui._apply_battle(int(own["id"]),int(enemy["id"]),"balanced")
+	await process_frame
+	check(ui.campaign.battle_active and ui.battle_grid.get_child_count()==144,"Actual battle UI opens all 144 board cells")
+	if not ui.campaign.battle_active:
+		return
+	var tactical = ui.campaign.tactical
+	var live: Array = tactical.units.values().filter(func(u):return int(u["hp"])>0)
+	check(ui.battle_grid.find_children("HullMeter","ColorRect",true,false).size()==live.size(),"Every live allied and enemy unit has a hull meter")
+	var own_id: String = own["ships"][0]
+	var unit: Dictionary = tactical.units[own_id]
+	var cell: Vector2i = unit["cell"]
+	ui.battle_grid.get_child(cell.y*12+cell.x).pressed.emit()
+	await process_frame
+	check(ui.selected_unit==own_id,"Player can select the allied board tile")
+	var next := cell + Vector2i.RIGHT
+	var button: Button = ui.battle_grid.get_child(next.y*12+next.x)
+	check(button.text=="+","Reachable tile is indicated before spending a movement")
+	button.pressed.emit()
+	await process_frame
+	check(unit["cell"]==next and tactical.points==2,"Clicking highlighted cell moves the selected unit once")
+	check(not ui.battle_log.visible and ui.battle_status.text.contains("최근 기록"),"Current event shown without forcing log open")
+	ui.battle_log_toggle.pressed.emit()
+	ui._end_phase()
+	await process_frame
+	check(ui.battle_log.is_visible_in_tree() and ui.battle_log.text.contains("1라운드") and ui.battle_log.text.contains("이동"),"Expanded history survives event updates")
+	for width: int in [320,390,1280]:
+		root.size=Vector2i(width,800)
+		ui._responsive_layout()
+		await process_frame
+		await process_frame
+		var tile: Button = ui.battle_grid.get_child(next.y*12+next.x)
+		var meter: ColorRect = tile.get_node("HullMeter")
+		check(meter.size.y>=4 and Rect2(Vector2.ZERO,tile.size).encloses(meter.get_rect()),"Hull meter remains within tile "+str(width))
+	check(ui.battle_log_toggle.text.contains("접기"),"Full history can be folded")
+	ui.battle_log_toggle.pressed.emit()
+	check(not ui.battle_log.visible,"Folded history restores compact board")
+	ui._complete_tactical_battle(true)
+	check(ui.battle_result.visible and ui.battle_result.text.contains("후퇴"),"Published retreat result is unchanged")

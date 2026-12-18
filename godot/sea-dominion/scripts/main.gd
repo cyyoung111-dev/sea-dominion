@@ -289,6 +289,8 @@ var emergency_repair_button: Button
 var offers_button: Button
 var battle_result: Label
 var battle_board_scroll: ScrollContainer
+var battle_log_toggle: Button
+var battle_log: Label
 var selected_unit: String = ""
 var selected_port: int = -1
 var tabs: TabContainer
@@ -3217,7 +3219,7 @@ func _build_battle_tab(panel: VBoxContainer) -> void:
 			_paint_battle())
 	emergency_repair_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	battle_board_scroll = ScrollContainer.new()
-	battle_board_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	battle_board_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	battle_board_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	battle_panel.add_child(battle_board_scroll)
 	var middle := CenterContainer.new()
@@ -3231,7 +3233,31 @@ func _build_battle_tab(panel: VBoxContainer) -> void:
 	row = _row(battle_panel)
 	_button(row,"페이즈 종료",_end_phase)
 	_button(row,"후퇴",_complete_tactical_battle.bind(true))
+	battle_log_toggle = _button(battle_panel,"전투 기록 펼치기",_toggle_battle_log)
+	battle_log_toggle.name = "BattleLogToggle"
+	battle_log = _label(battle_panel)
+	battle_log.name = "BattleLog"
+	battle_log.hide()
 	battle_panel.hide()
+
+func _toggle_battle_log() -> void:
+	battle_log.visible = not battle_log.visible
+	_refresh_battle_log_caption()
+
+func _refresh_battle_log_caption() -> void:
+	battle_log_toggle.text = "전투 기록 접기" if battle_log.visible else "전투 기록 펼치기 · %d건" % campaign.tactical.recent_events.size()
+
+func _battle_event_line(event: Dictionary) -> String:
+	var who := "아군" if event["side"] == campaign.side else "상대"
+	var heading := "%d라운드 · %s" % [int(event["round"]),who]
+	match event["type"]:
+		"fire":
+			return "%s %s → %s · 피해 %d · 잔여 %d" % [heading,Hull.caption(event["actor"]),Hull.caption(event["target"]),event["damage"],event["hp"]]
+		"move":
+			return "%s %s 이동" % [heading,Hull.caption(event["actor"])]
+		"hold":
+			return "%s · 유효한 이동·사격 없음" % heading
+	return ""
 
 func _battle_blocker(a: int, b: int) -> String:
 	return campaign.combat.battle_blocker(a,b,campaign.side,campaign.turn,campaign.naval,campaign.diplomacy,campaign.economy)
@@ -3260,6 +3286,7 @@ func _apply_battle(a: int, b: int, posture: String) -> void:
 		battle_result.hide()
 		campaign.tactical.set_posture(posture)
 		battle_panel.show()
+		battle_log.hide()
 		end_turn.disabled = true
 		mobile_turn.disabled = true
 		selected_unit = ""
@@ -3353,17 +3380,20 @@ func _paint_battle() -> void:
 	if not selected_unit.is_empty() and campaign.tactical.units.has(selected_unit):
 		var hp: Dictionary = campaign.tactical.units[selected_unit]
 		battle_status.text += "\n%s 내구도 %d/%d" % [Hull.caption(selected_unit),hp["hp"],hp["max_hp"]]
-	for event: Dictionary in campaign.tactical.recent_events.slice(-4):
-		var who := "아군" if event["side"]==campaign.side else "적군"
-		match event["type"]:
-			"fire":
-				battle_status.text += "\n%s %s 사격: %s 피해 %d · 잔여 %d" % [who,Hull.caption(event["actor"]),Hull.caption(event["target"]),event["damage"],event["hp"]]
-			"move":
-				battle_status.text += "\n%s %s 이동" % [who,Hull.caption(event["actor"])]
-			"hold":
-				battle_status.text += "\n%s: 유효한 이동·사격 없음" % who
-	var tile_edge: int = clampi(floori((get_viewport_rect().size.x - 90.0) / 12.0),17,34)
-	battle_board_scroll.custom_minimum_size.y = tile_edge * 12 + 22
+	var lines := PackedStringArray()
+	for event: Dictionary in campaign.tactical.recent_events:
+		var line := _battle_event_line(event)
+		if not line.is_empty():
+			lines.append(line)
+	if not lines.is_empty():
+		battle_status.text += "\n최근 기록: "+lines[-1]
+	battle_log.text = "\n".join(lines) if not lines.is_empty() else "아직 전투 기록이 없습니다."
+	_refresh_battle_log_caption()
+	var width: float = minf(get_viewport_rect().size.x - 66.0,battle_panel.size.x)
+	if width < 120.0:
+		width = get_viewport_rect().size.x - 80.0
+	var tile_edge: int = clampi(floori((width - 26.0) / 12.0),16,38)
+	battle_board_scroll.custom_minimum_size.y = tile_edge * 12 + 35
 	var occupied: Dictionary = {}
 	for key: String in campaign.tactical.units:
 		var u: Dictionary = campaign.tactical.units[key]
@@ -3379,6 +3409,8 @@ func _paint_battle() -> void:
 			button.add_theme_constant_override("icon_max_width",tile_edge-5)
 			button.add_theme_font_size_override("font_size", mini(13,tile_edge-7))
 			button.add_theme_stylebox_override("normal", _cell_style())
+			button.add_theme_stylebox_override("hover", _cell_style("#3b6672"))
+			button.add_theme_stylebox_override("pressed", _cell_style("#354f59"))
 			button.text = "▧" if campaign.tactical.terrain.has(cell) else "·"
 			if campaign.tactical.can_move(selected_unit,cell) and occupant.is_empty():
 				button.add_theme_stylebox_override("normal",_cell_style("#32644f","#9cc6a1"))
@@ -3413,7 +3445,7 @@ func _battle_hull_meter(button: Button, hp: int, max_hp: int, ally: bool) -> voi
 	track.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	track.offset_left = 2
 	track.offset_right = -2
-	track.offset_top = -5
+	track.offset_top = -7
 	track.offset_bottom = -2
 	var fill := ColorRect.new()
 	fill.color = Color("#a5f3bc") if ally else Color("#ffab9b")
@@ -4552,7 +4584,7 @@ func _opening_balance(trial) -> String:
 	return "함대 %d개 · 함정 %d척 · 보유 항구 %d곳\n본거지 %s" % [fleet_count,hull_count,trial.owned_count(),_port_name(int(trial.goal["home"]))]
 
 func _opening_relations(trial, year: int) -> String:
-	var groups := {"war":PackedStringArray(),"ally":PackedStringArray(),"neutral":PackedStringArray(),"other":PackedStringArray()}
+	var groups := {"war":PackedStringArray(),"ally":PackedStringArray(),"truce":PackedStringArray(),"neutral":PackedStringArray(),"other":PackedStringArray()}
 	for nation: String in trial.participants:
 		if nation == trial.side:
 			continue
@@ -4562,9 +4594,11 @@ func _opening_relations(trial, year: int) -> String:
 		group.append(WebBrief.name_for(nation,year,nation,trial.start_month))
 		groups[key] = group
 	var lines: PackedStringArray = []
-	for key: String in ["war","ally","neutral","other"]:
+	for key: String in ["war","ally","truce","neutral","other"]:
 		var names: PackedStringArray = groups[key]
-		lines.append("%s · %s" % [{"war":"교전","ally":"동맹","neutral":"중립","other":"그 외"}[key],", ".join(names) if not names.is_empty() else "없음"])
+		if key == "truce" and names.is_empty():
+			continue
+		lines.append("%s · %s" % [{"war":"교전","ally":"동맹","truce":"휴전","neutral":"중립","other":"그 외"}[key],", ".join(names) if not names.is_empty() else "없음"])
 	return "\n".join(lines)
 
 func _brief_historical_context(side: String, year: int, section: Control) -> Array:
@@ -4610,6 +4644,14 @@ func _brief_preview() -> void:
 	var name_label := _label(badge,str(brief.get("title",_nation_name(side))))
 	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_display_heading(name_label,UI_SECTION_SIZE)
+	var ensign_caption := _label(brief_body,"당시 해군기 · 국가 대표 국기와 다를 수 있습니다.")
+	ensign_caption.name = "HistoricalEnsignCaption"
+	ensign_caption.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
+	if side in ["uk","ca","au","nz"]:
+		ensign_caption.text = "당시 해군기 · 영국·캐나다·호주·뉴질랜드의 함정은 같은 White Ensign 도안을 사용했습니다."
+	var ensign_note: String = str(brief.get("flag_note",""))
+	if not ensign_note.is_empty():
+		_label(brief_body,ensign_note).add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
 	var context := _paper(brief_body,Color("#263c44"),true)
 	_brief_heading(context,"국가 상황")
 	_label(context,"시작 배치 · "+_opening_reference_date(y))
@@ -4649,13 +4691,18 @@ func _brief_preview() -> void:
 		var first_month := BudgetPlan.forecast(trial)
 		var summary := _label(strength,_opening_forecast_text(first_month))
 		summary.name = "OpeningCashForecast"
-		if trial.economy.material_storage_balance:
+		if trial.economy.surplus_balance:
+			_label(strength,trial.economy.SURPLUS_RULE_NOTE)
+		elif trial.economy.material_storage_balance:
 			_label(strength,trial.economy.STORAGE_RULE_NOTE)
 		if trial.economy.port_overhead_balance:
 			_label(strength,trial.economy.PORT_OVERHEAD_RULE_NOTE)
 		if not starting_profile.is_empty():
 			_label(strength,starting_profile["challenge"])
-			_label(strength,"플레이 비교를 위한 조정값이며 실제 보급량이 아닙니다." if y==1939 else "역사 배경을 반영한 게임 조정값이며 실제 보급량이나 편제표가 아닙니다.")
+			if bool(starting_profile.get("modeled",false)):
+				_label(strength,"항만·생산 기반 게임 모델 · 실측 사료 수치가 아닙니다.")
+			else:
+				_label(strength,"플레이 비교를 위한 조정값이며 실제 보급량이 아닙니다." if y==1939 else "역사 배경을 반영한 게임 조정값이며 실제 보급량이나 편제표가 아닙니다.")
 			for note: Array in starting_profile["sources"]:
 				var ref := LinkButton.new()
 				ref.text = "출처: "+str(note[0])
@@ -8383,7 +8430,7 @@ func _font_settings() -> void:
 	var sheet := _paper(center,Color("#19323e"))
 	sheet.custom_minimum_size.x = minf(320,get_viewport_rect().size.x-38)
 	_display_heading(_label(sheet,"옵션 · 글꼴"),24)
-	var copy := _label(sheet,"글꼴을 바꾸면 이 기기에만 저장됩니다.")
+	var copy := _label(sheet,"목록을 고르면 아래 예시만 바뀝니다. 적용해야 화면에 반영되며, 정규 캠페인에서는 이 기기에 저장됩니다.")
 	var choice := _option(sheet,"글꼴")
 	for caption in ["고딕 전체","명조 제목 · 고딕 본문","명조 제목 · 고정폭 고딕"]:
 		choice.add_item(caption)

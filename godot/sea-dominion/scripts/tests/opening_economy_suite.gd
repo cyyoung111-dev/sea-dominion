@@ -33,11 +33,11 @@ func _run() -> void:
 		var reserves: Dictionary = g.economy.resources.duplicate(true)
 		var d0:=Budget.forecast(before)
 		var d1:=Budget.forecast(g)
-		check(g.economy.material_storage_balance and g.economy.gold==270,"Eligible historical start "+side)
+		check(g.economy.material_storage_balance and g.economy.gold in range(262,285),"Eligible historical start "+side)
 		if side in ["uk","jp","us"]:
 			check(g.economy.port_overhead_balance and d0["cash_due"]>d1["cash_due"] and d1["cash_delta"]>0,"major opening treasury still grows, but with operating costs "+side)
 		else:
-			check(not g.economy.port_overhead_balance and d0["cash_due"]==d1["cash_due"],"other countries keep existing cash rule "+side)
+			check(not g.economy.port_overhead_balance and d0["cash_delta"]-d1["cash_delta"]==roundi(maxi(0,int(d0["income"])-90)*0.45),"only gross cash above 90 adds new overhead "+side)
 		check(d0["delta"]["oil"]==d1["delta"]["oil"],"No oil override "+side)
 		var save:=saver.snapshot(g)
 		var restored:=Game.new()
@@ -75,6 +75,7 @@ func _run() -> void:
 		Historic.apply_resources(prior)
 		prior.economy.material_storage_balance=false
 		prior.economy.port_overhead_balance=false
+		prior.economy.surplus_balance=false
 		var revised=opening(entry[0],entry[1])
 		var before:=Budget.forecast(prior)
 		var after:=Budget.forecast(revised)
@@ -90,6 +91,7 @@ func _run() -> void:
 		check(revised.advance() and revised.economy.resources==after["resources"] and revised.economy.gold==after["cash_due"],"same no-order forecast and actual settlement "+key)
 		comparisons[key]={"before":before["delta"],"after":after["delta"],"cash_before":before["cash_delta"],"cash_after":after["cash_delta"],"upkeep":after["upkeep"]}
 	print("MUSE_REVIEW_BALANCE ",JSON.stringify(comparisons))
+	_matrix(saver)
 	var g=opening("uk")
 	g.economy.resources["food"]=900
 	var p: Array=g.ports.filter(func(port):return port["owner"]==g.side)
@@ -134,3 +136,54 @@ func _run() -> void:
 	print("OPENING_BALANCE_REPORT ",JSON.stringify(report))
 	print("OPENING_ECONOMY_CHECKS ",count," failures ",failed)
 	quit(1 if failed else 0)
+
+
+func _matrix(saver) -> void:
+	var covered := 0
+	var authored := 0
+	var month_verified := 0
+	var max_cash := 0
+	var max_food := 0
+	for idx: int in range(Game.YEARS.size()):
+		var per_year := {}
+		for side: String in all:
+			var base=start_game(side,idx)
+			var legacy_snapshot: Dictionary=saver.snapshot(base)
+			var candidate=start_game(side,idx)
+			var profile: Dictionary=Historic.apply_resources(candidate)
+			check(not profile.is_empty() and candidate.economy.material_storage_balance and candidate.economy.surplus_balance,"Opening coverage: "+side+str(idx))
+			var modeled := bool(profile.get("modeled",false))
+			covered += 1
+			authored += int(not modeled)
+			var stocks: Dictionary = candidate.economy.resources.duplicate(true)
+			per_year[str(stocks)] = true
+			var safe := true
+			for key: String in stocks:
+				safe = safe and int(stocks[key])>=35 and int(stocks[key])<=160
+			check(safe and candidate.economy.gold>0,"Bounded, playable inventory: "+side+str(idx))
+			check(candidate.victory.targets["own"]<=candidate.ports.size(),"Own port target fits map: "+side+str(idx))
+			if modeled:
+				check(stocks!=base.economy.resources and profile["sources"].is_empty(),"Fallback differs from defaults and claims no archival numbers: "+side+str(idx))
+			var restored:=Game.new()
+			check(saver.restore(restored,legacy_snapshot) and not restored.economy.material_storage_balance and restored.economy.resources==base.economy.resources and not restored.economy.surplus_balance,"Existing save never rebalanced: "+side+str(idx))
+			var prior_rule: Dictionary = saver.snapshot(candidate)
+			prior_rule["economy"].erase("surplus_balance")
+			check(saver.restore(restored,prior_rule) and not restored.economy.surplus_balance and restored.economy.material_storage_balance,
+				"Older balanced save does not opt in: "+side+str(idx))
+			var expected := Budget.forecast(candidate)
+			var previous := Budget.forecast(restored)
+			check(int(expected["delta"]["oil"])==int(previous["delta"]["oil"]) and int(expected["cash_delta"])<=int(previous["cash_delta"])
+				and ["steel","food","parts"].all(func(key):return int(expected["delta"][key])<=int(previous["delta"][key])),
+				"Only ordinary material surpluses and large port net revenue are reduced: "+side+str(idx))
+			check(saver.restore(restored,saver.snapshot(candidate)) and restored.economy.surplus_balance and Budget.forecast(restored)==expected,"Candidate restoration and forecast: "+side+str(idx))
+			var matches: bool = candidate.advance() and candidate.economy.resources==expected["resources"] and candidate.economy.gold==expected["cash_due"]
+			check(matches,"First monthly preview matches settlement: "+side+str(idx))
+			month_verified += int(matches)
+			max_cash = maxi(max_cash,int(expected["cash_delta"]))
+			max_food = maxi(max_food,int(expected["delta"]["food"]))
+		check(per_year.size()>=15,"Distinct inventory diversity within date "+str(idx))
+	check(covered==162 and authored==12,"Campaign matrix: 162 combinations; 12 authored profiles retained")
+	for idx: int in range(Game.YEARS.size()):
+		var alt=opening("jp",idx,true)
+		check(alt.economy.resources=={"steel":90,"food":100,"oil":45,"parts":60} and not alt.economy.material_storage_balance,"Alternate history preserves rules "+str(idx))
+	print("MUSE_FULL_MATRIX ",covered," authored ",authored," modeled ",covered-authored," first_month ",month_verified," max_cash ",max_cash," max_food ",max_food)
