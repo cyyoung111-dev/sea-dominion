@@ -92,3 +92,9 @@ Both ship photographs are references only; neither is bundled, and the existing 
 - [HMS Göteborg (J5), Svenska Dagbladet archive](https://commons.wikimedia.org/wiki/File:HMS-G%C3%B6teborg-J5-destroyer-in-the-Swedish-Navy-352042733150.jpg).
 - [HMS Stockholm (J6), Swedish Naval Museum, Fo200267](https://commons.wikimedia.org/wiki/File:HMS_Stockholm_port_side.jpg).
 The photographs inform the two silhouettes. Neither painting claims an exact scene date and neither source file is included in the game.
+
+
+### Tejo and Riilahti · original 650 × 406 paintings
+- [NRP Tejo, Portuguese Naval Historical Archive](https://commons.wikimedia.org/wiki/File:Contratorpedeiro_Tejo_(5.%C2%BA)_(T)_(D335)_(1933).jpg). The photo's catalogue title and description differ on the year, so only the hull and bow marking were used as reference.
+- [Riilahti, SA-kuva 89415, Ragnar Meinander, 23 May 1942](https://commons.wikimedia.org/wiki/File:Miinalaiva_Riilahti_(SA-kuva_89415).jpg).
+The paintings are catalog illustrations, not literal reconstructions. Neither source photo is bundled and no previous artwork was replaced.

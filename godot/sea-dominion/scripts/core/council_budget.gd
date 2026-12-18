@@ -268,11 +268,16 @@ static func reserve_comparison(held: Dictionary, adopted: Dictionary) -> Diction
 
 
 # Compare only known, currently executable orders; previews cannot queue either action.
-static func capital_options(game, held: Dictionary = {}) -> Dictionary:
+static func capital_options(game, held: Dictionary = {}, preferred_hull: String = "") -> Dictionary:
 	var home := int(game.goal.get("home",-1))
 	if home<0 or home>=game.ports.size() or game.ports[home]["owner"]!=game.side or game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false):
 		return {}
-	var yard := Yard.earliest(Yard.catalog(game,home,true))
+	var choices := Yard.catalog(game,home,true).filter(func(row):return row["state"]=="ready")
+	var yard := Yard.earliest(choices)
+	for choice: Dictionary in choices:
+		if choice["id"]==preferred_hull and not preferred_hull.is_empty():
+			yard = choice
+			break
 	var quote: int = game.economy.development_cost(game.ports[home],"commerce")
 	if game.government.used.get(str(home),0)==game.turn:
 		quote = -1
@@ -298,7 +303,31 @@ static func capital_options(game, held: Dictionary = {}) -> Dictionary:
 			"reserve_gap":maxi(0,reserve_now-cash_now),"month":estimate,
 			"month_gap":maxi(0,int(estimate["reserve"])-int(estimate["cash_due"])) if not estimate.is_empty() else 0,
 			"extra_income":int(estimate["income"])-int(baseline["income"]) if not estimate.is_empty() else 0})
-	return {"yard":yard,"home":home,"commerce_cost":quote,"reserve_now":reserve_now,"rows":rows,"guidance":capital_reserve_guidance(rows)}
+	var guidance := capital_reserve_guidance(rows)
+	var alternate := {}
+	if quote>=0 and not yard.is_empty() and guidance["action"]!="both":
+		alternate = _reserve_safe_build(game,choices,yard,development,quote,reserve_now)
+	return {"yard":yard,"home":home,"commerce_cost":quote,"reserve_now":reserve_now,"rows":rows,"guidance":guidance,"choices":choices,"alternate":alternate}
+
+# Keep original build visible. An alternative is advisory and is evaluated with the same
+# actual month-end calculation, including trade, rather than assuming all savings carry over.
+static func _reserve_safe_build(game, choices: Array[Dictionary], selected: Dictionary, development: Dictionary, commerce_cost: int, reserve_now: int) -> Dictionary:
+	var ordered: Array[Dictionary] = choices.filter(func(row):
+		return row["affordable"] and int(row["cost"])<int(selected["cost"]) and int(game.economy.gold)-int(row["cost"])-commerce_cost>=reserve_now)
+	ordered.sort_custom(func(a,b):
+		return a["due"]<b["due"] if a["due"]!=b["due"] else (a["cost"]<b["cost"] if a["cost"]!=b["cost"] else a["id"]<b["id"]))
+	var checked := {}
+	for option: Dictionary in ordered:
+		var key := "%d:%d" % [option["cost"],option["steel"]]
+		if checked.has(key):
+			continue
+		checked[key] = true
+		var order := {"role":"shipyard","action":"build","cost":option["cost"],"steel":option["steel"]}
+		var estimate := forecast(game,{},order,development)
+		if not estimate.is_empty() and int(estimate["cash_due"])>=int(estimate["reserve"]):
+			return {"ship":option,"saved":int(selected["cost"])-int(option["cost"]),"due_delta":int(option["due"])-int(selected["due"]),
+				"cash_now":int(game.economy.gold)-int(option["cost"])-commerce_cost,"cash_due":estimate["cash_due"]}
+	return {}
 
 # Reserve advice is optional, not a permission check. Cash, immediate reserves, and projected
 # month-end reserves are independent: a positive projection may not cover today's decision.
@@ -306,7 +335,9 @@ static func capital_reserve_guidance(rows: Array[Dictionary]) -> Dictionary:
 	var floors := {}
 	for row: Dictionary in rows:
 		var blocker := ""
-		if row["month"].is_empty() or int(row["cash_now"])<0:
+		if int(row.get("steel_now",0))<0:
+			blocker = "steel"
+		elif row["month"].is_empty() or int(row["cash_now"])<0:
 			blocker = "cash"
 		elif int(row["reserve_gap"])>0:
 			blocker = "reserve_now"
