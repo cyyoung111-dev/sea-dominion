@@ -1384,5 +1384,6 @@
     "reference": "https://commons.wikimedia.org/wiki/File:HMS_Ehrensk%C3%B6ld.jpg",
     "credit": "Swedish Naval Museum, off Karlskrona in 1944 (PD Sweden photo); reference only",
     "archive_mode": "reference_only"
-  }
+  },
+"noUredd": {"slug":"uredd-p41","reference":"https://www.krigsseilerregisteret.no/en/skip/315499","credit":"Krigsseilerregisteret / Thor Eickstedt 소장, 촬영자 미상 사진 및 함력 참조. 원본 미수록; 독자 재구성."}
 }

@@ -1898,5 +1898,6 @@
     "civilian": false,
     "reference": "https://commons.wikimedia.org/wiki/File:IATRIDIS-1.jpg",
     "credit": "Miltiadis Iatridis, circa 1940, unknown photographer, PD-EU-anonymous in Commons; reference only"
-  }
+  },
+"도조 히데키": {"slug":"hideki-tojo-cabinet","civilian":true,"reference":"https://www.ndl.go.jp/portrait/datas/142","credit":"일본 국립국회도서관 헌정자료실 1142; 인물 자료 기반 창작 초상, 민간 복장 재구성. 원본 미수록."}
 }
