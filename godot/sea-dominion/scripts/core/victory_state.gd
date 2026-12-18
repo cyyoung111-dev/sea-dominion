@@ -11,7 +11,6 @@ func initialize(game) -> void:
 	var regional: int = 0
 	var friendly: int = 0
 	var available: int = 0
-	var net: int = 0
 	baseline.clear()
 	for port in game.ports:
 		var allied: bool = port["owner"] == game.side or game.diplomacy.relation(game.side, port["owner"]) == "ally"
@@ -23,9 +22,7 @@ func initialize(game) -> void:
 				friendly += 1
 		if port["owner"] == game.side:
 			baseline.append(port.duplicate(true))
-			net += [0,22,35,55][int(port["size"])] + (10 if port["kind"] == "무역항" else 0)
-	for length in game.naval.lengths(game.side):
-		net -= ceili(float(length) * 0.55)
+	var net: int = game.economy.monthly_finances(game.ports,game.side,game.naval.lengths(game.side),true)["net"]
 	var count: int = game.ports.size()
 	var span: int = 12 if count <= 24 else (18 if count <= 70 else 24)
 	var expansion: int = mini(available, mini(maxi(1, int(g["growth"]) + int(d[0])), maxi(1, floori(count * 0.16))))

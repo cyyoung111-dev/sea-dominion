@@ -5013,7 +5013,7 @@ func _advisor_voice(role: String, p: Dictionary) -> String:
 			if int(campaign.economy.resources["parts"]) <= 4 and _council_quality(role,_council_person(role)) >= 70:
 				return "“보급률은 %d%%입니다. 보급 후 수리용 부품이 부족할 수 있습니다.”" % p["supply"]
 			return "“현재 보급률은 %d%%. 출항 전에 채우시죠.”" % p["supply"]
-		"administration": return "“상업 시설을 키우면 턴당 세입이 8백만 늘어납니다.”"
+		"administration": return "“상업 시설을 키우면 턴당 세입이 %d백만 늘어납니다.”" % campaign.economy.COMMAND_COMMERCE_BONUS
 		"diplomacy": return "“휴전이 %d턴 남았습니다. 지금 갱신하시죠.”" % p["remaining"] if p["action"] == "extend" else "“교전 중이 아니니 통상협정을 맺을 수 있습니다.”"
 		"intelligence":
 			if _council_quality(role,_council_person(role)) >= 70:
@@ -5342,7 +5342,7 @@ func _review_consequence(role: String, proposal: Dictionary) -> String:
 				return "즉시: 자금 -%d백만 · 부품 -200톤 · 내구도 %d → %d" % [cost,p["hp"],p["after"]]
 			return "즉시: 자금 -%d백만 · 철강 -%s / %d턴 인도 예정" % [cost,_tonnes(int(p["steel"])),p["ready"]]
 		"administration":
-			return "즉시: 자금 %d → %d백만 / 보유 시 다음 턴부터 세입 +8백만" % [cash,cash-cost]
+			return "즉시: 자금 %d → %d백만 / 보유 시 다음 턴부터 세입 +%d백만" % [cash,cash-cost,campaign.economy.COMMAND_COMMERCE_BONUS]
 		_:
 			return "즉시: 자금 %d → %d백만" % [cash,cash-cost]
 
@@ -5468,7 +5468,13 @@ func _council_followup(role: String, proposal: Dictionary, reply: Dictionary, ba
 	var officer: String = reply["role"]
 	if officer=="finance" or officer=="administration":
 		if not projection.is_empty():
-			return "“다음 정산 자금은 보류 시 %d백만, 집행 시 %d백만입니다. 지금 보이는 자금과 정산 뒤 잔액을 구분하십시오.”" % [int(baseline["cash_due"]),int(projection["cash_due"])]
+			var reserve := BudgetPlan.reserve_comparison(baseline,projection)
+			var followup := "지금 보이는 자금과 정산 뒤 잔액을 구분하십시오."
+			if reserve.get("crosses_floor",false):
+				followup = "집행하면 예비금이 %d백만 모자랍니다. 예비금이 우선이라면 보류하고, 급한 안건이면 그 부족분까지 감안해 결정하십시오." % -int(reserve["adopted_buffer"])
+			elif int(reserve.get("adopted_buffer",0))<0:
+				followup = "정산 뒤에도 예비금이 %d백만 모자랍니다. 다른 안건이나 교역 계획도 같이 검토하십시오." % -int(reserve["adopted_buffer"])
+			return "“다음 정산 자금은 보류 시 %d백만, 집행 시 %d백만입니다. %s”" % [int(baseline["cash_due"]),int(projection["cash_due"]),followup]
 		return "“당장 쓸 자금은 %d백만입니다. 이 안건의 외부 반응은 예산표로 확정할 수 없습니다.”" % int(campaign.economy.gold)
 	if officer=="logistics" and role=="operations":
 		return "“보류하면 %s의 석유와 함대의 이번 행동 기회를 남깁니다. 그 대신 %s에는 이 명령으로 함대가 도착하지 않습니다.”" % [_tonnes(campaign.naval.MOVE_OIL),_port_name(int(proposal["port"]))]
@@ -5958,7 +5964,7 @@ func _priority_card(label: String, role: String, offer: Dictionary, baseline: Di
 	else:
 		_label(card,"보류 대비 다음 달: "+_forecast_delta(baseline,BudgetPlan.alternatives(campaign,role,offer)))
 	if role=="administration":
-		_label(card,"인접 교전국 항구 %d곳 · 다음 달부터 세입 +8백만(보유 시)" % int(offer.get("exposure",0)))
+		_label(card,"인접 교전국 항구 %d곳 · 다음 달부터 세입 +%d백만(보유 시)" % [int(offer.get("exposure",0)),campaign.economy.COMMAND_COMMERCE_BONUS])
 	var review := _button(card,_with_cp("검토",_advisor_points(role,offer)),_open_advisor_role.bind(role,offer))
 	review.autowrap_mode = TextServer.AUTOWRAP_OFF
 
