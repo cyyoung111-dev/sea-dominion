@@ -4892,6 +4892,57 @@ func _proceed_advice_scene() -> void:
 		return
 	_execute_advice()
 
+func _defer_current_movement() -> void:
+	if not playtest_session or not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=2:
+		return
+	if advisor_terms.get("role","")!="operations" or int(advisor_terms.get("turn",-1))!=campaign.turn or str(advisor_terms.get("side",""))!=campaign.side:
+		return
+	var plan: Dictionary = advisor_terms["proposal"]
+	var matched := _first_move_offer(int(plan.get("fleet",-1)),int(plan.get("port",-1)))
+	if matched!=plan or not council_choices.defer_move(campaign.turn,campaign.side,plan,int(campaign.economy.resources["oil"])):
+		return
+	_reconsider_advice()
+	advisor_result = "다음 회의 재검토에 등록 · 명령은 집행하지 않았습니다."
+	_refresh_first_turn()
+
+func _review_deferred_move() -> Dictionary:
+	var note: Dictionary = council_choices.deferred_move
+	if note.is_empty() or int(note["due"])!=campaign.turn or str(note["side"])!=campaign.side:
+		return {}
+	var fleet: Dictionary = campaign.naval.find_fleet(int(note["fleet"]))
+	if fleet.is_empty() or int(fleet.get("port",-1))!=int(note["origin"]):
+		return {"reason":"함대가 없어졌거나 출발지가 달라졌습니다."}
+	var plan := _first_move_offer(int(note["fleet"]),int(note["port"]))
+	if plan.is_empty():
+		return {"reason":"연료·보급·이동 가능 여부 또는 항구 소유가 달라져 같은 명령을 검토할 수 없습니다."}
+	return {"plan":plan}
+
+func _open_deferred_move(expected: Dictionary) -> void:
+	if not playtest_session or not advisor_dialog.visible or not advisor_details_open or not advisor_terms.is_empty():
+		return
+	var now := _review_deferred_move()
+	if now.is_empty() or not now.has("plan") or now["plan"]!=expected:
+		_refresh_first_turn()
+		return
+	council_choices.deferred_move.clear()
+	_open_advisor_role("operations",now["plan"])
+
+func _render_deferred_move() -> void:
+	var review := _review_deferred_move()
+	if review.is_empty():
+		return
+	var note: Dictionary = council_choices.deferred_move
+	var panel := _paper(advisor_details,Color("#263a49"),true)
+	_display_heading(_label(panel,"지난 회의 보류 안건"),16)
+	_label(panel,"%s → %s · 현재 조건을 다시 확인했습니다." % [_port_name(int(note["origin"])),_port_name(int(note["port"]))])
+	if review.has("plan"):
+		var plan: Dictionary = review["plan"]
+		_label(panel,"보급 %d%% → %d%% · 석유 %s → %s" % [int(note["supply"]),int(plan["supply"]),_tonnes(int(note["oil"])),_tonnes(int(campaign.economy.resources["oil"]))])
+		_button(panel,"새 조건으로 다시 토론",_open_deferred_move.bind(plan))
+	else:
+		_label(panel,str(review["reason"]))
+	_label(panel,"자동 집행되지 않으며 이 재검토는 이번 회의까지만 표시됩니다.")
+
 func _reconsider_advice() -> void:
 	var previous := advisor_return_scroll
 	var epoch := advisor_review_epoch
@@ -5537,6 +5588,8 @@ func _render_advice() -> void:
 		_label(stakes,"집행을 선택하면 상부에 먼저 보고합니다. 재가 전에는 명령을 실행하지 않습니다.")
 	if role=="operations" and playtest_session:
 		_label(stakes,strategy_trial.compatibility(campaign,int(proposal["fleet"])))
+		if not proposal.get("directive",false) and council_choices.deferred_move.is_empty():
+			_button(stakes,"보류하고 다음 회의에서 다시 검토",_defer_current_movement).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func _toggle_reserve_pledge() -> void:
 	if not playtest_session or not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=2 or advisor_terms.get("role","")!="finance":
@@ -6273,6 +6326,7 @@ func _render_priorities(proposals: Dictionary) -> void:
 	_render_victory_progress()
 	_render_reserve_pledge_report()
 	_render_directive()
+	_render_deferred_move()
 	if not council_month_result.is_empty() and campaign.turn > 1:
 		_label(advisor_details,council_month_result)
 	_render_choice_summary()
