@@ -1753,5 +1753,41 @@
     "civilian": false,
     "reference": "https://museedelaresistanceenligne.org/media2772-Commandant-Lherminier",
     "credit": "Musée de l’Ordre de la Libération, reproduced at Musée de la Résistance en ligne; original illustration without including the reserved-rights archive image."
+  },
+  "조지 6세": {
+    "slug": "george-vi-1939",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:His_Majesty_King_George_VI_of_United_Kingdom_(cropped).jpg",
+    "credit": "Dorothy Wilding, 1937 coronation portrait; facial reference only. The civilian suit is an illustration choice, not the source photograph."
+  },
+  "Kingsley Wood": {
+    "slug": "kingsley-wood",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Kingsley_Wood_cropped.jpg",
+    "credit": "Imperial War Museums C 339; Royal Air Force official photographer B. J. Daventry, January 1940."
+  },
+  "John Anderson": {
+    "slug": "john-anderson-waverley",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:John_Anderson_cropped.jpg",
+    "credit": "Imperial War Museums HU 59483, 1944; portrait likeness reference only."
+  },
+  "Pierre Mendès France": {
+    "slug": "pierre-mendes-france",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Pierre_Mend%C3%A8s-France_1932_(cropped).jpg",
+    "credit": "Agence de presse Mondial Photo-Presse / Bibliothèque nationale de France, 1932; artwork is a later wartime interpretation."
+  },
+  "Henry Morgenthau Jr.": {
+    "slug": "henry-morgenthau-jr",
+    "civilian": true,
+    "reference": "https://home.treasury.gov/about/history/prior-secretaries/henry-morgenthau-jr-1934-1945",
+    "credit": "Existing same-person game portrait restored to the finance specialist; Treasury biography; separate documentary photograph uses Library of Congress hec.37252."
+  },
+  "클레멘트 애틀리": {
+    "slug": "attlee",
+    "civilian": true,
+    "reference": "https://commons.wikimedia.org/wiki/File:Clement_Attlee_Potsdam_1945.jpg",
+    "credit": "Historical likeness reference; newly painted game illustration"
   }
 }

@@ -5071,6 +5071,13 @@ func _meeting_person_details(speaker: Dictionary, role_title: String, owner: Win
 			_label(details,"이 보직 적합도 %d · 현재 신뢰 %d" % [strategy_trial.quality(campaign,role,key),int(strategy_trial.loyalty.get(key,50))])
 	if GUEST_ROLES.has(role):
 		_label(details,"전문 분야 · "+GUEST_ROLES[role]+" · 관련 안건에만 참석")
+	var portrait_record: Dictionary = PORTRAITS.data.get(key,WEB_ARCHIVE.data["representative_photos"].get(str(speaker["name"]),{}))
+	if not portrait_record.is_empty():
+		_button(details,"실제 기록 사진 · 출처",func(): OS.shell_open(_archive_url(portrait_record,false)))
+	elif key in ["조지 6세","John Anderson","Pierre Mendès France"]:
+		var reference: String = str(ART.NAMED_PORTRAITS.data.get(key,{}).get("reference",""))
+		if reference.begins_with("https://commons.wikimedia.org/wiki/File:"):
+			_button(details,"삽화 참고 사진 · 출처",func(): OS.shell_open(reference))
 	_enable_setup_touch_scroll(details,false)
 	owner.add_child(dialog)
 	dialog.confirmed.connect(dialog.queue_free)
