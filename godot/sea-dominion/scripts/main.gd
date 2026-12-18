@@ -243,6 +243,9 @@ var navigation_expanded := false
 var navigation_tabs: Array[Button] = []
 const MENU_PLATES = ["fleet","economy","diplomacy","tactical","chronicle"]
 var action_feedback: Label
+var blocked_capture_review: Button
+var battle_choice_note: Label
+var blocked_capture: Dictionary = {}
 var mobile_turn: Button
 var intel_other: OptionButton
 var history_choice: CheckButton
@@ -558,6 +561,8 @@ func _build_campaign_controls() -> void:
 	dossier_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	action_feedback = _label(dossier,"함대 작전")
 	_display_heading(action_feedback,25)
+	blocked_capture_review = _button(dossier,"방어 함대 검토",_open_blocked_capture_review)
+	blocked_capture_review.hide()
 	tabs = TabContainer.new()
 	tabs.tabs_visible = false
 	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -656,6 +661,7 @@ func _start_campaign() -> void:
 	council_month_result = ""
 	council_choices.clear()
 	council_victory_expanded = false
+	_clear_blocked_capture()
 	opening_network.clear()
 	if playtest_session:
 		campaign.naval.add_trial_detachments(campaign.side,campaign.year,campaign.ports)
@@ -758,6 +764,7 @@ func _advance_turn() -> void:
 	var before_goal: Array = campaign.victory.council_progress(campaign)["rows"] if playtest_session else []
 	if not campaign.advance():
 		return
+	_clear_blocked_capture()
 	if playtest_session:
 		_detect_emergency(prior_wars,former_ports)
 	if playtest_session:
@@ -950,6 +957,10 @@ func _set_game_page(index: int) -> void:
 		_show_port(selected_port)
 	_sync_game_page()
 	_apply_menu_art(index)
+	if blocked_capture_review != null:
+		blocked_capture_review.visible = index==0 and not blocked_capture.is_empty() and blocked_capture.get("turn",-1)==campaign.turn and blocked_capture.get("side","")==campaign.side and _action_allowed()
+	if battle_choice_note != null and (index!=3 or blocked_capture.get("turn",-1)!=campaign.turn or blocked_capture.get("side","")!=campaign.side):
+		battle_choice_note.hide()
 	chart_page_button.disabled = index < 0
 	_refresh_first_turn()
 
@@ -1544,6 +1555,7 @@ func _finish_command(ok: bool, label: String) -> void:
 func _fleet_command(command: String) -> void:
 	if not _action_allowed():
 		return
+	_clear_blocked_capture()
 	var id: int = int(_selected(fleet_choice,-1))
 	var dst: int = int(_selected(destination_choice,-1))
 	var key: String = str(_selected(ship_choice,""))
@@ -1557,12 +1569,7 @@ func _fleet_command(command: String) -> void:
 				council_choices.record_victory(campaign.turn,_port_name(dst)+" 점령",before_goal,campaign.victory.council_progress(campaign)["rows"])
 			_finish_command(ok,"점령")
 			if not ok:
-				var reason: String = campaign.combat.capture_blocker(id,dst,campaign.side,campaign.turn,campaign.ports,campaign.naval,campaign.diplomacy,campaign.economy)
-				action_feedback.text = {"defender":"점령 보류: 방어 함대가 남아 있습니다. 전투 메뉴에서 교전 여부를 검토하세요.",
-					"strength":"점령 보류: 요새에 비해 함대 전력이 부족합니다. 정비하거나 다른 함대를 검토하세요.",
-					"supply":"점령 보류: 보급률 25% 이상이 필요합니다. 함대를 먼저 보급하세요.",
-					"oil":"점령 보류: 석유 300톤이 필요합니다.", "used":"점령 보류: 이 함대는 이번 턴에 이미 행동했습니다.",
-					"relation":"점령 보류: 현재 외교 관계로는 점령할 수 없습니다.", "range":"점령 보류: 현재 위치에서 인접한 항구가 아닙니다."}.get(reason,action_feedback.text))
+				_explain_capture_blocker(id,dst))
 		return
 	var cost := _cp("shipbuilding" if command=="build" else "")
 	if cost > strategy_trial.remaining():
@@ -1872,6 +1879,66 @@ func _promote() -> void:
 		var ok: bool = strategy_trial.reward(campaign,person,true,int(trial_merits.get(person,0))) if playtest_session else campaign.government.promote(campaign,person)
 		_finish_command(ok,"승진")
 
+func _clear_blocked_capture() -> void:
+	blocked_capture.clear()
+	if blocked_capture_review != null:
+		blocked_capture_review.hide()
+	if battle_choice_note != null:
+		battle_choice_note.hide()
+
+func _explain_capture_blocker(attacker: int, port: int) -> void:
+	var reason: String = campaign.combat.capture_blocker(attacker,port,campaign.side,campaign.turn,campaign.ports,campaign.naval,campaign.diplomacy,campaign.economy)
+	action_feedback.text = {"defender":"점령 보류: 방어 함대가 남아 있습니다.",
+		"strength":"점령 보류: 요새에 비해 함대 전력이 부족합니다. 정비하거나 다른 함대를 검토하세요.",
+		"supply":"점령 보류: 보급률 25% 이상이 필요합니다. 함대를 먼저 보급하세요.",
+		"oil":"점령 보류: 석유 300톤이 필요합니다.", "used":"점령 보류: 이 함대는 이번 턴에 이미 행동했습니다.",
+		"relation":"점령 보류: 현재 외교 관계로는 점령할 수 없습니다.", "range":"점령 보류: 현재 위치에서 인접한 항구가 아닙니다."}.get(reason,action_feedback.text)
+	if playtest_session and reason=="defender" and active_game_page==0:
+		blocked_capture = {"turn":campaign.turn,"side":campaign.side,"attacker":attacker,"port":port}
+		blocked_capture_review.text = "%s 방어 함대 검토" % _port_name(port)
+		blocked_capture_review.show()
+
+func _open_blocked_capture_review() -> void:
+	var choice := blocked_capture.duplicate()
+	if not playtest_session or not _action_allowed() or active_game_page!=0 or choice.get("turn",-1)!=campaign.turn or choice.get("side","")!=campaign.side:
+		_clear_blocked_capture()
+		return
+	var id: int = choice["attacker"]
+	var port: int = choice["port"]
+	if _selected(fleet_choice,-1)!=id or _selected(destination_choice,-1)!=port:
+		_clear_blocked_capture()
+		return
+	var blocker: String = campaign.combat.capture_blocker(id,port,campaign.side,campaign.turn,campaign.ports,campaign.naval,campaign.diplomacy,campaign.economy)
+	if blocker!="defender":
+		_clear_blocked_capture()
+		action_feedback.text = "상황이 바뀌었습니다. 현재 함대와 목적지를 다시 확인하세요."
+		return
+	var enemy := -1
+	var multiple := false
+	for fleet: Dictionary in campaign.naval.fleets:
+		if int(fleet["port"])!=port or campaign.diplomacy.relation(campaign.side,fleet["side"])!="war" or campaign.combat.strength(fleet,campaign.naval.ships)<=0:
+			continue
+		if enemy<0:
+			enemy = fleet["id"]
+		else:
+			multiple = true
+			break
+	if enemy<0:
+		action_feedback.text = "이 항구에서 교전 가능한 방어 함대를 찾지 못했습니다. 현재 외교 관계를 확인하세요."
+		_clear_blocked_capture()
+		return
+	# Multiple defenders require a player choice, not an arbitrary preselection.
+	enemy_choice.select(-1)
+	if not multiple and not _select_value(enemy_choice,enemy):
+		_clear_blocked_capture()
+		action_feedback.text = "상대 함대가 바뀌었습니다. 전투 메뉴에서 다시 확인하세요."
+		return
+	_open_tab(3)
+	action_feedback.text = "%s · 교전 검토" % _port_name(port)
+	var prompt := "방어 함대가 여럿입니다. 교전할 상대를 직접 고르세요. " if multiple else ""
+	battle_choice_note.text = prompt + "직접전투: 방침과 함정을 직접 지휘. 자동전투: 즉시 판정. 둘 다 석유 200톤, 상부 승인 필요. 전투가 끝나도 항구는 별도 점령해야 합니다."
+	battle_choice_note.show()
+
 func _build_battle_tab(panel: VBoxContainer) -> void:
 	var readiness := _game_section(panel,"전투 준비","함대 메뉴에서 아군을 고른 뒤, 인접한 교전 상대를 선택하세요.")
 	var row := _row(readiness)
@@ -1881,6 +1948,8 @@ func _build_battle_tab(panel: VBoxContainer) -> void:
 		_item(posture_choice,{"balanced":"균형","scan":"탐색: 사거리 +2 / 행동 -1","rush":"공격: 행동 +1 / 사거리 -1","guard":"방어: 첫 피해 -25 / 행동 -1"}[posture],posture)
 	_button(row,"직접전투",_start_battle)
 	_button(row,"자동전투",_auto_battle)
+	battle_choice_note = _label(readiness)
+	battle_choice_note.hide()
 	battle_panel = VBoxContainer.new()
 	panel.add_child(battle_panel)
 	battle_status = _label(battle_panel)
