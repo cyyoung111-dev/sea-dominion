@@ -3359,6 +3359,8 @@ func _refresh_settlement() -> void:
 	settlement_goods.text = "철강 %s · 식량 %s · 석유 %s · 부품 %s" % [
 		_tonnes(int(a["steel"])-int(b["steel"]),true),_tonnes(int(a["food"])-int(b["food"]),true),
 		_tonnes(int(a["oil"])-int(b["oil"]),true),_tonnes(int(a["parts"])-int(b["parts"]),true)]
+	if campaign.economy.material_storage_balance:
+		settlement_goods.text += "\n"+campaign.economy.STORAGE_RULE_NOTE
 
 func _refresh_logs() -> void:
 	var lines: PackedStringArray = []
@@ -4477,9 +4479,12 @@ func _brief_preview() -> void:
 		var first_month := BudgetPlan.forecast(trial)
 		var summary := _label(strength,"첫 월말 예상 · 순자금 %+d백만 · 석유 %s\n새 명령 없이 정산할 때의 예상입니다." % [first_month["cash_delta"],_tonnes(int(first_month["delta"]["oil"]),true)])
 		summary.name = "OpeningCashForecast"
+		if trial.economy.material_storage_balance:
+			_label(strength,"다음 달 재고 변동 · 철강 %s · 식량 %s · 부품 %s" % [_tonnes(first_month["delta"]["steel"],true),_tonnes(first_month["delta"]["food"],true),_tonnes(first_month["delta"]["parts"],true)])
+			_label(strength,trial.economy.STORAGE_RULE_NOTE)
 		if not starting_profile.is_empty():
 			_label(strength,starting_profile["challenge"])
-			_label(strength,"역사 배경을 반영한 게임 조정값이며 실제 보급량이나 편제표가 아닙니다.")
+			_label(strength,"플레이 비교를 위한 조정값이며 실제 보급량이 아닙니다." if y==1939 else "역사 배경을 반영한 게임 조정값이며 실제 보급량이나 편제표가 아닙니다.")
 			for note: Array in starting_profile["sources"]:
 				var ref := LinkButton.new()
 				ref.text = "출처: "+str(note[0])

@@ -12,7 +12,10 @@ func snapshot(game) -> Dictionary:
 	for side in game.ai.economies:
 		var e = game.ai.economies[side]
 		ai_economies[side] = {"gold": e.gold, "resources": e.resources, "policy": e.policy}
-	return {"schema": SCHEMA, "chronicle": game.chronicle, "council_dispatches": game.council_dispatches, "alternate_history": game.alternate_history, "government": game.government.snapshot(), "side": game.side, "year": game.year, "start_month": game.start_month, "turn": game.turn, "participants": game.participants, "ports": game.ports, "goal": game.goal, "targets": game.victory.targets, "baseline": game.victory.baseline, "outcome": game.outcome, "economy": {"gold": game.economy.gold, "resources": game.economy.resources, "policy": game.economy.policy, "last_income": game.economy.last_income, "last_upkeep": game.economy.last_upkeep,"infrastructure":game.economy.infrastructure_snapshot(),"civil_research":game.economy.research.snapshot()}, "relations": game.diplomacy.relations, "trade": {"routes": game.trade.routes, "policy": game.trade.policy, "cash_reserve": game.trade.cash_reserve, "foreign": game.trade.foreign, "treasury": game.trade.treasury, "last": game.trade.last}, "naval": {"ships": game.naval.ships, "fleets": game.naval.fleets, "construction": game.naval.construction, "next_id": game.naval.next_id}, "difficulty": game.ai.difficulty, "ai_economies": ai_economies, "combat_reports": game.combat.reports, "ai_actions": game.ai.last_actions}.duplicate(true)
+	var saved: Dictionary = {"schema": SCHEMA, "chronicle": game.chronicle, "council_dispatches": game.council_dispatches, "alternate_history": game.alternate_history, "government": game.government.snapshot(), "side": game.side, "year": game.year, "start_month": game.start_month, "turn": game.turn, "participants": game.participants, "ports": game.ports, "goal": game.goal, "targets": game.victory.targets, "baseline": game.victory.baseline, "outcome": game.outcome, "economy": {"gold": game.economy.gold, "resources": game.economy.resources, "policy": game.economy.policy, "last_income": game.economy.last_income, "last_upkeep": game.economy.last_upkeep,"infrastructure":game.economy.infrastructure_snapshot(),"civil_research":game.economy.research.snapshot()}, "relations": game.diplomacy.relations, "trade": {"routes": game.trade.routes, "policy": game.trade.policy, "cash_reserve": game.trade.cash_reserve, "foreign": game.trade.foreign, "treasury": game.trade.treasury, "last": game.trade.last}, "naval": {"ships": game.naval.ships, "fleets": game.naval.fleets, "construction": game.naval.construction, "next_id": game.naval.next_id}, "difficulty": game.ai.difficulty, "ai_economies": ai_economies, "combat_reports": game.combat.reports, "ai_actions": game.ai.last_actions}.duplicate(true)
+	if game.economy.material_storage_balance:
+		saved["economy"]["material_storage_balance"] = true
+	return saved
 
 func save(game) -> bool:
 	if game.side.is_empty() or game.battle_active:
@@ -218,6 +221,8 @@ func restore(game, data: Dictionary) -> bool:
 	game.economy.gold = int(data["economy"]["gold"])
 	game.economy.resources = data["economy"]["resources"].duplicate(true)
 	game.economy.policy = str(data["economy"]["policy"])
+	var storage_rule: Variant = data["economy"].get("material_storage_balance",false)
+	game.economy.material_storage_balance = game.year==1939 and game.start_month==9 and not game.alternate_history and storage_rule is bool and storage_rule
 	game.economy.last_income = int(data["economy"].get("last_income",0))
 	game.economy.last_upkeep = int(data["economy"].get("last_upkeep",0))
 	game.economy.restore_infrastructure(data["economy"].get("infrastructure"),game.ports,game.turn)
@@ -243,8 +248,9 @@ func restore(game, data: Dictionary) -> bool:
 	game.naval.next_id = int(data["naval"]["next_id"])
 	game.ai.difficulty = str(data["difficulty"])
 	for side in game.ai.economies:
+		var e = game.ai.economies[side]
+		e.material_storage_balance = game.economy.material_storage_balance
 		if data["ai_economies"].has(side):
-			var e = game.ai.economies[side]
 			var saved: Dictionary = data["ai_economies"][side]
 			e.gold = int(saved["gold"])
 			e.resources = saved["resources"].duplicate(true)

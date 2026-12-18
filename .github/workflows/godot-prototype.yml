@@ -99,6 +99,13 @@ jobs:
           godot --headless --path godot/sea-dominion --script res://scripts/tests/muse_council_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-muse-council.log"
           if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-muse-council.log"; then exit 1; fi
           grep -E '^MUSE_COUNCIL_CHECKS [0-9]+ failures 0$' "$RUNNER_TEMP/godot-muse-council.log"
+      - name: Verify historical opening economy and save compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path godot/sea-dominion --script res://scripts/tests/opening_economy_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-opening-economy.log"
+          grep -Eq '^OPENING_ECONOMY_CHECKS [1-9][0-9]+ failures 0' "$RUNNER_TEMP/godot-opening-economy.log"
+
       - name: Export standalone Web prototype
         shell: bash
         run: |

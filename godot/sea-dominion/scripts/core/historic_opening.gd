@@ -11,6 +11,7 @@ static func profile(game) -> Dictionary:
 # New campaigns only. Save restoration must keep its stored resources and targets.
 static func apply_resources(game) -> Dictionary:
 	var data := profile(game)
+	_enable_opening_balance(game)
 	if not data.is_empty():
 		_set_resources(game,data)
 		_refresh_objectives(game)
@@ -25,8 +26,20 @@ static func _refresh_objectives(game) -> void:
 	game.victory.initialize(game)
 	game.outcome = game.victory.evaluate(game)
 
+static func _enable_opening_balance(game) -> void:
+	if not game.alternate_history and game.turn==1 and game.current_date()==[1939,9]:
+		game.economy.material_storage_balance = true
+		for side in game.ai.economies:
+			var peer = game.ai.economies[side]
+			peer.material_storage_balance = true
+			var data: Dictionary = PROFILES.data.get("193909:"+str(side),{})
+			if not data.is_empty():
+				for key in peer.resources:
+					peer.resources[key] = int(data[key])
+
 static func configure(game) -> Dictionary:
 	var data := profile(game)
+	_enable_opening_balance(game)
 	var date: Array = game.current_date()
 	var changed := false
 	if not game.alternate_history and game.turn == 1:
