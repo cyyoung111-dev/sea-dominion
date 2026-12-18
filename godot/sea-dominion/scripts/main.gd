@@ -284,6 +284,7 @@ var trade_quantity: SpinBox
 var battle_panel: VBoxContainer
 var battle_grid: GridContainer
 var battle_status: Label
+var battle_notice := ""
 var emergency_repair_button: Button
 var offers_button: Button
 var battle_result: Label
@@ -3196,9 +3197,7 @@ func _build_battle_tab(panel: VBoxContainer) -> void:
 	middle.add_child(battle_grid)
 	row = _row(battle_panel)
 	_button(row,"페이즈 종료",_end_phase)
-	_button(row,"후퇴",func():
-		if campaign.finish_battle(true): _close_battle()
-	)
+	_button(row,"후퇴",_complete_tactical_battle.bind(true))
 	battle_panel.hide()
 
 func _battle_blocker(a: int, b: int) -> String:
@@ -3231,6 +3230,7 @@ func _apply_battle(a: int, b: int, posture: String) -> void:
 		end_turn.disabled = true
 		mobile_turn.disabled = true
 		selected_unit = ""
+		battle_notice = ""
 		_paint_battle()
 	else:
 		_show_blocker("직접전투","전장을 준비하지 못했습니다. 대상 함대를 다시 선택하세요.")
@@ -3294,13 +3294,16 @@ func _end_phase() -> void:
 		var policy: Dictionary = campaign.ai.LEVELS.data[campaign.ai.difficulty]
 		campaign.tactical.end_phase(int(policy["battleAP"]))
 		campaign.tactical.ai_phase()
+		battle_notice = ""
 		_paint_battle()
 
 func _paint_battle() -> void:
 	if not campaign.tactical.winner().is_empty():
-		campaign.finish_battle()
-		_close_battle()
+		_complete_tactical_battle(false)
 		return
+	if campaign.tactical.units.has(selected_unit) and int(campaign.tactical.units[selected_unit]["hp"])<=0:
+		selected_unit = ""
+		battle_notice = "선택했던 함정이 전투 불능입니다. 다른 아군 함정을 선택하세요."
 	var repaired: int = campaign.emergency_repair_amount(selected_unit)
 	emergency_repair_button.disabled = repaired<=0
 	emergency_repair_button.text = "응급 수리 사용 완료" if campaign.repair_used else ("응급 수리 · 부품 200톤 · 내구도 +%d" % repaired if repaired>0 else "응급 수리 · 손상된 아군 함정 선택 (부품 200톤)")
@@ -3310,7 +3313,10 @@ func _paint_battle() -> void:
 	battle_status.text = "라운드 %d | 행동력 %d | 선택: %s" % [campaign.tactical.round_number,campaign.tactical.points,Hull.caption(selected_unit) if not Hull.family(selected_unit).is_empty() else "없음"]
 	if campaign.tactical.units.has(selected_unit):
 		battle_status.text += " · HP %d · 사거리 %d" % [campaign.tactical.units[selected_unit]["hp"],campaign.tactical.reach(selected_unit)]
-	battle_status.text += "\n녹색 + 이동 가능 · 붉은 타일 공격 가능 · 행동력은 함대가 공유"
+	battle_status.text += "\n녹색 + 이동 · 붉은 타일 사격 가능 · 행동력은 함대가 공유"
+	battle_status.text += "\n거리: 가로·세로 칸 수의 합. 대각선 한 칸은 거리 2입니다."
+	if not battle_notice.is_empty():
+		battle_status.text += "\n"+battle_notice
 	if not selected_unit.is_empty() and campaign.tactical.units.has(selected_unit):
 		var hp: Dictionary = campaign.tactical.units[selected_unit]
 		battle_status.text += "\n%s 내구도 %d/%d" % [Hull.caption(selected_unit),hp["hp"],hp["max_hp"]]
@@ -3358,6 +3364,9 @@ func _paint_battle() -> void:
 					button.modulate = Color.WHITE
 					button.add_theme_stylebox_override("normal",_cell_style("#596c7c","#f5efc5"))
 				button.tooltip_text = "%s · 내구도 %d/%d" % [Hull.caption(occupant),unit["hp"],unit["max_hp"]]
+				if unit["side"]!=campaign.side and campaign.tactical.units.has(selected_unit):
+					var origins: Vector2i = campaign.tactical.units[selected_unit]["cell"]
+					button.tooltip_text += " · 거리 %d / 사거리 %d" % [campaign.tactical.distance(origins,cell),campaign.tactical.reach(selected_unit)]
 				_battle_hull_meter(button,int(unit["hp"]),int(unit["max_hp"]),unit["side"]==campaign.side)
 			button.pressed.connect(_battle_cell.bind(cell,occupant))
 			battle_grid.add_child(button)
@@ -3393,16 +3402,50 @@ func _battle_cell(cell: Vector2i, occupant: String) -> void:
 		return
 	if not occupant.is_empty() and campaign.tactical.units[occupant]["side"] == campaign.side:
 		selected_unit = occupant
-	elif not selected_unit.is_empty():
+		battle_notice = ""
+	elif campaign.tactical.units.has(selected_unit):
 		if occupant.is_empty():
-			action_feedback.text = "함정 이동" if campaign.tactical.move_unit(selected_unit,cell) else "이동 불가: 행동력·거리·장애물 확인"
+			battle_notice = "함정 이동" if campaign.tactical.move_unit(selected_unit,cell) else "이동 불가: 행동력·거리·장애물 확인"
 		else:
-			action_feedback.text = "공격 완료" if campaign.tactical.fire(selected_unit,occupant) else "공격 불가: 사거리·행동력 확인"
+			battle_notice = "공격 완료" if campaign.tactical.fire(selected_unit,occupant) else _tactical_fire_hint(selected_unit,occupant)
+		action_feedback.text = battle_notice
+	else:
+		battle_notice = "먼저 움직일 아군 함정을 선택하세요."
 	_paint_battle()
 
-func _close_battle() -> void:
+func _tactical_fire_hint(source: String, target: String) -> String:
+	var a: Dictionary = campaign.tactical.units.get(source,{})
+	var b: Dictionary = campaign.tactical.units.get(target,{})
+	if a.is_empty() or b.is_empty() or int(a.get("hp",0))<=0 or int(b.get("hp",0))<=0:
+		return "사격 불가: 작전 가능한 함정과 상대를 선택하세요."
+	if campaign.tactical.points<=0:
+		return "사격 불가: 이번 페이즈의 행동력이 없습니다."
+	var limit: int = campaign.tactical.reach(source)
+	if limit<=0:
+		return "사격 불가: 이 함정은 직접 사격할 수 없습니다."
+	if a["side"] != campaign.tactical.active_side or a["side"] == b["side"]:
+		return "사격 불가: 현재 행동 중인 아군과 적 함정을 선택하세요."
+	var range_to_target: int = campaign.tactical.distance(a["cell"],b["cell"])
+	return "사거리 밖: 거리 %d칸, 사거리 %d칸. 거리는 가로·세로 칸 수의 합입니다." % [range_to_target,limit] if range_to_target>limit else "사격 불가: 현재 선택을 다시 확인하세요."
+
+func _complete_tactical_battle(retreat: bool) -> void:
+	if not campaign.battle_active:
+		return
+	var attacker: int = campaign.battle_attacker
+	var defender: int = campaign.battle_defender
+	var victor: String = campaign.tactical.winner()
+	var own_before := _battle_fleet_totals(attacker)
+	var foe_before := _battle_fleet_totals(defender)
+	if not campaign.finish_battle(retreat):
+		return
+	var own_after := _battle_fleet_totals(attacker)
+	var foe_after := _battle_fleet_totals(defender)
 	battle_panel.hide()
-	_finish_command(true,"전투 종료")
+	_finish_command(true,"직접전투")
+	var result := "후퇴" if retreat else ("승리" if victor==campaign.side else ("양측 전투 불능" if own_after["ships"]==0 and foe_after["ships"]==0 else "패배"))
+	battle_result.text = "직접전투 결과 · %s\n아군 내구도 %d → %d · 전투 불능 %d척\n상대 내구도 %d → %d · 전투 불능 %d척\n항구는 자동 점령되지 않습니다." % [result,own_before["hp"],own_after["hp"],own_before["ships"]-own_after["ships"],foe_before["hp"],foe_after["hp"],foe_before["ships"]-foe_after["ships"]]
+	battle_result.show()
+	action_feedback.text = battle_result.text.get_slice("\n",0)
 
 func _settlement_cash_summary(record: Dictionary) -> String:
 	var cash_change: int = int(record["after"]["gold"])-int(record["before"]["gold"])

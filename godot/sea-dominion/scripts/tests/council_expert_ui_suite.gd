@@ -531,5 +531,46 @@ func _exercise() -> void:
 			revisit._open_deferred_move(refreshed["plan"])
 			check(revisit.advisor_terms.get("turn")==2 and revisit.advisor_scene_step==0 and revisit.council_choices.deferred_move.is_empty() and revisit.campaign.economy.resources["oil"]==review_oil+1,"next meeting uses fresh terms and awaits an explicit decision")
 	revisit.free()
+	var battle_view = Scene.instantiate()
+	root.add_child(battle_view)
+	await process_frame
+	battle_view.playtest_session = true
+	check(battle_view.campaign.start("us",2,["us","jp","uk"]),"direct battle results fixture starts")
+	var g = battle_view.campaign
+	var friend: Dictionary = g.naval.fleets.filter(func(f): return f["side"]=="us")[0]
+	var foe: Dictionary = g.naval.fleets.filter(func(f): return f["side"]=="jp")[0]
+	foe["port"] = friend["port"]
+	g.diplomacy.change("us","jp","war")
+	battle_view._show_game()
+	battle_view._refresh_campaign()
+	battle_view._open_tab(3)
+	var before_ports: int = g.owned_count()
+	var initial_oil: int = g.economy.resources["oil"]
+	battle_view._apply_battle(int(friend["id"]),int(foe["id"]),"balanced")
+	check(g.battle_active and battle_view.battle_status.text.contains("대각선 한 칸은 거리 2"),"distance description displays on the real tactical screen")
+	var own_unit: String = friend["ships"][0]
+	var other_unit: String = foe["ships"][0]
+	var distance_limit: int = g.tactical.reach(own_unit)
+	g.tactical.units[own_unit]["cell"] = Vector2i(0,0)
+	g.tactical.units[other_unit]["cell"] = Vector2i(distance_limit,1)
+	check(not g.tactical.can_fire(own_unit,other_unit) and battle_view._tactical_fire_hint(own_unit,other_unit).contains("거리 %d칸, 사거리 %d칸" % [distance_limit+1,distance_limit]),"failure displays exact checked distance and maximum reach")
+	g.tactical.units[other_unit]["cell"] = Vector2i(distance_limit-1,1)
+	check(g.tactical.can_fire(own_unit,other_unit),"a target exactly at Manhattan reach can be fired on")
+	g.tactical.units[own_unit]["hp"] = 0
+	battle_view.selected_unit = own_unit
+	battle_view._paint_battle()
+	check(battle_view.selected_unit.is_empty() and battle_view.battle_status.text.contains("다른 아군 함정"),"lost selection is cleared and explained")
+	battle_view._complete_tactical_battle(true)
+	check(not g.battle_active and battle_view.battle_result.is_visible_in_tree() and battle_view.battle_result.text.contains("결과 · 후퇴") and battle_view.battle_result.text.contains("전투 불능 1척"),"withdrawal shows actual ships disabled and battle status")
+	check(g.economy.resources["oil"]==initial_oil-2 and g.owned_count()==before_ports,"ending battle neither spends extra fuel nor occupies ports")
+	friend["used"] = 0
+	battle_view._apply_battle(int(friend["id"]),int(foe["id"]),"balanced")
+	if g.battle_active:
+		for unit: Dictionary in g.tactical.units.values():
+			if unit["side"]!=g.side:
+				unit["hp"] = 0
+		battle_view._paint_battle()
+	check(not g.battle_active and battle_view.battle_result.text.contains("결과 · 승리") and g.combat.reports.back()["winner"]==g.side,"confirmed tactical winner generates visible victory and keeps the existing operation record")
+	battle_view.free()
 	print("COUNCIL_EXPERT_UI_CHECKS ",total," failures ",fails)
 	quit(1 if fails else 0)
