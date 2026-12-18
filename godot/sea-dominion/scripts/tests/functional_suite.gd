@@ -182,7 +182,7 @@ func _run() -> void:
 	var detail_records: Dictionary = preload("res://data/web_entity_archive.json").data["ships"]
 	var named_assets: Array[String] = []
 	var named_digests: Array[String] = []
-	check(named_hulls.size() == 239 and named_hulls.has("fiIku-Turso") and named_hulls.has("noUla"),"239 named ships receive sourced art")
+	check(named_hulls.size() == 241 and named_hulls.has("fiIku-Turso") and named_hulls.has("noUla"),"241 named ships receive sourced art")
 	for named_key: String in named_hulls:
 		var named_slug: String = named_hulls[named_key]["slug"]
 		check(art.named_ship_has_reference(named_key) and not str(named_hulls[named_key].get("credit","")).is_empty(),"archive provenance recorded "+named_key)
@@ -197,10 +197,10 @@ func _run() -> void:
 		named_digests.append(image_hash)
 	check(art.ship_gallery_cache.size() <= 12,"named ship cache remains bounded")
 	check(art.named_ship_illustration("fiIku-Turso").get_size() == Vector2(650,406),"Iku-Turso standard ship plate")
-	for hull_key_148: String in ["frLe Malin","nzKiwi","grAdrias"]:
+	for hull_key_148: String in ["frLe Malin","nzKiwi","grAdrias","nlPiet Hein","grVasilissa Olga"]:
 		check(art.named_ship_illustration(hull_key_148).get_size()==Vector2(650,406),"standard complete hull plate "+hull_key_148)
 	check(art.named_ship_illustration("usEnterprise") == null and art.named_ship_illustration("unknown") == null,"named art preserves Enterprise and class fallback")
-	var harbor_pairs: Dictionary = {"요코스카":["yokosuka","port"],"구레":["kure","industry"],"지브롤터":["gibraltar","port"],"케이프타운":["cape-town-period-archive","commerce",4],"도버":["dover-period-archive","port",3],"알렉산드리아":["alexandria","port",4],"시드니":["sydney-period-archive","industry",4],"홍콩":["hong-kong","commerce",3]}
+	var harbor_pairs: Dictionary = {"요코스카":["yokosuka","port"],"구레":["kure-irifuneyama-archive","industry",4],"지브롤터":["gibraltar","port"],"케이프타운":["cape-town-period-archive","commerce",4],"도버":["dover-period-archive","port",3],"알렉산드리아":["alexandria","port",4],"시드니":["sydney-period-archive","industry",4],"홍콩":["hong-kong-victoria-archive","commerce",3]}
 	var early_images: Array[PackedByteArray] = []
 	for title: String in harbor_pairs:
 		var profile: Array = harbor_pairs[title]
@@ -219,11 +219,10 @@ func _run() -> void:
 		check(ResourceLoader.exists("res://assets/menu-daylight/%s.webp" % plate),"campaign menu painting exported "+plate)
 	var gallery: Dictionary = preload("res://data/harbor_gallery.json").data
 	var registry: Array = preload("res://data/world_registry.json").data["ports"]
-	check(gallery.size() == 196,"196 geographic harbor pairs")
-	var harbor_hero_exempt := ["진주만"]
+	check(gallery.size() == 199,"199 gallery harbor pairs")
 	for world_port: Dictionary in registry:
 		var world_harbor := str(world_port["name"])
-		check(world_harbor in harbor_hero_exempt or not art.named_harbor_development(world_port).is_empty(),"every world harbor has individual development plates "+world_harbor)
+		check(not art.named_harbor_development(world_port).is_empty(),"every world harbor has individual development plates "+world_harbor)
 	check(str(gallery["툴체아"][0]) == "tulcea-panorama","Tulcea now uses the archival panorama composition")
 	check(FileAccess.file_exists("res://assets/harbor-gallery/tulcea-danube.portart") and FileAccess.file_exists("res://assets/harbor-gallery/tulcea-danube-expanded.portart"),"original Danube illustration pair remains reusable")
 	check(str(gallery["푸껫"][0]) == "phuket-geography","Phuket reuses both earlier compositions with revised geography")
@@ -271,7 +270,7 @@ func _run() -> void:
 	var pearl := {"name":"진주만","kind":"본토 군항","port":4,"damage":0}
 	var pearl_early: Image = art.harbor(pearl).get_image()
 	pearl["port"] = 5
-	check(art.harbor_scene(pearl) == "oahu-expanded" and pearl_early.get_data() != art.harbor(pearl).get_image().get_data(),"Pearl Harbor keeps original expansion rule and distinct artwork")
+	check(art.harbor_scene(pearl) == "pearl-ford-island-archive-expanded" and pearl_early.get_data() != art.harbor(pearl).get_image().get_data() and art.uses_archive_harbor_reference(pearl) and ResourceLoader.exists("res://assets/painted-daylight/port-oahu-expanded.webp"),"Pearl Harbor keeps the expansion rule, original and a distinct basic stage")
 	for pair: Array in [["kure","maizuru"],["yokosuka","ominato"],["malta","bizerte"]]:
 		for suffix: String in ["","-expanded"]:
 			var old_dir: String = "res://assets/harbor-gallery/" if pair[0] == "malta" else "res://assets/painted-daylight/port-"
@@ -306,9 +305,9 @@ func _run() -> void:
 				check(ResourceLoader.exists("res://assets/portrait-daylight/%s-%s-%d.webp" % [dress,region,variant]),"new role portrait loads")
 	check(art.portrait_painting("빌헬미나",true,"nl").ends_with("civil-royal.webp"),"queen uses the role-appropriate dedicated illustration")
 	var documented_people: Dictionary = preload("res://data/named_portrait_gallery.json").data
-	var institutional_portrait_refs := {"Philippe Auboyneau":"https://www.ordredelaliberation.fr/fr/collection/630f095a18d4961067e38359","Rollo Mainguy":"https://www.canada.ca/en/navy/services/history/leaders/commanders-list/edmond-rollo-mainguy.html","Victor Brodeur":"https://www.warmuseum.ca/cwm/exhibitions/navy/print_description-e.aspx%40source%3Dsearch%26section%3D4%26h_number%3D4-A-15-m%26img_file%3De-20000209-005_front.html","Frederick Getting": "https://collection.awm.gov.au/C324532", "Harold Showers": "https://www.awm.gov.au/collection/C358723","Harry DeWolf": "https://www.canada.ca/en/navy/services/history/leaders/commanders-list/harry-george-dewolf.html", "Jorge Dodsworth Martins": "https://www.marinha.mil.br/com1dn/conteudo/contra-almirante-jorge-dodsworth-martins", "Alfredo Carlos Soares Dutra": "https://repositoriodphdm.marinha.mil.br/bitstream/handle/123456789/849673/Alfredo%20Carlos%20Soares%20Dutra%20-%20AE.pdf?isAllowed=y&sequence=3", "Julio Allard Pinto": "https://arhisar.infodi.cl/items/show/10511", "Ary dos Santos Rangel": "https://hotsites.marinha.mil.br/construcao-naval/ary-rongel.html"}
+	var institutional_portrait_refs := {"Marcel Gensoul":"https://museedesetoiles.fr/piece/amiral-gensoul-3/", "Robert Sherbrooke":"https://www.npg.org.uk/collections/search/portrait/mw102968/Robert-Rupert-St-Vincent-Sherbrooke", "Philippe Auboyneau":"https://www.ordredelaliberation.fr/fr/collection/630f095a18d4961067e38359","Rollo Mainguy":"https://www.canada.ca/en/navy/services/history/leaders/commanders-list/edmond-rollo-mainguy.html","Victor Brodeur":"https://www.warmuseum.ca/cwm/exhibitions/navy/print_description-e.aspx%40source%3Dsearch%26section%3D4%26h_number%3D4-A-15-m%26img_file%3De-20000209-005_front.html","Frederick Getting": "https://collection.awm.gov.au/C324532", "Harold Showers": "https://www.awm.gov.au/collection/C358723","Harry DeWolf": "https://www.canada.ca/en/navy/services/history/leaders/commanders-list/harry-george-dewolf.html", "Jorge Dodsworth Martins": "https://www.marinha.mil.br/com1dn/conteudo/contra-almirante-jorge-dodsworth-martins", "Alfredo Carlos Soares Dutra": "https://repositoriodphdm.marinha.mil.br/bitstream/handle/123456789/849673/Alfredo%20Carlos%20Soares%20Dutra%20-%20AE.pdf?isAllowed=y&sequence=3", "Julio Allard Pinto": "https://arhisar.infodi.cl/items/show/10511", "Ary dos Santos Rangel": "https://hotsites.marinha.mil.br/construcao-naval/ary-rongel.html"}
 	var named_people_hashes: Array[String] = []
-	check(documented_people.size() == 285 and documented_people.has("Frederick Getting") and documented_people.has("André Lemonnier"),"285 documented individual portrait subjects")
+	check(documented_people.size() == 288 and documented_people.has("Frederick Getting") and documented_people.has("André Lemonnier"),"288 documented individual portrait subjects")
 	for name_key: String in documented_people:
 		var entry: Dictionary = documented_people[name_key]
 		var civil_dress: bool = bool(entry["civilian"])
@@ -317,6 +316,9 @@ func _run() -> void:
 		check(not named_file.is_empty() and not named_people_hashes.has(named_file_hash) and (entry["reference"].begins_with("https://commons.wikimedia.org/wiki/File:") or (name_key == "Gordey Levchenko" and entry["reference"] == "https://esu.com.ua/article-53947") or (name_key == "Emile Dechaineux" and entry["reference"] == "https://www.awm.gov.au/collection/C284666") or (institutional_portrait_refs.has(name_key) and entry["reference"] == institutional_portrait_refs[name_key])),"individual portrait pixels and reference "+name_key)
 		check(art.documented_portrait_path(name_key,not civil_dress).is_empty(),"wrong dress never uses historical portrayal "+name_key)
 		named_people_hashes.append(named_file_hash)
+	check(art.portrait("Marcel Gensoul",false,0,"","uk",false).get_size()==Vector2(500,625),"standard new portrait Marcel Gensoul")
+	check(art.portrait("Eugene Esmonde",false,0,"","uk",false).get_size()==Vector2(500,625),"standard new portrait Eugene Esmonde")
+	check(art.portrait("Robert Sherbrooke",false,0,"","uk",false).get_size()==Vector2(500,625),"standard new portrait Robert Sherbrooke")
 	check(art.portrait("Frederick Getting",false,0,"","au",false).get_size() == Vector2(500,625),"Getting standard portrait plate")
 	for person: String in ["Victor Brodeur","Harold Grant","Philippe Auboyneau","Rollo Mainguy"]:
 		check(art.portrait(person,false,0,"","ca",false).get_size()==Vector2(500,625),"standard Canadian period portrait "+person)

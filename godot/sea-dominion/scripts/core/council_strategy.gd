@@ -376,11 +376,15 @@ func hearing_options(game, forecast: Dictionary) -> Array[Dictionary]:
 			"ready":
 				basis = "요새에 쓸 자금 %d백만 대신, 함대를 본거지에 배치하겠습니다." % cost
 				accept = possible and (focus=="전력" or gold-cost<min_cash or (focus!="거점" and int(home.get("fort",0))>=1))
-				decision = "가용 함대를 재배치하는 조건으로 변경합니다." if accept else "주둔 가능한 전력 또는 기존 방비가 충분하지 않습니다. 원안을 유지합니다."
+				decision = "가용 함대를 재배치하는 조건으로 변경합니다." if accept else "주둔 가능한 함대가 확인되지 않아 원안을 유지합니다."
+				if not accept and possible:
+					decision = "함대 재배치 의견은 알겠습니다. 하지만 이번에는 본거지에 남는 고정 방비를 더 중시하므로 원안을 유지합니다."
 			"fortify":
 				basis = "요새를 보강하고 함대는 외곽에 남기겠습니다. 공사비는 %d백만입니다." % cost
 				accept = possible and gold-cost>=min_cash and cash_next-cost>=min_cash and (focus!="전력" or oil_next<=int(directive.get("oil_floor",0)))
 				decision = "예비금을 지킬 수 있으니 요새 보강으로 바꿉니다." if accept else "예비금이나 가용 전력 기준을 충족하지 못합니다. 원안을 유지합니다."
+				if not accept and possible and gold-cost>=min_cash and cash_next-cost>=min_cash and focus=="전력":
+					decision = "예산 근거는 확인했습니다. 다만 이번에는 요새보다 즉시 움직일 함대를 더 중시합니다. 원안을 유지합니다."
 			"reserve","fuel":
 				basis = "출동과 공사를 줄이고 예비금 %d백만을 지키겠습니다." % min_cash
 				accept = possible and cash_next>=min_cash and home_ready(game)>0 and (focus!="거점" or int(home.get("fort",0))>=1)

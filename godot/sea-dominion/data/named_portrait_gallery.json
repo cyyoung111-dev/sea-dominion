@@ -1708,5 +1708,8 @@
     "civilian": false,
     "reference": "https://www.canada.ca/en/navy/services/history/leaders/commanders-list/edmond-rollo-mainguy.html",
     "credit": "Royal Canadian Navy official biography and postwar visual reference; original painting depicts an earlier wartime uniform rather than reproducing the photo."
-  }
+  },
+  "Marcel Gensoul": {"slug": "marcel-gensoul-musee", "civilian": false, "reference": "https://museedesetoiles.fr/piece/amiral-gensoul-3/", "credit": "Musée des Étoiles photographic reference of Gensoul; original painting, no archive photo bundled."},
+  "Eugene Esmonde": {"slug": "eugene-esmonde-iwm", "civilian": false, "reference": "https://commons.wikimedia.org/wiki/File:Bismarck_aircrew_rewarded.jpg", "credit": "IWM A 5826, Esmonde is second from left. Original painting, no archive photo bundled."},
+  "Robert Sherbrooke": {"slug": "robert-sherbrooke-npg", "civilian": false, "reference": "https://www.npg.org.uk/collections/search/portrait/mw102968/Robert-Rupert-St-Vincent-Sherbrooke", "credit": "National Portrait Gallery x91399 used as an identity reference only; original period-style painting; no archive photo bundled."}
 }

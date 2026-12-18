@@ -54,6 +54,7 @@ static func ship(spec: Dictionary) -> Texture2D:
 const DAYLIGHT_DIR = "res://assets/painted-daylight/"
 const DAYLIGHT_PORT = ["oahu","oahu-expanded","monsoon","monsoon-expanded","north","north-expanded"]
 const NAMED_HARBORS = {
+	"진주만":["oahu","port",5],
 	"요코스카":["yokosuka","port"],
 	"구레":["kure","industry"],
 	"지브롤터":["gibraltar","port"],
@@ -113,6 +114,10 @@ static func _named_harbor_profile(title: String) -> Array:
 static func uses_repurposed_harbor_art(port: Dictionary) -> bool:
 	var profile: Array = _named_harbor_profile(str(port.get("name","")))
 	return profile.size() > 3 and profile[3] == "reused"
+
+static func uses_archive_harbor_reference(port: Dictionary) -> bool:
+	var profile: Array = _named_harbor_profile(str(port.get("name","")))
+	return profile.size() > 3 and profile[3] == "archive-reference"
 
 static func named_harbor_development(port: Dictionary) -> String:
 	var entry: Array = _named_harbor_profile(str(port.get("name","")))
@@ -221,7 +226,8 @@ static func named_ship_has_reference(key: String) -> bool:
 	if not profile is Dictionary:
 		return false
 	var reference := str(profile.get("reference",""))
-	return reference.begins_with("https://commons.wikimedia.org/wiki/File:") or (key == "clAldea" and reference == "https://arhisar.infodi.cl/items/show/16803") or (key == "nzMoa" and reference == "https://navymuseum.co.nz/explore/by-collections/ships/kiwi-moa/") or (key == "nzKiwi" and reference == "https://nzhistory.govt.nz/media/photo/hmnzs-kiwi") or (key == "auKurumba" and reference == "https://www.awm.gov.au/collection/300934")
+	var verified_refs := {"nlPiet Hein": "https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-80000/NH-80907.html", "grVasilissa Olga": "https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89012.html"}
+	return (verified_refs.has(key) and reference == verified_refs[key]) or reference.begins_with("https://commons.wikimedia.org/wiki/File:") or (key == "clAldea" and reference == "https://arhisar.infodi.cl/items/show/16803") or (key == "nzMoa" and reference == "https://navymuseum.co.nz/explore/by-collections/ships/kiwi-moa/") or (key == "nzKiwi" and reference == "https://nzhistory.govt.nz/media/photo/hmnzs-kiwi") or (key == "auKurumba" and reference == "https://www.awm.gov.au/collection/300934")
 
 static func named_ship_illustration(key: String) -> Texture2D:
 	var profile: Variant = NAMED_FLEET.data.get(key,"")
