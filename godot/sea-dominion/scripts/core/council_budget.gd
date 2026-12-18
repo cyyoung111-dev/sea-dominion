@@ -40,6 +40,12 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 	trade.foreign = game.trade.foreign.duplicate(true)
 	trade.treasury = game.trade.treasury.duplicate(true)
 	trade.settle(game.side,ports,economy,game.diplomacy)
+	var trade_flows: Dictionary = {}
+	for key in economy.resources:
+		trade_flows[key] = {"buy":0,"sell":0}
+	for i in range(trade.routes.size()):
+		var route: Dictionary = trade.routes[i]
+		trade_flows[route["resource"]][route["direction"]] += int(trade.last[i].get("amount",0))
 	var changes: Dictionary = {}
 	for key in economy.resources:
 		changes[key] = int(economy.resources[key])-int(game.economy.resources[key])
@@ -48,7 +54,81 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 		if fleet["side"] == game.side and game.combat.strength(fleet,game.naval.ships)>0:
 			fleets += 1
 	var reserve: int = maxi(45,int(trade.cash_reserve)+economy.last_upkeep*(1 if trade.policy=="liquidity" else 0))
-	return {"cash_delta":economy.gold-game.economy.gold,"cash_due":economy.gold,"income":economy.last_income,"upkeep":economy.last_upkeep,"resources":economy.resources,"delta":changes,"production_delta":produced,"fleet_oil":fleets*2,"reserve":reserve,"cash_now":game.economy.gold}
+	return {"trade_flows":trade_flows,"last_trade":trade.last,"cash_delta":economy.gold-game.economy.gold,"cash_due":economy.gold,"income":economy.last_income,"upkeep":economy.last_upkeep,"resources":economy.resources,"delta":changes,"production_delta":produced,"fleet_oil":fleets*2,"reserve":reserve,"cash_now":game.economy.gold}
+
+## Actual settlement estimates for all resources, not contracted tonnage.
+static func resource_supply(game, budget: Dictionary) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for resource: String in ["steel","food","oil","parts"]:
+		var limits: Array = game.trade.limits(resource)
+		var stock := int(game.economy.resources[resource])
+		var projected := int(budget["resources"][resource])
+		var target := int(limits[0])
+		var floor_stock := int(limits[1])
+		var trigger := mini(target,maxi(floor_stock+10,ceili(target*0.5)))
+		var balance := projected-stock
+		var buy := clampi(maxi(trigger-projected,-balance if projected<ceili(target*0.85) else 0),0,20)
+		var sell := clampi(mini(projected-maxi(target,floor_stock),balance),0,20) if buy==0 else 0
+		rows.append({"resource":resource,"stock":stock,"projected":projected,
+			"domestic":budget["production_delta"][resource],"buy":budget["trade_flows"][resource]["buy"],
+			"sell":budget["trade_flows"][resource]["sell"],"request":buy if buy>0 else sell,
+			"direction":"buy" if buy>0 else "sell","floor":floor_stock,"target":target})
+	return rows
+
+static func supply_offer(game, budget: Dictionary, row: Dictionary) -> Dictionary:
+	var request := int(row["request"])
+	if request<=0 or game.trade.routes.size()>=4:
+		return {}
+	var home := int(game.goal.get("home",-1))
+	var origins: Array[int] = []
+	var destinations: Dictionary = {}
+	for port: Dictionary in game.ports:
+		var id := int(port["id"])
+		var owner: String = port["owner"]
+		if owner==game.side:
+			if id==home:
+				origins.push_front(id)
+			else:
+				origins.append(id)
+		elif game.trade.foreign.has(owner) and game.diplomacy.relation(game.side,owner) in ["ally","peace","truce"]:
+			if not destinations.has(owner):
+				destinations[owner] = []
+			destinations[owner].append(id)
+	var best: Dictionary = {}
+	for partner: String in destinations:
+		var route: Dictionary = {}
+		for origin: int in origins:
+			for destination: int in destinations[partner]:
+				if game.trade.route_blocker(game.side,partner,row["resource"],request,row["direction"],origin,destination,game.ports,game.diplomacy).is_empty():
+					route = {"partner":partner,"origin":origin,"destination":destination,"resource":row["resource"],"quantity":request,"direction":row["direction"],"paused":false}
+					break
+			if not route.is_empty():
+				break
+		if route.is_empty():
+			continue
+		var estimate := forecast(game,route)
+		var delivery: Dictionary = estimate["last_trade"].back()
+		var amount := int(delivery.get("amount",0))
+		var buying: bool = route["direction"]=="buy"
+		if not buying:
+			amount = mini(amount,maxi(0,int(row["projected"])-int(row["target"])))
+		if amount <= 0:
+			continue
+		var price := int(delivery["price"])
+		if best.is_empty() or amount>int(best["route"]["quantity"]) or (amount==int(best["route"]["quantity"]) and ((buying and price<int(best["price"])) or (not buying and price>int(best["price"])))):
+			route["quantity"] = amount
+			best = {"route":route,"price":price,"turn":game.turn,"side":game.side,"reserve":int(game.trade.cash_reserve)+int(budget["upkeep"])*(1 if game.trade.policy=="liquidity" else 0)}
+	return best
+
+static func confirm_supply_offer(game, quote: Dictionary) -> bool:
+	if game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or quote.is_empty():
+		return false
+	var budget := forecast(game)
+	for row: Dictionary in resource_supply(game,budget):
+		if row["resource"]==quote.get("route",{}).get("resource","") and supply_offer(game,budget,row)==quote:
+			var route: Dictionary = quote["route"]
+			return game.trade.add_route(game.side,route["partner"],route["resource"],route["quantity"],route["direction"],route["origin"],route["destination"],game.ports,game.diplomacy)
+	return false
 
 static func commerce(game, budget: Dictionary, points: int) -> Dictionary:
 	if points < 1:

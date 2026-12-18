@@ -67,6 +67,7 @@ func _run() -> void:
 	await _test_regular_council_dispatch(ui)
 	await _test_mobile_resources(ui)
 	await _test_regular_personnel(ui)
+	await _test_civil_and_supply(ui)
 	print("MONTHLY_COMMAND_BUDGET_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)
 
@@ -458,4 +459,98 @@ func _test_regular_personnel(ui) -> void:
 	ui.playtest_session = true
 	ui._open_regular_personnel()
 	check(not is_instance_valid(ui.regular_personnel_dialog),"unsaved trial personnel interface unchanged")
+	ui.playtest_session = false
+
+func _test_civil_and_supply(ui) -> void:
+	var save = preload("res://scripts/save/campaign_save.gd").new()
+	var game = Campaign.new()
+	var peers := ["uk","de","jp","us","fi","su"]
+	check(game.start("uk",0,peers),"civil/supply campaign starts")
+	var home: int = game.goal["home"]
+	var port: Dictionary = game.ports[home]
+	var starting_gold: int = game.economy.gold
+	game.trade.cash_reserve = starting_gold
+	check(not game.government.invest(game,home,"relief") and game.economy.gold==starting_gold,"civil program protects reserve")
+	game.trade.cash_reserve = 0
+	var orders := [ ["relief",25,8,0,12,0], ["services",30,0,4,0,14], ["recovery",40,4,6,7,8] ]
+	for terms: Array in orders:
+		port["morale"] = 70
+		port["order"] = 75
+		var before_gold: int = game.economy.gold
+		var resources: Dictionary = game.economy.resources.duplicate()
+		check(game.government.invest(game,home,terms[0]),"civil program commits: "+str(terms[0]))
+		check(port["morale"]==70+terms[4] and port["order"]==75+terms[5],"civil program has its own consequences")
+		check(game.economy.gold==before_gold-terms[1] and game.economy.resources["food"]==resources["food"]-terms[2] and game.economy.resources["parts"]==resources["parts"]-terms[3],"civil program has its own costs")
+		check(not game.government.invest(game,home,"commerce"),"civil program consumes the same port turn slot")
+		var snapshot: Dictionary = save.snapshot(game)
+		var resumed = Campaign.new()
+		check(save.restore(resumed,JSON.parse_string(JSON.stringify(snapshot))) and resumed.ports[home]["morale"]==port["morale"] and not resumed.government.invest(resumed,home,"recovery"),"civil values and turn lock resume")
+		game.turn += 1
+	game.economy.resources["oil"] = 0
+	var no_deals: int = game.trade.routes.size()
+	var budget := Budget.forecast(game)
+	var rows := Budget.resource_supply(game,budget)
+	check(rows.size()==4 and game.trade.routes.size()==no_deals and game.economy.resources["oil"]==0,"four-resource forecast is read only")
+	var offer := Budget.supply_offer(game,budget,rows[2])
+	check(not offer.is_empty(),"oil shortfall yields a legal route")
+	if not offer.is_empty():
+		var stale := offer.duplicate(true)
+		stale["route"]["quantity"] += 1
+		check(not Budget.confirm_supply_offer(game,stale) and game.trade.routes.size()==no_deals,"stale or edited quote cannot register")
+		var route: Dictionary = offer["route"]
+		var funds: int = game.economy.gold
+		check(Budget.confirm_supply_offer(game,offer) and game.trade.routes.back()==route and game.economy.gold==funds,"exact reviewed quantity registers without immediate settlement")
+		check(not Budget.confirm_supply_offer(game,offer),"same quote does not register twice")
+		var resumed = Campaign.new()
+		var restored: bool = save.restore(resumed,JSON.parse_string(JSON.stringify(save.snapshot(game))))
+		var saved_route: Dictionary = resumed.trade.routes.back() if restored and not resumed.trade.routes.is_empty() else {}
+		check(restored and str(saved_route.get("partner",""))==route["partner"] and str(saved_route.get("resource",""))==route["resource"] and str(saved_route.get("direction",""))==route["direction"] and int(saved_route.get("origin",-1))==route["origin"] and int(saved_route.get("destination",-1))==route["destination"] and int(saved_route.get("quantity",0))==route["quantity"],"confirmed route persists")
+		var revised := Budget.forecast(game)
+		check(game.advance() and game.economy.resources==revised["resources"] and game.trade.last.back()["amount"]==route["quantity"],"stated quantity settles exactly in unchanged conditions")
+	ui.playtest_session = false
+	ui.campaign.start("uk",0,peers)
+	ui.game_panel.show()
+	ui._refresh_campaign()
+	ui._set_game_page(1)
+	for width: int in [320,360,430]:
+		root.size = Vector2i(width,740)
+		await process_frame
+		await process_frame
+		check(ui.civil_programs.visible and ui.civil_programs.get_child_count()>=6,"civil options available at "+str(width))
+		check(ui.supply_planner.visible and ui.supply_planner.get_child_count()==6,"all four resource rows at "+str(width))
+	var initial_cash: int = ui.campaign.economy.gold
+	ui._invest("relief")
+	check(is_instance_valid(ui.spending_confirmation) and ui.campaign.economy.gold==initial_cash,"civil action opens approval without spending")
+	if is_instance_valid(ui.spending_confirmation):
+		ui.spending_confirmation.canceled.emit()
+		check(ui.campaign.economy.gold==initial_cash,"cancel leaves cash unchanged")
+		ui._invest("relief")
+		ui.spending_confirmation.confirmed.emit()
+		check(ui.campaign.economy.gold==initial_cash-25,"confirmation alone commits civil spend")
+	ui.campaign.economy.resources["oil"] = 0
+	ui._refresh_supply_planner()
+	var oil_row := ui.supply_planner.get_node("SupplyRow_oil") as VBoxContainer
+	var review := oil_row.get_child(oil_row.get_child_count()-1) as Button
+	check(review!=null and review.text.contains("매입 추천"),"oil recommendation appears as review control")
+	if review != null:
+		var route_count: int = ui.campaign.trade.routes.size()
+		review.pressed.emit()
+		check(is_instance_valid(ui.supply_confirmation) and ui.campaign.trade.routes.size()==route_count,"trade review dialog opens without registering")
+		if is_instance_valid(ui.supply_confirmation):
+			ui.supply_confirmation.canceled.emit()
+		check(ui.campaign.trade.routes.size()==route_count,"cancel leaves contracts unchanged")
+		review.pressed.emit()
+		if is_instance_valid(ui.supply_confirmation):
+			ui.supply_confirmation.confirmed.emit()
+		check(ui.campaign.trade.routes.size()==route_count+1,"explicit confirmation registers one contract")
+	var excess = Campaign.new()
+	check(excess.start("uk",0,peers),"export scenario starts")
+	excess.economy.resources["steel"] = 150
+	var surplus := Budget.forecast(excess)
+	var sale := Budget.supply_offer(excess,surplus,Budget.resource_supply(excess,surplus)[0])
+	check(not sale.is_empty() and sale["route"]["direction"]=="sell" and int(surplus["resources"]["steel"])-int(sale["route"]["quantity"])>=100,"export advice keeps target stock")
+	ui.playtest_session = true
+	ui._refresh_supply_planner()
+	ui._refresh_development_note()
+	check(not ui.supply_planner.visible and not ui.civil_programs.visible,"trial does not adopt regular-only features")
 	ui.playtest_session = false

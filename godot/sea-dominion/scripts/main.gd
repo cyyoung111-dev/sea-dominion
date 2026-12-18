@@ -223,6 +223,9 @@ var build_ship: OptionButton
 var enemy_choice: OptionButton
 var port_choice: OptionButton
 var development_note: Label
+var civil_programs: VBoxContainer
+var supply_planner: VBoxContainer
+var supply_confirmation: ConfirmationDialog
 var development_art_button: Button
 var partner_choice: OptionButton
 var person_choice: OptionButton
@@ -1089,6 +1092,8 @@ func _set_game_page(index: int) -> void:
 		_show_port(selected_port)
 	_sync_game_page()
 	_apply_menu_art(index)
+	if index == 1 and not campaign.side.is_empty():
+		_refresh_supply_planner()
 	if blocked_capture_review != null:
 		blocked_capture_review.visible = index==0 and not blocked_capture.is_empty() and blocked_capture.get("turn",-1)==campaign.turn and blocked_capture.get("side","")==campaign.side and _action_allowed()
 	if battle_choice_note != null and (index!=3 or blocked_capture.get("turn",-1)!=campaign.turn or blocked_capture.get("side","")!=campaign.side):
@@ -1809,8 +1814,12 @@ func _build_economy_tab(panel: VBoxContainer) -> void:
 	var row := _row(develop)
 	port_choice = _option(row, "개발 항구")
 	for entry in [["commerce","상업"],["industry","산업"],["port","항만"],["defense","방어"],["civil","민생"],["repair","시설 복구"]]:
-		_cost_button(row, entry[1], _invest.bind(entry[0]),"fortify" if entry[0]=="defense" else str(entry[0]))
+		var control := _cost_button(row, entry[1], _invest.bind(entry[0]),"fortify" if entry[0]=="defense" else str(entry[0]))
+		if entry[0]=="civil":
+			control.name = "TrialCivilAction"
 	development_note = _label(develop)
+	civil_programs = VBoxContainer.new()
+	develop.add_child(civil_programs)
 	development_art_button = _button(develop,"선택 항구 그림 보기",_open_development_art)
 	port_choice.item_selected.connect(func(_i): _refresh_development_note())
 	var trade := _game_section(panel,"경제 정책·교역")
@@ -1855,6 +1864,7 @@ func _build_economy_tab(panel: VBoxContainer) -> void:
 	row.add_child(trade_reserve)
 	_button(row,"비축 정책 적용",_apply_trade_policy)
 	trade_info = _label(trade)
+	supply_planner = _game_section(panel,"자원 수급 전망","다음 달 생산과 기존 교역 이행을 추정합니다. 새 명령과 상황 변화는 반영하지 않습니다.")
 
 func _refresh_economy() -> void:
 	var old = _selected(port_choice,-1)
@@ -1900,6 +1910,61 @@ func _refresh_economy() -> void:
 		var range_values: Array = campaign.trade.limits(key)
 		limits.append("%s %s/%s" % [RES[key],_tonnes(int(range_values[1])),_tonnes(int(range_values[0]))])
 	trade_info.text = "교역로 %d/4 | 계약 상한: 매입 %d · 판매 %d백만 (예상 실제 거래량 아님)\n비축 하한/목표: %s\n%s" % [campaign.trade.routes.size(),budget["buy"],budget["sell"]," · ".join(limits),"\n".join(lines)]
+
+	if active_game_page == 1:
+		_refresh_supply_planner()
+
+func _refresh_supply_planner() -> void:
+	supply_planner.visible = not playtest_session
+	for child in supply_planner.get_children():
+		if child.name.begins_with("SupplyRow"):
+			supply_planner.remove_child(child)
+			child.queue_free()
+	if playtest_session:
+		return
+	var budget := BudgetPlan.forecast(campaign)
+	for row: Dictionary in BudgetPlan.resource_supply(campaign,budget):
+		var box := VBoxContainer.new()
+		box.name = "SupplyRow_"+row["resource"]
+		supply_planner.add_child(box)
+		_label(box,"%s · %s → %s" % [RES[row["resource"]],_tonnes(row["stock"]),_tonnes(row["projected"])])
+		_label(box,"국내 생산 %s · 수입 %s / 수출 %s\n비축 하한 %s / 목표 %s" % [_tonnes(row["domestic"]),_tonnes(row["buy"]),_tonnes(row["sell"]),_tonnes(row["floor"]),_tonnes(row["target"])])
+		var offer := BudgetPlan.supply_offer(campaign,budget,row)
+		if not offer.is_empty():
+			var route: Dictionary = offer["route"]
+			_button(box,"%s 추천 · %s · %s" % ["매입" if route["direction"]=="buy" else "판매",_nation_name(route["partner"]),_tonnes(route["quantity"])],_review_supply_offer.bind(offer))
+		elif int(row["request"])>0:
+			_label(box,"조건을 충족하는 추가 교역로 없음")
+
+func _review_supply_offer(offer: Dictionary) -> void:
+	if playtest_session or not _action_allowed() or is_instance_valid(supply_confirmation):
+		return
+	var route: Dictionary = offer["route"]
+	var dialog := ConfirmationDialog.new()
+	supply_confirmation = dialog
+	dialog.title = "추천 교역 계약 확인"
+	dialog.dialog_text = "%s · %s %s\n%s → %s\n예상 %d백만 · 예비 자금 %d백만\n확인하면 계약만 등록합니다. 실제 교역은 월말에 정산합니다." % [
+		RES[route["resource"]],"매입" if route["direction"]=="buy" else "판매",_tonnes(route["quantity"]),
+		_port_name(route["origin"]),_port_name(route["destination"]),int(offer["price"])*int(route["quantity"]),offer["reserve"]]
+	dialog.ok_button_text = "계약 등록"
+	dialog.get_cancel_button().text = "취소"
+	dialog.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(dialog)
+	var close := func():
+		supply_confirmation = null
+		dialog.hide()
+		dialog.queue_free()
+	dialog.canceled.connect(close)
+	dialog.close_requested.connect(close)
+	dialog.confirmed.connect(func():
+		close.call()
+		if not playtest_session and _action_allowed():
+			if BudgetPlan.confirm_supply_offer(campaign,offer):
+				_finish_command(true,"추천 교역 계약 등록")
+			else:
+				_show_blocker("교역 계약","항구·관계·비축 또는 예상 수량이 바뀌었습니다. 추천을 다시 확인하세요.")
+				_refresh_supply_planner())
+	dialog.popup_centered(Vector2i(int(minf(450,get_viewport_rect().size.x-24)),0))
 
 func _trade_ports() -> void:
 	var previous = _selected(trade_destination,-1)
@@ -1952,6 +2017,10 @@ const DEVELOPMENT_LABELS = {"commerce":"상업","industry":"산업","port":"항�
 func _refresh_development_note() -> void:
 	var id: int = int(_selected(port_choice,-1))
 	development_art_button.disabled = id < 0 or id >= campaign.ports.size()
+	var trial_button := port_choice.get_parent().get_node_or_null("TrialCivilAction")
+	if trial_button != null:
+		trial_button.visible = playtest_session
+	_refresh_civil_programs(id)
 	if development_art_button.disabled:
 		development_note.text = "개발할 자국 항구를 선택하세요."
 		return
@@ -1964,6 +2033,28 @@ func _refresh_development_note() -> void:
 	development_note.text = " · ".join(fields)
 	if campaign.government.used.get(str(id),0) == campaign.turn:
 		development_note.text += "\n이 항구의 이번 턴 개발은 끝났습니다."
+
+func _refresh_civil_programs(id: int) -> void:
+	for child in civil_programs.get_children():
+		civil_programs.remove_child(child)
+		child.queue_free()
+	civil_programs.visible = not playtest_session and id>=0 and id<campaign.ports.size()
+	if not civil_programs.visible:
+		return
+	for kind: String in campaign.government.CIVIL_PROGRAMS:
+		var program: Dictionary = campaign.government.CIVIL_PROGRAMS[kind]
+		var quote: Dictionary = campaign.government.civil_program_quote(campaign,id,kind)
+		var terms := "자금 %d백만" % program["cash"]
+		for key: String in ["food","parts"]:
+			if int(program[key])>0:
+				terms += " · %s %s" % [RES[key],_tonnes(program[key])]
+		var button := _button(civil_programs,program["label"]+" · "+terms,_invest.bind(kind))
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.disabled = quote.has("error")
+		if quote.has("morale"):
+			_label(civil_programs,"민심 %d → %d · 치안 %d → %d" % [quote["morale_was"],quote["morale"],quote["order_was"],quote["order"]])
+		if quote.has("error"):
+			_label(civil_programs,quote["error"])
 
 func _open_development_art() -> void:
 	var id: int = int(_selected(port_choice,-1))
@@ -1984,6 +2075,8 @@ func _spending_quote(kind: String) -> Dictionary:
 	var cash := 0
 	var steel := 0
 	var parts := 0
+	var food := 0
+	var civil_results: Array = []
 	var hull := ""
 	var title: String = {"commerce":"상업 개발","industry":"산업 개발","port":"항만 개발","defense":"요새 강화","civil":"민생 개선","repair":"시설 복구"}.get(kind,"건조 발주")
 	if build:
@@ -2005,7 +2098,19 @@ func _spending_quote(kind: String) -> Dictionary:
 	else:
 		if campaign.government.used.get(str(id),0)==campaign.turn:
 			return {"error":"이 항구는 이번 턴에 이미 개발했습니다."}
+		if not playtest_session and campaign.government.CIVIL_PROGRAMS.has(kind):
+			var program: Dictionary = campaign.government.civil_program_quote(campaign,id,kind)
+			if program.has("error"):
+				return {"error":program["error"]}
+			cash = program["cash"]
+			food = program["food"]
+			parts = program["parts"]
+			title = program["label"]
+			civil_results = [program["morale_was"],program["morale"],program["order_was"],program["order"]]
 		match kind:
+			"relief","services","recovery":
+				if civil_results.is_empty():
+					return {"error":"일반 캠페인에서만 사용할 수 있습니다."}
 			"commerce","industry","port": cash = campaign.economy.development_cost(port,kind)
 			"defense": cash = 60*(int(port.get("fort",0))+1) if int(port.get("fort",0))<3 else -1
 			"civil": cash = 50
@@ -2019,7 +2124,7 @@ func _spending_quote(kind: String) -> Dictionary:
 	if campaign.economy.gold<cash or int(r["steel"])<steel or int(r["parts"])<parts or strategy_trial.remaining()<cp:
 		return {"error":"필요: 자금 %d백만 · 철강 %s · 부품 %s · 지휘점 %d" % [cash,_tonnes(steel),_tonnes(parts),cp]}
 	return {"turn":campaign.turn,"side":campaign.side,"port":id,"hull":hull,"kind":kind,"title":title,
-		"cash":cash,"steel":steel,"parts":parts,"cp":cp,"money_now":campaign.economy.gold,
+		"cash":cash,"steel":steel,"parts":parts,"food":food,"civil_results":civil_results,"cp":cp,"money_now":campaign.economy.gold,
 		"materials_now":[int(r["steel"]) if steel>0 else 0,int(r["parts"]) if parts>0 else 0]}
 
 func _require_spending_review(kind: String, reviewed: Dictionary) -> bool:
@@ -2042,9 +2147,13 @@ func _require_spending_review(kind: String, reviewed: Dictionary) -> bool:
 		costs.append("철강 "+_tonnes(quote["steel"]))
 	if quote["parts"]>0:
 		costs.append("부품 "+_tonnes(quote["parts"]))
+	if quote["food"]>0:
+		costs.append("식량 "+_tonnes(quote["food"]))
 	if playtest_session:
 		costs.append("지휘점 %d" % quote["cp"])
 	dialog.dialog_text = "%s\n%s\n%s\n집행 후 자금 %d백만" % [quote["title"],_port_name(quote["port"])," · ".join(costs),quote["money_now"]-quote["cash"]]
+	if not quote["civil_results"].is_empty():
+		dialog.dialog_text += "\n민심 %d → %d · 치안 %d → %d" % quote["civil_results"]
 	dialog.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dialog.ok_button_text = "확인하고 집행"
 	dialog.get_cancel_button().text = "취소"

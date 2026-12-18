@@ -30,6 +30,34 @@ func reset() -> void:
 	education.clear()
 	graduates.clear()
 
+const CIVIL_PROGRAMS := {
+	"relief": {"label":"민생 지원","cash":25,"food":8,"parts":0,"morale":12,"order":0},
+	"services": {"label":"행정 정비","cash":30,"food":0,"parts":4,"morale":0,"order":14},
+	"recovery": {"label":"민간 재건","cash":40,"food":4,"parts":6,"morale":7,"order":8}
+}
+
+func civil_program_quote(game, port_id: int, kind: String) -> Dictionary:
+	if not CIVIL_PROGRAMS.has(kind) or game.battle_active or port_id < 0 or port_id >= game.ports.size():
+		return {"error":"지금은 이 항구에 민간 사업을 지시할 수 없습니다."}
+	var port: Dictionary = game.ports[port_id]
+	if port["owner"] != game.side or used.get(str(port_id),0) == game.turn:
+		return {"error":"자국 항구에서 턴당 한 번만 시설·민생 명령을 내릴 수 있습니다."}
+	var quote: Dictionary = CIVIL_PROGRAMS[kind].duplicate()
+	var person := str(field_postings.get("port:%d:administrator" % port_id,""))
+	var entry := person_entry(person,game.side,game.current_date()[0]) if not person.is_empty() else {}
+	var bonus := clampi(floori(float(entry.get("politics",0))/25.0),0,3)
+	for key in ["morale","order"]:
+		quote[key+"_was"] = int(port[key])
+		quote[key] = mini(100,int(port[key]) + (int(quote[key])+bonus if int(quote[key])>0 else 0))
+	var reserve := int(game.trade.cash_reserve)
+	if game.economy.gold-int(quote["cash"])<reserve:
+		quote["error"] = "사업비를 지불하면 설정한 예비 자금 %d백만을 밑돕니다." % reserve
+	elif int(game.economy.resources["food"])<int(quote["food"]) or int(game.economy.resources["parts"])<int(quote["parts"]):
+		quote["error"] = "사업에 필요한 식량 또는 부품이 부족합니다."
+	elif quote["morale"]==quote["morale_was"] and quote["order"]==quote["order_was"]:
+		quote["error"] = "이 사업으로 더 회복할 수 있는 민심이나 치안이 없습니다."
+	return quote
+
 func invest(game, port_id: int, kind: String) -> bool:
 	if game.battle_active or port_id < 0 or port_id >= game.ports.size() or used.get(str(port_id), 0) == game.turn:
 		return false
@@ -51,6 +79,17 @@ func invest(game, port_id: int, kind: String) -> bool:
 		game.economy.gold -= 35
 		game.economy.consume("parts",5)
 		port["damage"] = maxi(0,int(port["damage"])-25)
+	elif CIVIL_PROGRAMS.has(kind):
+		var quote := civil_program_quote(game,port_id,kind)
+		if quote.has("error"):
+			return false
+		game.economy.gold -= int(quote["cash"])
+		game.economy.consume("food",int(quote["food"]))
+		game.economy.consume("parts",int(quote["parts"]))
+		port["morale"] = quote["morale"]
+		port["order"] = quote["order"]
+		if not civil.has(port_id):
+			civil.append(port_id)
 	elif kind == "civil":
 		if game.economy.gold < 50:
 			return false
