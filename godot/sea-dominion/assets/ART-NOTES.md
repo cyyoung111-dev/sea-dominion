@@ -113,3 +113,11 @@ Only the newly painted cards are included; the archival files and the existing g
 - [deDithmarschen](https://commons.wikimedia.org/wiki/File:USS_Conecuh_(AO-110)_underway_in_October_1946.jpg): U.S. Navy, 1946, recorded as USS Conecuh after transfer (public domain); later markings omitted; hull reference only.
 - [brGreenhalgh](https://commons.wikimedia.org/wiki/File:CT_Greenhalgh_D24.jpg): Marinha do Brasil historic D24 photograph catalogued 1944; used only to identify hull and outline; composition is newly drawn.
 The archival photographs are not bundled. Draken's color painting is an adaptation shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); the remaining paintings are independent compositions.
+
+### Additional named ship paintings · 650 × 406
+- [grSpetsai](https://commons.wikimedia.org/wiki/File:Spetsai_-_Brassey%27s_Naval_Annual_1890.jpg): W. F. Mitchell, Brassey’s Naval Annual, 1890 (public domain); original appearance, not WWII service; reference only.
+- [brCabedelo](https://commons.wikimedia.org/wiki/File:NM_Cabedelo_(C-4).jpg): Marinha do Brasil / Serviço de Divulgação da Marinha; attribution-only archive; reference only.
+- [clSerrano](https://commons.wikimedia.org/wiki/File:Chilean_destroyer_Serrano_(1928).jpg): Laird shipyard launch postcard, Serrano (1928, second vessel); Public Domain Mark; reference only.
+- [suOktyabrskaya Revolutsiya](https://commons.wikimedia.org/wiki/File:Oktyabrskaya_Revolutsiya_interwar.jpg): Finnish military observers, interwar Gulf of Finland (PD Finland); reference only.
+- [seEhrensköld](https://commons.wikimedia.org/wiki/File:HMS_Ehrensk%C3%B6ld.jpg): Swedish Naval Museum, off Karlskrona in 1944 (PD Sweden photo); reference only.
+These new artworks use the period references above. The Spetsai record is a painting and the Serrano record is an illustrated launch postcard; source images are not included in the game.
