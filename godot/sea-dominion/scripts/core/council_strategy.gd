@@ -295,7 +295,7 @@ func offer_directive(game) -> void:
 		confidence = clampi(confidence + (award if met else -6),0,100)
 		review_reason = "상부 지시 이행 +%d" % award if met else "기한 내 상부 지시 미이행 -6"
 		directive.clear()
-	if dismissed or not directive.is_empty() or game.turn<2 or game.turn-last_directive<3 or home["owner"]!=game.side:
+	if dismissed or not directive.is_empty() or (game.turn-1)%3!=0 or game.turn==last_directive or home["owner"]!=game.side:
 		return
 	var oil: int = int(game.economy.resources["oil"])
 	var cash_tight: bool = game.economy.gold < maxi(120,game.economy.last_upkeep*3)
@@ -310,6 +310,13 @@ func offer_directive(game) -> void:
 	else:
 		kinds = ["fortify","ready","reserve"]
 		reason = "상부가 본거지의 대비 태세를 묻고 있습니다. 돈으로 방비할지, 함대를 묶어둘지 선택해야 합니다."
+	var focus: String = board_policy(game)["focus"]
+	if focus == "보급" and "fuel" in kinds:
+		kinds.erase("fuel")
+		kinds.push_front("fuel")
+	elif focus == "재정" and "reserve" in kinds and not cash_tight:
+		kinds.erase("reserve")
+		kinds.push_front("reserve")
 	var options: Array[String] = []
 	for kind: String in kinds:
 		if not resolved_approaches.has(kind) and _approach_possible(game,kind,home):
@@ -318,7 +325,7 @@ func offer_directive(game) -> void:
 		return
 	var own_fleets: int = game.naval.fleets.filter(func(f): return f["side"]==game.side and game.combat.strength(f,game.naval.ships)>0).size()
 	var floor_cash: int = maxi(90,int(game.trade.cash_reserve)+30)
-	directive = {"kind":options[0],"alternate":options[1] if options.size()>1 else "","deadline":game.turn+2,"before":int(home.get("fort",0)),
+	directive = {"kind":options[0],"alternate":options[1] if options.size()>1 else "","deadline":game.turn+3,"before":int(home.get("fort",0)),
 		"issued":game.turn,"cash_floor":floor_cash,"oil_floor":maxi(1,oil-maxi(2,own_fleets)),"ready_goal":home_ready(game)+1,
 		"response":"","reason":reason}
 	last_directive = game.turn
