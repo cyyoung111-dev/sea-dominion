@@ -121,6 +121,7 @@ var chart_options_open: bool = false
 var game_settings_open: bool = false
 var turn_digest: Label
 var settlement_panel: Control
+var settlement_ports: Label
 var settlement_cash: Label
 var settlement_goods: Label
 var resource_strip: VBoxContainer
@@ -574,7 +575,9 @@ func _build_campaign_controls() -> void:
 	settlement_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	settlement_cash = _label(settlement)
 	settlement_goods = _label(settlement)
-	for line in [settlement_cash,settlement_goods]:
+	settlement_ports = _label(settlement)
+	settlement_ports.name = "MonthlyTerritoryReport"
+	for line in [settlement_cash,settlement_goods,settlement_ports]:
 		line.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
 	settlement_panel.hide()
 	_build_first_turn(panel)
@@ -901,6 +904,14 @@ func _advance_turn() -> void:
 		result.popup_centered(Vector2i(int(minf(450,get_viewport_rect().size.x-24)),0))
 	elif playtest_session and strategy_trial.warning_turn == campaign.turn:
 		message.text = "해임 경고 · 다음 월말까지 신임을 기준 위로 회복하세요."
+	if message.text.is_empty():
+		var changes: Dictionary = campaign.port_month_review(campaign.last_settlement_record())
+		if not changes.is_empty() and not changes["events"].is_empty():
+			var lost: Array = changes["events"].filter(func(event):return event["own"] and event["from"]==campaign.side)
+			if not lost.is_empty():
+				message.text = "월간 보고 · "+_port_name(lost[0]["port"])+(" 외 %d곳 상실" % (lost.size()-1) if lost.size()>1 else " 상실")
+			else:
+				message.text = "월간 보고 · 새 항구 또는 목표 해역 변동"
 	if not message.text.is_empty():
 		message.show()
 	_scroll_top()
@@ -1709,6 +1720,8 @@ func _refresh_fleets() -> void:
 	_clear_option(enemy_choice)
 	for fleet in campaign.naval.fleets:
 		if campaign.combat.strength(fleet, campaign.naval.ships) <= 0:
+			continue
+		if fleet["side"] != campaign.side and campaign.diplomacy.relation(campaign.side,fleet["side"]) != "war":
 			continue
 		var option := fleet_choice if fleet["side"] == campaign.side else enemy_choice
 		var caption := "제%d함대 · %s" % [int(fleet["id"]),_port_name(fleet["port"])] if fleet["side"] == campaign.side else "%s #%s · %s" % [_nation_name(fleet["side"]),fleet["id"],_port_name(fleet["port"])]
@@ -3350,11 +3363,29 @@ func _settlement_cash_summary(record: Dictionary) -> String:
 	var upkeep: int = record["upkeep"]
 	return "월말 정산 | 세입 %d · 유지비 %d · 교역 등 %+d → 자금 %+d백만" % [allocation,upkeep,cash_change-allocation+upkeep,cash_change]
 
+func _monthly_port_lines(record: Dictionary, limit: int) -> PackedStringArray:
+	var review: Dictionary = campaign.port_month_review(record)
+	var lines: PackedStringArray = []
+	if review.is_empty() or review["events"].is_empty():
+		return lines
+	lines.append("자국 항구 %d → %d" % [record["before"]["ports"],record["after"]["ports"]])
+	if review["region_before"]!=review["region_after"]:
+		lines[0] += " · 목표 해역 %d → %d" % [review["region_before"],review["region_after"]]
+	for event: Dictionary in review["events"].slice(0,limit):
+		var change: String = "상실" if event["from"]==campaign.side and event["own"] else ("확보" if event["own"] else "목표 해역 변동")
+		var to := "중립" if event["to"]=="neutral" else _nation_name(event["to"])
+		var cause := (" · "+to+" 점령") if event["captured"] else (" · 현재 "+to+" 소유" if event["from"]!=event["to"] else " · 외교 상태 변경")
+		lines.append("%s %s%s" % [_port_name(event["port"]),change,cause])
+	if review["events"].size()>limit:
+		lines.append("외 %d건 · 작전 기록에서 모두 보기" % (review["events"].size()-limit))
+	return lines
+
 func _refresh_settlement() -> void:
 	settlement_panel.visible = not campaign.chronicle.is_empty()
 	if not settlement_panel.visible:
 		settlement_cash.text = ""
 		settlement_goods.text = ""
+		settlement_ports.hide()
 		return
 	var record: Dictionary = campaign.chronicle.back()
 	var date: Array = CampaignState.date_for_turn(campaign.year,campaign.start_month,int(record["turn"])-1)
@@ -3366,6 +3397,9 @@ func _refresh_settlement() -> void:
 		_tonnes(int(a["oil"])-int(b["oil"]),true),_tonnes(int(a["parts"])-int(b["parts"]),true)]
 	if campaign.economy.material_storage_balance:
 		settlement_goods.text += "\n"+campaign.economy.STORAGE_RULE_NOTE
+	var port_lines := _monthly_port_lines(record,3)
+	settlement_ports.text = "\n".join(port_lines)
+	settlement_ports.visible = not port_lines.is_empty()
 
 func _refresh_logs() -> void:
 	var lines: PackedStringArray = []
@@ -3375,6 +3409,7 @@ func _refresh_logs() -> void:
 			var a: Dictionary = record["after"]
 			var b: Dictionary = record["before"]
 			lines.append("%d턴 | %s | 철강 %s · 식량 %s · 석유 %s · 부품 %s · 항구 %+d · 함정 %+d" % [record["turn"],_settlement_cash_summary(record),_tonnes(a["steel"]-b["steel"],true),_tonnes(a["food"]-b["food"],true),_tonnes(a["oil"]-b["oil"],true),_tonnes(a["parts"]-b["parts"],true),a["ports"]-b["ports"],a["ships"]-b["ships"]])
+			lines.append_array(_monthly_port_lines(record,campaign.ports.size()))
 		lines.append("")
 	for action in campaign.ai.last_actions:
 		lines.append("상대국 %s · %s%s" % [_nation_name(action["side"]),{"resupply":"보급","rest":"휴식","repair":"함정 수리","engage":"교전","capture":"점령","move":"항로 이동","build":"건조","withdraw":"철수","port_repair":"항구 복구","develop":"항구 개발"}.get(action["action"],action["action"]),(" · "+_port_name(int(action["port"]))) if action.has("port") else ""])
@@ -6942,6 +6977,9 @@ func _render_council_settlement(parent: VBoxContainer) -> void:
 		var treasury := _label(panel,"실제 월말 자금 %d → %d백만\n%s" % [settlement["before"]["gold"],settlement["after"]["gold"],_settlement_cash_summary(settlement)])
 		treasury.name = "CouncilSettlementTreasury"
 		_label(panel,"턴 종료 직전과 월말 정산 직후를 비교합니다. 개별 안건 집행비는 이미 직전 잔액에 반영됐습니다.")
+		var movements := _monthly_port_lines(settlement,5)
+		if not movements.is_empty():
+			_label(panel,"\n".join(movements))
 	var counts := {"delivered":0,"lost_yard":0}
 	for row: Dictionary in yard["events"]:
 		counts[row["state"]] += 1
