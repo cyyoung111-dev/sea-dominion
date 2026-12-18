@@ -106,6 +106,13 @@ jobs:
           godot --headless --path godot/sea-dominion --script res://scripts/tests/opening_economy_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-opening-economy.log"
           grep -Eq '^OPENING_ECONOMY_CHECKS [1-9][0-9]+ failures 0' "$RUNNER_TEMP/godot-opening-economy.log"
 
+      - name: Verify council capital alternatives and mobile disclosure
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path godot/sea-dominion --script res://scripts/tests/capital_council_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-capital-council.log"
+          grep -Eq '^CAPITAL_COUNCIL_CHECKS [1-9][0-9]+ failures 0' "$RUNNER_TEMP/godot-capital-council.log"
+
       - name: Export standalone Web prototype
         shell: bash
         run: |
