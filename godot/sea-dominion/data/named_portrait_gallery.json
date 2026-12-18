@@ -1868,5 +1868,35 @@
     "civilian": false,
     "reference": "https://museedesetoiles.fr/piece/amiral-barjot-3/",
     "credit": "Musée des Étoiles. Museum postwar likeness only; younger appearance and wartime clothing are an artistic interpretation, not a claim of exact rank or decorations."
+  },
+  "Aage H. Vedel": {
+    "slug": "aage-vedel-royal-library",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Vedel_on_USS_Houston_(cropped).jpg",
+    "credit": "Royal Library, Copenhagen / USIA, 1946; archival likeness only"
+  },
+  "Henry Burrell": {
+    "slug": "henry-burrell-awm",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Henry_M._Burrell.jpg",
+    "credit": "Australian War Memorial 306783, circa 1950s; face reference only, wartime attire interpreted"
+  },
+  "Teruhisa Komatsu": {
+    "slug": "teruhisa-komatsu-archive",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:%E5%B0%8F%E6%9D%BE%E8%BC%9D%E4%B9%85%E4%B8%AD%E5%B0%86.jpg",
+    "credit": "Unknown photographer, Japanese period navy photograph, PD-Japan-oldphoto"
+  },
+  "Sentarō Ōmori": {
+    "slug": "sentaro-omori-archive",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:SentaroOmori.jpg",
+    "credit": "Japanese period photograph, date and photographer unconfirmed, PD-Japan in Commons; reference only"
+  },
+  "Miltos Iatridis": {
+    "slug": "miltos-iatridis-archive",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:IATRIDIS-1.jpg",
+    "credit": "Miltiadis Iatridis, circa 1940, unknown photographer, PD-EU-anonymous in Commons; reference only"
   }
 }

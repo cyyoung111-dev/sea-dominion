@@ -93,6 +93,8 @@ var meeting_art_cache: Dictionary = {}
 var advisor_banner: TextureRect
 var council_footer_buttons: Array[Button] = []
 var advisor_category: String = "fleets"
+var council_last_tab := ""
+var council_last_tab_turn := 0
 var advisor_category_buttons: Dictionary = {}
 var advisor_terms: Dictionary = {}
 var advisor_decision: HBoxContainer
@@ -815,6 +817,8 @@ func _show_game() -> void:
 	battle_result.hide()
 	_close_council()
 	advisor_detail_turn = 0
+	council_last_tab = ""
+	council_last_tab_turn = 0
 	chart_options_open = false
 	chart_options_button.text = "관계 표시"
 	game_settings_open = false
@@ -1224,6 +1228,9 @@ func _focus_chart_region(lon: float,lat: float,scale: float) -> void:
 
 func _scroll_to_game_map() -> void:
 	$Center.ensure_control_visible(map_view)
+	# A vertical jump must not leave the portrait interface panned sideways.
+	if get_viewport_rect().size.x < 540.0:
+		$Center.scroll_horizontal = 0
 
 func _port_finder_ids(ports: Array, query: String, side: String, home: int) -> Array[int]:
 	var ids: Array[int] = []
@@ -4312,6 +4319,7 @@ func _home() -> void:
 
 func _scroll_top() -> void:
 	$Center.scroll_vertical = 0
+	$Center.scroll_horizontal = 0
 
 func _toggle_playtest_from_home() -> void:
 	if playtest_session:
@@ -5005,6 +5013,10 @@ func _setup_columns() -> void:
 	faction_filters.columns = 6 if width >= 700.0 else 3
 	var narrow_shell: bool = home_screen.visible or academy.visible
 	var padding: float = maxf(7,(width-690)/2.0) if is_setup else (maxf(7,(width-760)/2.0) if narrow_shell else 0.0)
+	# Keep a small touch-safe inset on the game shell; the desktop and the
+	# independently centered setup/home layouts retain their original spacing.
+	if not is_setup and not narrow_shell and width < 540.0:
+		padding = 4.0
 	$Center.offset_left = padding
 	$Center.offset_right = -padding
 	var pixels := get_window().size
@@ -5998,6 +6010,8 @@ func _toggle_advisors() -> void:
 			break
 	if playtest_session:
 		advisor_category = "priority"
+	if council_last_tab_turn==campaign.turn and not council_last_tab.is_empty():
+		advisor_category = council_last_tab
 	_refresh_first_turn()
 	if not first_panel.visible:
 		advisor_details_open = false
@@ -6012,6 +6026,9 @@ func _category_roles(category: String) -> Array:
 	return {"fleets":["operations","logistics","shipyard"],"home":["administration","finance"],"foreign":["diplomacy","intelligence"]}[category]
 
 func _choose_advisor_category(category: String) -> void:
+	if category=="priority" or COUNCIL_TABS.has(category):
+		council_last_tab = category
+		council_last_tab_turn = campaign.turn
 	advisor_review_epoch += 1
 	advisor_category = category
 	council_fleet_page = 0

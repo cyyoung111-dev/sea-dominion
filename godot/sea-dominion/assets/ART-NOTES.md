@@ -121,3 +121,11 @@ The archival photographs are not bundled. Draken's color painting is an adaptati
 - [suOktyabrskaya Revolutsiya](https://commons.wikimedia.org/wiki/File:Oktyabrskaya_Revolutsiya_interwar.jpg): Finnish military observers, interwar Gulf of Finland (PD Finland); reference only.
 - [seEhrensköld](https://commons.wikimedia.org/wiki/File:HMS_Ehrensk%C3%B6ld.jpg): Swedish Naval Museum, off Karlskrona in 1944 (PD Sweden photo); reference only.
 These new artworks use the period references above. The Spetsai record is a painting and the Serrano record is an illustrated launch postcard; source images are not included in the game.
+
+### Newly documented naval portraits · 500 × 625
+- [Aage H. Vedel](https://commons.wikimedia.org/wiki/File:Vedel_on_USS_Houston_(cropped).jpg): Royal Library, Copenhagen / USIA, 1946; archival likeness only.
+- [Henry Burrell](https://commons.wikimedia.org/wiki/File:Henry_M._Burrell.jpg): Australian War Memorial 306783, circa 1950s; face reference only, wartime attire interpreted.
+- [Teruhisa Komatsu](https://commons.wikimedia.org/wiki/File:%E5%B0%8F%E6%9D%BE%E8%BC%9D%E4%B9%85%E4%B8%AD%E5%B0%86.jpg): Unknown photographer, Japanese period navy photograph, PD-Japan-oldphoto.
+- [Sentarō Ōmori](https://commons.wikimedia.org/wiki/File:SentaroOmori.jpg): Japanese period photograph, date and photographer unconfirmed, PD-Japan in Commons; reference only.
+- [Miltos Iatridis](https://commons.wikimedia.org/wiki/File:IATRIDIS-1.jpg): Miltiadis Iatridis, circa 1940, unknown photographer, PD-EU-anonymous in Commons; reference only.
+Original artwork; the cited photographs are not bundled. Postwar likeness references do not establish the exact rank or decorations shown.
