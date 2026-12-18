@@ -201,6 +201,9 @@ var photo_pending: String = ""
 var tactical_icons: Dictionary = {}
 var trade_info: Label
 var government_info: Label
+var regular_personnel_button: Button
+var regular_council_personnel: Button
+var regular_personnel_dialog: AcceptDialog
 var logs: Label
 var start_year: OptionButton
 var start_nation: OptionButton
@@ -2098,6 +2101,8 @@ func _build_government_tab(panel: VBoxContainer) -> void:
 	intel_other = _option(row,"제3국 (이간·분쟁)")
 	_button(row,"실행",_government_command)
 	var personnel := _game_section(panel,"참모 인사")
+	regular_personnel_button = _button(personnel,"함대·항구 인사와 참모교육",_open_regular_personnel)
+	regular_personnel_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row = _row(personnel)
 	person_choice = _option(row,"참모")
 	_button(row,"승진",_promote)
@@ -2130,6 +2135,7 @@ func _build_government_tab(panel: VBoxContainer) -> void:
 	government_info = _label(panel)
 
 func _refresh_government() -> void:
+	regular_personnel_button.visible = not playtest_session
 	var prev = _selected(partner_choice,"")
 	partner_choice.clear()
 	intel_other.clear()
@@ -2156,6 +2162,127 @@ func _refresh_government() -> void:
 		var name: String = campaign.government.appointments.get(role,"")
 		var entry: Dictionary = campaign.government.person_entry(name,campaign.side,campaign.current_date()[0])
 		government_info.text += "\n%s: %s (+%d)" % [{"operations":"작전","logistics":"군수","intelligence":"정보"}[role],entry.get("name", "미임명·비활성"),campaign.government.bonus(campaign,role)]
+
+func _regular_personnel_slots() -> Dictionary:
+	var labels := {}
+	for fleet: Dictionary in campaign.naval.fleets:
+		if fleet["side"]==campaign.side and not fleet["ships"].is_empty():
+			var id: int = int(fleet["id"])
+			labels["fleet:%d:admiral" % id] = "제%d함대 · 제독" % id
+			labels["fleet:%d:deputy" % id] = "제%d함대 · 부관" % id
+	for port: Dictionary in campaign.ports:
+		if port["owner"]==campaign.side:
+			labels["port:%d:administrator" % int(port["id"])] = "%s · 항구 책임자" % str(port["name"])
+	return labels
+
+func _personnel_display(person: String) -> String:
+	return str(campaign.government.person_entry(person,campaign.side,campaign.current_date()[0]).get("name",person))
+
+func _education_status() -> String:
+	var course: Dictionary = campaign.government.education
+	if course.is_empty():
+		return "교육 대기 · 수료 %d명" % campaign.government.graduates.size()
+	return "%s 교육 중 · %d턴 남음" % [_personnel_display(course["person"]),int(course["ready"])-campaign.turn]
+
+func _open_regular_personnel() -> void:
+	if playtest_session or not _action_allowed() or is_instance_valid(regular_personnel_dialog):
+		return
+	var dialog := AcceptDialog.new()
+	regular_personnel_dialog = dialog
+	dialog.title = "함대·항구 인사와 참모교육"
+	dialog.ok_button_text = "닫기"
+	dialog.add_theme_stylebox_override("panel",_command_style(Color("#162e38"),Color("#88998e")))
+	var parent: Node = advisor_dialog if advisor_dialog.visible else self
+	parent.add_child(dialog)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.close_requested.connect(dialog.queue_free)
+	var frame := VBoxContainer.new()
+	dialog.add_child(frame)
+	var scroll := CouncilTouchScroll.new()
+	_configure_meeting_scroll(scroll)
+	frame.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(body)
+	_meeting_scroll_buttons(frame,scroll)
+	var posting := _paper(body,Color("#263a49"),true)
+	_display_heading(_label(posting,"보직 임명"),16)
+	_label(posting,"제독·부관은 해당 함대 안건에서 보고합니다. 항구 책임자는 월말 세입을 1백만, 교육 수료자는 2백만 늘립니다.")
+	var seats := _roomy_option(posting,"보직 선택")
+	seats.name = "FieldSeat"
+	var candidates := _roomy_option(posting,"인물 선택")
+	candidates.name = "FieldCandidate"
+	var save_post := _button(posting,"발령 확정",func(): pass)
+	save_post.name = "FieldConfirm"
+	var post_note := _label(posting)
+	var academy := _paper(body,Color("#263a49"),true)
+	_display_heading(_label(academy,"참모교육"),16)
+	_label(academy,"교육비 30백만 · 2턴 소요 · 동시 교육 1명. 수료 시 기존 본부 참모 보너스에 +1(상한 8), 항구 책임자 세입에 +1백만이 적용됩니다.")
+	var education_choices := _roomy_option(academy,"교육 대상 선택")
+	education_choices.name = "EducationCandidate"
+	var enroll := _button(academy,"교육 시작 · 30백만",func(): pass)
+	enroll.name = "EducationConfirm"
+	var study := _label(academy)
+	study.name = "EducationStatus"
+	var reply := _label(body)
+	var token = campaign
+	var opened_turn: int = campaign.turn
+	var eligible: Array[String] = []
+	for person: Dictionary in ROSTER.data["people"]:
+		var key: String = person["en"]
+		if person["side"]==campaign.side and not campaign.government.person_entry(key,campaign.side,campaign.current_date()[0]).is_empty():
+			eligible.append(key)
+	var refresh := func():
+		var slot: String = str(_selected(seats,""))
+		var previous: String = str(_selected(candidates,""))
+		var trainee: String = str(_selected(education_choices,""))
+		seats.clear()
+		var labels := _regular_personnel_slots()
+		for place: String in labels:
+			var assigned: String = campaign.government.field_person(campaign,place)
+			_item(seats,"%s · %s" % [labels[place], "공석" if assigned.is_empty() else _personnel_display(assigned)],place)
+		_select_value(seats,slot)
+		slot = str(_selected(seats,""))
+		var person_now: String = campaign.government.field_person(campaign,slot)
+		candidates.clear()
+		_item(candidates,"공석으로 두기","")
+		education_choices.clear()
+		for key: String in eligible:
+			var trained: bool = campaign.government.graduates.has(key)
+			if campaign.government.field_candidate(campaign,slot,key) and (key==person_now or (not campaign.government._field_occupied(campaign,key) and not key in campaign.government.appointments.values())):
+				_item(candidates,_personnel_display(key)+(" · 교육 수료" if trained else ""),key)
+			if not trained:
+				_item(education_choices,_personnel_display(key),key)
+		_select_value(candidates,previous if not previous.is_empty() else person_now)
+		_select_value(education_choices,trainee)
+		var locked: bool = int(campaign.government.posting_turns.get(slot,0))==campaign.turn
+		save_post.disabled = slot.is_empty() or locked
+		post_note.text = "이번 턴 발령 완료 · 다음 턴에 변경할 수 있습니다." if locked else "중복 보직 불가 · 보직마다 턴당 한 번 발령"
+		study.text = _education_status()
+		enroll.disabled = education_choices.item_count==0 or not campaign.government.education.is_empty() or campaign.economy.gold<campaign.government.EDUCATION_COST
+	seats.item_selected.connect(func(_index):
+		candidates.select(-1)
+		refresh.call())
+	save_post.pressed.connect(func():
+		if campaign!=token or campaign.turn!=opened_turn or not _action_allowed():
+			return
+		var ok: bool = campaign.government.post_field(campaign,str(_selected(seats,"")),str(_selected(candidates,"")))
+		if ok:
+			_finish_command(true,"보직 발령")
+		reply.text = "보직 발령 완료" if ok else "발령 불가 · 현재 보직과 대상 선택을 확인하세요."
+		refresh.call())
+	enroll.pressed.connect(func():
+		if campaign!=token or campaign.turn!=opened_turn or not _action_allowed():
+			return
+		var ok: bool = campaign.government.begin_education(campaign,str(_selected(education_choices,"")))
+		if ok:
+			_finish_command(true,"참모교육 등록")
+		reply.text = "참모교육 등록 완료 · 교육비 30백만 차감" if ok else "등록 불가 · 교육 자리와 자금을 확인하세요."
+		refresh.call())
+	refresh.call()
+	_enable_setup_touch_scroll(body,false)
+	_fit_headquarters(dialog)
 
 func _appoint(remove: bool) -> void:
 	if _action_allowed():
@@ -4538,6 +4665,7 @@ func _build_first_turn(parent: Control) -> void:
 	var council := VBoxContainer.new()
 	council.add_theme_constant_override("separation",5)
 	advisor_dialog.add_child(council)
+	regular_council_personnel = _button(council,"인사·교육",_open_regular_personnel)
 	var council_resources := _build_resource_strip(council,council_resource_values)
 	council_resources.tooltip_text = "자금은 게임 공통 화폐 백만, 물자는 환산 톤으로 표시합니다."
 	strategy_resources = _label(council)
@@ -5040,7 +5168,7 @@ func _council_quality(role: String, person: Dictionary) -> int:
 	var keys: Array = COUNCIL_SKILLS[role]
 	return roundi(0.7*int(person.get(keys[0],50))+0.3*int(person.get(keys[1],50)))
 
-func _office_heading(parent: Control, role: String) -> void:
+func _office_heading(parent: Control, role: String, proposal: Dictionary = {}) -> void:
 	var row := HBoxContainer.new()
 	parent.add_child(row)
 	var icon := TextureRect.new()
@@ -5050,7 +5178,7 @@ func _office_heading(parent: Control, role: String) -> void:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(icon)
-	var speaker := _council_speaker(role)
+	var speaker := _council_speaker(role,proposal)
 	if not speaker.is_empty():
 		var face := TextureRect.new()
 		face.texture = ART.portrait(speaker["key"],speaker["civilian"],0,"",campaign.side,false)
@@ -5064,7 +5192,7 @@ func _office_heading(parent: Control, role: String) -> void:
 		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_display_heading(heading,15)
 	else:
-		_person_name_button(row,_advisor_office(role),speaker,COUNCIL_OFFICES[role],Color("#fff0c4"))
+		_person_name_button(row,str(speaker["name"])+" · "+str(speaker["field_title"]) if speaker.has("field_title") else _advisor_office(role),speaker,str(speaker.get("field_title",COUNCIL_OFFICES[role])),Color("#fff0c4"))
 
 func _change_council_fleet(step: int) -> void:
 	council_fleet_page += step
@@ -5073,7 +5201,7 @@ func _change_council_fleet(step: int) -> void:
 
 func _advisor_card(voice: String, detail: String, role: String, proposal: Dictionary) -> void:
 	var item := _paper(advisor_details,Color("#234048"),true)
-	_office_heading(item,role)
+	_office_heading(item,role,proposal)
 	var line := _label(item,voice)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5226,21 +5354,40 @@ func _advisor_voice(role: String, p: Dictionary) -> String:
 			return "“교역에 쓸 돈과 남겨둘 예비금을 나누시죠. 지금 자금이 차감되지는 않습니다.”"
 	return ""
 
-func _council_speaker(role: String) -> Dictionary:
+func _council_speaker(role: String, proposal: Dictionary = {}) -> Dictionary:
 	var key: String = strategy_trial.posting(campaign,role) if playtest_session else str(campaign.government.appointments.get(role,""))
+	var field_title := ""
+	if not playtest_session and not proposal.is_empty():
+		var slot := ""
+		match role:
+			"operations","logistics":
+				slot = "fleet:%d:%s" % [int(proposal.get("fleet",-1)),"admiral" if role=="operations" else "deputy"]
+				field_title = "함대 제독" if role=="operations" else "함대 부관"
+			"administration":
+				slot = "port:%d:administrator" % int(proposal.get("port",-1))
+				field_title = "항구 책임자"
+		if not slot.is_empty():
+			var placed: String = campaign.government.field_person(campaign,slot)
+			if not placed.is_empty():
+				key = placed
+			else:
+				field_title = ""
 	if key.is_empty():
 		return {}
-	var entry: Dictionary = strategy_trial.person_entry(campaign,key) if playtest_session else _council_person(role)
+	var entry: Dictionary = strategy_trial.person_entry(campaign,key) if playtest_session else campaign.government.person_entry(key,campaign.side,campaign.current_date()[0])
 	if entry.is_empty():
 		return {}
 	var civilian: bool = bool(entry.get("civilian", entry.get("expertise","") in ["finance","administration","diplomacy"]))
 	var title := str(entry.get("name",key))
 	if playtest_session:
 		title = OpeningNetwork.display_name(str(entry.get("en",key)),title)
-	return {"key":key,"name":title,"civilian":civilian,"role_id":role}
+	var speaker := {"key":key,"name":title,"civilian":civilian,"role_id":role}
+	if not field_title.is_empty():
+		speaker["field_title"] = field_title
+	return speaker
 
 func _council_reply(role: String, line: String, stance: String, speaker: Dictionary, caption: String = "") -> void:
-	_dialogue_bubble(advisor_details,str(COUNCIL_OFFICES.get(role,GUEST_ROLES.get(role,role))),OFFICE_ICONS[role],line,stance,speaker,caption)
+	_dialogue_bubble(advisor_details,str(speaker.get("field_title",COUNCIL_OFFICES.get(role,GUEST_ROLES.get(role,role)))),OFFICE_ICONS[role],line,stance,speaker,caption)
 
 func _dialogue_bubble(parent: Control, role_title: String, icon: String, line: String, stance: String, speaker: Dictionary, caption: String = "") -> void:
 	var tint: Color = {"제안":Color("#254750"),"찬성":Color("#284840"),"신중":Color("#37464a"),"반대":Color("#593f35"),"직접 지시":Color("#334550"),"국가 방침":Color("#454338"),"상부 지시":Color("#364758")}.get(stance,Color("#27424a"))
@@ -5710,7 +5857,7 @@ func _go_back_to_council_discussion() -> void:
 func _render_advice() -> void:
 	var role: String = advisor_terms["role"]
 	var proposal: Dictionary = advisor_terms["proposal"]
-	var speaker := _council_speaker(role)
+	var speaker := _council_speaker(role,advisor_terms.get("proposal",{}))
 	var direct: bool = bool(proposal.get("direct",false))
 	var revised: bool = advisor_terms.has("motion_origin")
 	var summary := _paper(advisor_details,Color("#1b3946"),true)
@@ -6102,6 +6249,7 @@ func _refresh_first_turn() -> void:
 		return
 	advisor_dialog.title = "%d턴 해군 참모회의" % campaign.turn if playtest_session else "%d턴 해군 참모회의 · 7개 보직" % campaign.turn
 	var debating := not advisor_terms.is_empty()
+	regular_council_personnel.visible = not playtest_session and not debating
 	strategy_resources.visible = playtest_session
 	trial_office_button.get_parent().visible = playtest_session and not debating
 	if playtest_session:
