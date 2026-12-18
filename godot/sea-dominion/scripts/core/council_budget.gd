@@ -2,8 +2,9 @@ extends RefCounted
 ## Planning uses actual settlement on isolated copies; it never submits orders.
 const Economy = preload("res://scripts/economy/economy_state.gd")
 const Trade = preload("res://scripts/economy/trade_state.gd")
+const Yard = preload("res://scripts/core/yard_readiness.gd")
 
-static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary = {}) -> Dictionary:
+static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary = {}, development: Dictionary = {}) -> Dictionary:
 	var economy := Economy.new()
 	economy.nation = game.economy.nation
 	economy.policy = game.economy.policy
@@ -15,28 +16,29 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 	economy.research.completed.assign(game.economy.research.completed)
 	var lengths: Array = game.naval.lengths(game.side)
 	var ports: Array = game.ports
-	match str(adjustment.get("role","")):
-		"administration":
-			ports = game.ports.duplicate(true)
-			if not economy.develop(ports[int(adjustment["port"])],"commerce"):
-				return {}
-		"civil_investment":
-			var q: Dictionary = adjustment["quote"]
-			var id: int = int(q["id"])
-			if q.has("error") or game.government.civil_investment_quote(game,id,str(q["kind"]))!=q:
-				return {}
-			ports = game.ports.duplicate()
-			ports[id] = ports[id].duplicate(true)
-			if not game.government.apply_civil_investment_terms(economy,ports[id],q):
-				return {}
-		"operations": economy.resources["oil"] -= 2
-		"logistics": economy.resources["parts"] -= 2
-		"shipyard":
-			economy.gold -= int(adjustment.get("cost",0))
-			if adjustment.get("action","")=="build":
-				economy.resources["steel"] -= int(adjustment.get("steel",0))
-			else:
-				economy.resources["parts"] -= 2
+	for entry: Dictionary in [adjustment,development]:
+		match str(entry.get("role","")):
+			"administration":
+				ports = game.ports.duplicate(true)
+				if not economy.develop(ports[int(entry["port"])],"commerce"):
+					return {}
+			"civil_investment":
+				var q: Dictionary = entry["quote"]
+				var id: int = int(q["id"])
+				if q.has("error") or game.government.civil_investment_quote(game,id,str(q["kind"]))!=q:
+					return {}
+				ports = game.ports.duplicate()
+				ports[id] = ports[id].duplicate(true)
+				if not game.government.apply_civil_investment_terms(economy,ports[id],q):
+					return {}
+			"operations": economy.resources["oil"] -= 2
+			"logistics": economy.resources["parts"] -= 2
+			"shipyard":
+				economy.gold -= int(entry.get("cost",0))
+				if entry.get("action","")=="build":
+					economy.resources["steel"] -= int(entry.get("steel",0))
+				else:
+					economy.resources["parts"] -= 2
 	economy.settle(ports,game.side,lengths,1.0,true,game.government.administrator_income(game))
 	var produced: Dictionary = {}
 	for key in economy.resources:
@@ -263,3 +265,36 @@ static func reserve_comparison(held: Dictionary, adopted: Dictionary) -> Diction
 	var without: int = int(held["cash_due"])-int(held["reserve"])
 	var with_plan: int = int(adopted["cash_due"])-int(adopted["reserve"])
 	return {"held_buffer":without,"adopted_buffer":with_plan,"crosses_floor":without>=0 and with_plan<0}
+
+
+# Compare only known, currently executable orders; previews cannot queue either action.
+static func capital_options(game, held: Dictionary = {}) -> Dictionary:
+	var home := int(game.goal.get("home",-1))
+	if home<0 or home>=game.ports.size() or game.ports[home]["owner"]!=game.side or game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false):
+		return {}
+	var yard := Yard.earliest(Yard.catalog(game,home,true))
+	var quote: int = game.economy.development_cost(game.ports[home],"commerce")
+	if game.government.used.get(str(home),0)==game.turn:
+		quote = -1
+	var opening_cash: int = game.economy.gold
+	var opening_steel: int = game.economy.resources["steel"]
+	var reserve_now := maxi(45,int(game.trade.cash_reserve))
+	var baseline := held if not held.is_empty() else forecast(game)
+	var ship_order := {} if yard.is_empty() else {"role":"shipyard","action":"build","cost":yard["cost"],"steel":yard["steel"]}
+	var development := {} if quote<0 else {"role":"administration","port":home}
+	var rows: Array[Dictionary] = []
+	for key: String in ["hold","yard","commerce","both"]:
+		var want_yard := key in ["yard","both"]
+		var want_development := key in ["commerce","both"]
+		if (want_yard and ship_order.is_empty()) or (want_development and development.is_empty()):
+			continue
+		var spent := (int(yard["cost"]) if want_yard else 0)+(quote if want_development else 0)
+		var cash_now := opening_cash-spent
+		var steel_now := opening_steel-(int(yard["steel"]) if want_yard else 0)
+		var estimate: Dictionary = {}
+		if cash_now>=0 and steel_now>=0:
+			estimate = baseline if key=="hold" else forecast(game,{},ship_order if want_yard else {},development if want_development else {})
+		rows.append({"key":key,"cost":spent,"cash_now":cash_now,"steel_now":steel_now,
+			"reserve_gap":maxi(0,reserve_now-cash_now),"month":estimate,
+			"extra_income":int(estimate["income"])-int(baseline["income"]) if not estimate.is_empty() else 0})
+	return {"yard":yard,"home":home,"commerce_cost":quote,"reserve_now":reserve_now,"rows":rows}
