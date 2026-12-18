@@ -386,3 +386,17 @@ static func capital_staff_positions(options: Dictionary) -> Dictionary:
 		var result: Dictionary = alternative_row if key=="alternate" else by_key.get(key,{})
 		positions[role] = {"key":key,"cash_now":result.get("cash_now",0),"month":result.get("month",{}).get("cash_due",0)}
 	return positions
+
+
+# Resolve only the concrete orders implied by an office's proposal. A combined
+# proposal remains two independent reviews; it is never a two-order command.
+static func capital_staff_review(options: Dictionary, role: String, kind: String) -> Dictionary:
+	var focus: Dictionary = capital_staff_positions(options).get(role,{})
+	var key: String = focus.get("key","")
+	if kind=="build" and key in ["yard","both","alternate"]:
+		var offer: Dictionary = options["alternate"]["ship"] if key=="alternate" else options["yard"]
+		if not offer.is_empty() and offer["affordable"]:
+			return {"home":options["home"],"key":key,"hull":offer["id"],"cost":offer["cost"],"due":offer["due"],"steel":offer["steel"],"cash_now":focus["cash_now"],"month":focus["month"]}
+	if kind=="commerce" and key in ["commerce","both","alternate"] and int(options["commerce_cost"])>=0:
+		return {"home":options["home"],"key":key,"cost":options["commerce_cost"],"cash_now":focus["cash_now"],"month":focus["month"]}
+	return {}

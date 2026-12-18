@@ -12,7 +12,7 @@ func check(condition: bool, label: String) -> void:
 
 func visible_text(node: Node) -> String:
 	var parts: PackedStringArray = []
-	if node is Label and node.visible:
+	if (node is Label or node is Button) and node.visible:
 		parts.append(node.text)
 	for child: Node in node.get_children():
 		parts.append(visible_text(child))
@@ -35,6 +35,16 @@ func run() -> void:
 	check(not scene.strategy_trial.directive.is_empty(),"initial order exists")
 	scene._toggle_advisors()
 	check(is_instance_valid(scene.headquarters_dialog) and scene.headquarters_dialog.visible and not scene.advisor_dialog.visible,"headquarters opens first")
+	var intro: String = visible_text(scene.headquarters_dialog)
+	var terms = scene.headquarters_dialog.find_child("HeadquartersDirectiveTerms",true,false)
+	var order: Dictionary = scene.strategy_trial.directive
+	var literal: String = scene.strategy_trial.order_explanation(order["kind"],scene.campaign)
+	check(terms!=null and intro.contains("이행 조건") and intro.contains("다음 정기 보고"),"Briefing separates enforceable game terms from the scene")
+	if terms!=null and not scene.strategy_trial.order_is_met(scene.campaign):
+		check(visible_text(terms).contains(literal) and not intro.contains("“"+literal),"Initial briefing keeps the real rule text outside quotation marks")
+		for part: String in intro.split("“").slice(1):
+			var speech := part.get_slice("”",0)
+			check(not speech.contains("백만") and not speech.contains("지휘점"),"Leadership speaks about priorities rather than currency or action points")
 	scene.headquarters_dialog.get_ok_button().pressed.emit()
 	await process_frame
 	await process_frame
@@ -114,5 +124,27 @@ func run() -> void:
 		narrow._render_directive()
 		check(visible_text(narrow.advisor_details).contains("충족 +4"),"directive card uses the same reward as the final settlement")
 	narrow.free()
+	await process_frame
+	# Match the player's screenshot: Roosevelt, first turn of August 1942.
+	var late = load("res://scenes/main.tscn").instantiate()
+	root.add_child(late)
+	await process_frame
+	check(late.campaign.start("us",3,["us","jp","uk","au","nl"]) and late.campaign.current_date()==[1942,8],"1942 August campaign matches the reported scene")
+	var home: Dictionary = late.campaign.ports[late.campaign.goal["home"]]
+	var fort: int = int(home.get("fort",0))
+	late.strategy_trial.directive = {"kind":"fortify","before":fort,"deadline":4}
+	late._open_headquarters(false)
+	await process_frame
+	var brief: String = visible_text(late.headquarters_dialog)
+	var effects = late.headquarters_dialog.find_child("HeadquartersDirectiveTerms",true,false)
+	check(brief.contains("루스벨트") and brief.contains("3턴까지") and effects!=null and late.headquarters_dialog.size.x<int(late.get_viewport_rect().size.x),"Mobile Roosevelt scene keeps the actual deadline and a separate rule card")
+	if effects!=null:
+		check(visible_text(effects).contains("지휘점 1") and visible_text(effects).contains("자금 %d백만" % (60*(fort+1))),"Actual upgrade cost remains visible outside character dialogue")
+		home["fort"] = fort+1
+		var achieved := VBoxContainer.new()
+		late.add_child(achieved)
+		late._render_leadership_dialogue(achieved,late.strategy_trial.directive,late.strategy_trial.order_is_met(late.campaign))
+		check(visible_text(achieved).contains("현재 충족") and not visible_text(achieved).contains("지휘점"),"Fulfilled condition does not advertise another charge")
+	late.free()
 	print("HEADQUARTERS_UI_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)

@@ -7384,20 +7384,20 @@ func _render_capital_staff_debate(panel: VBoxContainer, options: Dictionary) -> 
 			"shipyard":
 				if focus=="yard":
 					var kind: String = Hull.spec(ship["id"]).get("kind","함정")
-					speech = "필요한 전력이 %s라면 값만 보고 바꾸면 안 됩니다. %s의 인도는 %d턴입니다." % [kind,Hull.caption(ship["id"]),ship["due"]]
+					speech = "필요한 전력이 %s라면 값만 보고 바꿀 수 없습니다. 저는 %s 원안을 놓치고 싶지 않습니다." % [kind,Hull.caption(ship["id"])]
 				elif focus=="alternate":
-					speech = "원안 그대로는 예비금을 지키기 어렵습니다. 대안 함정은 %d턴에 인도됩니다. 같은 역할을 할 수 있을지는 따로 보셔야 합니다." % alt["ship"]["due"]
+					speech = "원안 그대로는 예비금을 지키기 어렵습니다. 대안은 먼저 받을 수 있더라도 같은 역할을 맡을 수 있는지 살펴야 합니다."
 				else:
 					speech = "예비금을 유지하며 집행할 발주안이 없습니다. 이번 턴은 발주를 미루는 편이 낫겠습니다."
 			"finance":
-				speech = "돈을 남기려면 이번 턴 둘 다 보류하는 안이 안전합니다. 지금 %d백만, 월말에는 %d백만을 남길 전망입니다." % [plan["cash_now"],plan["month"]]
+				speech = "이번에는 둘 다 미룹시다. 월말까지 현금이 있어야 예정에 없던 지출에도 대응할 수 있습니다."
 				if not options["guidance"]["hold_reason"].is_empty():
 					speech = "둘 다 보류해도 예비금 기준에는 못 미칩니다. 다른 새 지출보다 자금을 확보해야 합니다."
 				elif not alt.is_empty():
-					speech += " 대안으로 바꾸면 원안보다 %d백만 덜 들어갑니다." % alt["saved"]
+					speech += " 꼭 발주해야 한다면 대안 쪽이 부담은 덜합니다."
 			"administration":
 				if focus=="alternate":
-					speech = "원안의 함종이 꼭 필요하지 않다면 대안과 상업 개발을 함께 하죠. 월말 예상 잔액은 %d백만입니다." % plan["month"]
+					speech = "원안의 함종이 꼭 필요한 게 아니라면 대안을 택하죠. 남는 돈으로 항구를 키우면 다음 달부터 숨통이 트입니다."
 				elif focus in ["both","commerce"]:
 					var freight := " 함정은 다음 턴에 다시 보죠." if focus=="commerce" else ""
 					speech = "항구를 계속 보유하면 상업 개발로 매월 세입을 늘릴 수 있습니다."+freight
@@ -7420,7 +7420,7 @@ func _render_capital_staff_debate(panel: VBoxContainer, options: Dictionary) -> 
 		match capital_heard_role:
 			"shipyard":
 				var retained := int(positions["finance"]["cash_now"])-int(focus["cash_now"])
-				message = "이 선택은 보류보다 지금 %d백만을 더 씁니다. 그만큼 이번 턴 다른 안건에 쓸 여유가 줄어듭니다." % retained if retained>0 else "지출 보류에 동의합니다. 월말 잔액을 확인한 뒤 다시 보죠."
+				message = "당장 발주하면 다른 안건에 손댈 여유가 줄어듭니다. 먼저 무엇을 미룰지 정해 두시죠." if retained>0 else "지출 보류에 동의합니다. 월말 잔액을 확인한 뒤 다시 보죠."
 			"finance":
 				message = "지금은 보류할 수 있습니다. 다만 상업 개발의 세입 증가도 그만큼 늦어집니다." if positions["administration"]["key"]!="hold" else "지금은 개발보다 예비금을 우선하고, 월말에 다시 보겠습니다."
 			"administration":
@@ -7429,11 +7429,58 @@ func _render_capital_staff_debate(panel: VBoxContainer, options: Dictionary) -> 
 				elif focus["key"]=="commerce":
 					message = "상업 개발만 고르면 이번 달 발주는 빠집니다. 인도 시점도 다시 계산해야 합니다."
 				elif focus["key"]=="both":
-					message = "두 안건을 해도 제안한 함정은 %d턴 인도 예정입니다. 발주 확인은 별도로 하셔야 합니다." % ship["due"]
+					message = "둘 다 할 수 있다면 이견은 없습니다. 다만 새 함정이 올 때까지 기존 함대가 버텨야 합니다."
 				else:
 					message = "이번 달 발주하지 않는 쪽에 동의합니다. 지금 잡혀 있는 조선 일정은 그대로입니다."
 		_label(response,"“%s”" % message)
+		var held: Dictionary = positions["finance"]
+		var difference_now := int(held["cash_now"])-int(focus["cash_now"])
+		var difference_month := int(held["month"])-int(focus["month"])
+		if focus["key"]!="hold":
+			var comparison := _label(board,"보류 대비 자금 변화 · 지금 %+d백만 · 월말 %+d백만" % [-difference_now,-difference_month])
+			comparison.name = "CapitalStaffCostOfChoice"
+		if focus["key"] in ["both","alternate"]:
+			_label(board,"두 안건은 따로 승인합니다. 첫 집행 후 남은 안건의 견적과 예비금은 다시 확인하세요.")
+		for kind: String in ["build","commerce"]:
+			var reviewed := BudgetPlan.capital_staff_review(options,capital_heard_role,kind)
+			if reviewed.is_empty():
+				continue
+			var caption := ("%s 견적 열기" % Hull.caption(reviewed["hull"])) if kind=="build" else ("%s 상업 개발 견적 열기" % _port_name(reviewed["home"]))
+			var quote_button := _button(board,caption,_open_capital_staff_quote.bind(capital_heard_role,kind,reviewed,campaign.turn,campaign.side))
+			quote_button.name = "CapitalStaffQuote_"+kind
+			quote_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label(board,"검토 기준을 바꿔도 집행하거나 저장하지 않습니다. 기존 비용 확인과 안건 결정은 별개입니다.")
+
+func _open_capital_staff_quote(role: String, kind: String, reviewed: Dictionary, turn: int, side: String) -> void:
+	if playtest_session or not advisor_dialog.visible or not _action_allowed():
+		return
+	var compared := BudgetPlan.capital_options(campaign,{},capital_preferred_hull)
+	var actual := BudgetPlan.capital_staff_review(compared,role,kind)
+	if campaign.turn!=turn or side!=campaign.side or role!=capital_heard_role or actual.is_empty() or actual!=reviewed:
+		advisor_result = "예산이나 안건이 바뀌었습니다. 토론의 새 견적을 확인하세요."
+		var previous_y := advisor_scroll.scroll_vertical
+		_refresh_first_turn()
+		advisor_scroll.set_deferred("scroll_vertical",previous_y)
+		return
+	var home: int = reviewed["home"]
+	if kind=="build":
+		if not _select_value(build_port,home):
+			return
+		_build_choices()
+		if not _select_value(build_ship,reviewed["hull"]):
+			return
+	else:
+		if not _select_value(port_choice,home):
+			return
+		_refresh_development_note()
+	var bill := _spending_quote(kind)
+	if bill.has("error") or int(bill.get("port",-1))!=home or int(bill.get("cash",-1))!=int(reviewed["cost"]):
+		advisor_result = str(bill.get("error","비용이 바뀌었습니다. 견적을 다시 여세요."))
+		_refresh_first_turn()
+		return
+	_close_council()
+	_open_tab(0 if kind=="build" else 1)
+	_require_spending_review(kind,{})
 
 func _toggle_capital_debate() -> void:
 	var position := advisor_scroll.scroll_vertical
@@ -7685,7 +7732,12 @@ func _render_leadership_dialogue(parent: Control, order: Dictionary, met: bool) 
 		"fuel":"출항은 필요한 곳에만 하시오. 다음 달에도 움직일 여력을 남겨야 합니다.",
 		"reserve":"당장 쓸 돈과 비상시에 남길 돈을 구분하시오.",
 	}.get(kind,"전력과 재정을 함께 살피시오.")
-	var terms := "조건을 지금처럼 유지해 주십시오." if met else strategy_trial.order_explanation(kind,campaign)
+	var terms: String = "이대로 지켜 주시오. 사정이 달라지면 다시 보고하십시오." if met else {
+		"fortify":"함대가 본거지 앞에 묶여 있으면 다른 항구를 도울 수 없습니다. 항구 자체의 방비를 먼저 살피십시오.",
+		"ready":"지금은 증원이 필요합니다. 어느 항구의 함대를 불러올지는 다른 곳의 방비를 보고 정하십시오.",
+		"fuel":"급하지 않은 출항은 미룹시다. 막상 함대가 필요한 날에 연료가 없다면 더 큰 손해입니다.",
+		"reserve":"비상시에 쓸 몫부터 남기십시오. 꼭 해야 할 지출이 있다면 참모들의 근거를 듣고 다시 보고해 주십시오.",
+	}.get(kind,"참모들의 의견을 듣고 방침을 보고하십시오.")
 	_label(parent,"게임 내 대화 · 실제 발언 인용 아님")
 	if not head.is_empty():
 		var combined := cabinet.is_empty()
@@ -7693,7 +7745,13 @@ func _render_leadership_dialogue(parent: Control, order: Dictionary, met: bool) 
 	if not cabinet.is_empty():
 		_dialogue_bubble(parent,"내각책임자 · "+str(cabinet[2]),"home","“"+terms+"”","상부 지시",_leader_speaker(cabinet))
 	elif head.is_empty():
-		_label(parent,terms)
+		_label(parent,national+" "+terms)
+	var effects := _paper(parent,Color("#263943"),true)
+	effects.name = "HeadquartersDirectiveTerms"
+	_display_heading(_label(effects,"이행 조건 · %s" % ["현재 충족" if met else "아직 미충족"]),15)
+	var detail := "지금 상태를 보고 기한까지 유지하세요." if met else strategy_trial.order_explanation(kind,campaign)
+	if not detail.is_empty():
+		_label(effects,detail)
 
 func _render_directive() -> void:
 	var o: Dictionary = strategy_trial.directive
