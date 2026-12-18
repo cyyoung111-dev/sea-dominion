@@ -752,8 +752,8 @@ func _advance_turn() -> void:
 	if playtest_session:
 		_detect_emergency(prior_wars,former_ports)
 	if playtest_session:
-		council_month_result = "지난달 정산: 자금 %+d백만 · 석유 %+d · 부품 %+d" % [
-			campaign.economy.gold-last_cash,campaign.economy.resources["oil"]-last_oil,campaign.economy.resources["parts"]-last_parts]
+		council_month_result = "지난달 정산: 자금 %+d백만 · 석유 %s · 부품 %s" % [
+			campaign.economy.gold-last_cash,_tonnes(campaign.economy.resources["oil"]-last_oil,true),_tonnes(campaign.economy.resources["parts"]-last_parts,true)]
 	if playtest_session:
 		OpeningNetwork.lapse(campaign)
 		strategy_trial.evaluate_review(campaign)
@@ -835,16 +835,34 @@ func _build_resource_strip(parent: Control, values: Dictionary) -> HFlowContaine
 		var label := _label(cell)
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		label.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
-		label.tooltip_text = "단위: 백만" if key == "gold" else "단위: 100t"
+		label.tooltip_text = "백만 단위의 게임 공통 화폐" if key == "gold" else "환산 재고 · 게임 물자 1단위 = 100톤"
 		values[key] = label
 	return row
+
+func _tonnes(value: int, signed: bool = false) -> String:
+	var digits := str(absi(value)*100)
+	var parts: PackedStringArray = []
+	while digits.length()>3:
+		parts.insert(0,digits.right(3))
+		digits=digits.left(digits.length()-3)
+	parts.insert(0,digits)
+	var prefix := "−" if value<0 else ("+" if signed and value>0 else "")
+	return prefix+",".join(parts)+"톤"
+
+func _forecast_delta(base: Dictionary, later: Dictionary) -> String:
+	if later.is_empty():
+		return "변화 미확정"
+	return "자금 %+d백만 · 석유 %s · 부품 %s" % [
+		int(later["cash_due"])-int(base["cash_due"]),
+		_tonnes(int(later["resources"]["oil"])-int(base["resources"]["oil"]),true),
+		_tonnes(int(later["resources"]["parts"])-int(base["resources"]["parts"]),true)]
 
 func _refresh_resource_strip(values: Dictionary) -> void:
 	for key: String in values:
 		var count: int = campaign.economy.gold if key == "gold" else int(campaign.economy.resources[key])
 		var name: String = {"gold":"자금","steel":"철강","food":"식량","oil":"석유","parts":"부품"}[key]
 		var label: Label = values[key]
-		label.text = "%s %d%s" % [name,count,"백만" if key == "gold" else ""]
+		label.text = "%s %s" % [name,"%d백만" % count if key == "gold" else _tonnes(count)]
 
 func _refresh_campaign() -> void:
 	for entry: Dictionary in tactical_cost_buttons:
@@ -852,7 +870,7 @@ func _refresh_campaign() -> void:
 	turn = campaign.turn
 	map_view.set_state(campaign.side, campaign.ports, campaign.diplomacy)
 	var date: Array = campaign.current_date()
-	finance_label.text = "%d년 %02d월 | 자금 %s백만 | 세입 %d · 유지비 %d | 철강 %d · 식량 %d · 석유 %d · 부품 %d (100t)" % [date[0], date[1], campaign.economy.gold, campaign.economy.last_income, campaign.economy.last_upkeep, campaign.economy.resources["steel"], campaign.economy.resources["food"], campaign.economy.resources["oil"], campaign.economy.resources["parts"]]
+	finance_label.text = "%d년 %02d월 | 자금 %s백만 | 세입 %d백만 · 유지비 %d백만 | 철강 %s · 식량 %s · 석유 %s · 부품 %s" % [date[0],date[1],campaign.economy.gold,campaign.economy.last_income,campaign.economy.last_upkeep,_tonnes(campaign.economy.resources["steel"]),_tonnes(campaign.economy.resources["food"]),_tonnes(campaign.economy.resources["oil"]),_tonnes(campaign.economy.resources["parts"])]
 	turn_digest.text = "%d턴 · %d년 %02d월" % [turn,date[0],date[1]]
 	_refresh_resource_strip(resource_values)
 	_refresh_resource_strip(council_resource_values)
@@ -1321,10 +1339,10 @@ func _build_fleet_tab(panel: VBoxContainer) -> void:
 	fleet_choice = _roomy_option(commands, "작전 함대")
 	destination_choice = _roomy_option(commands, "인접 항구")
 	var row := _row(commands)
-	var move_button := _cost_button(row, "이동 · 석유 2", _fleet_command.bind("move"))
+	var move_button := _cost_button(row, "이동 · 석유 200톤", _fleet_command.bind("move"))
 	_mark(move_button,"next",true)
-	var occupy_button := _cost_button(row, "점령 (석유 3)", _fleet_command.bind("capture"))
-	var supply_button := _cost_button(row, "보급 (부품 2)", _fleet_command.bind("supply"))
+	var occupy_button := _cost_button(row, "점령 (석유 300톤)", _fleet_command.bind("capture"))
+	var supply_button := _cost_button(row, "보급 (부품 200톤)", _fleet_command.bind("supply"))
 	for command: Button in [move_button,occupy_button,supply_button]:
 		command.autowrap_mode = TextServer.AUTOWRAP_OFF
 	fleet_info = _label(commands)
@@ -1499,6 +1517,7 @@ func _build_economy_tab(panel: VBoxContainer) -> void:
 	trade_quantity = SpinBox.new()
 	trade_quantity.min_value = 1
 	trade_quantity.max_value = 9999
+	trade_quantity.suffix = "×100톤"
 	trade_quantity.value = 2
 	row.add_child(trade_quantity)
 	_button(row,"교역로 개설",_trade_add)
@@ -1544,7 +1563,7 @@ func _refresh_economy() -> void:
 	var lines: PackedStringArray = []
 	for i in range(campaign.trade.routes.size()):
 		var route: Dictionary = campaign.trade.routes[i]
-		var summary: String = "%s %s %s %d" % [_nation_name(route["partner"]),RES[route["resource"]],"매입" if route["direction"]=="buy" else "판매",route["quantity"]]
+		var summary: String = "%s %s %s %s" % [_nation_name(route["partner"]),RES[route["resource"]],"매입" if route["direction"]=="buy" else "판매",_tonnes(int(route["quantity"]))]
 		if route.get("opening_expired",false):
 			summary += " [갱신 필요]"
 		elif route.get("paused",false):
@@ -1553,13 +1572,13 @@ func _refresh_economy() -> void:
 			summary += " [%d턴 재검토]" % int(route["opening_review"])
 		_item(trade_route,summary,i)
 		var result: Dictionary = campaign.trade.last[i] if i < campaign.trade.last.size() else {}
-		lines.append(summary + (" | %s %s" % [result.get("status",""),result.get("amount",0)] if not result.is_empty() else ""))
+		lines.append(summary + (" | %s %s" % [result.get("status",""),_tonnes(int(result.get("amount",0)))] if not result.is_empty() else ""))
 	_select_value(trade_route,prior_route)
 	var budget: Dictionary = campaign.trade.projection()
 	var limits: PackedStringArray = []
 	for key in RES:
 		var range_values: Array = campaign.trade.limits(key)
-		limits.append("%s %d/%d" % [RES[key],range_values[1],range_values[0]])
+		limits.append("%s %s/%s" % [RES[key],_tonnes(int(range_values[1])),_tonnes(int(range_values[0]))])
 	trade_info.text = "교역로 %d/4 | 계약 상한: 매입 %d · 판매 %d백만 (예상 실제 거래량 아님)\n비축 하한/목표: %s\n%s" % [campaign.trade.routes.size(),budget["buy"],budget["sell"]," · ".join(limits),"\n".join(lines)]
 
 func _trade_ports() -> void:
@@ -1910,7 +1929,7 @@ func _refresh_logs() -> void:
 		for record in campaign.chronicle:
 			var a: Dictionary = record["after"]
 			var b: Dictionary = record["before"]
-			lines.append("%d턴 | 세입 %d · 유지비 %d | 자금 %+d · 철강 %+d · 식량 %+d · 석유 %+d · 부품 %+d · 항구 %+d · 함정 %+d" % [record["turn"],record["income"],record["upkeep"],a["gold"]-b["gold"],a["steel"]-b["steel"],a["food"]-b["food"],a["oil"]-b["oil"],a["parts"]-b["parts"],a["ports"]-b["ports"],a["ships"]-b["ships"]])
+			lines.append("%d턴 | 세입 %d백만 · 유지비 %d백만 | 자금 %+d백만 · 철강 %s · 식량 %s · 석유 %s · 부품 %s · 항구 %+d · 함정 %+d" % [record["turn"],record["income"],record["upkeep"],a["gold"]-b["gold"],_tonnes(a["steel"]-b["steel"],true),_tonnes(a["food"]-b["food"],true),_tonnes(a["oil"]-b["oil"],true),_tonnes(a["parts"]-b["parts"],true),a["ports"]-b["ports"],a["ships"]-b["ships"]])
 		lines.append("")
 	for action in campaign.ai.last_actions:
 		lines.append("상대국 %s · %s%s" % [_nation_name(action["side"]),{"resupply":"보급","rest":"휴식","repair":"함정 수리","engage":"교전","capture":"점령","move":"항로 이동","build":"건조","withdraw":"철수","port_repair":"항구 복구","develop":"항구 개발"}.get(action["action"],action["action"]),(" · "+_port_name(int(action["port"]))) if action.has("port") else ""])
@@ -1972,10 +1991,10 @@ func _smoke_ui_commands() -> bool:
 	if destination_choice.selected >= 0:
 		return false
 	_map_port(destination)
-	_press("이동 · 석유 2")
+	_press("이동 · 석유 200톤")
 	if fleet["port"] != destination or map_view.current_ports[destination]["owner"] != campaign.side:
 		return false
-	_press("보급 (부품 2)")
+	_press("보급 (부품 200톤)")
 	if fleet["supply"] != 100:
 		return false
 	_select_value(policy_choice,"industry")
@@ -2982,7 +3001,7 @@ func _brief_preview() -> void:
 		_label(strength,_opening_balance(trial))
 		if playtest_session:
 			var stock: Dictionary = trial.economy.resources
-			_label(strength,"시작 자금 %d백만 · 철강 %d · 식량 %d · 석유 %d · 부품 %d" % [trial.economy.gold,stock["steel"],stock["food"],stock["oil"],stock["parts"]])
+			_label(strength,"시작 자금 %d백만 · 철강 %s · 식량 %s · 석유 %s · 부품 %s" % [trial.economy.gold,_tonnes(stock["steel"]),_tonnes(stock["food"]),_tonnes(stock["oil"]),_tonnes(stock["parts"])])
 			if not starting_profile.is_empty():
 				_label(strength,starting_profile["challenge"])
 				_label(strength,"역사 배경을 반영한 게임 조정값이며 실제 보급량이나 편제표가 아닙니다.")
@@ -3770,7 +3789,7 @@ func _trial_management(opening: bool = false) -> void:
 		var route_lines: PackedStringArray = []
 		for leg: Dictionary in pair:
 			route_lines.append("제%d함대 · %s → %s" % [leg["fleet"],_port_name(leg["origin"]),_port_name(leg["port"])])
-		_label(utilities,"함대 협동 이동 · 지휘점 2·석유 4\n"+"\n".join(route_lines))
+		_label(utilities,"함대 협동 이동 · 지휘점 2·석유 400톤\n"+"\n".join(route_lines))
 		var reviewed_turn: int = campaign.turn
 		_button(utilities,_with_cp("협동 이동 확정",_cp("dispatch_pair")),func():
 			var ok: bool = _action_allowed() and strategy_trial.coordinated_move(campaign,pair,reviewed_turn)
@@ -3807,14 +3826,7 @@ func _trial_management(opening: bool = false) -> void:
 				_label(brief,"응답 완료")
 			_enable_setup_touch_scroll(brief,false)
 		refresh_order.call()
-		var answers := _row(utilities)
-		for response: String in ["accept","alternative","extend"]:
-			if response == "alternative" and str(order.get("alternate","")).is_empty():
-				continue
-			var wording: String = {"accept":"수용","alternative":"대안 건의","extend":"연장 · 보상 감소"}[response]
-			_button(answers,_with_cp(wording,0),func():
-				feedback.text = "상부에 회신했습니다." if strategy_trial.answer(response) else "이번 지시는 이미 회신했습니다."
-				refresh_order.call())
+		_label(utilities,"지시 수용과 대안 건의는 참모회의의 ‘상부 지시’에서 결정하세요.")
 	else:
 		_label(utilities,"현재 새 상부 지시는 없습니다.")
 	_enable_setup_touch_scroll(content,false)
@@ -3850,8 +3862,8 @@ func _open_council_budget() -> void:
 	_label(box,"보유 항구 %d곳 · 세입 %d · 유지비 %d백만" % [campaign.owned_count(),estimate["income"],estimate["upkeep"]])
 	_label(box,"정산 뒤 자금 %d백만 (%+d) · 지킬 예비금 %d백만" % [estimate["cash_due"],estimate["cash_delta"],estimate["reserve"]])
 	for key: String in RES:
-		_label(box,"%s %d (%+d)" % [RES[key],estimate["resources"][key],estimate["delta"][key]])
-	_label(box,"함대별 이동을 한 번씩 한다면 석유 %d 필요 · 정산 예상과 별개" % estimate["fleet_oil"])
+		_label(box,"%s %s (%s)" % [RES[key],_tonnes(estimate["resources"][key]),_tonnes(estimate["delta"][key],true)])
+	_label(box,"함대별 이동을 한 번씩 한다면 석유 %s 필요 · 정산 예상과 별개" % _tonnes(estimate["fleet_oil"]))
 	_label(box,BudgetPlan.support_hint(estimate))
 	_label(box,"현재 교역로 기준. 새 명령과 전황 변화는 포함하지 않습니다.")
 	_enable_setup_touch_scroll(box,false)
@@ -3884,7 +3896,7 @@ func _build_first_turn(parent: Control) -> void:
 	council.add_theme_constant_override("separation",5)
 	advisor_dialog.add_child(council)
 	var council_resources := _build_resource_strip(council,council_resource_values)
-	council_resources.tooltip_text = "자금 단위: 백만 / 물자 단위: 100t"
+	council_resources.tooltip_text = "자금은 게임 공통 화폐 백만, 물자는 환산 톤으로 표시합니다."
 	strategy_resources = _label(council)
 	strategy_resources.hide()
 	var tools_row := HBoxContainer.new()
@@ -4206,6 +4218,13 @@ func _open_headquarters(continue_to_council: bool = true) -> void:
 		_label(body,"경과 보고 · 보유 항구 %d곳 · 상부 신임 %d" % [campaign.owned_count(),strategy_trial.confidence])
 		if not report_text.is_empty():
 			_label(body,report_text)
+		var last: Dictionary = strategy_trial.last_directive_outcome
+		if not last.is_empty():
+			_display_heading(_label(body,"지난 지시 결산 · "+strategy_trial.order_title(last["kind"])),16)
+			var delta: int = int(last["trust"])
+			_label(body,"실제 결과: %s · 신임 %+d" % ["달성" if last["met"] else "미이행",delta])
+			if last["hearing"]!="":
+				_label(body,"당시 건의: "+last["hearing"])
 	var order: Dictionary = strategy_trial.directive
 	if not order.is_empty():
 		_display_heading(_label(body,strategy_trial.order_title(order["kind"])+" · %d턴까지" % (int(order["deadline"])-1)),16)
@@ -4213,6 +4232,8 @@ func _open_headquarters(continue_to_council: bool = true) -> void:
 	else:
 		_leadership_exchange(body,"교전과 보급 여건을 다시 살피시오." if emergency else "현재 방침을 유지하고 다음 보고 때 경과를 알려주시오.","신규 지시 없이 현재 자원과 거점 상태를 참모진과 검토하십시오.")
 	dialog.ok_button_text = "지시 확인 · 회의로" if continue_to_council else "보고 완료"
+	if not order.is_empty():
+		_label(body,"지시 확인은 수락과 다릅니다. 참모회의에서 원안을 따르거나 근거를 들어 변경을 건의할 수 있습니다.")
 	_enable_setup_touch_scroll(body,false)
 	dialog.confirmed.connect(func():
 		headquarters_seen = campaign.turn
@@ -4260,12 +4281,12 @@ func _request_headquarters(topic: String, category: String, fleet_id: int, actio
 		if fleet.is_empty() or int(fleet.get("supply",0))<floor_supply:
 			reason = "함대 보급률 %d%% 이상 필요 · 현재 %d%%" % [floor_supply,int(fleet.get("supply",0))]
 		elif fuel<3:
-			reason = "작전용 석유 3 이상 확보 필요 · 현재 %d" % fuel
+			reason = "작전용 석유 300톤 이상 확보 필요 · 현재 %s" % _tonnes(fuel)
 	elif category=="war":
 		national = "협상 여지를 버리는 결정을 서두르지 마시오."
 		var floor_oil: int = {"재정":20,"거점":18,"전력":14}.get(policy["focus"],12)
 		if fuel<floor_oil:
-			reason = "새 전선을 열기 전에 석유 %d 이상 비축 · 현재 %d" % [floor_oil,fuel]
+			reason = "새 전선 승인 조건: 석유 %s 이상 · 현재 %s" % [_tonnes(floor_oil),_tonnes(fuel)]
 	if not reason.is_empty():
 		operational = "지금은 보류합니다. "+reason+"."
 	elif category in ["war","attack"]:
@@ -4410,17 +4431,17 @@ func _reconsider_advice() -> void:
 
 func _advisor_title(role: String, p: Dictionary) -> String:
 	match role:
-		"operations": return "%s → %s · 석유 2" % [_port_name(p["origin"]),_port_name(p["port"])]
-		"logistics": return "%s 함대 보급 · 부품 2" % _port_name(p["port"])
+		"operations": return "%s → %s · 석유 200톤" % [_port_name(p["origin"]),_port_name(p["port"])]
+		"logistics": return "%s 함대 보급 · 부품 200톤" % _port_name(p["port"])
 		"administration": return "%s 상업 개발 · %d백만" % [_port_name(p["port"]),p["cost"]]
 		"diplomacy": return "%s %s · %d백만" % [_nation_name(p["target"]),"휴전 갱신" if p["action"] == "extend" else "통상협정",p["cost"]]
 		"intelligence": return "%s 정찰 · %d백만" % [_nation_name(p["target"]),p["cost"]]
 		"shipyard":
 			var name: String = ROSTER.data["ships"][p["ship"]]["name"]
-			return "%s 수리 · 10백만·부품 2" % name if p["action"] == "repair" else "%s 건조 · %d백만·철강 %d" % [name,p["cost"],p["steel"]]
+			return "%s 수리 · 10백만·부품 200톤" % name if p["action"] == "repair" else "%s 건조 · %d백만·철강 %s" % [name,p["cost"],_tonnes(p["steel"])]
 		"finance":
 			if p.get("action","")=="oil_route":
-				return "%s 석유 수입로 개설 · 예상 %d단위·%d백만/단위" % [_nation_name(p["route"]["partner"]),p["delivered"],p["price"]]
+				return "%s 석유 수입로 · 예상 %s · 100톤당 %d백만" % [_nation_name(p["route"]["partner"]),_tonnes(p["delivered"]),p["price"]]
 			return "재정 안정 정책 · 교역 예비금 %d백만" % p["reserve"]
 	return ""
 
@@ -4430,7 +4451,7 @@ func _advisor_voice(role: String, p: Dictionary) -> String:
 			var from: String = _port_name(int(p["origin"]))
 			var to: String = _port_name(int(p["port"]))
 			var supply: int = int(p["supply"])
-			var reason := "정박지 변경뿐입니다. 이동을 보류하면 석유 2를 아끼고 이 함대를 이번 턴에 다른 곳에 쓸 수 있습니다."
+			var reason := "정박지 변경뿐입니다. 이동을 보류하면 석유 200톤을 아끼고 이 함대를 이번 턴에 다른 곳에 쓸 수 있습니다."
 			if p.get("focus") == "reinforce":
 				reason = "적 항구와 연결된 무함대 거점에 첫 함대를 배치합니다."
 			elif p.get("focus") == "regroup":
@@ -4534,16 +4555,16 @@ func _council_reactions(role: String, proposal: Dictionary, baseline: Dictionary
 			reactions.append({"role":"logistics","stance":"반대" if landing<=20 or exposes else ("신중" if transfer else "찬성"),"line":logistics})
 			var oil_after := oil-2
 			var fuel_short: bool = oil_after < int(baseline.get("fleet_oil",2))
-			reactions.append({"role":"finance","stance":"반대" if fuel_short else ("신중" if transfer else "찬성"),"line":"“석유 2를 쓰면 %d 남습니다. %s”" % [oil_after,"다른 함대를 여럿 움직이기엔 부족합니다." if fuel_short else ("보류하면 석유와 이 함대의 행동 기회가 남습니다." if transfer else "현재 재고로는 감당할 수 있습니다.")]})
+			reactions.append({"role":"finance","stance":"반대" if fuel_short else ("신중" if transfer else "찬성"),"line":"“석유 200톤을 쓰면 %s 남습니다. %s”" % [_tonnes(oil_after),"다른 함대를 여럿 움직이기엔 부족합니다." if fuel_short else ("보류하면 석유와 이 함대의 행동 기회가 남습니다." if transfer else "현재 재고로는 감당할 수 있습니다.")]})
 		"finance":
 			var buying: bool = proposal.get("action","")=="oil_route"
 			var oil_gain: int = int(proposal.get("delivered",0))
-			reactions.append({"role":"logistics","stance":"찬성" if buying else "신중","line":"“정산에 들어오면 석유가 %d 늘어납니다. 공급처 재고가 줄면 계획을 다시 짜야 합니다.”" % oil_gain if buying else "“예비금은 필요합니다. 다만 다음 정산에 물자까지 충분한지는 별도로 봐야 합니다.”"})
+			reactions.append({"role":"logistics","stance":"찬성" if buying else "신중","line":"“정산에 들어오면 석유가 %s 늘어납니다. 공급처 재고가 줄면 계획을 다시 짜야 합니다.”" % _tonnes(oil_gain) if buying else "“예비금은 필요합니다. 다만 다음 정산에 물자까지 충분한지는 별도로 봐야 합니다.”"})
 			var cash_delta: int = int(projection.get("cash_due",baseline.get("cash_due",0)))-int(baseline.get("cash_due",0))
 			reactions.append({"role":"administration","stance":"신중","line":"“수입을 열면 보류할 때보다 다음 달 자금이 %d백만 줄어듭니다. 항구 개발과 같은 예산입니다.”" % maxi(0,-cash_delta) if buying else "“비축은 유용하지만 높은 예비금은 수입에 쓸 돈을 묶습니다. 필요한 노선이 있으면 먼저 확인하시죠.”"})
 		"logistics":
 			var few := parts-2<2
-			reactions.append({"role":"shipyard","stance":"반대" if few else "찬성","line":"“부품이 %d 남습니다. %s”" % [parts-2,"수리 소요분을 남기려면 보급 순서를 미루십시오." if few else "보급 이후에도 수리할 여유가 있습니다."]})
+			reactions.append({"role":"shipyard","stance":"반대" if few else "찬성","line":"“부품이 %s 남습니다. %s”" % [_tonnes(parts-2),"수리 소요분을 남기려면 보급 순서를 미루십시오." if few else "보급 이후에도 수리할 여유가 있습니다."]})
 			var supply: int = int(proposal.get("supply",100))
 			reactions.append({"role":"operations","stance":"찬성" if supply<50 else "신중","line":"“현재 보급 %d%%입니다. %s”" % [supply,"다음 출항에 앞서 이 함대부터 보급하는 게 좋겠습니다." if supply<50 else "출항 계획이 없다면 다른 함대 보급과 비교하십시오."]})
 		"shipyard":
@@ -4568,17 +4589,17 @@ func _review_consequence(role: String, proposal: Dictionary) -> String:
 	var cost: int = int(p.get("cost",0))
 	match role:
 		"operations":
-			return "즉시: 석유 %d → %d · 보급 %d%% → %d%%" % [int(r["oil"]),int(r["oil"])-2,p["supply"],int(p["supply"])-10]
+			return "즉시: 석유 %s → %s · 보급 %d%% → %d%%" % [_tonnes(int(r["oil"])),_tonnes(int(r["oil"])-2),p["supply"],int(p["supply"])-10]
 		"logistics":
 			var boost: int = clampi(campaign.government.bonus(campaign,"logistics"),0,8)
-			return "즉시: 부품 %d → %d · 보급 %d%% → %d%%" % [r["parts"],int(r["parts"])-2,p["supply"],mini(100,int(p["supply"])+30+boost)]
+			return "즉시: 부품 %s → %s · 보급 %d%% → %d%%" % [_tonnes(int(r["parts"])),_tonnes(int(r["parts"])-2),p["supply"],mini(100,int(p["supply"])+30+boost)]
 		"finance":
 			if p.get("action","")=="oil_route":
-				return "지금은 수입로만 개설 · 다음 정산 예상 석유 +%d" % int(p["delivered"])
+				return "지금은 수입로만 개설 · 다음 정산 예상 석유 %s" % _tonnes(int(p["delivered"]),true)
 			return "즉시 자금 차감 없음 · 교역 예비금 %d백만 설정" % int(p["reserve"])
 		"shipyard":
 			if p["action"]=="repair":
-				return "즉시: 자금 −%d백만 · 부품 −2 · 내구도 %d → %d" % [cost,p["hp"],p["after"]]
+				return "즉시: 자금 −%d백만 · 부품 −200톤 · 내구도 %d → %d" % [cost,p["hp"],p["after"]]
 			return "즉시: 자금 −%d백만 · 철강 −%d / %d턴 인도 예정" % [cost,p["steel"],p["ready"]]
 		"administration":
 			return "즉시: 자금 %d → %d백만 / 보유 시 다음 턴부터 세입 +8백만" % [cash,cash-cost]
@@ -4624,8 +4645,7 @@ func _render_advice() -> void:
 	if playtest_session and not projection.is_empty():
 		var paper := _paper(advisor_details,Color("#263a49"),true)
 		_label(paper,"다음 턴 전망 · 보류와 비교").add_theme_color_override("font_color",Color("#dcecf6"))
-		var forecasts := BudgetPlan.short_comparison(baseline,projection).trim_prefix("보류 대비 다음 달: ")
-		_label(paper,forecasts)
+		_label(paper,_forecast_delta(baseline,projection))
 		if role=="operations":
 			_label(paper,strategy_trial.compatibility(campaign,int(proposal["fleet"])))
 
@@ -4865,7 +4885,7 @@ func _priority_card(label: String, role: String, offer: Dictionary, baseline: Di
 	if role=="finance" and offer.get("action","")!="oil_route":
 		_label(card,"교역에 쓸 수 있는 현금이 줄어듭니다. 수입 물량은 늘지 않습니다.")
 	else:
-		_label(card,BudgetPlan.short_comparison(baseline,BudgetPlan.alternatives(campaign,role,offer)))
+		_label(card,"보류 대비 다음 달: "+_forecast_delta(baseline,BudgetPlan.alternatives(campaign,role,offer)))
 	if role=="administration":
 		_label(card,"인접 교전국 항구 %d곳 · 다음 달부터 세입 +8백만(보유 시)" % int(offer.get("exposure",0)))
 	var review := _button(card,_with_cp("검토",_advisor_points(role,offer)),_open_advisor_role.bind(role,offer))
@@ -4878,6 +4898,76 @@ func _direct_commerce(estimate: Dictionary) -> Dictionary:
 	if not choice.is_empty():
 		choice["direct"] = true
 	return choice
+
+func _open_directive_hearing(selected: Dictionary) -> void:
+	if not playtest_session or not advisor_dialog.visible or is_instance_valid(headquarters_dialog):
+		return
+	var choices: Array[Dictionary] = strategy_trial.hearing_options(campaign,BudgetPlan.forecast(campaign))
+	if selected not in choices:
+		return
+	var issue_turn: int = int(strategy_trial.directive["issued"])
+	var stage_turn: int = campaign.turn
+	var ui := _headquarters_window("상부에 내 의견 건의")
+	var dialog: AcceptDialog = ui[0]
+	var body: VBoxContainer = ui[1]
+	_display_heading(_label(body,selected["title"]),17)
+	_dialogue_bubble(body,"나 · 함대 지휘관","operations","“"+selected["basis"]+"”","나의 건의",{})
+	var mover := _council_speaker("operations")
+	if not mover.is_empty():
+		var line := "“시간을 더 벌어도 그동안 경계할 함대는 남겨야 합니다.”" if selected["id"]=="extend" else "“대안을 택하면 당장 묶이는 함대와 항구 방어의 우선순위도 바뀝니다.”"
+		_dialogue_bubble(body,COUNCIL_OFFICES["operations"],OFFICE_ICONS["operations"],line,"작전 검토",mover)
+	var accountant := _council_speaker("finance")
+	if not accountant.is_empty():
+		var projection := BudgetPlan.forecast(campaign)
+		_dialogue_bubble(body,COUNCIL_OFFICES["finance"],OFFICE_ICONS["finance"],
+			"“새 명령 없이 정산하면 다음 달에는 자금 %d백만, 석유 %s가 남습니다.”" % [projection["cash_due"],_tonnes(int(projection["resources"]["oil"]))],"재정 검토",accountant)
+	var original: Dictionary = strategy_trial.directive
+	_label(body,"원안: %d턴까지 · 달성 시 신임 +5" % (int(original["deadline"])-1))
+	_label(body,"채택되면: %d턴까지 · 달성 시 신임 +%d" % [int(selected["deadline"])-1,int(selected["credit"])])
+	_label(body,"건의는 지시당 한 번. 회신만으로 자원이나 신임은 바뀌지 않습니다.")
+	dialog.ok_button_text = "이 근거로 건의"
+	dialog.add_cancel_button("회의로")
+	_enable_setup_touch_scroll(body,false)
+	dialog.confirmed.connect(func():
+		var outcome: Dictionary = {}
+		if campaign.turn==stage_turn and int(strategy_trial.directive.get("issued",-1))==issue_turn and _action_allowed():
+			outcome = strategy_trial.lodge_hearing(campaign,BudgetPlan.forecast(campaign),selected)
+		dialog.hide()
+		dialog.queue_free()
+		_show_hearing_decision.call_deferred(outcome))
+	_fit_headquarters(dialog)
+
+func _show_hearing_decision(outcome: Dictionary) -> void:
+	if not advisor_dialog.visible:
+		return
+	advisor_result = "상부 회신 · "+("채택" if outcome.get("approved",false) else "원안 유지") if not outcome.is_empty() else "상황이 바뀌어 건의가 접수되지 않았습니다."
+	_refresh_first_turn()
+	var ui := _headquarters_window("상부 회신")
+	var dlg: AcceptDialog = ui[0]
+	var body: VBoxContainer = ui[1]
+	if outcome.is_empty():
+		_label(body,advisor_result)
+	else:
+		_display_heading(_label(body,advisor_result),17)
+		_leadership_exchange(body,"본거지와 외곽 거점을 함께 살피시오.",outcome["decision"])
+		_label(body,"실제 목표: %s · %d턴까지" % [strategy_trial.order_title(strategy_trial.directive["kind"]),int(strategy_trial.directive["deadline"])-1])
+		_label(body,"지시는 바뀌었더라도 실제 집행 전에는 자원이 차감되지 않습니다." if outcome["approved"] else "지시와 기한은 그대로입니다. 회의에서 이행 계획을 다시 고르세요.")
+	dlg.ok_button_text = "회의로 돌아가기"
+	dlg.confirmed.connect(dlg.queue_free)
+	_enable_setup_touch_scroll(body,false)
+	_fit_headquarters(dlg)
+
+func _commit_council_defense(expected_turn: int, issued: int) -> void:
+	var o: Dictionary = strategy_trial.directive
+	var points := _cp("fortify")
+	if not _action_allowed() or campaign.turn!=expected_turn or int(o.get("issued",-1))!=issued or o.get("kind","")!="fortify" or strategy_trial.order_is_met(campaign) or strategy_trial.remaining()<points:
+		return
+	var ok: bool = campaign.government.invest(campaign,int(campaign.goal["home"]),"defense")
+	if ok:
+		strategy_trial.spent += points
+	advisor_result = "본거지 요새 강화 완료" if ok else "자금 또는 이번 달 항구 투자 한도를 확인하세요."
+	_finish_command(ok,"본거지 요새 강화")
+	_refresh_first_turn()
 
 func _refresh_order_from_council(choice: String) -> void:
 	var ok: bool = strategy_trial.answer(choice)
@@ -4954,6 +5044,13 @@ func _render_directive() -> void:
 	_label(card,"%s · %s" % [strategy_trial.order_title(kind),"현재 요건 충족" if met else "미충족"])
 	_label(card,strategy_trial.order_explanation(kind,campaign))
 	var estimate := BudgetPlan.forecast(campaign)
+	var hearing: Dictionary = o.get("hearing",{})
+	if not hearing.is_empty():
+		_label(card,"상부 회신 · "+("채택" if hearing["approved"] else "원안 유지")+" · "+hearing["decision"])
+	if not met and o.get("response","")=="" and hearing.is_empty():
+		_button(card,"원안 수용 · 지휘점 0",_refresh_order_from_council.bind("accept"))
+		for option: Dictionary in strategy_trial.hearing_options(campaign,estimate):
+			_button(card,option["title"]+" · 검토",_open_directive_hearing.bind(option.duplicate(true))).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not met:
 		var operations := _council_speaker("operations")
 		if not operations.is_empty():
@@ -4964,16 +5061,15 @@ func _render_directive() -> void:
 			var funds: String = "“다음 달 가용 자금 전망은 %d백만입니다. 이번 지시에 예산을 쓰면 교역과 수리 여유가 줄어듭니다.”" % int(estimate["cash_due"])
 			_dialogue_bubble(card,COUNCIL_OFFICES["finance"],OFFICE_ICONS["finance"],funds,"예산 검토",finance)
 	_label(card,"기한 평가: 충족 +%d / 미충족 -6 · 다른 전황과 별개" % (3 if o.get("response","")=="extend" else 5))
-	var other: String = str(o.get("alternate",""))
-	if not other.is_empty() and o.get("response","")=="" and not met:
-		_label(card,"대안: "+strategy_trial.order_title(other)+" · "+strategy_trial.order_explanation(other,campaign))
-		_button(card,"대안으로 전환",_refresh_order_from_council.bind("alternative"))
+	if not met and kind=="fortify":
+		_button(card,_with_cp("요새 강화 · %d백만" % (60*(int(campaign.ports[int(campaign.goal["home"])].get("fort",0))+1)),_cp("fortify")),
+			_commit_council_defense.bind(campaign.turn,int(o["issued"])))
 	if not met and kind in ["fuel","reserve"] and campaign.economy.gold>=int(o["cash_floor"]):
 		_button(card,"예비금 설정 · 지휘점 0",_commit_council_budget_order.bind(campaign.turn,kind))
 	elif not met:
 		var move := _directive_move_offer()
 		if not move.is_empty():
-			var label := "제%d함대 · %s → %s · 석유 2 · 지휘점 0" % [int(move["fleet"]),_port_name(move["origin"]),_port_name(move["port"])]
+			var label := "제%d함대 · %s → %s · 석유 200톤 · 지휘점 0" % [int(move["fleet"]),_port_name(move["origin"]),_port_name(move["port"])]
 			_button(card,label+" · 검토",_open_advisor_role.bind("operations",move)).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_label(card,"이번 달 다른 항구에 쓸 함대를 남겨두려면 이동을 보류하세요.")
 		else:
@@ -4988,9 +5084,9 @@ func _render_priorities(proposals: Dictionary) -> void:
 	var need: int = estimate["fleet_oil"]
 	var heading := "이번 달, 무엇을 우선할까요?"
 	_display_heading(_label(advisor_details,heading),17)
-	_label(advisor_details,"보류 기준: 다음 달 자금 %d백만 · 석유 %d · 부품 %d" % [estimate["cash_due"],future_oil,estimate["resources"]["parts"]])
+	_label(advisor_details,"보류 기준: 다음 달 자금 %d백만 · 석유 %s · 부품 %s" % [estimate["cash_due"],_tonnes(future_oil),_tonnes(estimate["resources"]["parts"])])
 	if need>0 and int(estimate["delta"]["oil"])<need:
-		_label(advisor_details,"현재 함대가 한 번씩 움직이려면 석유 %d. 정산 때 석유 순유입 %+d." % [need,estimate["delta"]["oil"]])
+		_label(advisor_details,"각 함대가 한 번씩 움직이면 석유 %s 필요. 정산 순유입 %s." % [_tonnes(need),_tonnes(estimate["delta"]["oil"],true)])
 	var count := 0
 	var finance: Dictionary = proposals.get("finance",{})
 	if not finance.is_empty():
@@ -5142,7 +5238,7 @@ func _font_settings() -> void:
 		choice.add_item(caption)
 	choice.select(type_choice)
 	var sample := _label(sheet,"해양패권 · 작전 지도
-항구 12개 · 석유 45 · 1942년 8월")
+항구 12개 · 석유 4,500톤 · 1942년 8월")
 	sample.add_theme_font_size_override("font_size",19)
 	var actions := _row(sheet)
 	_mark(_button(actions,"적용",func():
