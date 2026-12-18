@@ -3670,10 +3670,16 @@ func _trial_management(opening: bool = false) -> void:
 		_refresh_campaign())
 	if not strategy_trial.directive.is_empty():
 		var order: Dictionary = strategy_trial.directive
-		var text := _label(content)
+		var brief := _paper(content,Color("#303e42"),true)
 		var refresh_order := func():
-			var task: String = strategy_trial.order_title(order["kind"])
-			text.text = "상부 지시 · %s · %d턴 시작 전\n%s%s" % [task,order["deadline"],strategy_trial.order_explanation(order["kind"],campaign),"\n응답 완료" if order["response"]!="" else ""]
+			for old in brief.get_children():
+				brief.remove_child(old)
+				old.queue_free()
+			_display_heading(_label(brief,"상부 지시 · %s · %d턴까지" % [strategy_trial.order_title(order["kind"]),int(order["deadline"])-1]),16)
+			_render_leadership_dialogue(brief,order,strategy_trial.order_is_met(campaign))
+			if order["response"]!="":
+				_label(brief,"응답 완료")
+			_enable_setup_touch_scroll(brief,false)
 		refresh_order.call()
 		var answers := _row(utilities)
 		for response: String in ["accept","alternative","extend"]:
@@ -4144,53 +4150,134 @@ func _advisor_voice(role: String, p: Dictionary) -> String:
 			return "“교역에 쓸 돈과 남겨둘 예비금을 나누시죠. 지금 자금이 차감되지는 않습니다.”"
 	return ""
 
-func _council_reply(role: String, line: String, warning := false) -> void:
-	if playtest_session and strategy_trial.posting(campaign,role).is_empty():
-		return
-	var report := _paper(advisor_details,Color("#553b30") if warning else Color("#27424a"),true)
-	_office_heading(report,role)
-	_label(report,line)
+func _council_speaker(role: String) -> Dictionary:
+	var key: String = strategy_trial.posting(campaign,role) if playtest_session else str(campaign.government.appointments.get(role,""))
+	if key.is_empty():
+		return {}
+	var entry: Dictionary = strategy_trial.person_entry(campaign,key) if playtest_session else _council_person(role)
+	if entry.is_empty():
+		return {}
+	var civilian: bool = bool(entry.get("civilian", entry.get("expertise","") in ["finance","administration","diplomacy"]))
+	var title := str(entry.get("name",key))
+	if playtest_session:
+		title = OpeningNetwork.display_name(str(entry.get("en",key)),title)
+	return {"key":key,"name":title,"civilian":civilian}
+
+func _council_reply(role: String, line: String, stance: String, speaker: Dictionary, caption: String = "") -> void:
+	_dialogue_bubble(advisor_details,COUNCIL_OFFICES[role],OFFICE_ICONS[role],line,stance,speaker,caption)
+
+func _dialogue_bubble(parent: Control, role_title: String, icon: String, line: String, stance: String, speaker: Dictionary, caption: String = "") -> void:
+	var tint: Color = {"제안":Color("#254750"),"찬성":Color("#284840"),"신중":Color("#37464a"),"반대":Color("#593f35"),"직접 지시":Color("#334550"),"국가 방침":Color("#454338"),"상부 지시":Color("#364758")}.get(stance,Color("#27424a"))
+	var report := _paper(parent,tint,true)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",8)
+	report.add_child(row)
+	var face := TextureRect.new()
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.custom_minimum_size = Vector2(48,58) if not speaker.is_empty() else Vector2(22,26)
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var fallback := false
+	if not speaker.is_empty():
+		face.texture = ART.portrait(speaker["key"],speaker["civilian"],0,str(speaker.get("office_mark","")),campaign.side,false)
+		fallback = ART.documented_portrait_path(speaker["key"],speaker["civilian"]).is_empty() and speaker["key"] != "Chester Nimitz"
+	else:
+		face.texture = load("res://assets/interface/"+icon+".svg") as Texture2D
+	row.add_child(face)
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_theme_constant_override("separation",3)
+	row.add_child(text)
+	var who: String = role_title if speaker.is_empty() else str(speaker["name"])
+	if stance == "직접 지시":
+		who = "지휘관"
+	_display_heading(_label(text,stance+" · "+who),15)
+	if not speaker.is_empty():
+		_label(text,role_title+(" · 대체 삽화" if fallback else ""))
+	if not caption.is_empty():
+		_display_heading(_label(text,caption),15)
+	_label(text,line)
+
+func _council_reactions(role: String, proposal: Dictionary, baseline: Dictionary, projection: Dictionary) -> Array[Dictionary]:
+	var reactions: Array[Dictionary] = []
+	var gold_left: int = campaign.economy.gold-int(proposal.get("cost",0))
+	var reserve: int = maxi(45,int(campaign.trade.cash_reserve))
+	var cash_tight: bool = gold_left < reserve
+	var parts: int = int(campaign.economy.resources.get("parts",0))
+	var oil: int = int(campaign.economy.resources.get("oil",0))
+	match role:
+		"operations":
+			var landing: int = int(proposal["supply"])-10
+			var exposes: bool = int(proposal.get("source_risk",0))>0
+			var transfer: bool = proposal.get("focus")=="transfer" and not proposal.get("directive",false)
+			var logistics := "“이동 직후 보급은 %d%%입니다. 도착지는 지금 유효한 거점입니다.”" % landing
+			if landing <= 20:
+				logistics = "“도착하면 보급이 %d%%까지 떨어집니다. 지금은 보급부터 하십시오.”" % landing
+			elif exposes:
+				logistics = "“출발지에 함대가 남지 않습니다. 인접 적 항구가 있는 곳이라 주둔 유지도 검토해야 합니다.”"
+			elif transfer:
+				logistics = "“정박지만 바뀝니다. 이번 턴에 더 급한 임무가 있다면 함대를 남겨두죠.”"
+			reactions.append({"role":"logistics","stance":"반대" if landing<=20 or exposes else ("신중" if transfer else "찬성"),"line":logistics})
+			var oil_after := oil-2
+			var fuel_short: bool = oil_after < int(baseline.get("fleet_oil",2))
+			reactions.append({"role":"finance","stance":"반대" if fuel_short else ("신중" if transfer else "찬성"),"line":"“석유 2를 쓰면 %d 남습니다. %s”" % [oil_after,"다른 함대를 여럿 움직이기엔 부족합니다." if fuel_short else ("보류하면 석유와 이 함대의 행동 기회가 남습니다." if transfer else "현재 재고로는 감당할 수 있습니다.")]})
+		"finance":
+			var buying: bool = proposal.get("action","")=="oil_route"
+			var oil_gain: int = int(proposal.get("delivered",0))
+			reactions.append({"role":"logistics","stance":"찬성" if buying else "신중","line":"“정산에 들어오면 석유가 %d 늘어납니다. 공급처 재고가 줄면 계획을 다시 짜야 합니다.”" % oil_gain if buying else "“예비금은 필요합니다. 다만 다음 정산에 물자까지 충분한지는 별도로 봐야 합니다.”"})
+			var cash_delta: int = int(projection.get("cash_due",baseline.get("cash_due",0)))-int(baseline.get("cash_due",0))
+			reactions.append({"role":"administration","stance":"신중","line":"“수입을 열면 보류할 때보다 다음 달 자금이 %d백만 줄어듭니다. 항구 개발과 같은 예산입니다.”" % maxi(0,-cash_delta) if buying else "“비축은 유용하지만 높은 예비금은 수입에 쓸 돈을 묶습니다. 필요한 노선이 있으면 먼저 확인하시죠.”"})
+		"logistics":
+			var few := parts-2<2
+			reactions.append({"role":"shipyard","stance":"반대" if few else "찬성","line":"“부품이 %d 남습니다. %s”" % [parts-2,"수리 소요분을 남기려면 보급 순서를 미루십시오." if few else "보급 이후에도 수리할 여유가 있습니다."]})
+			var supply: int = int(proposal.get("supply",100))
+			reactions.append({"role":"operations","stance":"찬성" if supply<50 else "신중","line":"“현재 보급 %d%%입니다. %s”" % [supply,"다음 출항에 앞서 이 함대부터 보급하는 게 좋겠습니다." if supply<50 else "출항 계획이 없다면 다른 함대 보급과 비교하십시오."]})
+		"shipyard":
+			var building: bool = proposal.get("action","")=="build"
+			reactions.append({"role":"operations","stance":"신중" if building else "찬성","line":"“지금 발주해도 %d턴에야 전력에 합류합니다. 당장 쓸 전력과 구분해야 합니다.”" % int(proposal.get("ready",0)) if building else "“수리는 이미 배치된 함정의 내구도를 높입니다. 새 함정이 나올 때까지 기다릴 필요는 없습니다.”"})
+		"administration":
+			var border: int = int(proposal.get("exposure",_advisor_port_exposure(int(proposal["port"]),{})))
+			reactions.append({"role":"operations","stance":"반대" if border>=2 else ("신중" if border==1 else "찬성"),"line":"“이 항구는 인접한 적 항구가 %d곳입니다. 잃으면 세입 증가도 사라집니다.”" % border if border>0 else "“현재 인접 항구 중 교전국 거점이 없습니다. 개발을 유지하는 데 유리합니다.”"})
+		"diplomacy":
+			var renewing: bool = proposal.get("action","")=="extend"
+			reactions.append({"role":"operations","stance":"찬성" if renewing else "신중","line":"“휴전을 유지하면 한 전선에 쓸 함대를 다른 곳에 돌릴 여유가 생깁니다.”" if renewing else "“협정만으로 병력이 늘지는 않습니다. 실제 교역 계획과 같이 결정하시죠.”"})
+		"intelligence":
+			reactions.append({"role":"operations","stance":"신중","line":"“보고를 먼저 받는 건 좋습니다. 다만 이 정찰만으로 적 함대의 정확한 위치까지 알 수는 없습니다.”"})
+	if role in ["shipyard","administration","diplomacy","intelligence"]:
+		reactions.append({"role":"finance","stance":"반대" if cash_tight else "찬성","line":"“집행 뒤 자금은 %d백만입니다. %s”" % [gold_left,"예비금 %d백만을 밑돕니다." % reserve if cash_tight else "예비금 기준 이상이 남습니다."]})
+	return reactions
 
 func _render_advice() -> void:
 	var role: String = advisor_terms["role"]
-	var p: Dictionary = advisor_terms["proposal"]
-	var voice := _advisor_voice(role,p)
-	if playtest_session:
-		var seat: String = "fleet:%d:admiral" % p["fleet"] if role == "operations" else role
-		var candor: String = strategy_trial.candor(strategy_trial.posting(campaign,seat))
+	var proposal: Dictionary = advisor_terms["proposal"]
+	var speaker := _council_speaker(role)
+	var direct: bool = bool(proposal.get("direct",false))
+	var voice := _advisor_voice(role,proposal)
+	if playtest_session and not direct and not speaker.is_empty():
+		var candor: String = strategy_trial.candor(speaker["key"])
 		if not candor.is_empty():
 			voice += " "+candor
-	if p.get("direct",false):
-		_display_heading(_label(advisor_details,"직접 명령 · 내정 보직 공석"),15)
-		_label(advisor_details,_with_cp(_advisor_title(role,p),_advisor_points(role,p)))
-	else:
-		_council_reply(role,_with_cp(_advisor_title(role,p),_advisor_points(role,p))+"\n"+voice)
-	if playtest_session:
-		var baseline := BudgetPlan.forecast(campaign)
-		_label(advisor_details,BudgetPlan.short_comparison(baseline,BudgetPlan.alternatives(campaign,role,p)))
-	if role == "operations":
-		var low: bool = int(p["supply"]) <= 30
-		if playtest_session:
-			_label(advisor_details, strategy_trial.compatibility(campaign,int(p["fleet"])))
-		var tradeoff := "“보급이 %d%%까지 떨어집니다. 먼저 보급하시죠.”" % (int(p["supply"])-10)
-		if not low:
-			if int(p.get("source_risk",0))>0:
-				tradeoff = "“적과 인접한 출발지에 다른 함대가 남지 않습니다. 주둔 유지도 검토하십시오.”"
-			elif p.get("focus")=="transfer" and not p.get("directive",false):
-				tradeoff = "“정박지만 바뀝니다. 다른 안건이 더 급하다면 이번 이동은 보류하시죠.”"
-			else:
-				tradeoff = "“석유 2를 써서 도착지에 주둔합니다. 이동 직후 보급은 %d%%입니다.”" % (int(p["supply"])-10)
-		_council_reply("logistics",tradeoff,low or int(p.get("source_risk",0))>0)
-	elif role == "finance":
-		_council_reply("logistics","“예상 %d단위입니다. 교역이 막히면 출항 순서를 다시 정해야 합니다.”" % p["delivered"] if p.get("action","")=="oil_route" else "“예비금이 높으면 필요한 물자 매입도 미뤄질 수 있습니다.”",true)
-	elif role == "logistics":
-		var few: bool = int(campaign.economy.resources["parts"]) <= 4
-		_council_reply("shipyard","“보급하면 부품이 %d 남습니다. %s”" % [int(campaign.economy.resources["parts"])-2,"수리 대기 함정도 살펴주시죠." if few else "이번 보급에 동의합니다."],few)
-	else:
-		var remaining: int = campaign.economy.gold-int(p.get("cost",0))
-		var floor_cash: int = maxi(45,int(campaign.trade.cash_reserve))
-		var tight := remaining < floor_cash
-		_council_reply("finance","“집행 후 %d백만이 남습니다. %s”" % [remaining,"예비금 기준 %d백만에 못 미칩니다. 다시 생각하시죠." % floor_cash if tight else "예비금을 남길 수 있어 동의합니다."],tight)
+	_council_reply(role,voice,"직접 지시" if direct else "제안",speaker,_with_cp(_advisor_title(role,proposal),_advisor_points(role,proposal)))
+	var baseline := BudgetPlan.forecast(campaign)
+	var projection := BudgetPlan.alternatives(campaign,role,proposal)
+	var speakers := 0
+	for reply in _council_reactions(role,proposal,baseline,projection):
+		if reply["role"] == role:
+			continue
+		var respondent := _council_speaker(reply["role"])
+		if respondent.is_empty():
+			continue # Do not fabricate testimony from an unfilled office.
+		_council_reply(reply["role"],reply["line"],reply["stance"],respondent)
+		speakers += 1
+	if speakers == 0:
+		_label(advisor_details,"이 안건에 응답할 담당관이 없습니다. 인사에서 보직을 채우면 의견을 들을 수 있습니다.")
+	if playtest_session and not projection.is_empty():
+		var paper := _paper(advisor_details,Color("#2c3948"),true)
+		_display_heading(_label(paper,"집행 전 정산 전망"),15)
+		_label(paper,BudgetPlan.short_comparison(baseline,projection))
+		if role=="operations":
+			_label(paper,strategy_trial.compatibility(campaign,int(proposal["fleet"])))
 
 func _execute_advice() -> bool:
 	if advisor_terms.is_empty() or not advisor_dialog.visible or not advisor_details_open:
@@ -4429,6 +4516,35 @@ func _directive_move_offer() -> Dictionary:
 		candidate_move["directive"] = true
 	return candidate_move
 
+func _leader_speaker(row: Array) -> Dictionary:
+	if row.size()<3:
+		return {}
+	var name: String = str(row[1])
+	var title: String = str(row[2])
+	return {"key":Representative.portrait_key(name),"name":name,"civilian":Representative.civilian(name),"office_mark":Representative.office_mark(campaign.side,title)}
+
+func _render_leadership_dialogue(parent: Control, order: Dictionary, met: bool) -> void:
+	var date: Array = campaign.current_date()
+	var roster := Representative.leadership(campaign.side,int(date[0])*100+int(date[1]))
+	var head: Array = roster["head"]
+	var cabinet: Array = roster["cabinet"]
+	var kind: String = str(order.get("kind",""))
+	var national: String = {
+		"fortify":"본거지를 지키되 다른 거점까지 무리하게 비우진 마시오.",
+		"ready":"본거지에 즉시 움직일 수 있는 전력이 필요합니다. 다른 거점의 방어도 살피시오.",
+		"fuel":"출항은 필요한 곳에만 하시오. 다음 달에도 움직일 여력을 남겨야 합니다.",
+		"reserve":"당장 쓸 돈과 비상시에 남길 돈을 구분하시오.",
+	}.get(kind,"전력과 재정을 함께 살피시오.")
+	var terms := "조건을 지금처럼 유지해 주십시오." if met else strategy_trial.order_explanation(kind,campaign)
+	_label(parent,"게임 내 대화 · 실제 발언 인용 아님")
+	if not head.is_empty():
+		var combined := cabinet.is_empty()
+		_dialogue_bubble(parent,"대표자 · "+str(head[2]),"diplomacy","“"+national+(" "+terms if combined else "")+"”","상부 지시" if combined else "국가 방침",_leader_speaker(head))
+	if not cabinet.is_empty():
+		_dialogue_bubble(parent,"내각책임자 · "+str(cabinet[2]),"home","“"+terms+"”","상부 지시",_leader_speaker(cabinet))
+	elif head.is_empty():
+		_label(parent,terms)
+
 func _render_directive() -> void:
 	var o: Dictionary = strategy_trial.directive
 	var policy: Dictionary = strategy_trial.board_policy(campaign)
@@ -4445,7 +4561,7 @@ func _render_directive() -> void:
 	var met: bool = strategy_trial.order_is_met(campaign)
 	_display_heading(_label(card,"상부 지시 · %d턴까지" % (int(o["deadline"])-1)),16)
 	_label(card,"%s · %s" % [strategy_trial.order_title(kind),"현재 요건 충족" if met else "미충족"])
-	_label(card,"지금 조건을 유지하면 기한에 인정됩니다." if met else strategy_trial.order_explanation(kind,campaign))
+	_render_leadership_dialogue(card,o,met)
 	_label(card,"기한 평가: 충족 +%d / 미충족 -6 · 다른 전황과 별개" % (3 if o.get("response","")=="extend" else 5))
 	var other: String = str(o.get("alternate",""))
 	if not other.is_empty() and o.get("response","")=="" and not met:
@@ -4508,7 +4624,7 @@ func _smoke_council() -> bool:
 		if proposals[role].is_empty():
 			continue
 		_open_advisor_role(role)
-		if not advisor_decision.visible or advisor_details.get_child_count() != 2 or JSON.stringify(saver.snapshot(campaign)) != snapshot:
+		if not advisor_decision.visible or advisor_details.get_child_count() < 2 or JSON.stringify(saver.snapshot(campaign)) != snapshot:
 			return false
 		_reconsider_advice()
 		if advisor_decision.visible or _execute_advice() or JSON.stringify(saver.snapshot(campaign)) != snapshot:
@@ -4516,6 +4632,16 @@ func _smoke_council() -> bool:
 	_choose_advisor_category("fleets")
 	var offer: Dictionary = proposals["operations"]
 	if offer.is_empty():
+		return false
+	var coverage_probe := offer.duplicate()
+	coverage_probe["supply"] = 95
+	coverage_probe["source_risk"] = 0
+	coverage_probe["focus"] = "reinforce"
+	var clear_reply := _council_reactions("operations",coverage_probe,{"fleet_oil":0},{})
+	coverage_probe["supply"] = 20
+	coverage_probe["source_risk"] = 1
+	var warning_reply := _council_reactions("operations",coverage_probe,{"fleet_oil":999},{})
+	if clear_reply.size()!=2 or warning_reply.size()!=2 or clear_reply[0]["stance"]!="찬성" or warning_reply[0]["stance"]!="반대" or warning_reply[1]["stance"]!="반대" or JSON.stringify(saver.snapshot(campaign)) != snapshot:
 		return false
 	var fleet: Dictionary = campaign.naval.find_fleet(offer["fleet"])
 	var oil: int = int(campaign.economy.resources["oil"])
