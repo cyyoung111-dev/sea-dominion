@@ -56,6 +56,8 @@ func civil_program_quote(game, port_id: int, kind: String) -> Dictionary:
 	var person := str(field_postings.get("port:%d:administrator" % port_id,""))
 	var entry := person_entry(person,game.side,game.current_date()[0]) if not person.is_empty() else {}
 	var bonus := clampi(floori(float(entry.get("politics",0))/25.0),0,3)
+	if not entry.is_empty() and graduates.has(person) and service_months(game,person)>=2 and used.get("focus/"+person,0)==2:
+		bonus += 2
 	for key in ["morale","order"]:
 		quote[key+"_was"] = int(port[key])
 		quote[key] = mini(100,int(port[key]) + (int(quote[key])+bonus if int(quote[key])>0 else 0))
@@ -320,6 +322,82 @@ func finish_personnel_turn(game) -> void:
 			graduates[person] = true
 		education.clear()
 
+# Optional civilian career information within the existing save. Game months only.
+func service_months(game,person: String) -> int:
+	return clampi(int(used.get("service/"+person,0)),0,mini(5,game.turn-1))
+
+func record_admin_month(game) -> void:
+	for slot: String in field_postings:
+		if slot.begins_with("port:"):
+			var person := field_person(game,slot)
+			if not person.is_empty():
+				used["service/"+person] = mini(5,service_months(game,person)+1)
+
+func career_offer(game,person: String,kind: String) -> Dictionary:
+	if game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or person_entry(person,game.side,game.current_date()[0]).is_empty():
+		return {}
+	var months := service_months(game,person)
+	var medal := clampi(int(used.get("medal/"+person,0)),0,2)
+	if kind=="medal":
+		if medal>=2 or months<(2 if medal==0 else 5) or used.get("career_medal",0)==game.turn:
+			return {}
+	elif kind not in ["civil","finance"] or months<2 or not graduates.has(person) or int(used.get("focus/"+person,0))!=0:
+		return {}
+	var cost := (25 if medal==0 else 45) if kind=="medal" else 30
+	if game.economy.gold-cost<game.trade.cash_reserve:
+		return {}
+	return {"kind":kind,"person":person,"turn":game.turn,"cost":cost,"medal":medal,"balance":game.economy.gold-cost,"reserve":game.trade.cash_reserve}
+
+func confirm_career(game,q: Dictionary) -> bool:
+	if q.is_empty() or q!=career_offer(game,str(q.get("person","")),str(q.get("kind",""))):
+		return false
+	var person: String = q["person"]
+	if q["kind"]=="medal":
+		used["medal/"+person] = int(q["medal"])+1
+		used["career_medal"] = game.turn
+	else:
+		used["focus/"+person] = 1 if q["kind"]=="finance" else 2
+	game.economy.gold -= int(q["cost"])
+	return true
+
+func incoming_offer(game) -> Dictionary:
+	if game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or game.turn<3 or game.turn%3!=0 or used.get("incoming",0)==game.turn:
+		return {}
+	var best := {}
+	for partner: String in game.participants:
+		if partner==game.side or not game.ports.any(func(p):return p["owner"]==partner):
+			continue
+		var relation: String = game.diplomacy.relation(game.side,partner)
+		var offer := {}
+		if relation=="truce":
+			var terms := settlement_quote(game,partner,"peace")
+			if not terms.has("error"):
+				offer={"kind":"peace","cost":terms["cost"],"terms":terms,"score":100+int(terms["response"])}
+		elif relation in ["ally","peace"] and not treaties.has(partner) and civil_affinity(game,partner)>=10:
+			offer={"kind":"trade","cost":30,"score":civil_affinity(game,partner)}
+		if offer.is_empty():
+			continue
+		if best.is_empty() or offer["score"]>best["score"] or (offer["score"]==best["score"] and partner<best["partner"]):
+			best=offer
+			best["partner"]=partner
+			best["turn"]=game.turn
+			best["balance"]=game.economy.gold-int(best["cost"])
+			best["reserve"]=game.trade.cash_reserve
+	return best
+
+func answer_incoming(game,q: Dictionary,accept: bool) -> bool:
+	if q.is_empty() or q!=incoming_offer(game):
+		return false
+	if accept:
+		if int(q["balance"])<int(q["reserve"]) or used.get("diplomacy",0)==game.turn:
+			return false
+		var ok := confirm_settlement(game,q["terms"]) if q["kind"]=="peace" else treaty(game,str(q["partner"]))
+		if not ok:
+			return false
+		used["diplomacy"]=game.turn
+	used["incoming"]=game.turn
+	return true
+
 func administrator_income(game) -> int:
 	var bonus_cash := 0
 	for slot: String in field_postings:
@@ -327,7 +405,9 @@ func administrator_income(game) -> int:
 			continue
 		var person := field_person(game,slot)
 		if not person.is_empty():
-			bonus_cash += 2 if graduates.has(person) else 1
+			var months := service_months(game,person)
+			var medal := clampi(int(used.get("medal/"+person,0)),0,int(months>=2)+int(months>=5))
+			bonus_cash += (2 if graduates.has(person) else 1)+medal+int(graduates.has(person) and months>=2 and used.get("focus/"+person,0)==1)
 	return bonus_cash
 
 # Optional saved data is never allowed to invalidate or alter an old campaign.

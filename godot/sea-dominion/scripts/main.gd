@@ -1,4 +1,6 @@
 extends Control
+const Recovery = preload("res://scripts/core/recovery_review.gd")
+const Hull = preload("res://scripts/naval/hull_identity.gd")
 
 const Regional = preload("res://scripts/regional_campaign.gd")
 const HistoricalExpansion = preload("res://scripts/historical_expansion.gd")
@@ -265,6 +267,8 @@ var trade_quantity: SpinBox
 var battle_panel: VBoxContainer
 var battle_grid: GridContainer
 var battle_status: Label
+var emergency_repair_button: Button
+var offers_button: Button
 var battle_result: Label
 var battle_board_scroll: ScrollContainer
 var selected_unit: String = ""
@@ -1642,6 +1646,7 @@ func _build_fleet_tab(panel: VBoxContainer) -> void:
 		command.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_label(commands,"자국 항구에서는 이동을 마친 뒤에도 보급할 수 있습니다. 보급은 함대 행동을 쓰지 않습니다.")
 	fleet_info = _label(commands)
+	_button(commands,"본거지 경로·함대 재편",_open_recovery_review)
 	var management := _game_section(panel,"2. 함정·승조원 관리")
 	row = _row(management)
 	_cost_button(row, "승조원 휴식 (척당 5)", _fleet_command.bind("rest"))
@@ -1715,8 +1720,8 @@ func _fleet_details() -> void:
 	var names: PackedStringArray = []
 	for key in fleet["ships"]:
 		var ship: Dictionary = campaign.naval.ships[key]
-		_item(ship_choice, ROSTER.data["ships"][key]["name"], key)
-		names.append("%s %d/%d" % [ROSTER.data["ships"][key]["name"],ship["hp"],ship["max_hp"]])
+		_item(ship_choice, Hull.caption(key), key)
+		names.append("%s %d/%d" % [Hull.caption(key),ship["hp"],ship["max_hp"]])
 	_select_value(ship_choice,previous_ship)
 	_refresh_ship_art()
 	for other in campaign.naval.fleets:
@@ -1737,7 +1742,13 @@ func _build_choices() -> void:
 	for key in ROSTER.data["ships"]:
 		var spec: Dictionary = ROSTER.data["ships"][key]
 		var dates: Array = ROSTER.data["ship_dates"].get(key,[1939,9999])
-		if spec["side"] != campaign.side or campaign.naval.ships.has(key) or year < int(dates[0]) or year > int(dates[1]) or int(campaign.ports[id]["industry"]) < int(spec["req"]):
+		if spec["side"] != campaign.side or year < int(dates[0]) or year > int(dates[1]) or int(campaign.ports[id]["industry"]) < int(spec["req"]):
+			continue
+		if campaign.naval.ships.has(key):
+			var replica: String = "" if playtest_session else campaign.naval.repeat_identity(key)
+			if not replica.is_empty():
+				var quote: Dictionary = campaign.naval.construction_cost(key)
+				_item(build_ship,"%d백만 · %s" % [quote["cash"],Hull.caption(replica)],replica)
 			continue
 		var queued := false
 		for order in campaign.naval.construction:
@@ -1862,7 +1873,14 @@ func _fleet_command(command: String, reviewed: Dictionary = {}) -> void:
 		"repair": ok = campaign.naval.repair(id,key,campaign.side,campaign.ports,campaign.economy)
 		"split": ok = campaign.naval.split_fleet(id,key,campaign.side)
 		"transfer": ok = campaign.naval.transfer_ship(id,int(_selected(transfer_choice,-1)),key,campaign.side)
-		"build": ok = campaign.naval.order_ship(str(_selected(build_ship,"")),campaign.side,int(_selected(build_port,-1)),campaign.current_date()[0],campaign.turn,campaign.ports,campaign.economy)
+		"build":
+			var hull := str(_selected(build_ship,""))
+			var harbor := int(_selected(build_port,-1))
+			var year: int = campaign.current_date()[0]
+			if Hull.family(hull)!=hull and not playtest_session:
+				ok = campaign.naval.order_repeat(hull,campaign.side,harbor,year,campaign.turn,campaign.ports,campaign.economy)
+			else:
+				ok = campaign.naval.order_ship(hull,campaign.side,harbor,year,campaign.turn,campaign.ports,campaign.economy)
 	if ok and playtest_session:
 		strategy_trial.spent += cost
 	_finish_command(ok,{"rest":"승조원 휴식","train":"승조원 교육","move":"이동","capture":"점령","supply":"보급","repair":"수리","split":"분리","transfer":"전속","build":"건조 발주"}[command],reason)
@@ -2450,18 +2468,21 @@ func _spending_quote(kind: String) -> Dictionary:
 	var title: String = {"commerce":"상업 개발","industry":"산업 개발","port":"항만 개발","defense":"요새 강화","civil":"민생 개선","repair":"시설 복구"}.get(kind,"건조 발주")
 	if build:
 		hull = str(_selected(build_ship,""))
-		var spec: Dictionary = ROSTER.data["ships"].get(hull,{})
+		var spec: Dictionary = Hull.spec(hull)
 		if spec.is_empty():
 			return {"error":"건조할 함정을 먼저 선택하세요."}
-		var dates: Array = ROSTER.data["ship_dates"].get(hull,[1939,9999])
+		var design := Hull.family(hull)
+		if design!=hull and (playtest_session or campaign.naval.repeat_identity(design)!=hull):
+			return {"error":"반복 건조 대기열이 바뀌었습니다."}
+		var dates: Array = ROSTER.data["ship_dates"].get(design,[1939,9999])
 		var year: int = campaign.current_date()[0]
 		if spec["side"]!=campaign.side or int(port["industry"])<int(spec["req"]) or year<int(dates[0]) or year>int(dates[1]) or campaign.naval.ships.has(hull):
 			return {"error":"건조 가능 연도·국가·산업 단계 또는 보유 여부가 맞지 않습니다."}
 		for order: Dictionary in campaign.naval.construction:
 			if order["key"]==hull:
 				return {"error":"이 함정은 이미 건조 중입니다."}
-		title += " · "+str(spec["name"])
-		var price: Dictionary = campaign.naval.construction_cost(hull)
+		title += " · "+Hull.caption(hull)
+		var price: Dictionary = campaign.naval.construction_cost(design)
 		cash = price["cash"]
 		steel = price["steel"]
 	else:
@@ -2578,7 +2599,10 @@ func _build_government_tab(panel: VBoxContainer) -> void:
 		_item(command_choice,{"treaty":"통상협정","recon":"정찰","counterintelligence":"방첩","break_alliance":"동맹 이간 80금·기본 35%","provoke":"분쟁 유도 100금·기본 30%","coup":"가상 정부 위기 120금·기본 25%","war":"선전포고","peace":"평화","ally":"동맹","truce":"휴전 (6턴)","extend":"휴전 갱신 (45백만)" if playtest_session else "휴전 갱신 조건 보기","neutral":"중립"}[command],command)
 	intel_other = _option(row,"제3국 (이간·분쟁)")
 	_button(row,"실행",_government_command)
+	offers_button = _button(diplomacy_actions,"들어온 외교 제안",_review_incoming_civic)
+	offers_button.hide()
 	var personnel := _game_section(panel,"참모 인사")
+	_button(personnel,"선택 인물 · 공적과 전문화",_review_career_civic)
 	regular_personnel_button = _button(personnel,"함대·항구 인사와 참모교육",_open_regular_personnel)
 	regular_personnel_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row = _row(personnel)
@@ -2614,6 +2638,10 @@ func _build_government_tab(panel: VBoxContainer) -> void:
 
 func _refresh_government() -> void:
 	regular_personnel_button.visible = not playtest_session
+	var offer: Dictionary = {} if playtest_session else campaign.government.incoming_offer(campaign)
+	offers_button.visible = not offer.is_empty()
+	if not offer.is_empty():
+		offers_button.text = "%s의 %s · 검토" % [_nation_name(offer["partner"]),"평화 협정" if offer["kind"]=="peace" else "통상협정"]
 	var prev = _selected(partner_choice,"")
 	_clear_option(partner_choice)
 	intel_other.clear()
@@ -2640,6 +2668,59 @@ func _refresh_government() -> void:
 		var name: String = campaign.government.appointments.get(role,"")
 		var entry: Dictionary = campaign.government.person_entry(name,campaign.side,campaign.current_date()[0])
 		government_info.text += "\n%s: %s (+%d)" % [{"operations":"작전","logistics":"군수","intelligence":"정보"}[role],entry.get("name", "미임명·비활성"),campaign.government.bonus(campaign,role)]
+
+func _review_incoming_civic() -> void:
+	if playtest_session or not _action_allowed() or is_instance_valid(civic_review):
+		return
+	var offer: Dictionary = campaign.government.incoming_offer(campaign)
+	if offer.is_empty():
+		return
+	_open_civic_review("상대국 제안 · "+_nation_name(offer["partner"]),"%s\n비용 %d백만 · 집행 후 %d백만 · 예비금 %d백만\n취소 시 차감 없음" % ["평화 협정" if offer["kind"]=="peace" else "통상협정",offer["cost"],offer["balance"],offer["reserve"]],
+		func(): return campaign.government.answer_incoming(campaign,offer,true))
+	if is_instance_valid(civic_review):
+		civic_review.get_cancel_button().text = "나중에"
+		civic_review.get_ok_button().disabled = int(offer["balance"])<int(offer["reserve"]) or campaign.government.used.get("diplomacy",0)==campaign.turn
+		var prompt := civic_review
+		prompt.add_button("거절",true,"decline")
+		var token = campaign
+		prompt.custom_action.connect(func(action: StringName):
+			if action!=&"decline":
+				return
+			civic_review=null
+			prompt.hide()
+			prompt.queue_free()
+			if campaign==token and _action_allowed() and campaign.government.answer_incoming(campaign,offer,false):
+				_finish_command(true,"외교 제안 거절"))
+
+func _review_career_civic() -> void:
+	if playtest_session or not _action_allowed() or is_instance_valid(civic_review):
+		return
+	var person := str(_selected(person_choice,""))
+	if person.is_empty():
+		_show_blocker("장기 인사","참모를 먼저 선택하세요.")
+		return
+	var months: int = campaign.government.service_months(campaign,person)
+	var review := AcceptDialog.new()
+	review.title = _personnel_display(person)+" · 장기 인사"
+	review.get_ok_button().text = "닫기"
+	add_child(review)
+	var host := VBoxContainer.new()
+	review.add_child(host)
+	var body := _paper(host,Color("#243a42"),true)
+	_label(body,"항구 책임자 근무 %d개월\n2·5개월 표창 · 참모교육 수료 후 2개월부터 전문화" % months)
+	var choices := {"medal":"단계 표창 (보직 세입 +1백만/단계)","finance":"재정 전문화 (세입 +1백만)","civil":"행정 전문화 (민생 효과 +2)"}
+	for kind: String in choices:
+		var q: Dictionary = campaign.government.career_offer(campaign,person,kind)
+		var button := _button(body,choices[kind]+(" · %d백만" % q["cost"] if not q.is_empty() else " · 조건 미충족"),func():
+			review.hide()
+			review.queue_free()
+			_open_civic_review(choices[kind],"지급 %d백만 · 집행 후 %d백만\n취소 시 차감 없음" % [q["cost"],q["balance"]],
+				func():return campaign.government.confirm_career(campaign,q)))
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.disabled=q.is_empty()
+	review.confirmed.connect(review.queue_free)
+	review.canceled.connect(review.queue_free)
+	review.popup_centered(Vector2i(mini(int(get_viewport_rect().size.x)-24,390),0))
 
 func _regular_personnel_slots() -> Dictionary:
 	var labels := {}
@@ -2820,6 +2901,86 @@ func _promote() -> void:
 		var ok: bool = strategy_trial.reward(campaign,person,true,int(trial_merits.get(person,0))) if playtest_session else campaign.government.promote(campaign,person)
 		_finish_command(ok,"승진")
 
+func _open_recovery_review() -> void:
+	if not _action_allowed():
+		return
+	var id := int(_selected(fleet_choice,-1))
+	if id<0:
+		for fleet: Dictionary in campaign.naval.fleets:
+			if fleet["side"]==campaign.side and int(campaign.naval.crew_summary(fleet)["count"])>0:
+				id=int(fleet["id"])
+				break
+	if id<0:
+		return
+	var dialog := AcceptDialog.new()
+	dialog.title = "제%d함대 · 경로와 재편 검토" % id
+	dialog.get_ok_button().text = "닫기"
+	var host := VBoxContainer.new()
+	dialog.add_child(host)
+	var wrap := _paper(host,Color("#234048"),true)
+	var scroll := CouncilTouchScroll.new()
+	_configure_meeting_scroll(scroll)
+	scroll.custom_minimum_size.y = minf(get_viewport_rect().size.y*0.60,480)
+	wrap.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(content)
+	var draw := func(plan: Dictionary,refit: bool):
+		var encoded: PackedStringArray = []
+		for marker: int in plan["path"]:
+			encoded.append(_port_name(marker))
+		var note: String = _port_name(plan["port"])+" · "+Hull.caption(plan["ship"]) if refit else ("자국 거점" if plan["own"] else "경로 후보")
+		if not encoded.is_empty():
+			note += "\n"+" → ".join(encoded)+" · %d단계" % encoded.size()
+		var reasons := {"used":"이번 턴 행동 완료","supply":"보급 부족","oil":"석유 부족","defender":"점령 조건 미충족","strength":"점령 조건 미충족","relation":"관계 변경","range":"경로 변경"}
+		if plan["reason"]!="":
+			note += " · "+reasons.get(plan["reason"],"준비 필요")
+		var b := _button(content,note,func():
+			var rows := Recovery.refit(campaign,id) if refit else Recovery.routes(campaign,id)
+			if not _action_allowed() or not rows.has(plan) or plan["reason"]!="":
+				_show_blocker("계획 검토","조건이 바뀌었습니다. 다시 확인하세요.")
+				return
+			dialog.hide()
+			dialog.queue_free()
+			_close_council()
+			var donor := int(plan.get("donor",-1)) if plan["first"]<0 else -1
+			if not _select_value(fleet_choice,donor if donor>=0 else id):
+				return
+			_fleet_details()
+			_open_tab(0)
+			if donor>=0:
+				_select_value(transfer_choice,id)
+				_select_value(ship_choice,plan["ship"])
+				_refresh_ship_art()
+				action_feedback.text = "전속 대상을 선택했습니다. 실제 실행은 전속 버튼으로 결정하세요."
+			else:
+				_select_value(destination_choice,plan["first"])
+				action_feedback.text = "첫 목적지만 선택했습니다. 명령은 집행되지 않았습니다.")
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.disabled = plan["reason"]!=""
+	_label(content,"본거지 탈환 경로 · 자국·동맹 거점 기준")
+	var routes := Recovery.routes(campaign,id)
+	if routes.is_empty():
+		_label(content,"현재 표시할 본거지 탈환 경로가 없습니다.")
+	for row in routes.slice(0,3):
+		draw.call(row,false)
+	_label(content,"함대 재편 · 전속·건조 후보")
+	var refits := Recovery.refit(campaign,id)
+	var queue := Recovery.queue_notes(campaign,id)
+	if refits.is_empty() and queue.is_empty():
+		_label(content,"현재 연결된 자국 항구에 합류 후보가 없습니다.")
+	for row in refits.slice(0,3):
+		draw.call(row,true)
+	for row: Dictionary in queue.slice(0,3):
+		_label(content,"%s · %s · %d턴 완공 예정" % [_port_name(row["port"]),Hull.caption(row["key"]),row["ready"]])
+	_enable_setup_touch_scroll(content,false)
+	_compact_meeting_layout(dialog,get_window().size.x<=500)
+	var parent: Node = advisor_dialog if advisor_dialog.visible else self
+	parent.add_child(dialog)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(mini(int(get_viewport_rect().size.x)-24,470),0))
+
 func _clear_blocked_capture() -> void:
 	blocked_capture.clear()
 	if blocked_capture_review != null:
@@ -2907,6 +3068,12 @@ func _build_battle_tab(panel: VBoxContainer) -> void:
 	battle_panel = VBoxContainer.new()
 	panel.add_child(battle_panel)
 	battle_status = _label(battle_panel)
+	emergency_repair_button = _button(battle_panel,"응급 수리 · 부품 200톤",func():
+		if campaign.emergency_repair(selected_unit):
+			_refresh_resource_strip(resource_values)
+			_refresh_resource_strip(council_resource_values)
+			_paint_battle())
+	emergency_repair_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	battle_board_scroll = ScrollContainer.new()
 	battle_board_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	battle_board_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -3026,23 +3193,26 @@ func _paint_battle() -> void:
 		campaign.finish_battle()
 		_close_battle()
 		return
+	var repaired: int = campaign.emergency_repair_amount(selected_unit)
+	emergency_repair_button.disabled = repaired<=0
+	emergency_repair_button.text = "응급 수리 사용 완료" if campaign.repair_used else ("응급 수리 · 부품 200톤 · 내구도 +%d" % repaired if repaired>0 else "응급 수리 · 손상된 아군 함정 선택 (부품 200톤)")
 	for child in battle_grid.get_children():
 		battle_grid.remove_child(child)
 		child.queue_free()
-	battle_status.text = "라운드 %d | 행동력 %d | 선택: %s" % [campaign.tactical.round_number,campaign.tactical.points,ROSTER.data["ships"][selected_unit]["name"] if ROSTER.data["ships"].has(selected_unit) else "없음"]
+	battle_status.text = "라운드 %d | 행동력 %d | 선택: %s" % [campaign.tactical.round_number,campaign.tactical.points,Hull.caption(selected_unit) if not Hull.family(selected_unit).is_empty() else "없음"]
 	if campaign.tactical.units.has(selected_unit):
 		battle_status.text += " · HP %d · 사거리 %d" % [campaign.tactical.units[selected_unit]["hp"],campaign.tactical.reach(selected_unit)]
 	battle_status.text += "\n녹색 + 이동 가능 · 붉은 타일 공격 가능 · 행동력은 함대가 공유"
 	if not selected_unit.is_empty() and campaign.tactical.units.has(selected_unit):
 		var hp: Dictionary = campaign.tactical.units[selected_unit]
-		battle_status.text += "\n%s 내구도 %d/%d" % [ROSTER.data["ships"][selected_unit]["name"],hp["hp"],hp["max_hp"]]
+		battle_status.text += "\n%s 내구도 %d/%d" % [Hull.caption(selected_unit),hp["hp"],hp["max_hp"]]
 	for event: Dictionary in campaign.tactical.recent_events.slice(-4):
 		var who := "아군" if event["side"]==campaign.side else "적군"
 		match event["type"]:
 			"fire":
-				battle_status.text += "\n%s %s 사격: %s 피해 %d · 잔여 %d" % [who,ROSTER.data["ships"][event["actor"]]["name"],ROSTER.data["ships"][event["target"]]["name"],event["damage"],event["hp"]]
+				battle_status.text += "\n%s %s 사격: %s 피해 %d · 잔여 %d" % [who,Hull.caption(event["actor"]),Hull.caption(event["target"]),event["damage"],event["hp"]]
 			"move":
-				battle_status.text += "\n%s %s 이동" % [who,ROSTER.data["ships"][event["actor"]]["name"]]
+				battle_status.text += "\n%s %s 이동" % [who,Hull.caption(event["actor"])]
 			"hold":
 				battle_status.text += "\n%s: 유효한 이동·사격 없음" % who
 	var tile_edge: int = clampi(floori((get_viewport_rect().size.x - 90.0) / 12.0),17,34)
@@ -3070,7 +3240,7 @@ func _paint_battle() -> void:
 				var unit: Dictionary = campaign.tactical.units[occupant]
 				button.text = ""
 				if not tactical_icons.has(occupant):
-					tactical_icons[occupant] = ART.tactical_icon(ROSTER.data["ships"][occupant])
+					tactical_icons[occupant] = ART.tactical_icon(Hull.spec(occupant))
 				button.icon = tactical_icons[occupant]
 				button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				if campaign.tactical.can_fire(selected_unit,occupant):
@@ -3079,7 +3249,7 @@ func _paint_battle() -> void:
 				if occupant == selected_unit:
 					button.modulate = Color.WHITE
 					button.add_theme_stylebox_override("normal",_cell_style("#596c7c","#f5efc5"))
-				button.tooltip_text = "%s · 내구도 %d/%d" % [ROSTER.data["ships"][occupant]["name"],unit["hp"],unit["max_hp"]]
+				button.tooltip_text = "%s · 내구도 %d/%d" % [Hull.caption(occupant),unit["hp"],unit["max_hp"]]
 				_battle_hull_meter(button,int(unit["hp"]),int(unit["max_hp"]),unit["side"]==campaign.side)
 			button.pressed.connect(_battle_cell.bind(cell,occupant))
 			battle_grid.add_child(button)
@@ -3159,7 +3329,7 @@ func _refresh_logs() -> void:
 	for action in campaign.ai.last_actions:
 		lines.append("상대국 %s · %s%s" % [_nation_name(action["side"]),{"resupply":"보급","rest":"휴식","repair":"함정 수리","engage":"교전","capture":"점령","move":"항로 이동","build":"건조","withdraw":"철수","port_repair":"항구 복구","develop":"항구 개발"}.get(action["action"],action["action"]),(" · "+_port_name(int(action["port"]))) if action.has("port") else ""])
 	for order in campaign.naval.construction:
-		lines.append("건조 중: %s · %s · %d턴 완료" % [ROSTER.data["ships"][order["key"]]["name"],_port_name(order["port"]),order["ready"]])
+		lines.append("건조 중: %s · %s · %d턴 완료" % [Hull.caption(order["key"]),_port_name(order["port"]),order["ready"]])
 	if not campaign.combat.reports.is_empty():
 		lines.append("전투·항구 보고")
 	for report in campaign.combat.reports.slice(-12):
@@ -3692,7 +3862,7 @@ func _art_panel(parent: Control,kind: String = "") -> TextureRect:
 
 func _refresh_ship_art() -> void:
 	var key: String = str(_selected(ship_choice, ""))
-	var spec: Dictionary = ROSTER.data["ships"].get(key,{})
+	var spec := Hull.spec(key)
 	var named: Texture2D = ART.named_ship_illustration(key)
 	var painting: String = ART.ship_painting(spec,key) if named == null else ""
 	ship_art.texture = named
@@ -3709,7 +3879,7 @@ func _refresh_ship_art() -> void:
 	else:
 		var kind: String = str(spec.get("kind",""))
 		var style: String = ("실물 사진 참고 삽화" if ART.named_ship_has_reference(key) else "함정별 창작 삽화") if named != null else ("실함 기반 삽화" if key == "usEnterprise" else ("함종별 창작 삽화" if not painting.is_empty() else "함종 도해"))
-		ship_art_note.text = "%s · %s · %s" % [spec.get("name",""),kind,style]
+		ship_art_note.text = "%s · %s · %s" % [Hull.caption(key),kind,style]
 
 func _portrait_url(key: String, thumbnail: bool) -> String:
 	var record: Dictionary = PORTRAITS.data.get(key,{})
@@ -6905,6 +7075,9 @@ func _refresh_first_turn() -> void:
 				pick.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		else:
 			_advisor_card(_advisor_voice(role,p),_advisor_title(role,p),role,p)
+	if advisor_category=="fleets":
+		_button(advisor_details,"본거지 경로·함대 재편 검토",_open_recovery_review)
+
 	if not quiet.is_empty():
 		_label(advisor_details,"보고 없음 · "+", ".join(quiet))
 	_enable_setup_touch_scroll(advisor_details,false)

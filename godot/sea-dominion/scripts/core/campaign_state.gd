@@ -22,6 +22,7 @@ var alternate_history: bool = false
 var battle_active: bool = false
 var battle_attacker: int = -1
 var battle_defender: int = -1
+var repair_used := false
 var ai = preload("res://scripts/ai/national_ai.gd").new()
 var combat = preload("res://scripts/naval/combat_state.gd").new()
 var naval = preload("res://scripts/naval/fleet_state.gd").new()
@@ -78,6 +79,7 @@ func advance() -> bool:
 	if battle_active or side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
 		return false
 	var before: Dictionary = monthly_snapshot()
+	government.record_admin_month(self)
 	economy.settle(ports, side, naval.lengths(side), 1.0, true, government.administrator_income(self))
 	trade.settle(side, ports, economy, diplomacy)
 	ai.advance(self)
@@ -162,11 +164,28 @@ func begin_battle(attacker_id: int, defender_id: int, obstacles: Array = []) -> 
 	battle_active = true
 	battle_attacker = attacker_id
 	battle_defender = defender_id
+	repair_used = false
 	a["used"] = turn
 	a["supply"] -= 10
 	naval.crew_activity(a, 20, 5)
 	naval.crew_activity(b, 20, 5)
 	b["supply"] = maxi(0, int(b["supply"]) - 5)
+	return true
+
+func emergency_repair_amount(key: String) -> int:
+	if not battle_active or repair_used or tactical.active_side!=side or int(economy.resources["parts"])<2:
+		return 0
+	var unit: Dictionary = tactical.units.get(key,{})
+	if unit.get("side","")!=side or int(unit.get("hp",0))<=0:
+		return 0
+	return clampi(int(unit["max_hp"])-int(unit["hp"]),0,20)
+
+func emergency_repair(key: String) -> bool:
+	var amount := emergency_repair_amount(key)
+	if amount<=0 or not economy.consume("parts",2):
+		return false
+	tactical.units[key]["hp"] += amount
+	repair_used = true
 	return true
 
 func finish_battle(retreat: bool = false) -> bool:

@@ -85,6 +85,13 @@ jobs:
           godot --headless --path godot/sea-dominion --script res://scripts/tests/civil_planning_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-civil-planning.log"
           if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-civil-planning.log"; then exit 1; fi
           grep -E '^CIVIL_PLANNING_CHECKS [0-9]+ failures 0$' "$RUNNER_TEMP/godot-civil-planning.log"
+      - name: Verify conversion, saved state, and campaign controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path godot/sea-dominion --script res://scripts/tests/restored_conversion_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-conversion.log"
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-conversion.log"; then exit 1; fi
+          grep -E '^RESTORED_CONVERSION_CHECKS [0-9]+ failures 0$' "$RUNNER_TEMP/godot-conversion.log"
       - name: Export standalone Web prototype
         shell: bash
         run: |

@@ -1,4 +1,5 @@
 extends RefCounted
+const Hull = preload("res://scripts/naval/hull_identity.gd")
 const ROSTER = preload("res://data/naval_roster.json")
 var units: Dictionary = {}
 var terrain: Array = []
@@ -73,7 +74,7 @@ func move_unit(key: String, destination: Vector2i) -> bool:
 func reach(key: String) -> int:
 	if not units.has(key):
 		return 0
-	var spec: Dictionary = ROSTER.data["ships"][key]
+	var spec: Dictionary = Hull.spec(key)
 	if spec["weapon"] == "supply":
 		return 0
 	var result: int = 6 if spec["weapon"] == "air" else (4 if spec["weapon"] == "heavy" else 3)
@@ -94,8 +95,8 @@ func fire(key: String, target: String) -> bool:
 	if not can_fire(key,target):
 		return false
 	var b: Dictionary = units[target]
-	var spec: Dictionary = ROSTER.data["ships"][key]
-	var enemy: Dictionary = ROSTER.data["ships"][target]
+	var spec: Dictionary = Hull.spec(key)
+	var enemy: Dictionary = Hull.spec(target)
 	var damage: int = maxi(10, 25 * int(spec["len"]) - 8 * int(enemy["armor"]))
 	if round_number == 1 and b["side"] == sides[0] and posture == "guard" and not guard_used:
 		damage = maxi(0, damage - 25)

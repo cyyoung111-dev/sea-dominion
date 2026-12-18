@@ -1,4 +1,5 @@
 extends RefCounted
+const Hull = preload("res://scripts/naval/hull_identity.gd")
 ## Isolated no-save campaign experiment. These values are not biographical facts.
 const Leadership = preload("res://scripts/ui/national_representative.gd")
 # Playtest tuning, not historical numerical assessments. Unprofiled leaders use shared policy.
@@ -105,7 +106,7 @@ func guest_agenda(game, role: String, proposal: Dictionary) -> Array[String]:
 		for topic: String in GUESTS:
 			for hull: String in fleet["ships"]:
 				var live: Dictionary = game.naval.ships.get(hull,{})
-				var design: Dictionary = ROSTER.data["ships"].get(hull,{})
+				var design: Dictionary = Hull.spec(hull)
 				if int(live.get("hp",0))>0 and design.get("abbr")==GUESTS[topic]:
 					types.append(topic)
 					break

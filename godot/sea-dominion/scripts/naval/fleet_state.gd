@@ -1,4 +1,5 @@
 extends RefCounted
+const Hull = preload("res://scripts/naval/hull_identity.gd")
 const ROSTER = preload("res://data/naval_roster.json")
 const WORLD = preload("res://data/world_registry.json")
 var fleets: Array = []
@@ -145,7 +146,7 @@ func _add_starting_fleet(nation: String, port_id: int, keys: Array) -> void:
 	for key in keys:
 		if key.is_empty() or ships.has(key):
 			continue
-		var hp: int = int(ROSTER.data["ships"][key]["len"]) * 100
+		var hp: int = int(Hull.spec(key)["len"]) * 100
 		ships[key] = {"side": nation, "hp": hp, "max_hp": hp, "xp": 20, "morale": 75, "fatigue": 0, "trained": -1}
 		fleet["ships"].append(key)
 	if not fleet["ships"].is_empty():
@@ -156,7 +157,7 @@ func lengths(side: String) -> Array:
 	var result: Array = []
 	for key in ships:
 		if ships[key]["side"] == side and ships[key]["hp"] > 0:
-			result.append(ROSTER.data["ships"][key]["len"])
+			result.append(Hull.spec(key)["len"])
 	return result
 
 func find_fleet(id: int) -> Dictionary:
@@ -264,6 +265,33 @@ func order_ship(key: String, side: String, port_id: int, year: int, turn: int, p
 	construction.append({"key": key, "side": side, "port": port_id, "ready": turn + int(spec["len"])})
 	return true
 
+func repeat_identity(design: String) -> String:
+	if not ROSTER.data["ships"].has(design) or not ships.has(design):
+		return ""
+	for order: Dictionary in construction:
+		if order["key"]!=design and Hull.family(order["key"])==design:
+			return ""
+	for n in range(1,4):
+		var id := "%s|replica|%d" % [design,n]
+		if not ships.has(id):
+			return id
+	return ""
+
+func order_repeat(id: String, side: String, port: int, year: int, turn: int, ports: Array, economy) -> bool:
+	var design := Hull.family(id)
+	if id.is_empty() or id==design or repeat_identity(design)!=id or port<0 or port>=ports.size():
+		return false
+	var spec := Hull.spec(id)
+	var dates: Array = ROSTER.data["ship_dates"].get(design,[1939,9999])
+	if spec["side"]!=side or year<int(dates[0]) or year>int(dates[1]) or ports[port]["owner"]!=side or int(ports[port]["industry"])<int(spec["req"]):
+		return false
+	var price := construction_cost(design)
+	if economy.gold<int(price["cash"]) or not economy.consume("steel",price["steel"]):
+		return false
+	economy.gold -= int(price["cash"])
+	construction.append({"key":id,"side":side,"port":port,"ready":turn+int(spec["len"])})
+	return true
+
 func finish_orders(turn: int, ports: Array) -> void:
 	for i in range(construction.size() - 1, -1, -1):
 		var order: Dictionary = construction[i]
@@ -273,7 +301,7 @@ func finish_orders(turn: int, ports: Array) -> void:
 		if turn < order["ready"]:
 			continue
 		var key: String = order["key"]
-		var hp: int = int(ROSTER.data["ships"][key]["len"]) * 100
+		var hp: int = int(Hull.spec(key)["len"]) * 100
 		ships[key] = {"side": order["side"], "hp": hp, "max_hp": hp, "xp": 20, "morale": 75, "fatigue": 0, "trained": -1}
 		fleets.append({"id": next_id, "side": order["side"], "port": order["port"], "supply": 100, "used": 0, "ships": [key]})
 		next_id += 1

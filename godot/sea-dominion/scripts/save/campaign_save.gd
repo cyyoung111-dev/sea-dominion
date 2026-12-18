@@ -1,4 +1,5 @@
 extends RefCounted
+const Hull = preload("res://scripts/naval/hull_identity.gd")
 const SCHEMA: int = 1
 const PATH: String = "user://sea_dominion_campaign.json"
 const WORLD = preload("res://data/world_registry.json")
@@ -101,9 +102,12 @@ func _valid_snapshot(data) -> bool:
 			return false
 		ids.append(int(fleet["id"]))
 		for key in fleet["ships"]:
-			if not naval["ships"].has(key) or not ROSTER.data["ships"].has(key) or not naval["ships"][key] is Dictionary or assigned.has(key):
+			if not naval["ships"].has(key) or Hull.family(str(key)).is_empty() or not naval["ships"][key] is Dictionary or assigned.has(key):
 				return false
 			var ship: Dictionary = naval["ships"][key]
+			var original := Hull.family(str(key))
+			if original!=key and (not naval["ships"].has(original) or Hull.spec(key)["side"]!=fleet["side"] or int(ship.get("max_hp",0))!=int(Hull.spec(key)["len"])*100):
+				return false
 			if ship.get("side","") != fleet["side"] or int(ship.get("max_hp",0)) <= 0 or int(ship.get("hp",-1)) < 0 or int(ship["hp"]) > int(ship["max_hp"]):
 				return false
 			for field in ["xp","morale","fatigue"]:
@@ -115,7 +119,10 @@ func _valid_snapshot(data) -> bool:
 	if assigned.size() != naval["ships"].size():
 		return false
 	for order in naval["construction"]:
-		if not order is Dictionary or not ROSTER.data["ships"].has(order.get("key","")) or assigned.has(order.get("key","")) or not data["participants"].has(order.get("side","")) or int(order.get("port",-1)) < 0 or int(order["port"]) >= data["ports"].size() or not order.has("ready"):
+		if not order is Dictionary or Hull.family(str(order.get("key",""))).is_empty() or assigned.has(order.get("key","")) or not data["participants"].has(order.get("side","")) or int(order.get("port",-1)) < 0 or int(order["port"]) >= data["ports"].size() or not order.has("ready"):
+			return false
+		var original := Hull.family(str(order["key"]))
+		if original!=order["key"] and (not naval["ships"].has(original) or Hull.spec(order["key"])["side"]!=order["side"]):
 			return false
 		assigned.append(order["key"])
 	var records = data.get("chronicle",[])
