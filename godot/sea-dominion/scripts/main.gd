@@ -108,6 +108,11 @@ const UI_TAP_HEIGHT := 42
 const UI_COMPACT_HEIGHT := 38
 var setup_frame: MarginContainer
 var setup_footer: PanelContainer
+var setup_tabs_dock: PanelContainer
+var setup_tabs_row: GridContainer
+var setup_tabs_index := 0
+var home_new_entry: Button
+var home_mode_note: Label
 var setup_section: String = "settings"
 var briefing_touch := -1
 var briefing_touch_origin := Vector2.ZERO
@@ -335,10 +340,23 @@ func _build_campaign_controls() -> void:
 	_display_heading(setup_title,19)
 	setup_selection = _label(header)
 	setup_selection.add_theme_color_override("font_color",Color("#c8d8db"))
-	var section_row := GridContainer.new()
+	setup_tabs_row = GridContainer.new()
+	var section_row := setup_tabs_row
 	section_row.columns = 4
 	section_row.add_theme_constant_override("h_separation",4)
 	setup.add_child(section_row)
+	setup_tabs_index = section_row.get_index()
+	setup_tabs_dock = PanelContainer.new()
+	add_child(setup_tabs_dock)
+	setup_tabs_dock.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	setup_tabs_dock.offset_bottom = 50
+	setup_tabs_dock.z_index = 2
+	var dock_skin := _command_style(Color("#142b38"),Color("#576c70"))
+	dock_skin.set_corner_radius_all(0)
+	dock_skin.content_margin_top = 3
+	dock_skin.content_margin_bottom = 3
+	setup_tabs_dock.add_theme_stylebox_override("panel",dock_skin)
+	setup_tabs_dock.hide()
 	for key in ["settings","brief","factions","map"]:
 		var button := _button(section_row,{"settings":"설정","brief":"브리핑","factions":"참가국","map":"항구 지도"}[key],_open_setup_section.bind(key))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2622,14 +2640,16 @@ func _build_home(panel: VBoxContainer) -> void:
 		_home_tile(home_actions,"추천 캠페인 테스트","1942년 8월 · 미국", "compass",_show_playtest_setup,true)
 		_home_tile(home_actions,"다른 캠페인 테스트","국가·연월 선택", "flag",_show_setup)
 	else:
-		_home_tile(home_actions,"새 게임","국가·연월·규모", "compass",_show_setup,true)
+		home_new_entry = _home_tile(home_actions,"새 게임","국가·연월·규모", "compass",_show_setup,true)
 		home_continue = _home_tile(home_actions,"기존 게임 이어하기","기기의 저장", "next",_load_campaign)
 		regular_play_controls.append(home_continue)
 		regular_play_controls.append(_home_tile(home_actions,"클라우드 이어하기","계정 저장 열기","log",_open_cloud))
 	_home_tile(home_actions,"해군사관학교","22개 과정·실습", "anchor",_show_academy)
 	var utilities := _row(home_screen)
 	_mark(_button(utilities,"옵션 · 글꼴",_font_settings),"log")
-	playtest_entry = _button(utilities,"저장 없이 플레이 테스트",_toggle_playtest_from_home)
+	playtest_entry = _button(utilities,"참모회의 체험 · 저장 안 함",_toggle_playtest_from_home)
+	home_mode_note = _label(home_screen,"상부 지시와 지휘점은 저장 없는 체험에서 먼저 써볼 수 있습니다.")
+	home_mode_note.add_theme_color_override("font_color",Color("#b9d2da"))
 	home_note = _label(home_screen)
 	_label(home_screen,"1939–1944 · 제2차 세계대전 해군 전략 시뮬레이션")
 	academy = preload("res://scripts/ui/academy.gd").new()
@@ -2647,7 +2667,10 @@ func _home() -> void:
 	_setup_columns()
 	for control in regular_play_controls:
 		control.visible = not playtest_session
-	playtest_entry.text = "테스트 끝내기" if playtest_session else "저장 없이 플레이 테스트"
+	playtest_entry.text = "일반 게임으로 돌아가기" if playtest_session else "참모회의 체험 · 저장 안 함"
+	home_mode_note.visible = not playtest_session
+	if is_instance_valid(home_new_entry):
+		home_new_entry.text = "참모회의 체험 계속\n이 플레이는 저장되지 않습니다" if playtest_session else "새 게임\n국가·연월·규모"
 	if playtest_session:
 		home_note.text = "플레이 테스트 · 저장과 클라우드를 사용하지 않습니다."
 		call_deferred("_scroll_top")
@@ -3319,6 +3342,17 @@ func _setup_columns() -> void:
 	var padding: float = maxf(7,(width-690)/2.0) if is_setup else (maxf(7,(width-760)/2.0) if narrow_shell else 0.0)
 	$Center.offset_left = padding
 	$Center.offset_right = -padding
+	var pixels := get_window().size
+	var docked: bool = is_setup and (width<700.0 or pixels.y<=460)
+	var target: Control = setup_tabs_dock if docked else setup
+	if setup_tabs_row.get_parent()!=target:
+		setup_tabs_row.reparent(target,false)
+		if not docked:
+			setup.move_child(setup_tabs_row,setup_tabs_index)
+	setup_tabs_dock.visible = docked
+	setup_tabs_dock.offset_left = padding
+	setup_tabs_dock.offset_right = -padding
+	$Center.offset_top = 50.0 if docked else 0.0
 	$Center.offset_bottom = -(SETUP_FOOTER_HEIGHT+2.0) if is_setup else 0.0
 	$Center.scroll_deadzone = 8 if is_setup and width < 700.0 else 0
 	call_deferred("_refresh_setup_scroll_shortcut")
@@ -4461,7 +4495,8 @@ func _refresh_first_turn() -> void:
 		strategy_resources.text = "지휘점 %d/%d · 최대 10\n%s" % [strategy_trial.remaining(),strategy_trial.capacity,strategy_trial.review_text(campaign)]
 		if strategy_trial.warning_turn == campaign.turn:
 			strategy_resources.text += "\n해임 경고 · 다음 월말에 재심사"
-	advisor_note.text = "안건 검토 · 아직 집행하지 않았습니다" if debating else ("오늘의 제안 %d건 · 분야별로 검토" % count if advisor_result.is_empty() else advisor_result)
+	var lane_title: String = {"priority":"우선 과제","fleets":"함대·군수","home":"내정·재정","foreign":"외교·정보"}.get(advisor_category,"참모회의")
+	advisor_note.text = "안건 검토 · 아직 집행하지 않았습니다" if debating else ("%s · 전체 제안 %d건" % [lane_title,count] if advisor_result.is_empty() else advisor_result)
 	advisor_decision.visible = debating
 	advisor_back_button.visible = debating
 	advisor_execute_button.visible = debating
@@ -4476,8 +4511,9 @@ func _refresh_first_turn() -> void:
 			total += int(not proposals.get(role,{}).is_empty())
 		var button: Button = advisor_category_buttons[category]
 		button.get_parent().visible = not debating
-		button.text = "%s %d" % [{"fleets":"함대","home":"내정·재정","foreign":"외교·정보"}[category],total]
+		button.set_meta("agenda_count",total)
 		button.set_pressed_no_signal(category == advisor_category)
+	_refresh_council_tab_labels()
 	for child in advisor_details.get_children():
 		advisor_details.remove_child(child)
 		child.queue_free()
@@ -4529,9 +4565,23 @@ func _refresh_first_turn() -> void:
 	_enable_setup_touch_scroll(advisor_details,false)
 	_fit_advisor_frame.call_deferred()
 
+func _refresh_council_tab_labels() -> void:
+	# Short tab labels keep both words and counts readable at 320–412 CSS px.
+	var compact: bool = get_viewport_rect().size.x<540
+	advisor_priority_button.text = "우선" if compact else "우선 과제"
+	advisor_priority_button.tooltip_text = "우선 과제"
+	for category: String in COUNCIL_TABS:
+		var button: Button = advisor_category_buttons[category]
+		var full: String = {"fleets":"함대","home":"내정·재정","foreign":"외교·정보"}[category]
+		var short: String = {"fleets":"함대","home":"내정","foreign":"외교"}[category]
+		var count: int = int(button.get_meta("agenda_count",0))
+		button.text = "%s %d" % [short if compact else full,count]
+		button.tooltip_text = "%s · %d건" % [full,count]
+
 func _fit_advisor_frame() -> void:
 	if not advisor_dialog.visible:
 		return
+	_refresh_council_tab_labels()
 	var area := get_viewport_rect().size
 	var portrait := area.x < area.y
 	var pixels := get_window().size
