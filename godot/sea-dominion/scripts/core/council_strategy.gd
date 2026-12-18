@@ -374,7 +374,8 @@ func offer_directive(game) -> void:
 		confidence = clampi(confidence + (award if met else -6),0,100)
 		review_reason = "상부 지시 이행 +%d" % award if met else "기한 내 상부 지시 미이행 -6"
 		last_directive_outcome = {"kind":directive["kind"],"met":met,"trust":confidence-before_confidence,
-			"hearing":directive.get("hearing",{}).get("title",""),"conditional_report":conditional_report_line()}
+			"hearing":directive.get("hearing",{}).get("title",""),"conditional_report":conditional_report_line(),
+			"checkpoint_state":checkpoint.get("state","")}
 		directive.clear()
 	if dismissed or not directive.is_empty() or (game.turn-1)%3!=0 or game.turn==last_directive or home["owner"]!=game.side:
 		return

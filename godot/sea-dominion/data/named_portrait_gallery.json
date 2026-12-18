@@ -1789,5 +1789,17 @@
     "civilian": true,
     "reference": "https://commons.wikimedia.org/wiki/File:Clement_Attlee_Potsdam_1945.jpg",
     "credit": "Historical likeness reference; newly painted game illustration"
+  },
+  "요나이 미쓰마사": {
+    "slug": "mitsumasa-yonai",
+    "civilian": false,
+    "reference": "https://www.ndl.go.jp/portrait/e/datas/218/",
+    "credit": "National Diet Library, Portraits of Modern Japanese Historical Figures; 0218_1 face and uniform reference; archive photo not bundled."
+  },
+  "히라누마 기이치로": {
+    "slug": "kiichiro-hiranuma",
+    "civilian": true,
+    "reference": "https://www.ndl.go.jp/portrait/e/datas/179/",
+    "credit": "National Diet Library, Portraits of Modern Japanese Historical Figures; 0179_1 face and civilian dress reference; archive photo not bundled."
   }
 }

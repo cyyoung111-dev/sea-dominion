@@ -1442,10 +1442,16 @@ func _meeting_scroll_buttons(parent: Control, scroll: ScrollContainer) -> HBoxCo
 			scroll.scroll_vertical = clampi(scroll.scroll_vertical + direction*maxi(70,int(scroll.size.y)-48),0,maxi(0,roundi(bar.max_value-bar.page))))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var bar := scroll.get_v_scroll_bar()
-	var refresh := func(): row.visible = bar.max_value-bar.page>3
+	var refresh := _refresh_meeting_scroll_buttons.bind(weakref(row),weakref(bar))
 	bar.changed.connect(refresh)
 	refresh.call_deferred()
 	return row
+
+func _refresh_meeting_scroll_buttons(row_ref: WeakRef, bar_ref: WeakRef) -> void:
+	var row := row_ref.get_ref() as HBoxContainer
+	var bar := bar_ref.get_ref() as ScrollBar
+	if is_instance_valid(row) and is_instance_valid(bar):
+		row.visible = bar.max_value-bar.page>3
 
 func _advisor_points(role: String, proposal: Dictionary) -> int:
 	return _cp("shipbuilding" if role=="shipyard" and proposal.get("action","")=="build" else ("commerce" if role=="administration" else ""))
@@ -4652,6 +4658,7 @@ func _open_headquarters(continue_to_council: bool = true) -> void:
 				_label(body,"당시 건의: "+last["hearing"])
 			if not str(last.get("conditional_report","")).is_empty():
 				_label(body,last["conditional_report"])
+			_render_previous_directive_exchange(body,last)
 	var order: Dictionary = strategy_trial.directive
 	if not order.is_empty():
 		_display_heading(_label(body,strategy_trial.order_title(order["kind"])+" · %d턴까지" % (int(order["deadline"])-1)),16)
@@ -4672,6 +4679,25 @@ func _open_headquarters(continue_to_council: bool = true) -> void:
 		if continue_to_council:
 			_toggle_advisors.call_deferred())
 	_fit_headquarters(dialog)
+
+func _render_previous_directive_exchange(body: Control, last: Dictionary) -> void:
+	var status := str(last.get("checkpoint_state",""))
+	var next_title := ""
+	if not strategy_trial.directive.is_empty():
+		next_title = strategy_trial.order_title(str(strategy_trial.directive["kind"]))
+	var lesson: String
+	var reply: String
+	if not last["met"] and status == "missed":
+		lesson = "월말에 예산을 되채웠더라도 중간 장부의 미달은 남습니다. 다음 안건에선 반드시 정산 전에 예비금을 남기겠습니다."
+		reply = "이번엔 보고 시점이 문제였소. 다음 건의에는 결과뿐 아니라 중간에 무엇을 확인할지도 써 오시오."
+	elif last["met"]:
+		lesson = "지난 지시는 기한 안에 달성했습니다. 이번에는 같은 방법을 반복하기 전에 남은 예산과 움직일 수 있는 함대를 먼저 비교하겠습니다."
+		reply = "지난 선택이 통했다고 이번에도 정답인 건 아니오. 이번 안건에 맞는 근거를 가져오시오."
+	else:
+		lesson = "지난 지시는 기한 내에 이행하지 못했습니다. 이번 안건에서는 지연을 감수할지, 목표부터 조정할지 먼저 논의하겠습니다."
+		reply = "방침이 맞는지만 보지 마시오. 이번엔 그 기한 안에 가능한지를 보여주시오."
+	_dialogue_bubble(body,"나 · 함대 지휘관",OFFICE_ICONS["operations"],"“"+lesson+"”","지난 결정에 대한 보고",{})
+	_leadership_exchange(body,reply,("다음 안건은 "+next_title+"입니다. 참모들의 대안을 들은 뒤 결론을 내리십시오.") if not next_title.is_empty() else "새 지시는 없습니다. 남은 자원부터 검토하십시오.")
 
 func _leadership_exchange(parent: Control, national: String, operational: String) -> void:
 	var date: Array = campaign.current_date()
