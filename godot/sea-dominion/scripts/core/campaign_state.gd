@@ -56,6 +56,8 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	elif year == 1944:
 		economy.gold = 480
 	trade.initialize(participants)
+	trade.opening_year = year
+	trade.legacy_opening = legacy
 	naval.initialize(participants, year, side, ports, legacy)
 	combat.reports.clear()
 	ai.initialize(participants, side, ports)
@@ -82,6 +84,7 @@ func advance() -> bool:
 	turn += 1
 	council_dispatches = council_dispatches.filter(func(row): return int(row["turn"])>=turn-1)
 	government.expire_armistices(self)
+	government.reconcile_civil_access(self)
 	government.finish_personnel_turn(self)
 	naval.recover_crews()
 	naval.finish_orders(turn, ports)
@@ -140,6 +143,7 @@ func capture_port(fleet_id: int, destination: int) -> bool:
 		return false
 	if not combat.capture(fleet_id, destination, side, turn, ports, naval, diplomacy, economy):
 		return false
+	government.reconcile_civil_access(self)
 	outcome = victory.evaluate(self)
 	return true
 

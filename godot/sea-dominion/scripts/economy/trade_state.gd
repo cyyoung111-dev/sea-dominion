@@ -5,6 +5,10 @@ const POLICIES = {
 	"liquidity": {"target":[70,90,90,70],"floor":[45,60,60,45],"buffer":1}
 }
 const RESOURCES = ["steel","food","oil","parts"]
+const Scenario = preload("res://scripts/core/scenario_state.gd")
+const CANALS := {"suez":{"label":"수에즈 운하","controller":"uk"},"panama":{"label":"파나마 운하","controller":"us"}}
+var opening_year: int = 1939
+var legacy_opening: bool = false
 var policy: String = "balanced"
 var cash_reserve: int = 0
 var routes: Array = []
@@ -51,6 +55,50 @@ func toggle_route(index: int) -> bool:
 	last.clear()
 	return true
 
+static func _suez_west(region: int, lon: float) -> bool:
+	return region in [1,2,4] and lon>=-35.0 and lon<=50.0
+
+static func _suez_east(region: int, lon: float) -> bool:
+	return region==3 or (region==0 and lon>=95.0)
+
+static func _panama_atlantic(region: int, lon: float) -> bool:
+	return region==1 and lon< -35.0
+
+static func _panama_pacific(region: int, lon: float) -> bool:
+	return region==0 and (lon< -85.0 or lon>=95.0)
+
+static func canal_for(a: Dictionary, b: Dictionary) -> String:
+	var geo_a: Array = a.get("geo",[])
+	var geo_b: Array = b.get("geo",[])
+	if geo_a.is_empty() or geo_b.is_empty():
+		return ""
+	var ra := int(a.get("region",-1))
+	var rb := int(b.get("region",-1))
+	var la := float(geo_a[0])
+	var lb := float(geo_b[0])
+	if (_suez_west(ra,la) and _suez_east(rb,lb)) or (_suez_west(rb,lb) and _suez_east(ra,la)):
+		return "suez"
+	if (_panama_atlantic(ra,la) and _panama_pacific(rb,lb)) or (_panama_atlantic(rb,lb) and _panama_pacific(ra,la)):
+		return "panama"
+	return ""
+
+func canal_open(id: String, side: String, diplomacy) -> bool:
+	if not CANALS.has(id):
+		return true
+	var controller := str(CANALS[id]["controller"])
+	if controller==side:
+		return true
+	var relation: String = diplomacy.relation(side,controller) if diplomacy.relations.has(controller) else Scenario.opening_relation(side,controller,opening_year,legacy_opening)
+	return relation in ["ally","peace","truce"]
+
+func civilian_transit(route: Dictionary, side: String, ports: Array, diplomacy) -> Dictionary:
+	var origin := int(route.get("origin",-1))
+	var destination := int(route.get("destination",-1))
+	var contracted := int(route.get("quantity",0))
+	var id := canal_for(ports[origin],ports[destination]) if origin>=0 and origin<ports.size() and destination>=0 and destination<ports.size() else ""
+	var open := canal_open(id,side,diplomacy)
+	return {"id":id,"open":open,"contracted":contracted,"ceiling":contracted if open else floori(contracted*0.75)}
+
 func quotation(resource: String, partner: String) -> int:
 	var stock: int = int(foreign[partner][resource])
 	return maxi(2, ceili({"steel":3,"food":2,"oil":4,"parts":4}[resource] * (1.5 if stock < 25 else (0.8 if stock > 150 else 1.0))))
@@ -81,7 +129,11 @@ func settle(side: String, ports: Array, economy, diplomacy) -> void:
 		var stock: int = foreign[partner][resource]
 		var price: int = quotation(resource,partner)
 		var buying: bool = route["direction"] == "buy"
-		var amount: int = mini(route["quantity"], stock if buying else int(economy.resources[resource]))
+		var transit := civilian_transit(route,side,ports,diplomacy)
+		var amount: int = mini(transit["ceiling"], stock if buying else int(economy.resources[resource]))
+		if int(transit["ceiling"])<=0:
+			last.append({"status":"canal_detour","amount":0,"transit":transit})
+			continue
 		amount = mini(amount, 9999 - (int(economy.resources[resource]) if buying else stock))
 		amount = mini(amount, floori(float(economy.gold if buying else treasury[partner]) / price))
 		if amount > 0:
@@ -93,14 +145,14 @@ func settle(side: String, ports: Array, economy, diplomacy) -> void:
 			else:
 				amount = mini(amount,held-int(boundary[1]))
 			if amount <= 0:
-				last.append({"status":"reserve","amount":0})
+				last.append({"status":"reserve","amount":0,"transit":transit})
 				continue
 		if amount <= 0:
-			last.append({"status": "shortage", "amount": 0})
+			last.append({"status": "shortage", "amount": 0,"transit":transit})
 			continue
 		var sign_value: int = 1 if buying else -1
 		economy.gold -= sign_value * amount * price
 		treasury[partner] += sign_value * amount * price
 		economy.resources[resource] += sign_value * amount
 		foreign[partner][resource] -= sign_value * amount
-		last.append({"status": "delivered", "amount": amount, "price": price})
+		last.append({"status": "delivered", "amount": amount, "price": price,"transit":transit})
