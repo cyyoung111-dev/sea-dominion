@@ -4514,7 +4514,7 @@ func _reconsider_advice() -> void:
 		var role: String = advisor_terms["role"]
 		var plan: Dictionary = advisor_terms["proposal"]
 		var resources := _council_choice_resources()
-		council_choices.record(campaign.turn,_council_choice_key(role,plan),_advisor_title(role,plan).get_slice(" · ",0),false,_review_consequence(role,plan),resources,resources)
+		council_choices.record(campaign.turn,_council_choice_key(role,plan),_council_choice_title(role,plan),false,_review_consequence(role,plan),resources,resources)
 	advisor_terms.clear()
 	advisor_scene_step = 0
 	advisor_result = ""
@@ -4894,6 +4894,71 @@ func _revision_answers() -> Dictionary:
 		answers["gain"] = {"role":"finance","label":"대안으로 얻는 것은?","text":line}
 	return answers
 
+func _balanced_reserve_plan(base: Dictionary) -> Dictionary:
+	if base.is_empty() or base.get("action","")=="oil_route" or _council_speaker("finance").is_empty() or base!=_finance_offer():
+		return {}
+	var current: int = int(campaign.trade.cash_reserve)
+	var advisory: int = int(base["reserve"])
+	var standing: int = 0
+	if strategy_trial.directive.get("kind","") in ["reserve","fuel"]:
+		standing = int(strategy_trial.directive.get("cash_floor",0))
+	var lower := maxi(current,standing)
+	var middle := lower+ceili(float(advisory-lower)/2.0)
+	if middle>=advisory or middle<=current:
+		return {}
+	var plan := base.duplicate(true)
+	plan["reserve"] = middle
+	return plan
+
+func _select_reserve_compromise() -> void:
+	if not playtest_session or not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=1 or not advisor_terms.has("motion_origin") or advisor_terms.get("role","")!="finance" or advisor_terms.has("compromise_from"):
+		return
+	var base: Dictionary = advisor_terms["proposal"]
+	var plan := _balanced_reserve_plan(base)
+	if plan.is_empty():
+		return
+	advisor_terms["compromise_from"] = base.duplicate(true)
+	advisor_terms["proposal"] = plan
+	advisor_terms.erase("revision_question")
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",0)
+
+func _return_reserve_advice() -> void:
+	if not advisor_terms.has("compromise_from") or advisor_scene_step!=1:
+		return
+	advisor_terms["proposal"] = advisor_terms["compromise_from"]
+	advisor_terms.erase("compromise_from")
+	advisor_terms.erase("revision_question")
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",0)
+
+func _reserve_exchange(panel: Control) -> void:
+	if advisor_terms.get("role","")!="finance":
+		return
+	var active: Dictionary = advisor_terms["proposal"]
+	var base: Dictionary = advisor_terms.get("compromise_from",active)
+	var middle := _balanced_reserve_plan(base)
+	if middle.is_empty():
+		return
+	var staff := _council_speaker("finance")
+	var operations := _council_speaker("operations")
+	var current: int = int(campaign.trade.cash_reserve)
+	_display_heading(_label(panel,"예비금 절충안"),16)
+	if not operations.is_empty():
+		_dialogue_bubble(panel,COUNCIL_OFFICES["operations"],OFFICE_ICONS["operations"],
+			"“함대를 남기더라도 물자 확보까지 늦출 수는 없습니다. 지금보다 비축을 늘리되 교역에 쓸 돈도 남길 수 있습니까?”","재질문",operations)
+	_dialogue_bubble(panel,COUNCIL_OFFICES["finance"],OFFICE_ICONS["finance"],
+		"“교역 예비금을 %d백만에서 %d백만으로 올리는 안이라면 제 제안보다 %d백만을 덜 묶습니다. 대신 그만큼 비상시에 보호할 자금은 줄어듭니다.”" % [current,int(middle["reserve"]),int(base["reserve"])-int(middle["reserve"])],"절충 제안",staff)
+	var original_forecast := BudgetPlan.alternatives(campaign,"finance",base)
+	var compromise_forecast := BudgetPlan.alternatives(campaign,"finance",middle)
+	_label(panel,"재정담당 원안 %d백만 · 절충안 %d백만" % [int(base["reserve"]),int(middle["reserve"])])
+	_label(panel,"절충안의 월말 예상: 원안 대비 "+_forecast_delta(original_forecast,compromise_forecast))
+	_label(panel,"정산 전망이 같아도 보호되는 예비금은 다릅니다. 두 안 모두 지금 자금을 지출하지 않습니다.")
+	if advisor_terms.has("compromise_from"):
+		_button(panel,"재정담당 원안으로 돌아가기",_return_reserve_advice).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	else:
+		_button(panel,"절충안 %d백만 검토" % int(middle["reserve"]),_select_reserve_compromise).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
 func _ask_revision_question(key: String) -> void:
 	if not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=1 or not _revision_answers().has(key):
 		return
@@ -4917,6 +4982,8 @@ func _render_revision_questions() -> void:
 		if str(advisor_terms.get("revision_question",""))==key:
 			var role: String = row["role"]
 			_dialogue_bubble(panel,COUNCIL_OFFICES[role],OFFICE_ICONS[role],row["text"],"답변",_council_speaker(role))
+	if str(advisor_terms.get("revision_question",""))=="gain" or advisor_terms.has("compromise_from"):
+		_reserve_exchange(panel)
 
 func _render_advice() -> void:
 	var role: String = advisor_terms["role"]
@@ -4929,11 +4996,13 @@ func _render_advice() -> void:
 	heading.add_theme_font_size_override("font_size",16)
 	heading.add_theme_color_override("font_color",Color("#fff0c4"))
 	_label(summary,_review_consequence(role,proposal)).add_theme_color_override("font_color",Color("#ecf7f8"))
+	if advisor_terms.has("compromise_from"):
+		_label(summary,"절충안 검토 중 · 예비금 %d백만" % int(proposal["reserve"]))
 	if revised:
 		var origin: Dictionary = advisor_terms["motion_origin"]
 		_label(summary,"비교할 원안: "+_advisor_title(origin["role"],origin["proposal"]).get_slice(" · ",0))
 		_label(summary,"원안 "+_review_consequence(origin["role"],origin["proposal"]))
-		_button(summary,"← 원안 토론으로",_restore_motion_origin)
+		_button(summary,"← 최초 이동안 토론으로",_restore_motion_origin)
 		if advisor_terms["motion_author"]=="player":
 			var note: String = advisor_terms["motion_note"]
 			_dialogue_bubble(advisor_details,"지휘관","compass","“제 의견은 이렇습니다. "+_advisor_title(role,proposal).get_slice(" · ",0)+". ”","내 발의",{})
@@ -5004,6 +5073,11 @@ func _render_advice() -> void:
 func _council_choice_key(role: String, proposal: Dictionary) -> String:
 	return JSON.stringify([role,proposal.get("action",""),proposal.get("fleet",-1),proposal.get("port",-1),proposal.get("ship",""),proposal.get("target",""),proposal.get("route",{}).get("partner","")])
 
+func _council_choice_title(role: String, proposal: Dictionary) -> String:
+	if role=="finance" and proposal.has("reserve"):
+		return "교역 예비금 %d백만" % int(proposal["reserve"])
+	return _advisor_title(role,proposal).get_slice(" · ",0)
+
 func _council_choice_resources() -> Dictionary:
 	return {"cash":int(campaign.economy.gold),"oil":int(campaign.economy.resources["oil"]),"parts":int(campaign.economy.resources["parts"]),"steel":int(campaign.economy.resources["steel"]),"cp":strategy_trial.remaining()}
 
@@ -5049,7 +5123,13 @@ func _execute_advice(authorized: bool = false) -> bool:
 		var alternatives := _motion_alternatives(origin["proposal"])
 		current = {}
 		for plan: Dictionary in alternatives:
-			if plan["role"]==role and plan["proposal"]==p:
+			if plan["role"]!=role:
+				continue
+			if entry.has("compromise_from"):
+				if role=="finance" and plan["proposal"]==entry["compromise_from"] and _balanced_reserve_plan(plan["proposal"])==p:
+					current = p
+					break
+			elif plan["proposal"]==p:
 				current = plan["proposal"]
 				break
 		# A revised order cannot retarget an already used or moved original fleet.
@@ -5091,7 +5171,7 @@ func _execute_advice(authorized: bool = false) -> bool:
 				ok = true
 	if ok and playtest_session:
 		strategy_trial.spent += points
-		council_choices.record(campaign.turn,_council_choice_key(role,p),_advisor_title(role,p).get_slice(" · ",0),true,expected_now,before_choice,_council_choice_resources())
+		council_choices.record(campaign.turn,_council_choice_key(role,p),_council_choice_title(role,p),true,expected_now,before_choice,_council_choice_resources())
 		var seat: String = "fleet:%d:admiral" % p["fleet"] if role == "operations" else role
 		var name: String = strategy_trial.posting(campaign,seat)
 		if not name.is_empty():

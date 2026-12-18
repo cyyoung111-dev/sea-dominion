@@ -169,6 +169,49 @@ func _exercise() -> void:
 		ui._choose_motion_alternative(alternative,true,"")
 		ui._proceed_advice_scene()
 		check(ui._execute_advice() and not ui._execute_advice() and active_fleet["supply"]>60 and active_fleet["port"]==base_port and ui.campaign.economy.resources["oil"]==fuel and ui.campaign.economy.resources["parts"]==parts-2,"only the selected alternative executes, once")
+		if ui._council_speaker("finance").is_empty():
+			check(ui.strategy_trial.post(ui.campaign,"finance","Henry Morgenthau Jr."),"named finance officer is assigned for the compromise hearing")
+		ui.campaign.trade.foreign.clear()
+		ui.campaign.trade.cash_reserve=15
+		ui.campaign.trade.policy="balanced"
+		var initial: Dictionary = ui._first_move_offer(int(candidate["fleet"]))
+		ui.advisor_details_open=true
+		ui.advisor_dialog.show()
+		ui._open_advisor_role("operations",initial)
+		ui._proceed_advice_scene()
+		var fund: Dictionary = {}
+		for motion: Dictionary in ui._motion_alternatives(initial):
+			if motion["role"]=="finance":
+				fund=motion
+		check(not fund.is_empty() and fund["proposal"].has("reserve"),"council presents a real reserve policy when no oil import is available")
+		if not fund.is_empty():
+			ui._choose_motion_alternative(fund,true,"")
+			ui._ask_revision_question("gain")
+			var middle: Dictionary = ui._balanced_reserve_plan(fund["proposal"])
+			var full: int = fund["proposal"]["reserve"]
+			var floor: int = ui.campaign.trade.cash_reserve
+			check(not middle.is_empty() and int(middle["reserve"])>floor and int(middle["reserve"])<full and labels(ui.advisor_details).contains("교역에 쓸 돈"),"operations and finance compare the real midpoint with the original figure")
+			var directive: Dictionary = ui.strategy_trial.directive.duplicate(true)
+			ui.strategy_trial.directive={"kind":"reserve","cash_floor":full}
+			check(ui._balanced_reserve_plan(fund["proposal"]).is_empty(),"cannot undercut an active headquarters reserve floor")
+			ui.strategy_trial.directive=directive
+			if not middle.is_empty():
+				ui._select_reserve_compromise()
+				check(ui.advisor_terms["proposal"]==middle and ui.campaign.trade.cash_reserve==floor and ui.strategy_trial.confidence==trust,"selecting a compromise only starts its review")
+				ui._return_reserve_advice()
+				check(ui.advisor_terms["proposal"]==fund["proposal"],"returning restores the exact unamended finance plan")
+				ui._ask_revision_question("gain")
+				ui._select_reserve_compromise()
+				ui._proceed_advice_scene()
+				ui.campaign.trade.cash_reserve=floor+1
+				check(not ui._execute_advice() and ui.campaign.trade.cash_reserve==floor+1,"a change to the preceding reserve invalidates stale compromise terms")
+				ui.campaign.trade.cash_reserve=floor
+				ui._open_advisor_role("operations",initial)
+				ui._proceed_advice_scene()
+				ui._choose_motion_alternative(fund,true,"")
+				ui._select_reserve_compromise()
+				ui._proceed_advice_scene()
+				check(ui._execute_advice() and not ui._execute_advice() and ui.campaign.trade.cash_reserve==middle["reserve"] and ui.campaign.economy.resources["oil"]==fuel,"only selected reserve amendment takes effect once; deployment remains untouched")
 	print("COUNCIL_EXPERT_UI_CHECKS ",total," failures ",fails)
 	ui.free()
 	quit(1 if fails else 0)
