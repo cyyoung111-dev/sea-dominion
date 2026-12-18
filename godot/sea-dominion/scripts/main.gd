@@ -4911,7 +4911,7 @@ func _open_directive_hearing(selected: Dictionary) -> void:
 	var dialog: AcceptDialog = ui[0]
 	var body: VBoxContainer = ui[1]
 	_display_heading(_label(body,selected["title"]),17)
-	_dialogue_bubble(body,"나 · 함대 지휘관","operations","“"+selected["basis"]+"”","나의 건의",{})
+	_dialogue_bubble(body,"나 · 함대 지휘관",OFFICE_ICONS["operations"],"“"+selected["basis"]+"”","나의 건의",{})
 	var mover := _council_speaker("operations")
 	if not mover.is_empty():
 		var line := "“시간을 더 벌어도 그동안 경계할 함대는 남겨야 합니다.”" if selected["id"]=="extend" else "“대안을 택하면 당장 묶이는 함대와 항구 방어의 우선순위도 바뀝니다.”"
