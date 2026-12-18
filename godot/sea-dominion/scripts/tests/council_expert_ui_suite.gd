@@ -432,6 +432,51 @@ func _exercise() -> void:
 	ui._paint_battle()
 	check(ui.battle_status.text.contains("행동력은 함대가 공유") and ui.battle_status.text.contains("적군") and ui.battle_status.text.contains("피해") and ui.battle_status.text.contains("내구도"),"actual tactical panel displays shared action rule, opponent feedback and hull points")
 
+	# Check the public UI functions and the same guards the command uses.
+	ui.campaign.battle_active = false
+	game_fixture.diplomacy.change(game_fixture.side,other_fleet["side"],"war")
+	var launch: int = int(self_fleet["port"])
+	var target_port: int = -1
+	for port: Dictionary in game_fixture.ports:
+		var pid: int = int(port["id"])
+		if pid != launch and not pid in game_fixture.ai.adjacent_ports(launch):
+			target_port = pid
+			break
+	check(target_port >= 0,"fixture has distant port")
+	var blocker_oil_before: int = game_fixture.economy.resources["oil"]
+	other_fleet["port"] = target_port
+	ui._apply_battle(self_fleet["id"],other_fleet["id"],"balanced")
+	await process_frame
+	check(ui.feedback_toast.visible and ui.feedback_text.text.contains("인접 항로") and not game_fixture.battle_active,"direct battle refusal names range in a visible toast")
+	check(ui.feedback_toast.global_position.y>=0 and ui.feedback_toast.global_position.y+ui.feedback_toast.size.y<=root.size.y and ui.feedback_toast.mouse_filter==Control.MOUSE_FILTER_IGNORE,"toast fits the mobile viewport without intercepting touch")
+	ui._apply_auto_battle(self_fleet["id"],other_fleet["id"])
+	check(ui.feedback_text.text.contains("자동전투") and ui.feedback_text.text.contains("인접 항로") and game_fixture.economy.resources["oil"]==blocker_oil_before,"direct and automatic refusals share a read-only rule")
+	ui._apply_government("treaty",other_fleet["side"],"")
+	check(ui.feedback_text.text.contains("통상협정") and ui.feedback_text.text.contains("평화·휴전·동맹"),"wartime treaty says why it is blocked")
+	var route_count: int = game_fixture.trade.routes.size()
+	var trade_reason: String = game_fixture.trade.route_blocker(game_fixture.side,other_fleet["side"],"steel",1,"buy",launch,target_port,game_fixture.ports,game_fixture.diplomacy)
+	check(trade_reason=="trade_relation" and not game_fixture.trade.add_route(game_fixture.side,other_fleet["side"],"steel",1,"buy",launch,target_port,game_fixture.ports,game_fixture.diplomacy) and game_fixture.trade.routes.size()==route_count,"wartime trade explains the real restriction without creating a route")
+	var adjacent: Array = game_fixture.ai.adjacent_ports(launch)
+	var own_neighbor: int = int(adjacent[0])
+	game_fixture.ports[own_neighbor]["owner"] = game_fixture.side
+	self_fleet["used"] = game_fixture.turn
+	var move_reason: String = game_fixture.naval.move_blocker(self_fleet["id"],own_neighbor,game_fixture.side,game_fixture.turn,game_fixture.ports,game_fixture.diplomacy,game_fixture.economy)
+	check(move_reason=="used" and not game_fixture.naval.move(self_fleet["id"],own_neighbor,game_fixture.side,game_fixture.turn,game_fixture.ports,game_fixture.diplomacy,game_fixture.economy) and game_fixture.economy.resources["oil"]==blocker_oil_before,"repeat movement names the consumed action and cannot spend fuel")
+	self_fleet["used"] = -1
+	self_fleet["supply"] = 100
+	game_fixture.naval.ships[shooter]["fatigue"] = 99
+	var predicted: Dictionary = game_fixture.naval.movement_readiness(self_fleet)
+	var review: String = ui._review_consequence("operations",{"fleet":self_fleet["id"],"supply":100})
+	var moved: bool = game_fixture.naval.move(self_fleet["id"],own_neighbor,game_fixture.side,game_fixture.turn,game_fixture.ports,game_fixture.diplomacy,game_fixture.economy)
+	var crew: Dictionary = game_fixture.naval.crew_summary(self_fleet)
+	check(moved and review.contains("보급 100% → 90%") and self_fleet["supply"]==predicted["supply"],"actual move spends ten percentage points shown in the council review")
+	check(crew["morale"]==predicted["morale"] and crew["fatigue"]==predicted["fatigue_after"] and review.contains("사기 %d 유지" % crew["morale"]),"shared preview matches actual morale and per-ship capped fatigue")
+	var parts_before: int = game_fixture.economy.resources["parts"]
+	check(game_fixture.naval.resupply(self_fleet["id"],game_fixture.side,game_fixture.ports,game_fixture.economy) and self_fleet["used"]==game_fixture.turn and game_fixture.economy.resources["parts"]==parts_before-2,"supply remains available after movement and does not change the action stamp")
+	check(game_fixture.naval.resupply_blocker(self_fleet["id"],game_fixture.side,game_fixture.ports,game_fixture.economy)=="supply_full","full supply has its own reason")
+	check(ui._review_consequence("shipyard",{"action":"repair","cost":10,"hp":50,"after":70}).contains("-200톤"),"repair displays subtraction with a supported glyph")
+	ui.feedback_timer.timeout.emit()
+	check(not ui.feedback_toast.visible,"notice goes away and leaves the underlying control usable")
 	print("COUNCIL_EXPERT_UI_CHECKS ",total," failures ",fails)
 	ui.free()
 	quit(1 if fails else 0)
