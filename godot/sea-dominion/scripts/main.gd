@@ -37,11 +37,12 @@ var council_month_result := ""
 var council_budget_button: Button
 var chart_art_button: Button
 var chart_art_id := -1
-const OFFICE_ICONS := {"operations":"compass","logistics":"anchor","administration":"home","diplomacy":"diplomacy","intelligence":"log","shipyard":"port","finance":"eco-banner","admiral":"combat","deputy":"flag"}
+const OFFICE_ICONS := {"operations":"compass","logistics":"anchor","administration":"home","diplomacy":"diplomacy","intelligence":"log","shipyard":"port","finance":"eco-banner","admiral":"combat","deputy":"flag","aviation":"log","submarine":"anchor"}
 var trial_office_button: Button
 var trial_merits: Dictionary = {}
 var trial_merit_events: Dictionary = {}
-const TRIAL_ROLES := {"operations":"작전참모","logistics":"군수참모","administration":"내정담당관","diplomacy":"외교담당관","intelligence":"정보참모","shipyard":"조선·정비 담당관","finance":"재정담당관","admiral":"제독","deputy":"부관"}
+const GUEST_ROLES := {"aviation":"해군항공 전문가","submarine":"잠수함 전문가"}
+const TRIAL_ROLES := {"operations":"작전참모","logistics":"군수참모","administration":"내정담당관","diplomacy":"외교담당관","intelligence":"정보참모","shipyard":"조선·정비 담당관","finance":"재정담당관","admiral":"제독","deputy":"부관","aviation":"해군항공 전문가 (안건 참석)","submarine":"잠수함 전문가 (안건 참석)"}
 var regular_play_controls: Array[Control] = []
 var playtest_entry: Button
 var chosen_side: String = "jp"
@@ -3623,14 +3624,14 @@ func _posting_candidate_details(seat: String, key: String, owner: Window) -> voi
 	var rank := str(entry.get("rank",""))
 	_label(content,"%s%s" % [_nation_name(campaign.side)," · "+rank if not rank.is_empty() else ""])
 	_label(content,"%s 적합도 %d · 신뢰 %d" % [TRIAL_ROLES[role],strategy_trial.quality(campaign,role,key),int(strategy_trial.loyalty.get(key,50))])
-	var labels := {"command":"지휘","maneuver":"기동","logistics":"군수","politics":"내정","diplomacy":"외교","intel":"정보","navalEngineering":"조선","publicFinance":"재정"}
+	var labels := {"command":"지휘","maneuver":"기동","logistics":"군수","politics":"내정","diplomacy":"외교","intel":"정보","navalEngineering":"조선","publicFinance":"재정","aviation":"항공","submarine":"잠수함"}
 	var visible_scores: PackedStringArray = []
 	for stat: String in labels:
 		if entry.has(stat):
 			visible_scores.append("%s %d" % [labels[stat],int(entry[stat])])
 	_label(content," · ".join(visible_scores))
 	var plate := TextureRect.new()
-	plate.texture = ART.portrait(key,entry.get("expertise","")=="finance",0,"",campaign.side,true)
+	plate.texture = ART.portrait(key,bool(entry.get("civilian",entry.get("expertise","")=="finance")),0,"",campaign.side,true)
 	plate.custom_minimum_size.y = 145
 	plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	plate.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -3680,6 +3681,9 @@ func _trial_management(opening: bool = false) -> void:
 				_label(content,"%s · %s" % [TRIAL_ROLES.get(slot,"함대 제독"),OpeningNetwork.display_name(now,str(entry.get("name",now)))])
 	var feedback := _label(content,opening_message if opening else "확정한 인사는 같은 턴에 되돌릴 수 없습니다.")
 	var seats := _roomy_option(content,"보직")
+	# The port illustration is wider than a mobile screen at native size.
+	seats.get_popup().add_theme_constant_override("icon_max_width",18)
+	seats.get_popup().add_theme_constant_override("v_separation",9)
 	for role: String in TRIAL_ROLES:
 		if role not in ["admiral","deputy"]:
 			_item(seats,TRIAL_ROLES[role],role)
@@ -3770,6 +3774,8 @@ func _trial_management(opening: bool = false) -> void:
 		selected_portrait.call()
 		var leader: Dictionary = strategy_trial.person_entry(campaign,current)
 		advice.text = "현임: %s%s" % [leader.get("name","임시 대행")," · 적합도 %d" % strategy_trial.quality(campaign,role,current) if not leader.is_empty() else ""]
+		if GUEST_ROLES.has(role):
+			advice.text += "\n상설 참모가 아니라 해당 함종의 이동·보급·정비·건조 안건에만 참석합니다."
 		if not applicants.is_empty():
 			advice.text += "\n추천: %s · 적합도 %d" % [applicants[0]["name"],strategy_trial.quality(campaign,role,applicants[0]["en"])]
 		if seat.begins_with("fleet:"):
@@ -4543,7 +4549,7 @@ func _council_speaker(role: String) -> Dictionary:
 	return {"key":key,"name":title,"civilian":civilian}
 
 func _council_reply(role: String, line: String, stance: String, speaker: Dictionary, caption: String = "") -> void:
-	_dialogue_bubble(advisor_details,COUNCIL_OFFICES[role],OFFICE_ICONS[role],line,stance,speaker,caption)
+	_dialogue_bubble(advisor_details,str(COUNCIL_OFFICES.get(role,GUEST_ROLES.get(role,role))),OFFICE_ICONS[role],line,stance,speaker,caption)
 
 func _dialogue_bubble(parent: Control, role_title: String, icon: String, line: String, stance: String, speaker: Dictionary, caption: String = "") -> void:
 	var tint: Color = {"제안":Color("#254750"),"찬성":Color("#284840"),"신중":Color("#37464a"),"반대":Color("#593f35"),"직접 지시":Color("#334550"),"국가 방침":Color("#454338"),"상부 지시":Color("#364758")}.get(stance,Color("#27424a"))
@@ -4687,6 +4693,11 @@ func _render_advice() -> void:
 		if respondent.is_empty():
 			continue # Never invent a speaker for a vacant office.
 		replies.append({"role":reply["role"],"line":reply["line"],"stance":reply["stance"],"speaker":respondent})
+	if playtest_session:
+		for guest: Dictionary in strategy_trial.guest_opinions(campaign,role,proposal):
+			var attendee := _council_speaker(guest["role"])
+			if not attendee.is_empty():
+				replies.append({"role":guest["role"],"line":guest["line"],"stance":guest["stance"],"speaker":attendee,"caption":"이 안건에만 참석"})
 	advisor_has_debaters = not replies.is_empty()
 	if advisor_scene_step==0:
 		_council_reply(role,voice,"직접 지시" if direct else "제안",speaker)
@@ -4694,7 +4705,7 @@ func _render_advice() -> void:
 		return
 	if advisor_scene_step==1:
 		for reply: Dictionary in replies:
-			_council_reply(reply["role"],reply["line"],reply["stance"],reply["speaker"])
+			_council_reply(reply["role"],reply["line"],reply["stance"],reply["speaker"],reply.get("caption",""))
 		_label(advisor_details,"찬반은 조언입니다. 최종 결정은 지휘관이 내립니다.")
 		return
 	var stakes := _paper(advisor_details,Color("#263a49"),true)

@@ -82,6 +82,7 @@ func _initialize() -> void:
 	_review_suite(game)
 	_tradeoff_suite()
 	_hearing_suite()
+	_guest_suite()
 	print("COUNCIL_STRATEGY_CHECKS ",total," failures ",fails)
 	quit(1 if fails else 0)
 
@@ -250,3 +251,53 @@ func _hearing_suite() -> void:
 	var timed := relief.hearing_options(same_game,bridge)[1]
 	check(timed["approved"] and relief.lodge_hearing(same_game,bridge,timed).get("approved",false),"projected cash actually clears the shortfall")
 	check(relief.directive["deadline"]==5 and relief.directive["response"]=="extend" and relief.confidence==50,"valid case gets another month and existing reduced award")
+
+func _guest_suite() -> void:
+	var game := Game.new()
+	check(game.start("us",2,["us","jp","uk"]),"US 1941 start for guest appointments")
+	var c := Council.new()
+	var resource_snapshot: Dictionary = game.economy.resources.duplicate()
+	check(c.quality(game,"finance","Daniel W. Bell")>0 and c.quality(game,"operations","Daniel W. Bell")==0,"new reserve finance officer is a real eligible appointment")
+	check(c.quality(game,"shipyard","Alexander H. Van Keuren")>0,"new dockyard officer available in 1941")
+	check(c.quality(game,"submarine","John Wilkes")>0 and c.quality(game,"submarine","James Fife Jr.")>0,"distinct new submarine candidates eligible")
+	check(c.quality(game,"aviation","Arthur W. Radford")>0 and c.quality(game,"aviation","John S. McCain Sr.")>0,"aviation profile supports two dated appointments")
+	check(c.quality(game,"submarine","Takeo Takagi")==0 and c.quality(game,"submarine","Charles Lockwood")==0,"exclude wrong side and date")
+	check(c.post(game,"aviation","Arthur W. Radford") and c.post(game,"submarine","James Fife Jr."),"appointments stored as agenda advisory roles")
+	check(game.government.appointments.is_empty() and c.remaining()==5 and game.economy.resources==resource_snapshot,"guests spend no points and do not occupy standing roles")
+	check(not c.can_post(game,"operations","Arthur W. Radford") and not c.can_post(game,"submarine","John Wilkes"),"same person and same-turn seat lock")
+	check(c.guest_opinions(game,"finance",{}).is_empty() and c.guest_opinions(game,"diplomacy",{}).is_empty(),"civil agendas exclude guests")
+	var fleet: Dictionary = {}
+	for f: Dictionary in game.naval.fleets:
+		if f["side"]=="us":
+			fleet=f
+			break
+	var id: int = int(fleet["id"])
+	var designs: Dictionary = preload("res://data/naval_roster.json").data["ships"]
+	var cv := ""
+	var sub := ""
+	for key: String in designs:
+		if designs[key]["side"]!="us":
+			continue
+		if designs[key]["abbr"]=="CV":
+			cv=key
+		if designs[key]["abbr"]=="SS":
+			sub=key
+	check(not cv.is_empty() and not sub.is_empty(),"has exact named ship categories")
+	fleet["ships"]=[cv]
+	game.naval.ships[cv]={"hp":100}
+	var proposal := {"fleet":id,"supply":25}
+	var votes := c.guest_opinions(game,"operations",proposal)
+	check(votes.size()==1 and votes[0]["person"]=="Arthur W. Radford" and votes[0]["stance"]=="반대","aviation guest only on relevant, low stock fleet")
+	fleet["ships"]=[sub]
+	game.naval.ships[sub]={"hp":100}
+	votes = c.guest_opinions(game,"logistics",proposal)
+	check(votes.size()==1 and votes[0]["person"]=="James Fife Jr.","submarine guest only on relevant logistics motion")
+	votes = c.guest_opinions(game,"shipyard",{"ship":sub,"action":"repair"})
+	check(votes.size()==1 and votes[0]["person"]=="James Fife Jr.","repair hearing only for affected class")
+	game.naval.ships[sub]["hp"]=0
+	check(c.guest_opinions(game,"operations",proposal).is_empty(),"no guest for non-operational hull")
+	check(c.guest_opinions(game,"operations",{"fleet":-1}).is_empty(),"no guest for unknown fleet")
+	var other := Game.new()
+	check(other.start("us",4,["us","jp"]),"US 1943 start for date exclusion")
+	check(c.guest_opinions(other,"shipyard",{"ship":sub}).is_empty(),"expired appointment may not speak")
+	check(not c.guest_eligible(other,"submarine","James Fife Jr.") and c.guest_eligible(other,"submarine","Charles Lockwood"),"availability transitions to dated successor")
