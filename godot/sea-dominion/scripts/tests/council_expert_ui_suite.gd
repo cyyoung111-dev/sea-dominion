@@ -125,6 +125,9 @@ func _exercise() -> void:
 		ui._open_advisor_role("operations",candidate)
 		ui._proceed_advice_scene()
 		check(ui.advisor_scene_step==1 and labels(ui.advisor_details).contains("내 의견 발의"),"motion controls are accessible after original proposal")
+		var compare := labels(ui.advisor_details)
+		check(compare.contains("원안·대안 한눈에 비교") and compare.contains("원안 · 함대 이동") and compare.contains("출항 대신 현 위치에서 먼저 보급"),"320px trial presents same-fleet move and supply before choosing")
+		check(compare.contains("보류 대비 다음 정산") and compare.contains("부품") and compare.contains("석유") and compare.contains("지휘"),"comparison shows actual immediate resources and points alongside month-end projection")
 		var proposals: Array = ui._motion_alternatives(candidate)
 		var alternative: Dictionary = proposals[0]
 		check(alternative["role"]=="logistics" and alternative["proposal"]["fleet"]==candidate["fleet"],"disagreeing plan is an actionable supply order for the same fleet")
