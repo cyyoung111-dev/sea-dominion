@@ -1281,5 +1281,17 @@
     "reference": "https://commons.wikimedia.org/wiki/File:Marasesti1918-1944-2.jpg",
     "credit": "Photographer unknown; Mărășești, archival dating 1918–1944 / Wikimedia Commons; illustration reference only",
     "archive_mode": "reference_only"
+  },
+  "seStockholm": {
+    "slug": "se-stockholm-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS_Stockholm_port_side.jpg",
+    "credit": "Marinmuseum, Fo200267, anonymous photographer; illustration reference only",
+    "archive_mode": "reference_only"
+  },
+  "seGöteborg": {
+    "slug": "se-goteborg-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:HMS-G%C3%B6teborg-J5-destroyer-in-the-Swedish-Navy-352042733150.jpg",
+    "credit": "Svenska Dagbladet archive via IMS Vintage Photos; anonymous photographer; illustration reference only",
+    "archive_mode": "reference_only"
   }
 }

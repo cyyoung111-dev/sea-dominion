@@ -86,3 +86,9 @@ Card images are painted only. Archival photographs are requested only in the ind
 - [Mărăști, 1944](https://commons.wikimedia.org/wiki/File:Romanian_scout_cruiser_M%C4%83r%C4%83%C8%99ti_at_sea.jpg) informed the off-axis hull silhouette.
 - [Mărășești, catalogue date range 1918–1944](https://commons.wikimedia.org/wiki/File:Marasesti1918-1944-2.jpg) informed the broadside silhouette. The painting does not claim an exact date or location.
 Both ship photographs are references only; neither is bundled, and the existing class art and other ships are preserved.
+
+
+### Swedish J5 and J6 · original 650 × 406 paintings
+- [HMS Göteborg (J5), Svenska Dagbladet archive](https://commons.wikimedia.org/wiki/File:HMS-G%C3%B6teborg-J5-destroyer-in-the-Swedish-Navy-352042733150.jpg).
+- [HMS Stockholm (J6), Swedish Naval Museum, Fo200267](https://commons.wikimedia.org/wiki/File:HMS_Stockholm_port_side.jpg).
+The photographs inform the two silhouettes. Neither painting claims an exact scene date and neither source file is included in the game.

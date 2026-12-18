@@ -296,5 +296,38 @@ static func capital_options(game, held: Dictionary = {}) -> Dictionary:
 			estimate = baseline if key=="hold" else forecast(game,{},ship_order if want_yard else {},development if want_development else {})
 		rows.append({"key":key,"cost":spent,"cash_now":cash_now,"steel_now":steel_now,
 			"reserve_gap":maxi(0,reserve_now-cash_now),"month":estimate,
+			"month_gap":maxi(0,int(estimate["reserve"])-int(estimate["cash_due"])) if not estimate.is_empty() else 0,
 			"extra_income":int(estimate["income"])-int(baseline["income"]) if not estimate.is_empty() else 0})
-	return {"yard":yard,"home":home,"commerce_cost":quote,"reserve_now":reserve_now,"rows":rows}
+	return {"yard":yard,"home":home,"commerce_cost":quote,"reserve_now":reserve_now,"rows":rows,"guidance":capital_reserve_guidance(rows)}
+
+# Reserve advice is optional, not a permission check. Cash, immediate reserves, and projected
+# month-end reserves are independent: a positive projection may not cover today's decision.
+static func capital_reserve_guidance(rows: Array[Dictionary]) -> Dictionary:
+	var floors := {}
+	for row: Dictionary in rows:
+		var blocker := ""
+		if row["month"].is_empty() or int(row["cash_now"])<0:
+			blocker = "cash"
+		elif int(row["reserve_gap"])>0:
+			blocker = "reserve_now"
+		elif int(row["month_gap"])>0:
+			blocker = "reserve_month"
+		floors[row["key"]] = blocker
+	var hold_reason: String = floors.get("hold","")
+	var both_reason: String = floors.get("both","missing")
+	var yard: bool = floors.get("yard","missing")==""
+	var commerce: bool = floors.get("commerce","missing")==""
+	var action := "hold_choice"
+	if not hold_reason.is_empty():
+		action = "hold_floor"
+	elif both_reason.is_empty():
+		action = "both"
+	elif yard and commerce:
+		action = "either"
+	elif yard:
+		action = "yard"
+	elif commerce:
+		action = "commerce"
+	elif floors.size()<2:
+		action = "no_options"
+	return {"action":action,"hold_reason":hold_reason,"both_reason":both_reason}
