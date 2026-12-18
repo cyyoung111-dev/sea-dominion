@@ -8,6 +8,7 @@ var notice: Label
 var upload: Button
 var download: Button
 var login: Button
+var server_saved_at := ""
 var http: HTTPRequest
 var token: String = ""
 var revision: int = -1
@@ -66,10 +67,32 @@ func _request(path: String, method: int, payload: Dictionary = {}) -> Dictionary
 	var result: Array = await http.request_completed
 	return {"ok": int(result[0]) == HTTPRequest.RESULT_SUCCESS and int(result[1]) >= 200 and int(result[1]) < 300, "data": JSON.parse_string(result[3].get_string_from_utf8())}
 
+# PostgREST exposes the existing updated_at value; never substitute the device clock.
+func _server_save_time(value: String) -> String:
+	var pattern := RegEx.new()
+	pattern.compile("^(\\d{4}-\\d{2}-\\d{2})[T ](\\d{2}:\\d{2}:\\d{2})(?:\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$")
+	var match_value := pattern.search(value)
+	if match_value == null:
+		return ""
+	var zone := match_value.get_string(3)
+	var offset := 0
+	if zone != "Z":
+		var hours := int(zone.substr(1,2))
+		var minutes := int(zone.substr(4,2))
+		if hours > 23 or minutes > 59:
+			return ""
+		offset = (hours*3600+minutes*60) * (-1 if zone.begins_with("-") else 1)
+	var when := Time.get_unix_time_from_datetime_string(match_value.get_string(1)+"T"+match_value.get_string(2))
+	return Time.get_datetime_string_from_unix_time(when-offset+9*3600,true)+" KST"
+
+func _server_status(version: int, when: String) -> String:
+	return "서버 저장 버전 %d" % version + (" · 마지막 저장 %s" % when if not when.is_empty() else " · 마지막 저장 시각 미확인")
+
 func _login() -> void:
 	busy = true
 	token = ""
 	revision = -1
+	server_saved_at = ""
 	notice.text = "로그인하는 중입니다."
 	_buttons()
 	var result := await _request("/auth/v1/token?grant_type=password", HTTPClient.METHOD_POST, {"email": email.text.strip_edges(), "password": password.text})
@@ -80,10 +103,12 @@ func _login() -> void:
 		notice.text = "로그인 실패. 계정 또는 연결을 확인하세요."
 	else:
 		notice.text = "클라우드 저장본을 확인하는 중입니다."
-		var remote := await _request("/rest/v1/sea_godot_campaigns?select=revision", HTTPClient.METHOD_GET)
+		var remote := await _request("/rest/v1/sea_godot_campaigns?select=revision,updated_at", HTTPClient.METHOD_GET)
 		if remote.get("ok", false) and remote.get("data") is Array and remote["data"].size() <= 1:
 			revision = 0 if remote["data"].is_empty() else int(remote["data"][0]["revision"])
-			notice.text = "연결 성공 · 아직 서버에 저장본이 없습니다." if revision == 0 else "연결 성공 · 서버 저장 버전 %d" % revision
+			if revision > 0:
+				server_saved_at = _server_save_time(str(remote["data"][0].get("updated_at","")))
+			notice.text = "연결 성공 · 아직 서버에 저장본이 없습니다." if revision == 0 else "연결 성공 · "+_server_status(revision,server_saved_at)
 		else:
 			notice.text = "서버 저장소 초기화 또는 연결 확인 필요. 업로드 차단."
 	busy = false
@@ -95,7 +120,7 @@ func _download() -> void:
 	busy = true
 	notice.text = "클라우드 저장본을 내려받는 중입니다."
 	_buttons()
-	var remote := await _request("/rest/v1/sea_godot_campaigns?select=revision,payload", HTTPClient.METHOD_GET)
+	var remote := await _request("/rest/v1/sea_godot_campaigns?select=revision,payload,updated_at", HTTPClient.METHOD_GET)
 	var restored = preload("res://scripts/core/campaign_state.gd").new()
 	if remote.get("ok", false) and remote.get("data") is Array and remote["data"].size() == 1 and remote["data"][0].get("payload") is Dictionary and main.saver.restore(restored, remote["data"][0]["payload"]):
 		if not main.campaign.side.is_empty() and not main.saver.save(main.campaign):
@@ -107,7 +132,8 @@ func _download() -> void:
 			main.chosen_year = restored.YEARS.find(restored.year)
 			main._show_game()
 			main._refresh_campaign()
-			notice.text = "클라우드 복원 완료."
+			server_saved_at = _server_save_time(str(remote["data"][0].get("updated_at","")))
+			notice.text = "클라우드 복원 완료 · "+_server_status(revision,server_saved_at)
 		else:
 			notice.text = "로컬 저장 실패. 현재 캠페인은 유지됩니다."
 	else:
@@ -125,7 +151,12 @@ func _upload() -> void:
 	var result := await _request("/rest/v1/rpc/sea_godot_save", HTTPClient.METHOD_POST, {"p_expected": revision, "p_payload": main.saver.snapshot(main.campaign)})
 	if result.get("ok", false) and result.get("data") is Array and result["data"].size() == 1 and int(result["data"][0]["revision"]) == revision + 1:
 		revision += 1
-		notice.text = "업로드 완료 · 서버 저장 버전 %d" % revision
+		server_saved_at = ""
+		notice.text = "업로드 완료 · 서버 저장 버전 %d · 저장 시각 확인 중" % revision
+		var remote := await _request("/rest/v1/sea_godot_campaigns?select=revision,updated_at", HTTPClient.METHOD_GET)
+		if remote.get("ok",false) and remote.get("data") is Array and remote["data"].size()==1 and int(remote["data"][0].get("revision",0))==revision:
+			server_saved_at = _server_save_time(str(remote["data"][0].get("updated_at","")))
+		notice.text = "업로드 완료 · "+_server_status(revision,server_saved_at)
 	else:
 		revision = -1
 		notice.text = "충돌 또는 연결 실패. 자동 재시도하지 않습니다. 다시 로그인하여 확인하세요."

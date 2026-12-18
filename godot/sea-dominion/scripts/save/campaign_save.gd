@@ -18,6 +18,8 @@ func snapshot(game) -> Dictionary:
 		saved["economy"]["material_storage_balance"] = true
 	if game.economy.port_overhead_balance:
 		saved["economy"]["port_overhead_balance"] = true
+	if game.economy.surplus_balance:
+		saved["economy"]["surplus_balance"] = true
 	return saved
 
 func save(game) -> bool:
@@ -226,6 +228,8 @@ func restore(game, data: Dictionary) -> bool:
 	game.economy.policy = str(data["economy"]["policy"])
 	var storage_rule: Variant = data["economy"].get("material_storage_balance",false)
 	game.economy.material_storage_balance = storage_rule is bool and storage_rule and HistoricOpening.storage_balance_eligible(game.side,game.year,game.start_month,game.alternate_history)
+	var surplus: Variant = data["economy"].get("surplus_balance",false)
+	game.economy.surplus_balance = surplus is bool and surplus and game.economy.material_storage_balance
 	var overhead: Variant = data["economy"].get("port_overhead_balance",false)
 	game.economy.port_overhead_balance = overhead is bool and overhead and HistoricOpening.port_overhead_eligible(game.side,game.year,game.start_month,game.alternate_history)
 	game.economy.last_income = int(data["economy"].get("last_income",0))
@@ -255,6 +259,7 @@ func restore(game, data: Dictionary) -> bool:
 	for side in game.ai.economies:
 		var e = game.ai.economies[side]
 		e.material_storage_balance = game.economy.material_storage_balance
+		e.surplus_balance = game.economy.surplus_balance
 		e.port_overhead_balance = game.economy.port_overhead_balance and HistoricOpening.port_overhead_eligible(str(side),game.year,game.start_month,game.alternate_history)
 		if data["ai_economies"].has(side):
 			var saved: Dictionary = data["ai_economies"][side]
