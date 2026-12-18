@@ -336,7 +336,7 @@ func order_explanation(kind: String, game) -> String:
 	var home: Dictionary = game.ports[int(game.goal["home"])]
 	match kind:
 		"fortify":
-			return "요새 %d단계 필요. 지금 강화하면 자금 %d백만·지휘점 1을 씁니다. 함대는 다른 곳에 쓸 수 있습니다." % [int(directive.get("before",0))+1,60*(int(home.get("fort",0))+1)]
+			return "요새 %d단계 필요. 지금 강화하면 자금 %d백만·지휘력 1을 씁니다. 함대는 다른 곳에 쓸 수 있습니다." % [int(directive.get("before",0))+1,60*(int(home.get("fort",0))+1)]
 		"ready":
 			return "본거지에 보급 60%% 이상 함대 %d개 필요(현재 %d개). 추가 배치는 다른 항구의 가용 함대와 석유를 씁니다." % [int(directive.get("ready_goal",0)),home_ready(game)]
 		"fuel":

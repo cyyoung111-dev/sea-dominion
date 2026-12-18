@@ -1470,7 +1470,7 @@ func _cp(key: String) -> int:
 	return strategy_trial.command_price(key) if playtest_session else 0
 
 func _with_cp(label: String, points: int) -> String:
-	return label + (" · 지휘점 %d점" % points if playtest_session else "")
+	return label + ((" · 지휘력 %d 소모" % points if points>0 else " · 지휘력 소모 없음") if playtest_session else "")
 
 func _cost_button(parent: Control, label: String, action: Callable, key: String = "") -> Button:
 	var button := _button(parent,_with_cp(label,_cp(key)),action)
@@ -1905,7 +1905,7 @@ func _fleet_command(command: String, reviewed: Dictionary = {}) -> void:
 		return
 	var cost := _cp("shipbuilding" if command=="build" else "")
 	if cost > strategy_trial.remaining():
-		action_feedback.text = "지휘점 부족 · 건조 발주 2점"
+		action_feedback.text = "지휘력 부족 · 건조 발주에 2 필요"
 		return
 	var ok := false
 	var reason := ""
@@ -2560,7 +2560,7 @@ func _spending_quote(kind: String) -> Dictionary:
 			return {"error":"최대 단계거나 복구할 피해가 없습니다."}
 	var r: Dictionary = campaign.economy.resources
 	if campaign.economy.gold<cash or int(r["steel"])<steel or int(r["parts"])<parts or strategy_trial.remaining()<cp:
-		return {"error":"필요: 자금 %d백만 · 철강 %s · 부품 %s · 지휘점 %d" % [cash,_tonnes(steel),_tonnes(parts),cp]}
+		return {"error":"필요: 자금 %d백만 · 철강 %s · 부품 %s · 지휘력 %d" % [cash,_tonnes(steel),_tonnes(parts),cp]}
 	return {"turn":campaign.turn,"side":campaign.side,"port":id,"hull":hull,"kind":kind,"title":title,
 		"cash":cash,"steel":steel,"parts":parts,"food":food,"civil_results":civil_results,"cp":cp,"money_now":campaign.economy.gold,
 		"materials_now":[int(r["steel"]) if steel>0 else 0,int(r["parts"]) if parts>0 else 0]}
@@ -2588,7 +2588,7 @@ func _require_spending_review(kind: String, reviewed: Dictionary) -> bool:
 	if quote["food"]>0:
 		costs.append("식량 "+_tonnes(quote["food"]))
 	if playtest_session:
-		costs.append("지휘점 %d" % quote["cp"])
+		costs.append("지휘력 %d 소모" % quote["cp"] if int(quote["cp"])>0 else "지휘력 소모 없음")
 	dialog.dialog_text = "%s\n%s\n%s\n집행 후 자금 %d백만" % [quote["title"],_port_name(quote["port"])," · ".join(costs),quote["money_now"]-quote["cash"]]
 	if not quote["civil_results"].is_empty():
 		dialog.dialog_text += "\n민심 %d → %d · 치안 %d → %d" % quote["civil_results"]
@@ -2622,7 +2622,7 @@ func _invest(kind: String, reviewed: Dictionary = {}) -> void:
 	var stage: String = ART.named_harbor_stage(port)
 	var point_cost := _cp("fortify" if kind=="defense" else kind)
 	if point_cost > strategy_trial.remaining():
-		action_feedback.text = "지휘점 부족 · 방어·상업 투자 1점"
+		action_feedback.text = "지휘력 부족 · 방어·상업 투자에 1 필요"
 		return
 	var ok: bool = campaign.government.invest(campaign,id,kind)
 	if ok and playtest_session:
@@ -4219,7 +4219,7 @@ func _build_home(panel: VBoxContainer) -> void:
 	var utilities := _row(home_screen)
 	_mark(_button(utilities,"옵션 · 글꼴",_font_settings),"log")
 	playtest_entry = _button(utilities,"참모회의 체험 · 저장 안 함",_toggle_playtest_from_home)
-	home_mode_note = _label(home_screen,"상부 지시와 지휘점은 저장 없는 체험에서 먼저 써볼 수 있습니다.")
+	home_mode_note = _label(home_screen,"상부 지시와 지휘력은 저장 없는 체험에서 먼저 써볼 수 있습니다.")
 	home_mode_note.add_theme_color_override("font_color",Color("#b9d2da"))
 	home_note = _label(home_screen)
 	_label(home_screen,"1939–1944 · 제2차 세계대전 해군 전략 시뮬레이션")
@@ -5144,7 +5144,7 @@ func _trial_management(opening: bool = false) -> void:
 	_label(content,_leadership_text(campaign.side,int(present[0])*100+int(present[1])))
 	_label(content,strategy_trial.review_text(campaign))
 	if not opening:
-		_label(content,"지휘점 기본 5 · 본거지 최대 +2 · 적임 참모 3명 +1 · 제독과 부관을 갖춘 함대 2개 +1 · 상부 신임 75 이상 +1")
+		_label(content,"기본 지휘력 5 · 본거지 최대 +2 · 적임 참모 3명 +1 · 제독과 부관을 갖춘 함대 2개 +1 · 상부 신임 75 이상 +1")
 		if strategy_trial.review_reason != "":
 			_label(content,"지난 심사 · "+strategy_trial.review_reason)
 		if strategy_trial.warning_turn == campaign.turn:
@@ -5301,11 +5301,11 @@ func _trial_management(opening: bool = false) -> void:
 		var route_lines: PackedStringArray = []
 		for leg: Dictionary in pair:
 			route_lines.append("제%d함대 · %s → %s" % [leg["fleet"],_port_name(leg["origin"]),_port_name(leg["port"])])
-		_label(utilities,"함대 협동 이동 · 지휘점 2·석유 400톤\n"+"\n".join(route_lines))
+		_label(utilities,"함대 협동 이동 · 지휘력 2·석유 400톤 소모\n"+"\n".join(route_lines))
 		var reviewed_turn: int = campaign.turn
 		_button(utilities,_with_cp("협동 이동 확정",_cp("dispatch_pair")),func():
 			var ok: bool = _action_allowed() and strategy_trial.coordinated_move(campaign,pair,reviewed_turn)
-			feedback.text = "두 함대 이동 완료" if ok else "미집행 · 함대/자원 상태가 바뀌었거나 지휘점이 부족합니다."
+			feedback.text = "두 함대 이동 완료" if ok else "미집행 · 함대/자원 상태가 바뀌었거나 지휘력이 부족합니다."
 			if ok:
 				_refresh_campaign())
 	var exposed := _roomy_option(utilities,"함대가 주둔하지 않는 자국 항구")
@@ -5320,10 +5320,10 @@ func _trial_management(opening: bool = false) -> void:
 	_button(utilities,_with_cp("항구 요새 강화",_cp("fortify")),func():
 		var id: int = int(_selected(exposed,-1))
 		if strategy_trial.remaining()<_cp("fortify") or id<0 or not campaign.government.invest(campaign,id,"defense"):
-			feedback.text = "방어 투자 불가. 지휘점·예산·이번 턴 투자 여부를 확인하세요."
+			feedback.text = "방어 투자 불가. 지휘력·예산·이번 턴 투자 여부를 확인하세요."
 			return
 		strategy_trial.spent += _cp("fortify")
-		feedback.text = "%s 요새 강화 · 남은 지휘점 %d" % [_port_name(id),strategy_trial.remaining()]
+		feedback.text = "%s 요새 강화 · 남은 지휘력 %d" % [_port_name(id),strategy_trial.remaining()]
 		_refresh_campaign())
 	if not strategy_trial.directive.is_empty():
 		var order: Dictionary = strategy_trial.directive
@@ -6855,7 +6855,7 @@ func _render_choice_summary() -> void:
 			_label(card,("집행" if row["executed"] else "보류")+" · "+str(row["title"]))
 			if row["executed"]:
 				var d: Dictionary = row["actual"]
-				_label(card,"직후 변화: 자금 %+d백만 · 석유 %s · 부품 %s · 철강 %s · 지휘점 %+d" % [d["cash"],_tonnes(d["oil"],true),_tonnes(d["parts"],true),_tonnes(d["steel"],true),d["cp"]])
+				_label(card,"직후 변화: 자금 %+d백만 · 석유 %s · 부품 %s · 철강 %s · 지휘력 %+d" % [d["cash"],_tonnes(d["oil"],true),_tonnes(d["parts"],true),_tonnes(d["steel"],true),d["cp"]])
 			else:
 				_label(card,"미집행 · 당시 예상: "+str(row["expected"]))
 	_label(card,"위 기록은 해당 안건 직후만 비교합니다. 월말 정산에는 교역·생산·다른 명령도 함께 반영됩니다.")
@@ -7127,7 +7127,7 @@ func _refresh_first_turn() -> void:
 	strategy_resources.visible = playtest_session
 	trial_office_button.get_parent().visible = playtest_session and not debating
 	if playtest_session:
-		strategy_resources.text = "지휘점 %d/%d · 신임 %d" % [strategy_trial.remaining(),strategy_trial.capacity,strategy_trial.confidence]
+		strategy_resources.text = "지휘력 %d/%d · 신임 %d" % [strategy_trial.remaining(),strategy_trial.capacity,strategy_trial.confidence]
 		if strategy_trial.warning_turn == campaign.turn:
 			strategy_resources.text += "\n해임 경고 · 다음 월말에 재심사"
 	var lane_title: String = {"priority":"우선 과제","fleets":"함대·군수","home":"내정·재정","foreign":"외교·정보"}.get(advisor_category,"참모회의")
@@ -7781,7 +7781,7 @@ func _render_directive() -> void:
 	if not hearing.is_empty():
 		_label(card,"상부 회신 · "+("채택" if hearing["approved"] else "원안 유지")+" · "+hearing["decision"])
 	if not met and o.get("response","")=="" and hearing.is_empty():
-		_button(card,"원안 수용 · 지휘점 0",_refresh_order_from_council.bind("accept"))
+		_button(card,"원안 수용 · 지휘력 소모 없음",_refresh_order_from_council.bind("accept"))
 		for option: Dictionary in strategy_trial.hearing_options(campaign,estimate):
 			_button(card,option["title"]+" · 검토",_open_directive_hearing.bind(option.duplicate(true))).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not met:
@@ -7802,11 +7802,11 @@ func _render_directive() -> void:
 		_button(card,_with_cp("요새 강화 · %d백만" % (60*(int(campaign.ports[int(campaign.goal["home"])].get("fort",0))+1)),_cp("fortify")),
 			_commit_council_defense.bind(campaign.turn,int(o["issued"])))
 	if not met and kind in ["fuel","reserve"] and campaign.economy.gold>=int(o["cash_floor"]):
-		_button(card,"예비금 설정 · 지휘점 0",_commit_council_budget_order.bind(campaign.turn,kind))
+		_button(card,"예비금 설정 · 지휘력 소모 없음",_commit_council_budget_order.bind(campaign.turn,kind))
 	elif not met:
 		var move := _directive_move_offer()
 		if not move.is_empty():
-			var label := "제%d함대 · %s → %s · 석유 200톤 · 지휘점 0" % [int(move["fleet"]),_port_name(move["origin"]),_port_name(move["port"])]
+			var label := "제%d함대 · %s → %s · 석유 200톤 · 지휘력 소모 없음" % [int(move["fleet"]),_port_name(move["origin"]),_port_name(move["port"])]
 			_button(card,label+" · 검토",_open_advisor_role.bind("operations",move)).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_label(card,"이번 달 다른 항구에 쓸 함대를 남겨두려면 이동을 보류하세요.")
 		else:
