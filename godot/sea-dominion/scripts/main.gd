@@ -104,6 +104,9 @@ var chart_options_button: Button
 var chart_options_open: bool = false
 var game_settings_open: bool = false
 var turn_digest: Label
+var settlement_panel: Control
+var settlement_cash: Label
+var settlement_goods: Label
 var resource_strip: HFlowContainer
 var resource_values: Dictionary = {}
 var council_resource_values: Dictionary = {}
@@ -470,6 +473,7 @@ func _build_campaign_controls() -> void:
 	history_choice = CheckButton.new()
 	history_choice.text = "대체역사 정보작전"
 	row.add_child(history_choice)
+	history_choice.toggled.connect(func(_enabled): _preview())
 	for option in [start_scope,start_goal,start_difficulty]:
 		option.item_selected.connect(func(_index): _preview())
 	setup_settings.assign([time_panel.get_parent(),theater_panel.get_parent(),country_panel.get_parent(),modifiers.get_parent()])
@@ -489,6 +493,14 @@ func _build_campaign_controls() -> void:
 	turn_digest.add_theme_color_override("font_color",Color("#d7e7e5"))
 	resource_strip = _build_resource_strip(panel,resource_values)
 	resource_strip.hide()
+	var settlement := _paper(panel,Color("#203643"),true)
+	settlement_panel = settlement.get_parent()
+	settlement_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	settlement_cash = _label(settlement)
+	settlement_goods = _label(settlement)
+	for line in [settlement_cash,settlement_goods]:
+		line.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
+	settlement_panel.hide()
 	_build_first_turn(panel)
 	map_view = preload("res://scripts/ui/world_map.gd").new()
 	map_view.custom_minimum_size = Vector2(0, 290)
@@ -678,6 +690,8 @@ func _start_campaign() -> void:
 		campaign.outcome = campaign.victory.evaluate(campaign)
 		strategy_trial.seed_review(campaign)
 		strategy_trial.offer_directive(campaign)
+	else:
+		HistoricOpening.apply_resources(campaign)
 	_show_game()
 	_refresh_campaign()
 	message.text = "" if campaign.turn == 1 else "함대를 선택해 작전을 시작하세요."
@@ -789,7 +803,8 @@ func _advance_turn() -> void:
 		strategy_trial.evaluate_review(campaign)
 		strategy_trial.retain(campaign)
 	_refresh_campaign()
-	message.text = _settlement_cash_summary(campaign.chronicle.back())
+	message.text = ""
+	message.hide()
 	if playtest_session and strategy_trial.dismissed:
 		message.text = "미션 실패: " + str(campaign.outcome["failure_reason"])
 		_set_game_page(-1)
@@ -806,6 +821,9 @@ func _advance_turn() -> void:
 		result.popup_centered(Vector2i(int(minf(450,get_viewport_rect().size.x-24)),0))
 	elif playtest_session and strategy_trial.warning_turn == campaign.turn:
 		message.text = "해임 경고 · 다음 월말까지 신임을 기준 위로 회복하세요."
+	if not message.text.is_empty():
+		message.show()
+	_scroll_top()
 	if playtest_session and _action_allowed() and not headquarters_emergency.is_empty():
 		_open_headquarters.call_deferred(false)
 	_autosave()
@@ -913,6 +931,7 @@ func _refresh_campaign() -> void:
 	turn_digest.text = "%d턴 · %d년 %02d월" % [turn,date[0],date[1]]
 	_refresh_resource_strip(resource_values)
 	_refresh_resource_strip(council_resource_values)
+	_refresh_settlement()
 	status.text = ("플레이 테스트 · 저장 안 함 · %d턴" if playtest_session else "Godot 시험판 · %d턴") % turn
 	var progress: PackedStringArray = []
 	for item in campaign.outcome.get("conditions", []):
@@ -2409,6 +2428,21 @@ func _settlement_cash_summary(record: Dictionary) -> String:
 	var upkeep: int = record["upkeep"]
 	return "월말 정산 | 세입 %d · 유지비 %d · 교역 등 %+d → 자금 %+d백만" % [allocation,upkeep,cash_change-allocation+upkeep,cash_change]
 
+func _refresh_settlement() -> void:
+	settlement_panel.visible = not campaign.chronicle.is_empty()
+	if not settlement_panel.visible:
+		settlement_cash.text = ""
+		settlement_goods.text = ""
+		return
+	var record: Dictionary = campaign.chronicle.back()
+	var date: Array = CampaignState.date_for_turn(campaign.year,campaign.start_month,int(record["turn"])-1)
+	var a: Dictionary = record["after"]
+	var b: Dictionary = record["before"]
+	settlement_cash.text = "%d년 %02d월 %s" % [date[0],date[1],_settlement_cash_summary(record)]
+	settlement_goods.text = "철강 %s · 식량 %s · 석유 %s · 부품 %s" % [
+		_tonnes(int(a["steel"])-int(b["steel"]),true),_tonnes(int(a["food"])-int(b["food"]),true),
+		_tonnes(int(a["oil"])-int(b["oil"]),true),_tonnes(int(a["parts"])-int(b["parts"]),true)]
+
 func _refresh_logs() -> void:
 	var lines: PackedStringArray = []
 	if not campaign.chronicle.is_empty():
@@ -3315,7 +3349,7 @@ func _show_playtest_setup() -> void:
 
 func _show_setup() -> void:
 	_close_navigation_menu()
-	for command_chrome in [turn_digest,resource_strip,chart_options,chart_options_button,regional_focus,first_panel,navigation]:
+	for command_chrome in [turn_digest,resource_strip,settlement_panel,chart_options,chart_options_button,regional_focus,first_panel,navigation]:
 		command_chrome.hide()
 	setup_title.text = "플레이 테스트 · 저장 안 함" if playtest_session else "새 캠페인"
 	if home_screen != null:
@@ -3490,31 +3524,34 @@ func _brief_preview() -> void:
 	if trial.start(side,CampaignState.YEARS.find(y),_active_participants(),str(_selected(start_goal,"national"))):
 		var starting_profile: Dictionary = {}
 		var network: Dictionary = {}
+		trial.alternate_history = history_choice.button_pressed
 		if playtest_session:
-			trial.alternate_history = history_choice.button_pressed
 			trial.naval.add_trial_detachments(side,y,trial.ports)
 			starting_profile = HistoricOpening.configure(trial)
 			network = OpeningNetwork.seed(trial,preload("res://scripts/core/council_strategy.gd").new())
+		else:
+			starting_profile = HistoricOpening.apply_resources(trial)
 		var strength := _paper(brief_body,Color("#263c44"),true)
 		_brief_heading(strength,"시작 전력")
 		_label(strength,_opening_balance(trial))
-		if playtest_session:
-			var stock: Dictionary = trial.economy.resources
-			_label(strength,"시작 자금 %d백만 · 철강 %s · 식량 %s · 석유 %s · 부품 %s" % [trial.economy.gold,_tonnes(stock["steel"]),_tonnes(stock["food"]),_tonnes(stock["oil"]),_tonnes(stock["parts"])])
-			if not starting_profile.is_empty():
-				_label(strength,starting_profile["challenge"])
-				_label(strength,"역사 배경을 반영한 게임 조정값이며 실제 보급량이나 편제표가 아닙니다.")
-				for note: Array in starting_profile["sources"]:
-					var ref := LinkButton.new()
-					ref.text = "출처: "+str(note[0])
-					ref.uri = note[1]
-					ref.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
-					ref.custom_minimum_size.y = 38
-					ref.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-					ref.tooltip_text = ref.text
-					brief_body.add_child(ref)
-			else:
-				_label(strength,"기본 게임 배정 · 이 조합은 역사형 시작 자원표가 아직 없습니다.")
+		var stock: Dictionary = trial.economy.resources
+		_label(strength,"시작 자금 %d백만 · 철강 %s · 식량 %s · 석유 %s · 부품 %s" % [trial.economy.gold,_tonnes(stock["steel"]),_tonnes(stock["food"]),_tonnes(stock["oil"]),_tonnes(stock["parts"])])
+		if not starting_profile.is_empty():
+			_label(strength,starting_profile["challenge"])
+			_label(strength,"역사 배경을 반영한 게임 조정값이며 실제 보급량이나 편제표가 아닙니다.")
+			for note: Array in starting_profile["sources"]:
+				var ref := LinkButton.new()
+				ref.text = "출처: "+str(note[0])
+				ref.uri = note[1]
+				ref.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
+				ref.custom_minimum_size.y = 38
+				ref.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				ref.tooltip_text = ref.text
+				brief_body.add_child(ref)
+		elif trial.alternate_history:
+			_label(strength,"대체역사 모드 · 기본 시작 자원")
+		else:
+			_label(strength,"기본 게임 배정 · 이 조합은 역사형 시작 자원표가 아직 없습니다.")
 		if not network.is_empty():
 			var prewar := _paper(brief_body,Color("#263c44"),true)
 			_brief_heading(prewar,"시작 인사와 교역")
@@ -3953,6 +3990,7 @@ func _setup_scroll_shortcut() -> void:
 func _setup_columns() -> void:
 	var is_setup: bool = setup_frame.visible and not home_screen.visible
 	var width: float = get_viewport_rect().size.x
+	settlement_panel.custom_minimum_size.x = clampf(width - 32.0, 160.0, 780.0)
 	faction_filters.columns = 6 if width >= 700.0 else 3
 	var narrow_shell: bool = home_screen.visible or academy.visible
 	var padding: float = maxf(7,(width-690)/2.0) if is_setup else (maxf(7,(width-760)/2.0) if narrow_shell else 0.0)

@@ -8,6 +8,23 @@ static func profile(game) -> Dictionary:
 	var code: Array = game.current_date()
 	return PROFILES.data.get("%04d%02d:%s" % [code[0],code[1],game.side],{})
 
+# New campaigns only. Save restoration must keep its stored resources and targets.
+static func apply_resources(game) -> Dictionary:
+	var data := profile(game)
+	if not data.is_empty():
+		_set_resources(game,data)
+		_refresh_objectives(game)
+	return data
+
+static func _set_resources(game, data: Dictionary) -> void:
+	game.economy.gold = int(data["gold"])
+	for resource: String in game.economy.resources:
+		game.economy.resources[resource] = int(data[resource])
+
+static func _refresh_objectives(game) -> void:
+	game.victory.initialize(game)
+	game.outcome = game.victory.evaluate(game)
+
 static func configure(game) -> Dictionary:
 	var data := profile(game)
 	var date: Array = game.current_date()
@@ -16,17 +33,13 @@ static func configure(game) -> Dictionary:
 		changed = adjust_ports(game.ports,int(date[0]),int(date[1]))
 	if data.is_empty():
 		if changed:
-			game.victory.initialize(game)
-			game.outcome = game.victory.evaluate(game)
+			_refresh_objectives(game)
 		return {}
-	game.economy.gold = int(data["gold"])
-	for resource: String in game.economy.resources:
-		game.economy.resources[resource] = int(data[resource])
+	_set_resources(game,data)
 	for plan: Dictionary in data["stations"]:
 		_place_garrison(game,plan)
 	# Rebind objectives to the actual opening resources, including economy goals.
-	game.victory.initialize(game)
-	game.outcome=game.victory.evaluate(game)
+	_refresh_objectives(game)
 	return data
 
 static func _place_garrison(game, plan: Dictionary) -> void:
