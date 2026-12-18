@@ -198,7 +198,7 @@ func _run() -> void:
 	check(art.ship_gallery_cache.size() <= 12,"named ship cache remains bounded")
 	check(art.named_ship_illustration("grHydra").get_size()==Vector2(650,406) and not detail_records.has("grHydra"),"Hydra has dedicated 650x406 art and no embedded archive photo")
 	check(art.named_ship_illustration("fiIku-Turso").get_size() == Vector2(650,406),"Iku-Turso standard ship plate")
-	for hull_key_148: String in ["frLe Malin","nzKiwi","grAdrias","nlPiet Hein","grVasilissa Olga","roMărăști","roMărășești"]:
+	for hull_key_148: String in ["frLe Malin","nzKiwi","grAdrias","nlPiet Hein","grVasilissa Olga","roMărăști","roMărășești","seGöteborg","seStockholm"]:
 		check(art.named_ship_illustration(hull_key_148).get_size()==Vector2(650,406),"standard complete hull plate "+hull_key_148)
 	check(art.named_ship_illustration("usEnterprise") == null and art.named_ship_illustration("unknown") == null,"named art preserves Enterprise and class fallback")
 	var harbor_pairs: Dictionary = {"요코스카":["yokosuka","port"],"구레":["kure-irifuneyama-archive","industry",4],"지브롤터":["gibraltar","port"],"케이프타운":["cape-town-period-archive","commerce",4],"도버":["dover-period-archive","port",3],"알렉산드리아":["alexandria","port",4],"시드니":["sydney-period-archive","industry",4],"홍콩":["hong-kong-victoria-archive","commerce",3]}
@@ -284,7 +284,17 @@ func _run() -> void:
 			var old_ext: String = ".portart" if pair[0] == "malta" else ".webp"
 			var from_file: String = old_dir + pair[0] + suffix + old_ext
 			var to_file: String = "res://assets/harbor-gallery/" + pair[1] + suffix + ".portart"
-			check(FileAccess.file_exists(from_file) and FileAccess.file_exists(to_file) and FileAccess.get_sha256(from_file) != FileAccess.get_sha256(to_file),"repurposed harbor has distinct artwork " + pair[1] + suffix)
+			# Source textures are imported resources in exported packs, not raw WebP files.
+			var original := Image.new()
+			if pair[0]=="malta":
+				original.load_webp_from_buffer(FileAccess.get_file_as_bytes(from_file))
+			elif ResourceLoader.exists(from_file):
+				var legacy: Texture2D = load(from_file)
+				if legacy!=null:
+					original = legacy.get_image()
+			var adapted := Image.new()
+			var decoded := adapted.load_webp_from_buffer(FileAccess.get_file_as_bytes(to_file))
+			check(decoded==OK and not original.is_empty() and not adapted.is_empty() and original.get_data()!=adapted.get_data(),"repurposed harbor has distinct artwork " + pair[1] + suffix)
 	check(art.gallery_cache.size() <= 12,"gallery memory remains bounded")
 	var wake := {"name":"웨이크섬","kind":"전초기지","damage":0}
 	var wake_source: Image = preload("res://assets/harbor/wake.webp").get_image()

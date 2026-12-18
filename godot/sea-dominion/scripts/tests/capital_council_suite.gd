@@ -51,6 +51,21 @@ func _run() -> void:
 	var plans:=Budget.capital_options(nz)
 	var both:=_row(plans,"both")
 	var total:int=both["cost"]
+	check(plans["guidance"]["action"]=="both","Healthy start can protect reserves while spending on both")
+	nz.economy.gold=185
+	var one:=Budget.capital_options(nz)
+	check(one["guidance"]=={"action":"either","hold_reason":"","both_reason":"reserve_now"},"Competing orders can each be safe but not together")
+	nz.economy.gold=150
+	check(Budget.capital_options(nz)["guidance"]=={"action":"yard","hold_reason":"","both_reason":"cash"},"Low cash identifies the affordable, reserve-safe action")
+	nz.trade.cash_reserve=100
+	check(Budget.capital_options(nz)["guidance"]["action"]=="hold_choice","Raised trading reserve can make both purchases inadvisable")
+	nz.trade.cash_reserve=0
+	nz.economy.gold=40
+	check(Budget.capital_options(nz)["guidance"]=={"action":"hold_floor","hold_reason":"reserve_now","both_reason":"missing"},"No-spend option can be too thin today despite positive settlement")
+	var neither := Budget.capital_reserve_guidance([
+		{"key":"hold","cash_now":120,"reserve_gap":0,"month_gap":0,"month":{"cash_due":125}},
+		{"key":"both","cash_now":65,"reserve_gap":0,"month_gap":10,"month":{"cash_due":35}}])
+	check(neither["action"]=="hold_choice" and neither["both_reason"]=="reserve_month","Month-end gap is independently identified")
 	nz.economy.gold=total+5
 	var reserve:=_row(Budget.capital_options(nz),"both")
 	check(reserve["cash_now"]==5 and reserve["reserve_gap"]==40 and not reserve["month"].is_empty(),"Advisory buffer does not forbid a payable action")
@@ -83,6 +98,8 @@ func _run() -> void:
 		await process_frame
 		check(ui.advisor_details.find_child("Capital_both",true,false)!=null and ui.advisor_details.find_child("Capital_hold",true,false)!=null,"Mobile expands hold and combined choices")
 		check(before==saver.snapshot(ui.campaign),"Mobile preview does not spend, queue, or update save")
+		var hint:Label=ui.advisor_details.find_child("CapitalReserveGuidance",true,false)
+		check(hint!=null and hint.text.contains("예비금을 지킬 수"),"Mobile summary explains the reserve condition")
 		var cost_stat:Label=ui.advisor_details.find_child("CapitalCommercePayback",true,false)
 		check(cost_stat!=null and cost_stat.text.contains("약 20턴"),"Payback reflects the verified 120 cost and six monthly income")
 		var again:Button=ui.advisor_details.find_child("OpenCapitalReview",true,false)

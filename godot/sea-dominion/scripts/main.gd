@@ -7267,6 +7267,24 @@ func _render_capital_review(parent: VBoxContainer, held: Dictionary) -> void:
 		_label(panel,"자국 본거지에서 집행할 수 있는 예산안이 없습니다.")
 		return
 	_label(panel,"예비금 기준 %d백만 · 비교만으로 발주하거나 개발하지 않습니다." % options["reserve_now"])
+	var guidance: Dictionary = options["guidance"]
+	var hints := {
+		"both":"둘 다 집행해도 현재와 월말 예비금을 지킬 수 있습니다.",
+		"either":"두 안건 중 하나만 선택하면 예비금을 지킬 수 있습니다.",
+		"yard":"예비금을 지키려면 이번 턴엔 건조만 하고 상업 개발은 미루세요.",
+		"commerce":"예비금을 지키려면 이번 턴엔 상업 개발만 하고 건조는 미루세요.",
+		"hold_choice":"지금은 둘 다 보류하면 예비금을 지킬 수 있습니다.",
+		"hold_floor":"둘 다 보류해도 예비금 기준에 미달합니다. 새 지출보다 자금 확보가 먼저입니다.",
+		"no_options":"이번 턴에 비교할 집행안이 없습니다."
+	}
+	var advice := _label(panel,hints[guidance["action"]])
+	advice.name = "CapitalReserveGuidance"
+	var causes := {"cash":"현재 자금이 부족합니다.","reserve_now":"지금 둘 다 집행하면 즉시 예비금이 부족합니다.","reserve_month":"지금 결제는 가능하지만 둘 다 집행하면 월말 예비금이 부족합니다."}
+	var reason: String=guidance["hold_reason"] if guidance["action"]=="hold_floor" else guidance["both_reason"]
+	if guidance["action"]!="hold_floor" and causes.has(reason):
+		_label(panel,causes[reason])
+	elif guidance["action"]=="hold_floor":
+		_label(panel,"지금 잔액이 기준 미만입니다." if reason=="reserve_now" else "월말 예상 잔액이 기준 미만입니다.")
 	var ship: Dictionary = options["yard"]
 	if ship.is_empty():
 		_label(panel,"본거지에 지금 발주 가능한 함정이 없습니다.")
@@ -7294,7 +7312,7 @@ func _render_capital_review(parent: VBoxContainer, held: Dictionary) -> void:
 			var payback := ceili(float(row["cost"])/int(row["extra_income"]))
 			var timing := _label(item,"지금과 같은 세입 증가가 계속되면 개발비 회수까지 약 %d턴" % payback)
 			timing.name = "CapitalCommercePayback"
-		var shortfall := int(forecast["reserve"])-int(forecast["cash_due"])
+		var shortfall: int = row["month_gap"]
 		if shortfall>0:
 			_label(item,"월말 예비금보다 %d백만 적습니다." % shortfall)
 	_label(panel,"현재 생산·교역 기준입니다. 새 명령과 상대 행동은 미반영입니다.")
