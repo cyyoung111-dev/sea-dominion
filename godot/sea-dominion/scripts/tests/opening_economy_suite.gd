@@ -106,6 +106,24 @@ func _run() -> void:
 	ui._show_setup()
 	ui._country_card("uk")
 	ui._date_card(0)
+	ui._responsive_layout()
+	await process_frame
+	check(ui.setup_mobile_choices.is_visible_in_tree() and not ui.start_difficulty.visible and not ui.start_goal.visible,"360px settings show inline choices without a clipped popup")
+	for option in [ui.start_difficulty,ui.start_goal]:
+		var chips: Array = ui.setup_selector_chips[option]
+		check(chips.size()==4 and chips.all(func(chip): return chip.size.y>=40 and chip.is_visible_in_tree()),"all four tappable choices are present")
+		chips[3].pressed.emit()
+		check(option.selected==3 and chips[3].button_pressed and not chips[0].button_pressed,"tap updates the canonical selected value and visible chip")
+		ui._select_value(option,option.get_item_metadata(0))
+		check(chips[0].button_pressed and not chips[3].button_pressed,"programmatic selection synchronizes the chip")
+	root.size=Vector2i(1280,800)
+	ui._responsive_layout()
+	await process_frame
+	check(not ui.setup_mobile_choices.visible and ui.start_difficulty.visible and ui.start_goal.visible,"desktop retains compact selectors")
+	root.size=Vector2i(360,740)
+	ui._responsive_layout()
+	check(ui._device_save_feedback(true,true,true).contains("클라우드에는 보내지 않았습니다") and not ui._device_save_feedback(true,true,true).contains("동기화 중"),"web local save never presents indefinite network progress")
+	check(ui._device_save_feedback(true,false,false).contains("진행되지 않았습니다") and ui._device_save_feedback(false,true,false)=="현재 저장할 수 없습니다.","blocked and failed device writes are distinguished")
 	ui._open_setup_section("brief")
 	await process_frame
 	var label:Label=ui.brief_body.find_child("OpeningCashForecast",true,false)

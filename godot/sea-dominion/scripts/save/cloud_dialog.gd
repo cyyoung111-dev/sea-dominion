@@ -40,7 +40,7 @@ func open_for(owner: Control) -> void:
 	upload.pressed.connect(_upload)
 	notice = Label.new()
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	notice.text = "기존 웹 저장과 분리됩니다. 서버 초기 설정이 필요합니다."
+	notice.text = "기기 저장과는 별개입니다. 로그인한 뒤 서버 저장 여부를 확인합니다."
 	panel.add_child(notice)
 	http = HTTPRequest.new()
 	http.timeout = 20
@@ -70,6 +70,7 @@ func _login() -> void:
 	busy = true
 	token = ""
 	revision = -1
+	notice.text = "로그인하는 중입니다."
 	_buttons()
 	var result := await _request("/auth/v1/token?grant_type=password", HTTPClient.METHOD_POST, {"email": email.text.strip_edges(), "password": password.text})
 	password.clear()
@@ -78,10 +79,11 @@ func _login() -> void:
 	if token.is_empty():
 		notice.text = "로그인 실패. 계정 또는 연결을 확인하세요."
 	else:
+		notice.text = "클라우드 저장본을 확인하는 중입니다."
 		var remote := await _request("/rest/v1/sea_godot_campaigns?select=revision", HTTPClient.METHOD_GET)
 		if remote.get("ok", false) and remote.get("data") is Array and remote["data"].size() <= 1:
 			revision = 0 if remote["data"].is_empty() else int(remote["data"][0]["revision"])
-			notice.text = "연결 성공 · 서버 저장 버전 %d" % revision
+			notice.text = "연결 성공 · 아직 서버에 저장본이 없습니다." if revision == 0 else "연결 성공 · 서버 저장 버전 %d" % revision
 		else:
 			notice.text = "서버 저장소 초기화 또는 연결 확인 필요. 업로드 차단."
 	busy = false
@@ -91,6 +93,7 @@ func _download() -> void:
 	if main.campaign.battle_active:
 		return
 	busy = true
+	notice.text = "클라우드 저장본을 내려받는 중입니다."
 	_buttons()
 	var remote := await _request("/rest/v1/sea_godot_campaigns?select=revision,payload", HTTPClient.METHOD_GET)
 	var restored = preload("res://scripts/core/campaign_state.gd").new()
@@ -117,6 +120,7 @@ func _upload() -> void:
 		notice.text = "로컬 저장 실패. 업로드 중단."
 		return
 	busy = true
+	notice.text = "기기에 저장했습니다. 명시적으로 요청한 클라우드 업로드를 진행합니다."
 	_buttons()
 	var result := await _request("/rest/v1/rpc/sea_godot_save", HTTPClient.METHOD_POST, {"p_expected": revision, "p_payload": main.saver.snapshot(main.campaign)})
 	if result.get("ok", false) and result.get("data") is Array and result["data"].size() == 1 and int(result["data"][0]["revision"]) == revision + 1:

@@ -234,6 +234,8 @@ var port_art_caption: Label
 var start_difficulty: OptionButton
 var start_scope: OptionButton
 var start_goal: OptionButton
+var setup_mobile_choices: VBoxContainer
+var setup_selector_chips: Dictionary = {}
 var fleet_choice: OptionButton
 var destination_choice: OptionButton
 var ship_choice: OptionButton
@@ -373,6 +375,8 @@ func _option(parent: Control, tooltip: String) -> OptionButton:
 
 # A prompt is presentation, not an OptionButton item: it cannot become an action target.
 func _update_option_caption(option: OptionButton) -> void:
+	for chip: Button in setup_selector_chips.get(option,[]):
+		chip.set_pressed_no_signal(int(chip.get_meta("option_index"))==option.selected)
 	var caption := str(option.get_meta("selection_caption","항목"))
 	var full := option.get_item_text(option.selected) if option.selected>=0 else ""
 	if option.selected<0:
@@ -556,6 +560,11 @@ func _build_campaign_controls() -> void:
 	start_goal = _option(row,"승리 조건")
 	for key in ["national","sea","world","survival"]:
 		_item(start_goal,{"national":"국가별 목표","sea":"해역 패권","world":"세계 제패","survival":"생존"}[key],key)
+	setup_mobile_choices = VBoxContainer.new()
+	setup_mobile_choices.name = "MobileSetupChoices"
+	modifiers.add_child(setup_mobile_choices)
+	for entry in [[start_difficulty,"난이도"],[start_goal,"승리 조건"]]:
+		_build_setup_selector(setup_mobile_choices,entry[0],entry[1])
 	history_choice = CheckButton.new()
 	history_choice.text = "대체역사 정보작전"
 	row.add_child(history_choice)
@@ -942,16 +951,22 @@ func _save_campaign() -> void:
 	if playtest_session:
 		return
 	message.show()
-	if OS.has_feature("web") and not OS.is_userfs_persistent():
-		message.text = "이 브라우저에서 기기 저장이 제한돼 새로고침 뒤에는 남지 않을 수 있습니다."
-	elif not saver.save(campaign):
-		message.text = "현재 저장할 수 없습니다."
-	elif OS.has_feature("web"):
+	var web := OS.has_feature("web")
+	var persistent := not web or OS.is_userfs_persistent()
+	var saved: bool = persistent and saver.save(campaign)
+	if web and saved:
 		JavaScriptBridge.force_fs_sync()
-		message.text = "기기 저장 기록 완료 · 브라우저 동기화 중입니다. 바로 새로고침하지 마세요."
-	else:
-		message.text = "저장 완료"
+	message.text = _device_save_feedback(web,persistent,saved)
 	action_feedback.text = message.text
+
+func _device_save_feedback(web: bool, persistent: bool, saved: bool) -> String:
+	if web and not persistent:
+		return "이 브라우저는 기기 저장을 허용하지 않습니다. 이번 저장은 진행되지 않았습니다."
+	if not saved:
+		return "현재 저장할 수 없습니다."
+	if web:
+		return "기기 저장 기록 완료 · 클라우드에는 보내지 않았습니다. 바로 새로고침하지 마세요."
+	return "기기 저장 완료"
 
 func _load_campaign() -> void:
 	if playtest_session:
@@ -5025,9 +5040,37 @@ func _setup_scroll_shortcut() -> void:
 	var limit := maxf(0.0,bar.max_value-bar.page)
 	$Center.scroll_vertical = roundi(limit) if bar.value < limit/2.0 else 0
 
+func _build_setup_selector(parent: Control, option: OptionButton, label: String) -> void:
+	_label(parent,label)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation",6)
+	grid.add_theme_constant_override("v_separation",4)
+	parent.add_child(grid)
+	var chips: Array[Button] = []
+	for i in range(option.item_count):
+		var chip := _button(grid,option.get_item_text(i),_select_setup_chip.bind(option,i))
+		chip.set_meta("option_index",i)
+		chip.toggle_mode = true
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		chips.append(chip)
+	setup_selector_chips[option] = chips
+	_update_option_caption(option)
+
+func _select_setup_chip(option: OptionButton, index: int) -> void:
+	if index < 0 or index >= option.item_count:
+		return
+	_select_value(option,option.get_item_metadata(index))
+	_preview()
+
 func _setup_columns() -> void:
 	var is_setup: bool = setup_frame.visible and not home_screen.visible
 	var width: float = get_viewport_rect().size.x
+	if is_instance_valid(setup_mobile_choices):
+		setup_mobile_choices.visible = width < 540.0
+		start_difficulty.visible = not setup_mobile_choices.visible
+		start_goal.visible = not setup_mobile_choices.visible
 	settlement_panel.custom_minimum_size.x = clampf(width - 32.0, 160.0, 780.0)
 	faction_filters.columns = 6 if width >= 700.0 else 3
 	var narrow_shell: bool = home_screen.visible or academy.visible
