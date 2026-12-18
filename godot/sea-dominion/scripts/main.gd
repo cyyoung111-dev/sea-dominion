@@ -1168,6 +1168,61 @@ func _roomy_option(parent: Control, title: String) -> OptionButton:
 	option.get_popup().max_size = Vector2i(0,340)
 	return option
 
+# Browser touch gestures in an embedded Window must be captured before
+# a proposal's button or panel consumes the pointer. Mouse and keyboard
+# keep the normal Godot controls. A swipe never submits a button press.
+class CouncilTouchScroll extends ScrollContainer:
+	var finger := -1
+	var origin := Vector2.ZERO
+	var origin_scroll := 0
+	var dragged := false
+	var candidate: BaseButton
+
+	func _button_at(node: Node, point: Vector2) -> BaseButton:
+		if node is Control and not node.is_visible_in_tree():
+			return null
+		if node is BaseButton and not node.disabled and node.get_global_rect().has_point(point):
+			return node
+		for child in node.get_children():
+			if child == get_v_scroll_bar() or child == get_h_scroll_bar():
+				continue
+			var match_button := _button_at(child,point)
+			if match_button != null:
+				return match_button
+		return null
+
+	func _input(event: InputEvent) -> void:
+		if not is_visible_in_tree() or not get_window().visible:
+			finger = -1
+			candidate = null
+			return
+		if event is InputEventScreenTouch:
+			if event.pressed:
+				if finger != -1 or not get_global_rect().has_point(event.position):
+					return
+				finger = event.index
+				origin = event.position
+				origin_scroll = scroll_vertical
+				dragged = false
+				candidate = _button_at(self,event.position)
+				get_viewport().set_input_as_handled()
+			elif event.index == finger:
+				var target := candidate
+				finger = -1
+				candidate = null
+				get_viewport().set_input_as_handled()
+				if not event.canceled and not dragged and is_instance_valid(target) and not target.disabled and get_global_rect().has_point(event.position) and _button_at(self,event.position) == target:
+					target.pressed.emit()
+		elif event is InputEventScreenDrag and event.index == finger:
+			var difference: Vector2 = origin - event.position
+			dragged = dragged or difference.length() >= 7.0
+			if dragged:
+				var bar := get_v_scroll_bar()
+				scroll_vertical = clampi(origin_scroll+roundi(difference.y),0,maxi(0,roundi(bar.max_value-bar.page)))
+			get_viewport().set_input_as_handled()
+		elif event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION and (finger != -1 or get_global_rect().has_point(event.position)):
+			get_viewport().set_input_as_handled()
+
 func _configure_meeting_scroll(scroll: ScrollContainer) -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -2483,6 +2538,8 @@ func _responsive_layout() -> void:
 	_setup_columns()
 	if setup_frame.is_visible_in_tree():
 		_render_setup_cards()
+	if is_instance_valid(advisor_dialog) and advisor_dialog.visible:
+		_fit_advisor_frame.call_deferred()
 	var touch_height: float = 44.0 if actual.x < actual.y else 40.0
 	for row in [quick_panel,navigation,secondary_navigation]:
 		for control in row.get_children():
@@ -3725,14 +3782,26 @@ func _build_first_turn(parent: Control) -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.clip_text = true
 		advisor_category_buttons[category] = button
-	advisor_scroll = ScrollContainer.new()
+	advisor_scroll = CouncilTouchScroll.new()
 	_configure_meeting_scroll(advisor_scroll)
 	council.add_child(advisor_scroll)
 	advisor_details = VBoxContainer.new()
 	advisor_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	advisor_details.add_theme_constant_override("separation",5)
 	advisor_scroll.add_child(advisor_details)
-	_meeting_scroll_buttons(council,advisor_scroll)
+	# Keep paging controls in the window-owned footer, not below the list.
+	var up := advisor_dialog.add_button("↑",true,"page_up")
+	var down := advisor_dialog.add_button("↓",true,"page_down")
+	up.tooltip_text = "제안 목록 위로"
+	down.tooltip_text = "제안 목록 아래로"
+	var bar := advisor_scroll.get_v_scroll_bar()
+	var sync_paging := func():
+		var limit := maxf(0,bar.max_value-bar.page)
+		up.disabled = bar.value <= 2
+		down.disabled = bar.value >= limit-2
+	bar.changed.connect(sync_paging)
+	bar.value_changed.connect(func(_value): sync_paging.call())
+	sync_paging.call_deferred()
 	# AcceptDialog owns this bottom bar. It never scrolls with the debate or grows with multiline labels.
 	advisor_decision = HBoxContainer.new()
 	council.add_child(advisor_decision)
@@ -3742,38 +3811,59 @@ func _build_first_turn(parent: Control) -> void:
 		if action == "back":
 			_reconsider_advice()
 		elif action == "execute":
-			_execute_advice())
-	for button in [advisor_back_button,advisor_execute_button,advisor_dialog.get_ok_button()]:
-		button.custom_minimum_size.y = maxf(32,UI_TAP_HEIGHT)
-		button.add_theme_font_size_override("font_size",UI_CONTROL_SIZE)
+			_execute_advice()
+		elif action in ["page_up","page_down"]:
+			var sign_y := -1 if action == "page_up" else 1
+			advisor_scroll.scroll_vertical = clampi(advisor_scroll.scroll_vertical + sign_y*maxi(55,roundi(advisor_scroll.size.y)-35),0,maxi(0,roundi(bar.max_value-bar.page))))
+	for button in [up,down,advisor_back_button,advisor_execute_button,advisor_dialog.get_ok_button()]:
+		_compact_setup_button(button,UI_TAP_HEIGHT,UI_CONTROL_SIZE)
 	advisor_back_button.hide()
 	advisor_execute_button.hide()
 	advisor_decision.hide()
 	first_panel.hide()
 
-func _first_move_offer(fleet_id: int = -1) -> Dictionary:
+func _first_move_offer(fleet_id: int = -1, target_only: int = -1, min_supply: int = 10) -> Dictionary:
 	if campaign.side.is_empty() or not _action_allowed() or int(campaign.economy.resources.get("oil",0)) < 2:
 		return {}
-	# Use the same friendly adjacency, supply, and action conditions as the actual move.
-	for fleet in campaign.naval.fleets:
-		if (fleet_id >= 0 and int(fleet["id"]) != fleet_id) or fleet["side"] != campaign.side or int(fleet["used"]) == campaign.turn or int(fleet["supply"]) < 10 or campaign.combat.strength(fleet,campaign.naval.ships) <= 0:
+	# Offer purposeful transfers, using only public ownership and relations.
+	var presence: Dictionary = {}
+	for fleet: Dictionary in campaign.naval.fleets:
+		if _advisor_base_fleet_ok(fleet):
+			var location: int = int(fleet["port"])
+			presence[location] = int(presence.get(location,0))+1
+	var exposure: Dictionary = {}
+	var best: Dictionary = {}
+	var best_score := -10000
+	for fleet: Dictionary in campaign.naval.fleets:
+		if (fleet_id >= 0 and int(fleet["id"]) != fleet_id) or not _advisor_base_fleet_ok(fleet) or int(fleet["used"]) == campaign.turn or int(fleet["supply"]) < min_supply:
 			continue
 		var origin: int = int(fleet["port"])
-		var picked := -1
-		var best_rank := -1000
-		for id in campaign.ai.adjacent_ports(origin):
-			var port: Dictionary = campaign.ports[id]
-			if port["owner"] != campaign.side:
+		var source_risk := _advisor_port_exposure(origin,exposure)
+		for target: int in campaign.ai.adjacent_ports(origin):
+			if (target_only >= 0 and target != target_only) or campaign.ports[target]["owner"] != campaign.side:
 				continue
-			if not playtest_session:
-				return {"fleet":int(fleet["id"]),"origin":origin,"port":id,"supply":int(fleet["supply"])}
-			var score: int = int(port.get("port",0))*4 + int(port.get("industry",0)) - floori(float(port.get("damage",0))/8.0)
-			if score > best_rank:
-				best_rank = score
-				picked = id
-		if picked >= 0:
-			return {"fleet":int(fleet["id"]),"origin":origin,"port":picked,"supply":int(fleet["supply"])}
-	return {}
+			var dest_risk := _advisor_port_exposure(target,exposure)
+			var uncovered := int(presence.get(target,0)) == 0
+			var leaves_source := int(presence.get(origin,0)) <= 1
+			var adds := dest_risk if uncovered else 0
+			var removes := source_risk if leaves_source else 0
+			var home: int = int(campaign.goal.get("home",-1))
+			var focus := "reinforce" if adds>removes else ("regroup" if target==home and uncovered and removes==0 else "transfer")
+			var score: int = (adds-removes)*14 + (8 if focus=="regroup" else 0) + (4 if uncovered else 0) - (8 if int(fleet["supply"])<=30 else 0)
+			if score > best_score:
+				best_score = score
+				best = {"fleet":int(fleet["id"]),"origin":origin,"port":target,"supply":int(fleet["supply"]),"focus":focus,"source_risk":removes,"dest_risk":adds}
+	return best
+
+func _advisor_port_exposure(port: int, cache: Dictionary) -> int:
+	if not cache.has(port):
+		var risk := 0
+		for neighbor: int in campaign.ai.adjacent_ports(port):
+			var holder: String = campaign.ports[neighbor]["owner"]
+			if holder != campaign.side and campaign.diplomacy.relation(campaign.side,holder) == "war":
+				risk += 1
+		cache[port] = risk
+	return int(cache[port])
 
 func _advisor_base_fleet_ok(fleet: Dictionary) -> bool:
 	return fleet["side"] == campaign.side and campaign.combat.strength(fleet,campaign.naval.ships) > 0
@@ -3922,7 +4012,7 @@ func _toggle_advisors() -> void:
 		advisor_details_open = false
 		return
 	var area := get_viewport_rect().size
-	var portrait := get_window().size.x < get_window().size.y
+	var portrait := area.x < area.y
 	if advisor_banner != null:
 		advisor_banner.visible = advisor_category != "priority" and not portrait and area.y >= 465
 		advisor_banner.custom_minimum_size.y = 85 if portrait else 102
@@ -4025,7 +4115,13 @@ func _advisor_voice(role: String, p: Dictionary) -> String:
 			var from: String = _port_name(int(p["origin"]))
 			var to: String = _port_name(int(p["port"]))
 			var supply: int = int(p["supply"])
-			var reason := "본거지로 복귀하는 이동입니다." if int(p["port"]) == int(campaign.goal["home"]) else "이 안건은 정박지만 바꿉니다."
+			var reason := "정박지 변경뿐입니다. 이동을 보류하면 석유 2를 아끼고 이 함대를 이번 턴에 다른 곳에 쓸 수 있습니다."
+			if p.get("focus") == "reinforce":
+				reason = "적 항구와 연결된 무함대 거점에 첫 함대를 배치합니다."
+			elif p.get("focus") == "regroup":
+				reason = "함대가 없는 본거지에 배치합니다."
+			if int(p.get("source_risk",0)) > 0:
+				reason += " 출발지에는 다른 함대가 남지 않습니다."
 			if supply <= 30 and _council_quality(role,_council_person(role)) < 70:
 				reason = "보급은 도착하고 나서 해도 됩니다."
 			elif supply <= 30:
@@ -4076,7 +4172,15 @@ func _render_advice() -> void:
 		var low: bool = int(p["supply"]) <= 30
 		if playtest_session:
 			_label(advisor_details, strategy_trial.compatibility(campaign,int(p["fleet"])))
-		_council_reply("logistics", "“이동하면 보급이 %d%%까지 떨어집니다. 먼저 보급하시죠.”" % (int(p["supply"])-10) if low else "“이동 후에도 보급은 %d%%입니다. 출항에 동의합니다.”" % (int(p["supply"])-10),low)
+		var tradeoff := "“보급이 %d%%까지 떨어집니다. 먼저 보급하시죠.”" % (int(p["supply"])-10)
+		if not low:
+			if int(p.get("source_risk",0))>0:
+				tradeoff = "“적과 인접한 출발지에 다른 함대가 남지 않습니다. 주둔 유지도 검토하십시오.”"
+			elif p.get("focus")=="transfer" and not p.get("directive",false):
+				tradeoff = "“정박지만 바뀝니다. 다른 안건이 더 급하다면 이번 이동은 보류하시죠.”"
+			else:
+				tradeoff = "“석유 2를 써서 도착지에 주둔합니다. 이동 직후 보급은 %d%%입니다.”" % (int(p["supply"])-10)
+		_council_reply("logistics",tradeoff,low or int(p.get("source_risk",0))>0)
 	elif role == "finance":
 		_council_reply("logistics","“예상 %d단위입니다. 교역이 막히면 출항 순서를 다시 정해야 합니다.”" % p["delivered"] if p.get("action","")=="oil_route" else "“예비금이 높으면 필요한 물자 매입도 미뤄질 수 있습니다.”",true)
 	elif role == "logistics":
@@ -4097,6 +4201,8 @@ func _execute_advice() -> bool:
 	var p: Dictionary = entry["proposal"]
 	var r: Dictionary = campaign.economy.resources
 	var current: Dictionary = _first_move_offer(int(p.get("fleet",-1))) if playtest_session and role == "operations" else _staff_proposals().get(role,{})
+	if playtest_session and role == "operations" and p.get("directive",false):
+		current = _directive_move_offer()
 	if playtest_session and role == "finance" and p.get("action","") != "oil_route":
 		current = _finance_offer()
 	var direct: bool = p.get("direct",false) and playtest_session and role == "administration"
@@ -4204,7 +4310,7 @@ func _refresh_first_turn() -> void:
 	advisor_priority_button.visible = playtest_session and not debating
 	advisor_priority_button.set_pressed_no_signal(advisor_category == "priority")
 	if advisor_banner != null:
-		advisor_banner.visible = not debating and advisor_category != "priority" and get_window().size.x >= get_window().size.y and get_viewport_rect().size.y >= 465
+		advisor_banner.visible = not debating and advisor_category != "priority" and get_viewport_rect().size.x >= get_viewport_rect().size.y and get_viewport_rect().size.y >= 465
 	for category: String in COUNCIL_TABS:
 		var total := additional_moves if category == "fleets" else 0
 		for role: String in _category_roles(category):
@@ -4268,7 +4374,7 @@ func _fit_advisor_frame() -> void:
 	if not advisor_dialog.visible:
 		return
 	var area := get_viewport_rect().size
-	var portrait := get_window().size.x < get_window().size.y
+	var portrait := area.x < area.y
 	var desired := Vector2i(int(minf(690,area.x-18)),int(minf(640,area.y-45))) if not portrait else Vector2i(int(minf(720,area.x-12)),int(minf(700,area.y-56)))
 	advisor_dialog.size = desired
 	advisor_dialog.move_to_center()
@@ -4313,6 +4419,16 @@ func _commit_council_budget_order(expected_turn: int, expected_kind: String) -> 
 	_finish_command(true,"예비금 정책")
 	_refresh_first_turn()
 
+func _directive_move_offer() -> Dictionary:
+	if strategy_trial.directive.get("kind","") != "ready" or strategy_trial.order_is_met(campaign):
+		return {}
+	if strategy_trial.posting(campaign,"operations").is_empty():
+		return {}
+	var candidate_move := _first_move_offer(-1,int(campaign.goal.get("home",-1)),70)
+	if not candidate_move.is_empty():
+		candidate_move["directive"] = true
+	return candidate_move
+
 func _render_directive() -> void:
 	var o: Dictionary = strategy_trial.directive
 	var policy: Dictionary = strategy_trial.board_policy(campaign)
@@ -4338,7 +4454,13 @@ func _render_directive() -> void:
 	if not met and kind in ["fuel","reserve"] and campaign.economy.gold>=int(o["cash_floor"]):
 		_button(card,"예비금 설정 · 지휘점 0",_commit_council_budget_order.bind(campaign.turn,kind))
 	elif not met:
-		_label(card,"항구 관리에서 본거지 방어를 강화하세요." if kind=="fortify" else "함대에서 본거지로 이동시킬 가용 함대를 선택하세요.")
+		var move := _directive_move_offer()
+		if not move.is_empty():
+			var label := "제%d함대 · %s → %s · 석유 2 · 지휘점 0" % [int(move["fleet"]),_port_name(move["origin"]),_port_name(move["port"])]
+			_button(card,label+" · 검토",_open_advisor_role.bind("operations",move)).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_label(card,"이번 달 다른 항구에 쓸 함대를 남겨두려면 이동을 보류하세요.")
+		else:
+			_label(card,"항구 관리에서 본거지 방어를 강화하세요." if kind=="fortify" else "현재 참모회의에서 제안할 가용 함대가 없습니다. 함대 화면에서 보급과 위치를 확인하세요.")
 
 func _render_priorities(proposals: Dictionary) -> void:
 	var estimate := BudgetPlan.forecast(campaign)
