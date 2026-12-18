@@ -362,3 +362,27 @@ static func capital_reserve_guidance(rows: Array[Dictionary]) -> Dictionary:
 	elif floors.size()<2:
 		action = "no_options"
 	return {"action":action,"hold_reason":hold_reason,"both_reason":both_reason}
+
+
+# Advice derives from the same read-only scenarios. Offices weigh different trade-offs;
+# a player may use any existing order flow without changing authorization or affordability.
+static func capital_staff_positions(options: Dictionary) -> Dictionary:
+	if options.is_empty():
+		return {}
+	var by_key := {}
+	for row: Dictionary in options["rows"]:
+		by_key[row["key"]] = row
+	var safe := func(key: String) -> bool:
+		var scenario: Dictionary = by_key.get(key,{})
+		return not scenario.is_empty() and not scenario["month"].is_empty() and int(scenario["reserve_gap"])==0 and int(scenario["month_gap"])==0
+	var alt: Dictionary = options["alternate"]
+	var shipyard := "yard" if safe.call("yard") else ("alternate" if not alt.is_empty() else "hold")
+	var home := "both" if safe.call("both") else ("alternate" if not alt.is_empty() else ("commerce" if safe.call("commerce") else "hold"))
+	var alternative_row := {} if alt.is_empty() else {"cash_now":alt["cash_now"],"month":{"cash_due":alt["cash_due"]}}
+	var positions := {}
+	var recommendations := {"shipyard":shipyard,"finance":"hold","administration":home}
+	for role: String in recommendations:
+		var key: String = recommendations[role]
+		var result: Dictionary = alternative_row if key=="alternate" else by_key.get(key,{})
+		positions[role] = {"key":key,"cash_now":result.get("cash_now",0),"month":result.get("month",{}).get("cash_due",0)}
+	return positions

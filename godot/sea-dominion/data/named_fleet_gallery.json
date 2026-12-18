@@ -1305,5 +1305,23 @@
     "reference": "https://commons.wikimedia.org/wiki/File:Miinalaiva_Riilahti_(SA-kuva_89415).jpg",
     "credit": "SA-kuva 89415, Ragnar Meinander, 23 May 1942; illustration reference only",
     "archive_mode": "reference_only"
+  },
+  "roNăluca": {
+    "slug": "ro-naluca-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:Naluca1919-1944.jpg",
+    "credit": "Anonymous photographer, Năluca, catalogue range 1919–1944; illustration reference only",
+    "archive_mode": "reference_only"
+  },
+  "roRegina Maria": {
+    "slug": "ro-regina-maria-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:ReginaMaria1942.tif",
+    "credit": "Anonymous photographer, Regina Maria at sea, 1942; identified in Warship 2001–2002 p.76; reference only",
+    "archive_mode": "reference_only"
+  },
+  "ptDouro": {
+    "slug": "pt-douro-launch-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:Contra-torpedeiro_%22Douro%22_(o_3%C2%BA)_(1935)_(D332).jpg",
+    "credit": "Museu Digital da Marinha, record 6280, 17 August 1935; launch illustration reference only",
+    "archive_mode": "reference_only"
   }
 }

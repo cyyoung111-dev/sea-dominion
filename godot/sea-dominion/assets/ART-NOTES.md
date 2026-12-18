@@ -98,3 +98,10 @@ The photographs inform the two silhouettes. Neither painting claims an exact sce
 - [NRP Tejo, Portuguese Naval Historical Archive](https://commons.wikimedia.org/wiki/File:Contratorpedeiro_Tejo_(5.%C2%BA)_(T)_(D335)_(1933).jpg). The photo's catalogue title and description differ on the year, so only the hull and bow marking were used as reference.
 - [Riilahti, SA-kuva 89415, Ragnar Meinander, 23 May 1942](https://commons.wikimedia.org/wiki/File:Miinalaiva_Riilahti_(SA-kuva_89415).jpg).
 The paintings are catalog illustrations, not literal reconstructions. Neither source photo is bundled and no previous artwork was replaced.
+
+
+### Three documentary references for new 650 × 406 ship paintings
+- [Năluca, 1919–1944 catalogue range](https://commons.wikimedia.org/wiki/File:Naluca1919-1944.jpg), period hull and geometric camouflage.
+- [Regina Maria at sea, 1942](https://commons.wikimedia.org/wiki/File:ReginaMaria1942.tif), the historical destroyer rather than the modern frigate.
+- [Douro launch, 17 August 1935](https://commons.wikimedia.org/wiki/File:Contra-torpedeiro_%22Douro%22_(o_3%C2%BA)_(1935)_(D332).jpg), Museu Digital da Marinha record 6280; depicted in launch configuration rather than on patrol.
+Only the newly painted cards are included; the archival files and the existing game illustrations are not replaced.

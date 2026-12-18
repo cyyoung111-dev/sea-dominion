@@ -35,6 +35,8 @@ var tactical_cost_buttons: Array[Dictionary] = []
 var advisor_execute_button: Button
 var regular_capital_open := false
 var capital_preferred_hull := ""
+var capital_debate_open := false
+var capital_heard_role := ""
 var council_settlement_open := false
 var advisor_scene_step := 0
 var advisor_has_debaters := false
@@ -5718,6 +5720,8 @@ func _finance_offer() -> Dictionary:
 func _close_council() -> void:
 	regular_capital_open = false
 	capital_preferred_hull = ""
+	capital_debate_open = false
+	capital_heard_role = ""
 	council_settlement_open = false
 	advisor_review_epoch += 1
 	advisor_details_open = false
@@ -7269,6 +7273,7 @@ func _render_capital_review(parent: VBoxContainer, held: Dictionary) -> void:
 		_label(panel,"자국 본거지에서 집행할 수 있는 예산안이 없습니다.")
 		return
 	_label(panel,"예비금 기준 %d백만 · 비교만으로 발주하거나 개발하지 않습니다." % options["reserve_now"])
+	_render_capital_staff_debate(panel,options)
 	var ship: Dictionary = options["yard"]
 	var alternate: Dictionary = options["alternate"]
 	if not options["choices"].is_empty():
@@ -7354,6 +7359,93 @@ func _render_capital_review(parent: VBoxContainer, held: Dictionary) -> void:
 	if int(options["commerce_cost"])>=0 and int(options["commerce_cost"])<=campaign.economy.gold:
 		var debate := _button(panel,"상업 개발 토론",_open_advisor_role.bind("administration"))
 		debate.name = "CapitalCommerceDebate"
+
+const CAPITAL_STAFF_LABELS := {"hold":"둘 다 보류","yard":"선택한 함정만 발주","commerce":"상업 개발만","both":"선택한 함정과 상업 개발","alternate":"대안 함정과 상업 개발"}
+
+func _render_capital_staff_debate(panel: VBoxContainer, options: Dictionary) -> void:
+	var list := _button(panel,"조선·재정·내정 토론 "+("접기" if capital_debate_open else "듣기"),_toggle_capital_debate)
+	list.name = "CapitalStaffDebateToggle"
+	list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not capital_debate_open:
+		return
+	var board := _paper(panel,Color("#293d49"),true)
+	board.name = "CapitalStaffDebate"
+	var positions := BudgetPlan.capital_staff_positions(options)
+	var ship: Dictionary = options["yard"]
+	var alt: Dictionary = options["alternate"]
+	for role: String in ["shipyard","finance","administration"]:
+		var card := _paper(board,Color("#344a54") if capital_heard_role==role else Color("#273b46"),true)
+		card.name = "CapitalStaff_"+role
+		_office_heading(card,role,{"port":options["home"]} if role=="administration" else {})
+		var plan: Dictionary = positions[role]
+		var focus: String = plan["key"]
+		var speech := ""
+		match role:
+			"shipyard":
+				if focus=="yard":
+					var kind: String = Hull.spec(ship["id"]).get("kind","함정")
+					speech = "필요한 전력이 %s라면 값만 보고 바꾸면 안 됩니다. %s의 인도는 %d턴입니다." % [kind,Hull.caption(ship["id"]),ship["due"]]
+				elif focus=="alternate":
+					speech = "원안 그대로는 예비금을 지키기 어렵습니다. 대안 함정은 %d턴에 인도됩니다. 같은 역할을 할 수 있을지는 따로 보셔야 합니다." % alt["ship"]["due"]
+				else:
+					speech = "예비금을 유지하며 집행할 발주안이 없습니다. 이번 턴은 발주를 미루는 편이 낫겠습니다."
+			"finance":
+				speech = "돈을 남기려면 이번 턴 둘 다 보류하는 안이 안전합니다. 지금 %d백만, 월말에는 %d백만을 남길 전망입니다." % [plan["cash_now"],plan["month"]]
+				if not options["guidance"]["hold_reason"].is_empty():
+					speech = "둘 다 보류해도 예비금 기준에는 못 미칩니다. 다른 새 지출보다 자금을 확보해야 합니다."
+				elif not alt.is_empty():
+					speech += " 대안으로 바꾸면 원안보다 %d백만 덜 들어갑니다." % alt["saved"]
+			"administration":
+				if focus=="alternate":
+					speech = "원안의 함종이 꼭 필요하지 않다면 대안과 상업 개발을 함께 하죠. 월말 예상 잔액은 %d백만입니다." % plan["month"]
+				elif focus in ["both","commerce"]:
+					var freight := " 함정은 다음 턴에 다시 보죠." if focus=="commerce" else ""
+					speech = "항구를 계속 보유하면 상업 개발로 매월 세입을 늘릴 수 있습니다."+freight
+				else:
+					speech = "예비금을 지키면서 상업 개발을 할 수 없습니다. 다음 월말 정산 뒤 다시 검토합시다."
+		var line := _label(card,"“%s”" % speech)
+		line.name = "CapitalStaffLine_"+role
+		var adopt := _button(card,"검토 기준 · "+CAPITAL_STAFF_LABELS[focus],_select_capital_staff_focus.bind(role))
+		adopt.name = "CapitalStaffFocus_"+role
+		adopt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if positions.has(capital_heard_role):
+		var focus: Dictionary = positions[capital_heard_role]
+		var rec := _label(board,"내 검토 기준: %s · 즉시 %d백만 · 월말 예상 %d백만" % [CAPITAL_STAFF_LABELS[focus["key"]],focus["cash_now"],focus["month"]])
+		rec.name = "CapitalStaffSelectedPlan"
+		var response := _paper(board,Color("#31464f"),true)
+		response.name = "CapitalStaffRebuttal"
+		var counter: String = {"shipyard":"finance","finance":"administration","administration":"shipyard"}[capital_heard_role]
+		_office_heading(response,counter,{"port":options["home"]} if counter=="administration" else {})
+		var message := ""
+		match capital_heard_role:
+			"shipyard":
+				var retained := int(positions["finance"]["cash_now"])-int(focus["cash_now"])
+				message = "이 선택은 보류보다 지금 %d백만을 더 씁니다. 그만큼 이번 턴 다른 안건에 쓸 여유가 줄어듭니다." % retained if retained>0 else "지출 보류에 동의합니다. 월말 잔액을 확인한 뒤 다시 보죠."
+			"finance":
+				message = "지금은 보류할 수 있습니다. 다만 상업 개발의 세입 증가도 그만큼 늦어집니다." if positions["administration"]["key"]!="hold" else "지금은 개발보다 예비금을 우선하고, 월말에 다시 보겠습니다."
+			"administration":
+				if focus["key"]=="alternate":
+					message = "그 대체 함정은 %s입니다. 원안과 다른 함종이면 함대에서 맡을 역할도 달라집니다." % str(Hull.spec(alt["ship"]["id"]).get("kind","다른 설계"))
+				elif focus["key"]=="commerce":
+					message = "상업 개발만 고르면 이번 달 발주는 빠집니다. 인도 시점도 다시 계산해야 합니다."
+				elif focus["key"]=="both":
+					message = "두 안건을 해도 제안한 함정은 %d턴 인도 예정입니다. 발주 확인은 별도로 하셔야 합니다." % ship["due"]
+				else:
+					message = "이번 달 발주하지 않는 쪽에 동의합니다. 지금 잡혀 있는 조선 일정은 그대로입니다."
+		_label(response,"“%s”" % message)
+	_label(board,"검토 기준을 바꿔도 집행하거나 저장하지 않습니다. 기존 비용 확인과 안건 결정은 별개입니다.")
+
+func _toggle_capital_debate() -> void:
+	var position := advisor_scroll.scroll_vertical
+	capital_debate_open = not capital_debate_open
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",position)
+
+func _select_capital_staff_focus(role: String) -> void:
+	var position := advisor_scroll.scroll_vertical
+	capital_heard_role = role if role in ["shipyard","finance","administration"] else ""
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",position)
 
 func _choose_capital_hull(hull: String) -> void:
 	var position := advisor_scroll.scroll_vertical

@@ -62,6 +62,8 @@ func _run() -> void:
 	nz.trade.cash_reserve=0
 	nz.economy.gold=40
 	check(Budget.capital_options(nz)["guidance"]=={"action":"hold_floor","hold_reason":"reserve_now","both_reason":"missing"},"No-spend option can be too thin today despite positive settlement")
+	var constrained:=Budget.capital_staff_positions(Budget.capital_options(nz))
+	check(constrained.values().all(func(view):return view["key"]=="hold"),"Offices agree when no safe order exists instead of inventing conflict")
 	var neither := Budget.capital_reserve_guidance([
 		{"key":"hold","cash_now":120,"reserve_gap":0,"month_gap":0,"month":{"cash_due":125}},
 		{"key":"both","cash_now":65,"reserve_gap":0,"month_gap":10,"month":{"cash_due":35}}])
@@ -88,6 +90,9 @@ func _run() -> void:
 	var cheap:Dictionary=alternative["ship"]
 	check(alternative["saved"]==105 and alternative["due_delta"]==-2 and alternative["cash_now"]==105,"Alternative clearly identifies savings and earlier delivery")
 	check(int(_row(selected,"both")["reserve_gap"])==45 and alternative["cash_due"]>=45,"Only the replacement protects budget at both times")
+	var positions:=Budget.capital_staff_positions(selected)
+	check(positions["shipyard"]["key"]=="yard" and positions["finance"]["key"]=="hold" and positions["administration"]["key"]=="alternate","Offices disagree on a realistic carrier and port budget")
+	check(positions["administration"]["cash_now"]==alternative["cash_now"] and positions["administration"]["month"]==alternative["cash_due"],"Staff quote uses exact alternative forecast")
 	var before_change:=saver.snapshot(us)
 	Budget.capital_options(us,{},carrier)
 	check(before_change==saver.snapshot(us),"Alternative search is read-only")
@@ -99,6 +104,7 @@ func _run() -> void:
 	us.economy.resources["steel"]=120
 	us.economy.gold=400
 	check(Budget.capital_options(us,{},carrier)["alternate"].is_empty(),"No replacement recommendation when selected plan meets reserve")
+	check(Budget.capital_staff_positions(Budget.capital_options(us,{},carrier))["administration"]["key"]=="both","Domestic recommendation changes when both orders fit")
 	us.economy.gold=270
 	var actual:=Budget.capital_options(us,{},carrier)["alternate"] as Dictionary
 	var item:Dictionary=actual["ship"]
@@ -171,6 +177,22 @@ func _run() -> void:
 		if choice!=null and us_ui._select_value(choice,carrier):
 			choice.item_selected.emit(choice.selected)
 			await process_frame
+			var voices:Button=us_ui.advisor_details.find_child("CapitalStaffDebateToggle",true,false)
+			check(voices!=null and us_ui.advisor_details.find_child("CapitalStaffDebate",true,false)==null,"Staff exchange is opt-in on narrow displays")
+			if voices!=null:
+				var untouched:=saver.snapshot(us_ui.campaign)
+				voices.pressed.emit()
+				await process_frame
+				var finance_focus:Button=us_ui.advisor_details.find_child("CapitalStaffFocus_finance",true,false)
+				var domestic_focus:Button=us_ui.advisor_details.find_child("CapitalStaffFocus_administration",true,false)
+				check(finance_focus!=null and domestic_focus!=null and finance_focus.text!=domestic_focus.text,"Mobile debate presents incompatible advice")
+				if domestic_focus!=null:
+					domestic_focus.pressed.emit()
+					await process_frame
+					var adopted:Label=us_ui.advisor_details.find_child("CapitalStaffSelectedPlan",true,false)
+					var rebuttal=us_ui.advisor_details.find_child("CapitalStaffRebuttal",true,false)
+					check(adopted!=null and adopted.text.contains("대안 함정") and rebuttal!=null,"Choosing a staff focus shows its figures and a different office replies")
+					check(untouched==saver.snapshot(us_ui.campaign),"Staff dialogue and response do not spend or modify saves")
 			var alt_button:Button=us_ui.advisor_details.find_child("CapitalAlternativeReview",true,false)
 			check(alt_button!=null and alt_button.is_visible_in_tree(),"Mobile surfaces the reserve-safe replacement for the selected carrier")
 			if alt_button!=null:
