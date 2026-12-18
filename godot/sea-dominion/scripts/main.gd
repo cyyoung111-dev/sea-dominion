@@ -1948,9 +1948,16 @@ func _fleet_command(command: String, reviewed: Dictionary = {}) -> void:
 	var id: int = int(_selected(fleet_choice,-1))
 	var dst: int = int(_selected(destination_choice,-1))
 	var key: String = str(_selected(ship_choice,""))
-	if playtest_session and command=="capture":
-		if dst < 0 or dst >= campaign.ports.size() or id<0:
+	if command in ["move","capture"]:
+		var label := "이동" if command=="move" else "점령"
+		if id < 0:
+			_show_blocker(label,"먼저 작전 함대를 선택하세요.")
 			return
+		if dst < 0 or dst >= campaign.ports.size():
+			var detail := "이 함대가 갈 수 있는 인접 항구가 없습니다." if destination_choice.item_count==0 else "목록에서 인접 항구를 선택하세요."
+			_show_blocker(label,detail)
+			return
+	if playtest_session and command=="capture":
 		_request_headquarters("항구 점령 · "+_port_name(dst),"attack",id,func():
 			var before_goal: Array = campaign.victory.council_progress(campaign)["rows"]
 			var ok: bool = campaign.capture_port(id,dst)
@@ -2288,11 +2295,23 @@ func _trade_add() -> void:
 	var ok: bool = reason.is_empty() and campaign.trade.add_route(campaign.side,partner,resource,amount,direction,origin,destination,campaign.ports,campaign.diplomacy)
 	_finish_command(ok,"교역로 개설",reason)
 
+func _selected_trade_route_for(label: String) -> int:
+	var id: int = int(_selected(trade_route,-1))
+	if id >= 0 and id < campaign.trade.routes.size():
+		return id
+	var detail := "먼저 교역로를 개설하세요." if campaign.trade.routes.is_empty() else "기존 교역로 목록에서 대상을 선택하세요."
+	_show_blocker(label,detail)
+	return -1
+
 func _trade_pause() -> void:
-	if _action_allowed():
-		var id: int = int(_selected(trade_route,-1))
-		var ok: bool = OpeningNetwork.toggle_or_renew(campaign,id) if playtest_session else campaign.trade.toggle_route(id)
-		_finish_command(ok,"교역 중지/재개·갱신" if playtest_session else "교역 중지/재개")
+	if not _action_allowed():
+		return
+	var label := "교역 중지/재개·갱신" if playtest_session else "교역 중지/재개"
+	var id := _selected_trade_route_for(label)
+	if id < 0:
+		return
+	var ok: bool = OpeningNetwork.toggle_or_renew(campaign,id) if playtest_session else campaign.trade.toggle_route(id)
+	_finish_command(ok,label)
 
 func _apply_trade_policy() -> void:
 	if _action_allowed():
@@ -2304,12 +2323,15 @@ func _set_trade_reserve(policy: String, reserve: int) -> void:
 	campaign.trade.cash_reserve = reserve
 
 func _trade_remove() -> void:
-	var i: int = int(_selected(trade_route,-1))
-	if _action_allowed() and i >= 0 and i < campaign.trade.routes.size():
-		campaign.trade.routes.remove_at(i)
-		_unselect_option(trade_route)
-		campaign.trade.last.clear()
-		_finish_command(true,"교역로 폐쇄")
+	if not _action_allowed():
+		return
+	var i := _selected_trade_route_for("교역로 폐쇄")
+	if i < 0:
+		return
+	campaign.trade.routes.remove_at(i)
+	_unselect_option(trade_route)
+	campaign.trade.last.clear()
+	_finish_command(true,"교역로 폐쇄")
 
 const DEVELOPMENT_LABELS = {"commerce":"상업","industry":"산업","port":"항만"}
 
