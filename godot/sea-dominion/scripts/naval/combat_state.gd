@@ -14,7 +14,11 @@ func strength(fleet: Dictionary, ships: Dictionary) -> float:
 		total += (float(spec["len"]) + float(spec["armor"])) * float(ship["hp"]) / float(ship["max_hp"]) * clampf(readiness,0.65,1.25)
 	return total * (0.5 + float(fleet["supply"]) / 200.0)
 
-func engage(attacker_id: int, defender_id: int, side: String, turn: int, naval, diplomacy, economy) -> Dictionary:
+func engage(attacker_id: int, defender_id: int, side: String, turn: int, naval, diplomacy, economy, loss_cap: int = 0) -> Dictionary:
+	# Only the two explicit trial command packages are accepted. Old callers
+	# keep the original resolver and the original logging format.
+	if loss_cap not in [0,10,25]:
+		return {}
 	var attacker: Dictionary = naval.find_fleet(attacker_id)
 	var defender: Dictionary = naval.find_fleet(defender_id)
 	if attacker.is_empty() or defender.is_empty() or attacker_id == defender_id or attacker["side"] != side or attacker["used"] == turn or attacker["supply"] < 10 or diplomacy.relation(side, defender["side"]) != "war":
@@ -30,6 +34,22 @@ func engage(attacker_id: int, defender_id: int, side: String, turn: int, naval, 
 		return {}
 	var damage_a: int = maxi(1, roundi(120.0 * b / (a + b)))
 	var damage_b: int = maxi(1, roundi(120.0 * a / (a + b)))
+	if loss_cap>0:
+		var total_hp := 0
+		var loss := 0
+		for key in attacker["ships"]:
+			var hp: int = maxi(0,int(naval.ships[key]["hp"]))
+			total_hp += hp
+			loss += mini(hp,damage_a)
+		if loss*100>total_hp*loss_cap:
+			# The fleet has already sortied and paid normal fuel. Make withdrawal
+			# consume its action too, without exposing the opponent's total strength.
+			attacker["supply"] = maxi(0,int(attacker["supply"])-5)
+			attacker["used"] = turn
+			var limited := {"turn":turn,"action":"delegated_withdrawal","attacker":attacker_id,
+				"defender":defender_id,"damage_attacker":0,"damage_defender":0,"loss_cap":loss_cap}
+			reports.append(limited)
+			return limited
 	for key in attacker["ships"]:
 		naval.ships[key]["hp"] = maxi(0, int(naval.ships[key]["hp"]) - damage_a)
 	for key in defender["ships"]:
@@ -40,6 +60,9 @@ func engage(attacker_id: int, defender_id: int, side: String, turn: int, naval, 
 	naval.crew_activity(attacker,20,5)
 	naval.crew_activity(defender,20,5)
 	var report: Dictionary = {"turn": turn, "attacker": attacker_id, "defender": defender_id, "damage_attacker": damage_a, "damage_defender": damage_b, "attacker_remaining": strength(attacker, naval.ships), "defender_remaining": strength(defender, naval.ships)}
+	if loss_cap>0:
+		report["action"] = "delegated_engagement"
+		report["loss_cap"] = loss_cap
 	reports.append(report)
 	return report
 
