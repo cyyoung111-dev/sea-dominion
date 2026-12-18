@@ -231,6 +231,8 @@ var trade_quantity: SpinBox
 var battle_panel: VBoxContainer
 var battle_grid: GridContainer
 var battle_status: Label
+var battle_result: Label
+var battle_board_scroll: ScrollContainer
 var selected_unit: String = ""
 var selected_port: int = -1
 var tabs: TabContainer
@@ -706,6 +708,7 @@ func _new_campaign() -> void:
 	dialog.popup_centered()
 
 func _show_game() -> void:
+	battle_result.hide()
 	_close_council()
 	advisor_detail_turn = 0
 	chart_options_open = false
@@ -2176,17 +2179,22 @@ func _build_battle_tab(panel: VBoxContainer) -> void:
 	_button(choices,"자동전투",_auto_battle)
 	battle_choice_note = _label(readiness)
 	battle_choice_note.hide()
+	battle_result = _label(readiness)
+	battle_result.hide()
 	battle_panel = VBoxContainer.new()
 	panel.add_child(battle_panel)
 	battle_status = _label(battle_panel)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size.y = 420
-	battle_panel.add_child(scroll)
+	battle_board_scroll = ScrollContainer.new()
+	battle_board_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	battle_board_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	battle_panel.add_child(battle_board_scroll)
 	var middle := CenterContainer.new()
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(middle)
+	battle_board_scroll.add_child(middle)
 	battle_grid = GridContainer.new()
 	battle_grid.columns = 12
+	battle_grid.add_theme_constant_override("h_separation",2)
+	battle_grid.add_theme_constant_override("v_separation",2)
 	middle.add_child(battle_grid)
 	row = _row(battle_panel)
 	_button(row,"페이즈 종료",_end_phase)
@@ -2219,6 +2227,7 @@ func _apply_battle(a: int, b: int, posture: String) -> void:
 		_finish_command(false,"직접전투",reason)
 		return
 	if campaign.begin_battle(a,b,[Vector2i(5,4),Vector2i(5,5),Vector2i(6,5)]):
+		battle_result.hide()
 		campaign.tactical.set_posture(posture)
 		battle_panel.show()
 		end_turn.disabled = true
@@ -2246,16 +2255,41 @@ func _auto_battle() -> void:
 	_apply_auto_battle(a,b)
 
 func _apply_auto_battle(a: int, b: int, loss_cap: int = 0) -> void:
+	battle_result.hide()
 	var reason := _battle_blocker(a,b)
 	if not reason.is_empty():
 		_finish_command(false,"자동전투",reason)
 		return
+	var own_before := _battle_fleet_totals(a)
+	var other_before := _battle_fleet_totals(b)
 	var report: Dictionary = campaign.combat.engage(a,b,campaign.side,campaign.turn,campaign.naval,campaign.diplomacy,campaign.economy,loss_cap if playtest_session else 0)
 	_finish_command(not report.is_empty(),"자동전투")
+	if report.is_empty():
+		battle_result.hide()
+		return
 	if report.get("action","")=="delegated_withdrawal":
-		action_feedback.text = "한도 %d%% 초과 판단으로 교전 없이 철수. 석유 200톤·이 함대의 이번 턴 행동을 사용했습니다." % report["loss_cap"]
-	elif report.get("action","")=="delegated_engagement":
-		action_feedback.text = "손실 한도 %d%% 이내로 교전했습니다. 항구를 확보하려면 별도 점령이 필요합니다." % report["loss_cap"]
+		battle_result.text = "자동전투 결과 · 교전 없이 철수\n손실 한도 %d%% 초과 예상 · 실제 피해 없음 · 석유 200톤 및 함대 행동 사용" % report["loss_cap"]
+	else:
+		var own_after := _battle_fleet_totals(a)
+		var other_after := _battle_fleet_totals(b)
+		var outcome := "양측 함대 잔존"
+		if own_after["ships"] == 0:
+			outcome = "양측 함대 전투 불능" if other_after["ships"] == 0 else "아군 함대 전투 불능"
+		elif other_after["ships"] == 0:
+			outcome = "상대 함대 전투 불능"
+		battle_result.text = "자동전투 결과 · %s\n총 내구도 피해: 아군 %d · 상대 %d\n전투 가능 함정: 아군 %d척 · 상대 %d척. 항구는 자동 점령되지 않습니다." % [outcome,own_before["hp"]-own_after["hp"],other_before["hp"]-other_after["hp"],own_after["ships"],other_after["ships"]]
+	battle_result.show()
+	action_feedback.text = battle_result.text.get_slice("\n",0)
+
+func _battle_fleet_totals(id: int) -> Dictionary:
+	var totals := {"hp":0,"ships":0}
+	var fleet: Dictionary = campaign.naval.find_fleet(id)
+	for key: String in fleet.get("ships",[]):
+		var ship: Dictionary = campaign.naval.ships.get(key,{})
+		var hp: int = maxi(0,int(ship.get("hp",0)))
+		totals["hp"] += hp
+		totals["ships"] += int(hp>0)
+	return totals
 
 func _end_phase() -> void:
 	if campaign.battle_active:
@@ -2288,6 +2322,8 @@ func _paint_battle() -> void:
 				battle_status.text += "\n%s %s 이동" % [who,ROSTER.data["ships"][event["actor"]]["name"]]
 			"hold":
 				battle_status.text += "\n%s: 유효한 이동·사격 없음" % who
+	var tile_edge: int = clampi(floori((get_viewport_rect().size.x - 90.0) / 12.0),17,34)
+	battle_board_scroll.custom_minimum_size.y = tile_edge * 12 + 22
 	var occupied: Dictionary = {}
 	for key: String in campaign.tactical.units:
 		var u: Dictionary = campaign.tactical.units[key]
@@ -2298,8 +2334,10 @@ func _paint_battle() -> void:
 			var cell := Vector2i(x,y)
 			var occupant: String = occupied.get(cell,"")
 			var button := Button.new()
-			button.custom_minimum_size = Vector2(34,34)
-			button.add_theme_font_size_override("font_size", 13)
+			button.custom_minimum_size = Vector2(tile_edge,tile_edge)
+			button.expand_icon = true
+			button.add_theme_constant_override("icon_max_width",tile_edge-5)
+			button.add_theme_font_size_override("font_size", mini(13,tile_edge-7))
 			button.add_theme_stylebox_override("normal", _cell_style())
 			button.text = "▧" if campaign.tactical.terrain.has(cell) else "·"
 			if campaign.tactical.can_move(selected_unit,cell) and occupant.is_empty():
@@ -2318,9 +2356,28 @@ func _paint_battle() -> void:
 				if occupant == selected_unit:
 					button.modulate = Color.WHITE
 					button.add_theme_stylebox_override("normal",_cell_style("#596c7c","#f5efc5"))
-				button.tooltip_text = "%s HP %s" % [ROSTER.data["ships"][occupant]["name"],unit["hp"]]
+				button.tooltip_text = "%s · 내구도 %d/%d" % [ROSTER.data["ships"][occupant]["name"],unit["hp"],unit["max_hp"]]
+				_battle_hull_meter(button,int(unit["hp"]),int(unit["max_hp"]),unit["side"]==campaign.side)
 			button.pressed.connect(_battle_cell.bind(cell,occupant))
 			battle_grid.add_child(button)
+
+func _battle_hull_meter(button: Button, hp: int, max_hp: int, ally: bool) -> void:
+	var track := ColorRect.new()
+	track.name = "HullMeter"
+	track.color = Color("#101b21")
+	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(track)
+	track.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	track.offset_left = 2
+	track.offset_right = -2
+	track.offset_top = -5
+	track.offset_bottom = -2
+	var fill := ColorRect.new()
+	fill.color = Color("#a5f3bc") if ally else Color("#ffab9b")
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track.add_child(fill)
+	fill.anchor_right = clampf(float(hp)/maxi(1,max_hp),0,1)
+	fill.anchor_bottom = 1.0
 
 func _cell_style(background: String = "#244959", border: String = "#6b8380") -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -3105,6 +3162,8 @@ func _responsive_layout() -> void:
 		_render_setup_cards()
 	if is_instance_valid(advisor_dialog) and advisor_dialog.visible:
 		_fit_advisor_frame.call_deferred()
+	if is_instance_valid(battle_grid) and campaign.battle_active:
+		_paint_battle.call_deferred()
 	var touch_height: float = 44.0 if actual.x < actual.y else 40.0
 	for row in [quick_panel,navigation,secondary_navigation]:
 		for control in row.get_children():
@@ -5602,14 +5661,20 @@ func _render_advice() -> void:
 	for reply: Dictionary in replies:
 		if reply["stance"] in ["반대","신중"]:
 			objections.append(str(reply["speaker"]["name"]))
-	_label(stakes,"보류하면 지휘점과 당장 쓸 자원을 남깁니다. 집행하면 위에 표시된 비용이 적용됩니다.")
+	_display_heading(_label(stakes,"집행할 때 / 보류할 때"),16)
+	if role=="intelligence" and proposal.get("action")=="recon":
+		_label(stakes,"집행: 자금 %d백만으로 %s의 함대 수를 확인합니다. 함대 수는 작전 기록의 정보 보고에 남습니다." % [int(proposal["cost"]),_nation_name(proposal["target"])])
+		_label(stakes,"보류: 자금 %d백만과 이번 턴 정보작전 기회를 남깁니다. 지금은 상대 함대 수를 새로 확인하지 않습니다." % int(proposal["cost"]))
+	else:
+		_label(stakes,"집행: "+_review_consequence(role,proposal))
+		_label(stakes,"보류: 이 안건의 비용을 쓰지 않으며 명령을 집행하지 않습니다.")
 	if not objections.is_empty():
 		_label(stakes,"토론에서 이견을 낸 참모: "+", ".join(objections))
 	if not projection.is_empty():
 		_label(stakes,"집행과 보류의 다음 달 차이").add_theme_color_override("font_color",Color("#dcecf6"))
 		_label(stakes,_forecast_delta(baseline,projection))
-	else:
-		_label(stakes,"외교·정보 결과는 예측할 수 없습니다.")
+	elif role!="intelligence" or proposal.get("action")!="recon":
+		_label(stakes,"외교·정보 결과는 미리 확정되지 않습니다.")
 	if playtest_session and role=="finance" and proposal.has("reserve"):
 		_render_reserve_pledge_option(stakes,int(proposal["reserve"]))
 	if role=="diplomacy" and playtest_session:

@@ -61,6 +61,7 @@ func _run() -> void:
 	var summary: String = ui._settlement_cash_summary({"before":{"gold":80},"after":{"gold":241},"income":210,"upkeep":9})
 	check(summary.contains("교역 등 -40") and summary.contains("자금 +161백만"),"monthly cash breakdown balances")
 	_test_trade_and_campaign_resume(ui)
+	await _test_mobile_battle_and_council(ui)
 	print("MONTHLY_COMMAND_BUDGET_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)
 
@@ -102,6 +103,98 @@ func _test_trade_and_campaign_resume(ui) -> void:
 			check(int(route["quantity"]) == int(original["quantity"]) and int(route["origin"]) == int(original["origin"]) and int(route["destination"]) == int(original["destination"]) and route["partner"] == original["partner"],"route terms survive JSON numeric conversion")
 		ui._home()
 		check(ui.home_note.text.contains("1942년 1월 · 2턴"),"title uses playable date, not starting year: "+side)
+	for suffix in ["",".bak",".tmp"]:
+		var path: String = ui.saver.save_path+suffix
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+func _text_under(node: Node) -> String:
+	var result: String = node.text+"\n" if node is Label else ""
+	for child in node.get_children():
+		result += _text_under(child)
+	return result
+
+func _test_mobile_battle_and_council(ui) -> void:
+	root.size = Vector2i(360,740)
+	var peers := ["jp","us","au","nz","uk","cn"]
+	var game = Campaign.new()
+	check(game.start("jp",2,peers),"regular Japan fixture")
+	game.ai.difficulty = "normal"
+	ui.campaign = game
+	ui.saver.save_path = "user://board_council_%d.json" % Time.get_ticks_usec()
+	ui._show_game()
+	ui._refresh_campaign()
+	await process_frame
+	ui._toggle_advisors()
+	ui._choose_advisor_category("foreign")
+	ui._open_advisor_role("intelligence")
+	var cash: int = game.economy.gold
+	var prior_intel: int = game.government.intelligence.size()
+	ui._proceed_advice_scene()
+	var text := _text_under(ui.advisor_details)
+	check(ui.advisor_scene_step == 2 and text.contains("집행할 때 / 보류할 때") and text.contains("25백만") and text.contains("함대 수") and text.contains("이번 턴 정보작전 기회"),"regular recon has factual decision stakes")
+	check(game.economy.gold == cash and game.government.intelligence.size() == prior_intel,"preview reveals no opponent count and consumes neither cash nor the operation")
+	ui._proceed_advice_scene()
+	check(game.economy.gold == cash-25 and game.government.intelligence.size() == prior_intel+1 and game.government.intelligence[-1].has("fleet_count"),"confirmed game order alone creates the record")
+	ui._close_council()
+	var allies: Array = game.naval.fleets.filter(func(f): return f["side"]=="jp")
+	var enemies: Array = game.naval.fleets.filter(func(f): return f["side"]=="us")
+	var a: Dictionary = allies[0]
+	var b: Dictionary = enemies[0]
+	b["port"] = a["port"]
+	check(game.tactical.setup(a,b,game.naval.ships),"mobile board uses actual campaign units")
+	game.battle_active = true
+	ui._open_tab(3)
+	ui.battle_panel.show()
+	ui._paint_battle()
+	await process_frame
+	await process_frame
+	var buttons: Array = ui.battle_grid.get_children()
+	var meters := 0
+	for button in buttons:
+		var bar = button.get_node_or_null("HullMeter")
+		if bar != null and bar.mouse_filter == Control.MOUSE_FILTER_IGNORE:
+			meters += 1
+	check(buttons.size()==144 and meters==game.tactical.units.size(),"all fielded units have a visible non-click-blocking meter")
+	var board: Rect2 = ui.battle_grid.get_global_rect()
+	check(board.position.x >= 0 and board.end.x <= ui.get_viewport_rect().size.x and board.size.y <= ui.battle_board_scroll.size.y,"full mobile grid fits horizontally without inner vertical scrolling")
+	var ship: String = a["ships"][0]
+	var origin: Vector2i = game.tactical.units[ship]["cell"]
+	var dst := origin+Vector2i(1,0)
+	buttons[origin.y*12+origin.x].pressed.emit()
+	var option = ui.battle_grid.get_child(dst.y*12+dst.x)
+	check(option.text=="+","selection highlights a legal adjacent tile")
+	option.pressed.emit()
+	check(game.tactical.units[ship]["cell"]==dst and game.tactical.points==2,"actual tile button moves and consumes one existing action point")
+	for format in [Vector2i(320,640),Vector2i(430,820),Vector2i(960,540)]:
+		root.size = format
+		await process_frame
+		await process_frame
+		board = ui.battle_grid.get_global_rect()
+		check(board.position.x>=0 and board.end.x<=ui.get_viewport_rect().size.x and board.size.y<=ui.battle_board_scroll.size.y,"grid fits resized viewport "+str(format))
+	check(game.tactical.points==2 and game.tactical.units[ship]["cell"]==dst,"resize preserves selection and game state")
+	game.battle_active = false
+	ui.battle_panel.hide()
+	var a_before: int = ui._battle_fleet_totals(a["id"])["hp"]
+	var b_before: int = ui._battle_fleet_totals(b["id"])["hp"]
+	var oil: int = game.economy.resources["oil"]
+	ui._apply_auto_battle(a["id"],b["id"])
+	var actual_a: int = a_before-ui._battle_fleet_totals(a["id"])["hp"]
+	var actual_b: int = b_before-ui._battle_fleet_totals(b["id"])["hp"]
+	check(ui.battle_result.visible and actual_a>0 and actual_b>0 and ui.battle_result.text.contains("피해: 아군 %d · 상대 %d" % [actual_a,actual_b]),"immediate report matches inflicted hull damage, not nominal per-ship damage")
+	check(game.economy.resources["oil"]==oil-2 and game.combat.reports.size()==1,"result does not add another order or consume extra fuel")
+	var reserve_game = Campaign.new()
+	check(reserve_game.start("jp",2,peers),"delegation fixture")
+	ui.campaign = reserve_game
+	var own: Array = reserve_game.naval.fleets.filter(func(f): return f["side"]=="jp")
+	var foe: Array = reserve_game.naval.fleets.filter(func(f): return f["side"]=="us")
+	foe[0]["port"]=own[0]["port"]
+	for key in own[0]["ships"]:
+		reserve_game.naval.ships[key]["hp"]=1
+	ui.playtest_session=true
+	ui._apply_auto_battle(own[0]["id"],foe[0]["id"],10)
+	check(ui.battle_result.visible and ui.battle_result.text.contains("교전 없이 철수") and not ui.battle_result.text.contains("전투 가능 함정"),"delegated withdrawal does not reveal opponent remaining strength")
+	ui.playtest_session=false
 	for suffix in ["",".bak",".tmp"]:
 		var path: String = ui.saver.save_path+suffix
 		if FileAccess.file_exists(path):
