@@ -87,6 +87,7 @@ func advance() -> bool:
 	government.reconcile_civil_access(self)
 	government.finish_personnel_turn(self)
 	economy.finish_project(self)
+	economy.research.finish(turn)
 	naval.recover_crews()
 	naval.finish_orders(turn, ports)
 	chronicle.append({"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep})

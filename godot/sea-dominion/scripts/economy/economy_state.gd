@@ -1,6 +1,8 @@
 extends RefCounted
 const COMMAND_COMMERCE_BONUS := 6
 const SPECIALIZATIONS = preload("res://data/economic_specializations.json")
+const Research = preload("res://scripts/economy/civil_research.gd")
+var research = Research.new()
 var nation: String = ""
 var gold: int = 340
 var resources: Dictionary = {"steel": 90, "food": 100, "oil": 45, "parts": 60}
@@ -20,6 +22,7 @@ var last_income: int = 0
 var last_upkeep: int = 0
 
 func initialize(ports: Array, side: String) -> void:
+	research = Research.new()
 	project.clear()
 	facilities.clear()
 	project_notice = ""
@@ -77,6 +80,8 @@ func monthly_finances(ports: Array, side: String, fleet_lengths: Array, command_
 	for length in fleet_lengths:
 		total += float(length) * 0.55
 	var upkeep: int = ceili(total)
+	if side==nation and research.completed.has("market"):
+		income += int(Research.PROGRAMS["market"][3])
 	return {"income":income+facility_income,"upkeep":upkeep,"net":income+facility_income-upkeep}
 
 func settle(ports: Array, side: String, fleet_lengths: Array, production_multiplier: float = 1.0, command_budget: bool = false, administrator_income: int = 0) -> void:
@@ -89,6 +94,11 @@ func settle(ports: Array, side: String, fleet_lengths: Array, production_multipl
 		var r := production(port)
 		for key in resources:
 			resources[key] = mini(9999, int(resources[key]) + floori(int(r[key]) * production_multiplier))
+	if side==nation:
+		for id in ["food","industry"]:
+			if research.completed.has(id):
+				var spec: Array = Research.PROGRAMS[id]
+				resources[spec[2]] = mini(9999,int(resources[spec[2]])+int(spec[3]))
 	gold += last_income-last_upkeep
 
 func development_cost(port: Dictionary, field: String) -> int:

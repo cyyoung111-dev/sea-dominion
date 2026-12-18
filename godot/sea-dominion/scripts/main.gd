@@ -234,6 +234,11 @@ var civil_programs: VBoxContainer
 var infrastructure_panel: VBoxContainer
 var infrastructure_expanded := false
 var civic_review: ConfirmationDialog
+var civilian_planning: VBoxContainer
+var civilian_research_body: VBoxContainer
+var civilian_investment_body: VBoxContainer
+var civilian_investment_kind := ""
+var civilian_candidate_more := false
 var supply_planner: VBoxContainer
 var supply_confirmation: ConfirmationDialog
 var civil_confirmation: ConfirmationDialog
@@ -1138,6 +1143,7 @@ func _set_game_page(index: int) -> void:
 	_sync_game_page()
 	_apply_menu_art(index)
 	if index == 1 and not campaign.side.is_empty():
+		_refresh_civilian_planning()
 		_refresh_supply_planner()
 	if blocked_capture_review != null:
 		blocked_capture_review.visible = index==0 and not blocked_capture.is_empty() and blocked_capture.get("turn",-1)==campaign.turn and blocked_capture.get("side","")==campaign.side and _action_allowed()
@@ -1864,6 +1870,19 @@ func _fleet_command(command: String, reviewed: Dictionary = {}) -> void:
 		_explain_capture_blocker(id,dst)
 
 func _build_economy_tab(panel: VBoxContainer) -> void:
+	civilian_planning = _game_section(panel,"국가 민간 계획","연구와 소유 항구의 민간 투자를 검토합니다.")
+	var research_toggle := _button(civilian_planning,"민간 연구 열기",_toggle_civilian_research)
+	research_toggle.name = "CivilianResearchToggle"
+	civilian_research_body = VBoxContainer.new()
+	civilian_research_body.name = "CivilianResearchOptions"
+	civilian_research_body.hide()
+	civilian_planning.add_child(civilian_research_body)
+	var investment_toggle := _button(civilian_planning,"전국 투자 후보 비교",_toggle_civilian_investment)
+	investment_toggle.name = "CivilianInvestmentToggle"
+	civilian_investment_body = VBoxContainer.new()
+	civilian_investment_body.name = "CivilianInvestmentOptions"
+	civilian_investment_body.hide()
+	civilian_planning.add_child(civilian_investment_body)
 	var develop := _game_section(panel,"항구 개발","항구를 먼저 고르면 시설과 비용을 확인할 수 있습니다.")
 	var row := _row(develop)
 	port_choice = _option(row, "개발 항구")
@@ -1952,6 +1971,7 @@ func _refresh_economy() -> void:
 	_select_value(port_choice,old)
 	_select_value(trade_origin,prior_origin)
 	_refresh_development_note()
+	_refresh_civilian_planning()
 	_select_value(trade_partner,prev)
 	_select_value(policy_choice,campaign.economy.policy)
 	_trade_ports()
@@ -2186,6 +2206,123 @@ func _refresh_development_note() -> void:
 	development_note.text = " · ".join(fields)
 	if campaign.government.used.get(str(id),0) == campaign.turn:
 		development_note.text += "\n이 항구의 이번 턴 개발은 끝났습니다."
+
+func _toggle_civilian_research() -> void:
+	if not _action_allowed():
+		return
+	civilian_research_body.visible = not civilian_research_body.visible
+	if civilian_research_body.visible:
+		civilian_investment_body.hide()
+	_refresh_civilian_planning()
+
+func _toggle_civilian_investment() -> void:
+	if not _action_allowed():
+		return
+	civilian_investment_body.visible = not civilian_investment_body.visible
+	if civilian_investment_body.visible:
+		civilian_research_body.hide()
+		civilian_investment_kind = ""
+		civilian_candidate_more = false
+	_refresh_civilian_planning()
+
+func _choose_civilian_investment(kind: String) -> void:
+	if not _action_allowed():
+		return
+	civilian_investment_kind = kind
+	civilian_candidate_more = false
+	_refresh_civilian_planning()
+
+func _refresh_civilian_planning() -> void:
+	civilian_planning.visible = not playtest_session
+	if playtest_session or campaign.side.is_empty() or active_game_page!=1:
+		return
+	for body in [civilian_research_body,civilian_investment_body]:
+		for child in body.get_children():
+			body.remove_child(child)
+			child.queue_free()
+		if not body.visible:
+			continue
+		if body==civilian_research_body:
+			_render_civilian_research(body)
+		else:
+			_render_civilian_investment(body)
+
+func _render_civilian_research(body: VBoxContainer) -> void:
+	var research = campaign.economy.research
+	var specs: Dictionary = research.PROGRAMS
+	var profile: Array = campaign.economy.SPECIALIZATIONS.data[campaign.side]
+	if research.focus.is_empty():
+		_label(body,"국가별 두 특화 중 하나를 선택하면 해당 연구비 20% 절감. 캠페인 중 변경할 수 없습니다.")
+		for id in research.tracks(profile):
+			var specialize := _button(body,str(specs[id][0])+" 특화 선택",_review_civilian_research.bind(id,true))
+			specialize.disabled = not research.queued.is_empty() or research.completed.has(id)
+	else:
+		_label(body,"특화 · "+str(specs[research.focus][0]))
+	if not research.queued.is_empty():
+		_label(body,"%s · %d턴 남음" % [specs[research.queued["id"]][0],int(research.queued["ready"])-campaign.turn])
+	for id: String in specs:
+		var q: Dictionary = research.quote(campaign,id)
+		var spec: Array = specs[id]
+		var available := not q.has("error")
+		var effect := "월 세입 +%d백만" % spec[3] if spec[2]=="gold" else "월 %s +%d톤" % [RES[spec[2]],int(spec[3])*100]
+		var title := "%s · %s" % [spec[0],effect]
+		if available:
+			var button := _button(body,"%s · %d백만 · 검토" % [title,q["cost"]],_review_civilian_research.bind(id,false))
+			button.name = "ReviewResearch_"+id
+			button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		else:
+			_label(body,title+" · "+str(q.get("error","")))
+
+func _review_civilian_research(id: String, specialize: bool) -> void:
+	if playtest_session or not _action_allowed():
+		return
+	var research = campaign.economy.research
+	var profile: Array = campaign.economy.SPECIALIZATIONS.data[campaign.side]
+	var label: String = research.PROGRAMS[id][0]
+	if specialize:
+		_open_civic_review(label+" 특화","비용 없음 · 이 연구의 착수비 20% 절감\n캠페인 중 다른 특화로 변경할 수 없습니다.",func(): return research.choose(campaign,profile,id))
+		return
+	var q: Dictionary = research.quote(campaign,id)
+	if not q.has("error"):
+		_open_civic_review(label,"연구비 %d백만 선납 · 집행 후 자금 %d백만\n예비금 %d백만 · %d턴에 완성 후 다음 결산부터 적용\n취소 시 차감 없음" % [q["cost"],q["balance"],q["reserve"],q["ready"]],func(): return research.confirm(campaign,q))
+
+func _render_civilian_investment(body: VBoxContainer) -> void:
+	_label(body,"상업·산업·민간 시설 복구만 비교합니다. 항구당 턴 1회 · 예비금 보호 · 자동 집행 없음.")
+	for kind: String in campaign.government.CIVIL_INVESTMENTS:
+		var filter := _button(body,campaign.government.CIVIL_INVESTMENTS[kind]+(" · 선택됨" if kind==civilian_investment_kind else ""),_choose_civilian_investment.bind(kind))
+		filter.name = "CivilianInvestmentFilter_"+kind
+		filter.disabled = kind==civilian_investment_kind
+	if civilian_investment_kind.is_empty():
+		return
+	var plans := BudgetPlan.civilian_candidates(campaign,civilian_investment_kind)
+	if plans.is_empty():
+		_label(body,"이번 턴 예산과 항구 조건을 충족하는 후보가 없습니다.")
+		return
+	var visible_plans: int = mini(plans.size(),12 if civilian_candidate_more else 3)
+	_label(body,"유효 후보 %d곳 · 최대 %d곳 표시 · 생산증가 우선(비용 별도)" % [plans.size(),visible_plans])
+	for i in range(visible_plans):
+		var row: Dictionary = plans[i]
+		var q: Dictionary = row["quote"]
+		var changes: PackedStringArray = []
+		if row["cash"]>0:
+			changes.append("세입 +%d백만" % row["cash"])
+		for key: String in RES:
+			if int(row["resources"][key])>0:
+				changes.append("%s +%d톤" % [RES[key],int(row["resources"][key])*100])
+		var effect := ", ".join(changes) if not changes.is_empty() else "다음 결산 증산 없음"
+		var choice := _button(body,"%s · %d백만 · %s" % [_port_name(q["id"]),q["cash"],effect],_review_civilian_investment.bind(row))
+		choice.name = "ReviewInvestment_%d" % q["id"]
+		choice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if plans.size()>visible_plans and not civilian_candidate_more:
+		_button(body,"후보 더 보기",func(): civilian_candidate_more=true; _refresh_civilian_planning())
+
+func _review_civilian_investment(row: Dictionary) -> void:
+	if playtest_session or not _action_allowed():
+		return
+	var q: Dictionary = row["quote"]
+	var kind: String = q["kind"]
+	var detail := "시설 피해 %d%% → %d%%" % [q["was"],q["next"]] if kind=="repair" else "개발 수준 %d → %d" % [q["was"],q["next"]]
+	_open_civic_review(_port_name(q["id"])+" · "+campaign.government.CIVIL_INVESTMENTS[kind],"%s\n비용 %d백만 / 부품 %d톤 · 집행 후 자금 %d백만\n예비금 %d백만 · 예상 다음 결산 잔액 %d백만\n취소 시 차감 없음" % [detail,q["cash"],int(q["parts"])*100,q["balance"],q["reserve"],row["cash_due"]],func(): return campaign.government.confirm_civil_investment(campaign,q))
 
 func _refresh_infrastructure(id: int) -> void:
 	for child in infrastructure_panel.get_children():
