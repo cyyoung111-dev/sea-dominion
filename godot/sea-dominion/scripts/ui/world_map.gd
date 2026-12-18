@@ -251,6 +251,12 @@ func _pick(position: Vector2) -> void:
 	select_port(int(picks[0]["id"]))
 	port_selected.emit(selected_port)
 
+# The collision pass reserves exactly the space where the selected label is drawn.
+func _selected_label_layout(at: Vector2, label_width: float) -> Dictionary:
+	var ext := minf(label_width,maxf(1.0,size.x-10.0))
+	var pen := Vector2(clampf(at.x+8.0,5.0,maxf(5.0,size.x-ext-5.0)),clampf(at.y-6.0,16.0,maxf(16.0,size.y-7.0)))
+	return {"pen":pen,"width":ext,"rect":Rect2(pen-Vector2(4,15),Vector2(ext+8,21))}
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("#17374a"))
 	var frame := _chart_rect()
@@ -288,10 +294,17 @@ func _draw() -> void:
 			var dest: Array = current_ports[id]["geo"]
 			_draw_wrapped_route(origin,dest,Color("#e8c76c"),1.5,5.0)
 	var name_slots: Array[Rect2] = []
+	var selection_label: Dictionary = {}
+	var selected_name := ""
 	if selected_port >= 0 and selected_port < current_ports.size():
-		var selected_geo: Array = current_ports[selected_port]["geo"]
+		var chosen: Dictionary = current_ports[selected_port]
+		var selected_geo: Array = chosen["geo"]
 		var selected_point := project(selected_geo[0],selected_geo[1])
-		name_slots.append(Rect2(selected_point-Vector2(19,22),Vector2(128,39)))
+		if _passes(chosen) and Rect2(Vector2.ZERO,size).grow(16).has_point(selected_point):
+			selected_name = str(chosen["name"])
+			var width := chart_font.get_string_size(selected_name,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+			selection_label = _selected_label_layout(selected_point,width)
+			name_slots.append(selection_label["rect"])
 	for port in current_ports:
 		if not _passes(port):
 			continue
@@ -318,12 +331,6 @@ func _draw() -> void:
 			draw_arc(pos,2.4,0,TAU,12,color,1.0,true)
 		if level > 1 and (own or zoom > 1.5):
 			draw_arc(pos, 5.0 + minf(level, 4), 0, TAU, 20, color, 1.0, true)
-		if int(port["id"]) == selected_port:
-			var label: String = str(port["name"])
-			var label_width: float = chart_font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
-			var point := Vector2(clampf(pos.x+8,2,maxf(2,size.x-label_width-7)),clampf(pos.y-6,18,size.y-5))
-			draw_rect(Rect2(point-Vector2(4,15),Vector2(label_width+8,21)),Color(0.05,0.13,0.21,0.92))
-			draw_string(chart_font,point,label,HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("#f5e6cb"))
 		var id: int = int(port["id"])
 		if zoom >= 5.5 and not setup_preview and id != selected_port and (level > 1 or own):
 			var name: String = str(port["name"])
@@ -348,6 +355,10 @@ func _draw() -> void:
 			draw_arc(pos,11,0,TAU,24,Color("#efd48e"),2,true)
 		if int(port["id"]) == selected_port:
 			draw_arc(pos, 8, 0, TAU, 24, Color.WHITE, 2, true)
+
+	if not selection_label.is_empty():
+		draw_rect(selection_label["rect"],Color(0.05,0.13,0.21,0.92))
+		draw_string(chart_font,selection_label["pen"],selected_name,HORIZONTAL_ALIGNMENT_LEFT,float(selection_label["width"])+0.5,14,Color("#f5e6cb"))
 
 	var compass_at := Vector2(size.x-25,24)
 	draw_circle(compass_at,14,Color(0.06,0.14,0.20,0.8))
