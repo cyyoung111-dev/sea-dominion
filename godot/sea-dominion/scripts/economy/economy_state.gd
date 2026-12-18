@@ -39,17 +39,22 @@ func production(port: Dictionary) -> Dictionary:
 			r[resource] += maxi(1, floori(r[resource] * float(profile[3])))
 	return r
 
-func settle(ports: Array, side: String, fleet_lengths: Array, production_multiplier: float = 1.0) -> void:
+func settle(ports: Array, side: String, fleet_lengths: Array, production_multiplier: float = 1.0, command_budget: bool = false) -> void:
 	last_income = 0
 	last_upkeep = 0
+	var civilian_base := 0
+	var commerce_delta := 0
 	for port in ports:
 		if port["owner"] != side:
 			continue
 		var level: int = int(port["size"])
-		last_income += [0, 22, 35, 55][level] + 8 * (int(port["commerce"]) - level) + (10 if port["kind"] == "무역항" else 0)
+		civilian_base += [0, 22, 35, 55][level] + (10 if port["kind"] == "무역항" else 0)
+		commerce_delta += int(port["commerce"]) - level
 		var r := production(port)
 		for key in resources:
 			resources[key] = mini(9999, int(resources[key]) + floori(int(r[key]) * production_multiplier))
+	# National tax base is not fully available to naval command. AI funding is unchanged.
+	last_income = maxi(0, (roundi(civilian_base * 0.25) + 6 * commerce_delta) if command_budget else (civilian_base + 8 * commerce_delta))
 	var total: float = 0.0
 	for length in fleet_lengths:
 		total += float(length) * 0.55

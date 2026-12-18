@@ -71,6 +71,13 @@ jobs:
           godot --headless --path godot/sea-dominion --script res://scripts/tests/functional_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-functional.log"
           if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-functional.log"; then exit 1; fi
           grep -E '^SEA_DOMINION_FUNCTIONAL_CHECKS [0-9]+ failures 0$' "$RUNNER_TEMP/godot-functional.log"
+      - name: Verify monthly command budget and shipyard pricing
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path godot/sea-dominion --script res://scripts/tests/monthly_command_budget_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-monthly-budget.log"
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-monthly-budget.log"; then exit 1; fi
+          grep -E '^MONTHLY_COMMAND_BUDGET_CHECKS [0-9]+ failures 0$' "$RUNNER_TEMP/godot-monthly-budget.log"
       - name: Export standalone Web prototype
         shell: bash
         run: |

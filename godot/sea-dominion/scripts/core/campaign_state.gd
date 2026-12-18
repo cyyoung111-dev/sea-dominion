@@ -69,7 +69,7 @@ func advance() -> bool:
 	if battle_active or side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
 		return false
 	var before: Dictionary = monthly_snapshot()
-	economy.settle(ports, side, naval.lengths(side))
+	economy.settle(ports, side, naval.lengths(side), 1.0, true)
 	trade.settle(side, ports, economy, diplomacy)
 	ai.advance(self)
 	turn += 1
