@@ -13,10 +13,19 @@ func check(ok: bool, description: String) -> void:
 		push_error(description)
 
 func labels(n: Node) -> String:
-	var value: String = n.text if n is Label else ""
+	var value: String = n.text if (n is Label or n is Button) else ""
 	for child in n.get_children():
 		value += " " + labels(child)
 	return value
+
+func speaker_link(n: Node,key: String) -> Button:
+	if n is Button and n.get_meta("council_person_key","")==key:
+		return n
+	for child: Node in n.get_children():
+		var link := speaker_link(child,key)
+		if link != null:
+			return link
+	return null
 
 func _exercise() -> void:
 	root.size = Vector2i(320,640)
@@ -43,6 +52,34 @@ func _exercise() -> void:
 	var transcript := labels(ui.advisor_details)
 	check(transcript.contains("제임스 파이프") and transcript.contains("이 안건에만 참석") and not transcript.contains("Arthur W. Radford"),"only relevant guest and caption rendered")
 	check(ui.campaign.economy.gold==funds and ui.campaign.economy.resources["oil"]==oil and ui.strategy_trial.remaining()==5,"rendering does not execute any command")
+	var link := speaker_link(ui.advisor_details,"James Fife Jr.")
+	check(link!=null and link.accessibility_name.contains("제임스"),"guest name is a focusable information button")
+	if link != null:
+		var owner := link.get_window()
+		link.pressed.emit()
+		await process_frame
+		var detail := owner.get_node_or_null("CouncilPersonDetails") as AcceptDialog
+		check(detail!=null and detail.visible and labels(detail).contains("관련 안건에만 참석") and labels(detail).contains("게임 능력치"),"guest information opens with role and game statistics")
+		if detail != null:
+			detail.confirmed.emit()
+			await process_frame
+		check(owner.get_node_or_null("CouncilPersonDetails")==null and ui.advisor_scene_step==1 and not ui.advisor_terms.is_empty(),"closing leaves same debate and terms")
+	var leader_panel := VBoxContainer.new()
+	ui.add_child(leader_panel)
+	ui._dialogue_bubble(leader_panel,"대표자","home","“지시입니다.”","국가 방침",{"key":"Franklin D. Roosevelt","name":"프랭클린 루스벨트","civilian":true})
+	var leader_link := speaker_link(leader_panel,"Franklin D. Roosevelt")
+	check(leader_link!=null,"leader name button available without creating fictional roster stats")
+	if leader_link != null:
+		var leader_owner := leader_link.get_window()
+		leader_link.pressed.emit()
+		await process_frame
+		var leader_popup := leader_owner.get_node_or_null("CouncilPersonDetails") as AcceptDialog
+		check(leader_popup!=null and labels(leader_popup).contains("대표자") and not labels(leader_popup).contains("게임 능력치"),"leader info shows office without fabricated stats")
+		if leader_popup != null:
+			leader_popup.canceled.emit()
+			await process_frame
+	leader_panel.queue_free()
+	check(ui.campaign.economy.gold==funds and ui.campaign.economy.resources["oil"]==oil and ui.strategy_trial.remaining()==5,"opening and cancelling both profiles remains read-only")
 	ui.advisor_terms = {"role":"finance","proposal":{"reserve":45,"policy":"liquidity"}}
 	ui.advisor_scene_step = 1
 	for child in ui.advisor_details.get_children():
