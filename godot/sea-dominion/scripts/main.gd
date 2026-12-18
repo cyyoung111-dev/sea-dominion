@@ -95,6 +95,7 @@ var advisor_toggle: Button
 var advisor_dialog: AcceptDialog
 var advisor_details_open: bool = false
 var advisor_detail_turn: int = 0
+var council_dispatch_expanded := false
 const ILLUSTRATION_LAYOUT := {"person":Vector2(185,231.25),"ship":Vector2(480,300),"port":Vector2(530,331.25)}
 
 var active_game_page: int = -1
@@ -5802,6 +5803,71 @@ func _render_choice_summary() -> void:
 				_label(card,"미집행 · 당시 예상: "+str(row["expected"]))
 	_label(card,"위 기록은 해당 안건 직후만 비교합니다. 월말 정산에는 교역·생산·다른 명령도 함께 반영됩니다.")
 
+func _dispatch_metric(role: String, p: Dictionary) -> int:
+	match role:
+		"administration": return int(campaign.ports[int(p["port"])]["commerce"])
+		"operations","logistics": return int(campaign.naval.find_fleet(int(p["fleet"]))["supply"])
+		"shipyard":
+			if p["action"]=="repair":
+				return int(campaign.naval.ships[p["ship"]]["hp"])
+		"finance": return int(campaign.trade.cash_reserve)
+	return 0
+
+func _dispatch_result(role: String, p: Dictionary, before: int) -> String:
+	match role:
+		"operations","logistics":
+			var fleet: Dictionary = campaign.naval.find_fleet(int(p["fleet"]))
+			return "%s 정박 · 보급 %d%% → %d%%" % [_port_name(int(fleet["port"])),before,int(fleet["supply"])]
+		"administration": return "상업 %d → %d단계" % [before,_dispatch_metric(role,p)]
+		"diplomacy":
+			return "통상협정 체결" if p["action"]=="treaty" else "휴전 기한 갱신"
+		"intelligence": return "정찰 결과를 작전 기록에 등록"
+		"shipyard":
+			if p["action"]=="repair":
+				return "내구도 %d → %d" % [before,_dispatch_metric(role,p)]
+			for order: Dictionary in campaign.naval.construction:
+				if order["key"]==p["ship"]:
+					return "건조 발주 · %d턴 완공 예정" % int(order["ready"])
+		"finance": return "교역 예비금 %d → %d백만" % [before,_dispatch_metric(role,p)]
+	return ""
+
+func _toggle_council_dispatch() -> void:
+	var position := advisor_scroll.scroll_vertical
+	council_dispatch_expanded = not council_dispatch_expanded
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",position)
+
+func _render_last_council_dispatch() -> void:
+	if campaign.turn<=1:
+		return
+	var records: Array = campaign.last_council_dispatches()
+	var panel := _paper(advisor_details,Color("#263a49"),true)
+	var date: Array = CampaignState.date_for_turn(campaign.year,campaign.start_month,campaign.turn-1)
+	_display_heading(_label(panel,"%d년 %02d월 · 지난 회의 집행 보고" % date),16)
+	if records.is_empty():
+		_label(panel,"지난달에 기록된 참모회의 집행 안건이 없습니다.")
+		return
+	_label(panel,"집행 직후의 변화입니다. 월말 세입·유지비·교역 정산은 별도입니다.")
+	var visible_count := records.size() if council_dispatch_expanded else mini(3,records.size())
+	for offset in range(visible_count):
+		var entry: Dictionary = records[records.size()-1-offset]
+		var title := _label(panel,str(entry["title"]))
+		_display_heading(title,UI_DETAIL_SIZE)
+		var change: PackedStringArray = []
+		var delta: Dictionary = entry["delta"]
+		if delta.has("gold"):
+			change.append("자금 %+d백만" % int(delta["gold"]))
+		for key: String in ["steel","food","oil","parts"]:
+			if delta.has(key):
+				change.append(RES[key]+" "+_tonnes(int(delta[key]),true))
+		var effect: String = entry["result"]
+		if not change.is_empty():
+			effect += (" · " if not effect.is_empty() else "")+" · ".join(change)
+		_label(panel,effect if not effect.is_empty() else "집행 완료 · 자원 변화 없음")
+	if records.size()>3:
+		var toggle := _button(panel,"최근 3건만 보기" if council_dispatch_expanded else "집행 기록 %d건 모두 보기" % records.size(),_toggle_council_dispatch)
+		toggle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
 func _execute_advice(authorized: bool = false) -> bool:
 	if advisor_scene_step<2 or advisor_terms.is_empty() or not advisor_dialog.visible or not advisor_details_open:
 		return false
@@ -5849,6 +5915,8 @@ func _execute_advice(authorized: bool = false) -> bool:
 		_refresh_first_turn()
 		return false
 	var before_choice: Dictionary = _council_choice_resources() if playtest_session else {}
+	var dispatch_before: Dictionary = {} if playtest_session else campaign.monthly_snapshot()
+	var dispatch_metric := 0 if playtest_session else _dispatch_metric(role,p)
 	var expected_now := _review_consequence(role,p) if playtest_session else ""
 	var before_goal: Array = campaign.victory.council_progress(campaign)["rows"] if playtest_session else []
 	var ok := false
@@ -5874,6 +5942,8 @@ func _execute_advice(authorized: bool = false) -> bool:
 			else:
 				_set_trade_reserve(p["policy"],p["reserve"])
 				ok = true
+	if ok and not playtest_session:
+		campaign.record_council_dispatch(_council_choice_title(role,p),_dispatch_result(role,p,dispatch_metric),dispatch_before)
 	if ok and playtest_session:
 		strategy_trial.spent += points
 		if role=="finance" and p.has("reserve") and bool(entry.get("reserve_pledge",false)):
@@ -5903,6 +5973,7 @@ func _refresh_first_turn() -> void:
 		return
 	if advisor_detail_turn != campaign.turn:
 		advisor_detail_turn = campaign.turn
+		council_dispatch_expanded = false
 		_close_council()
 	var ready: int = 0
 	var fleets: int = 0
@@ -5986,6 +6057,8 @@ func _refresh_first_turn() -> void:
 		_enable_setup_touch_scroll(advisor_details,false)
 		_fit_advisor_frame.call_deferred()
 		return
+	if not playtest_session:
+		_render_last_council_dispatch()
 	var quiet: Array[String] = []
 	for role: String in _category_roles(advisor_category):
 		var p: Dictionary = proposals.get(role,{})

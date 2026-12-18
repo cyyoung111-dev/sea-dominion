@@ -15,6 +15,9 @@ var tactical = preload("res://scripts/naval/tactical_battle.gd").new()
 var victory = preload("res://scripts/core/victory_state.gd").new()
 var outcome: Dictionary = {}
 var chronicle: Array = []
+const COUNCIL_DISPATCH_LIMIT := 8
+const COUNCIL_RESOURCE_KEYS := ["gold","steel","food","oil","parts"]
+var council_dispatches: Array[Dictionary] = []
 var alternate_history: bool = false
 var battle_active: bool = false
 var battle_attacker: int = -1
@@ -45,6 +48,7 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	economy.initialize(ports, side)
 	government.reset()
 	chronicle.clear()
+	council_dispatches.clear()
 	diplomacy.initialize(participants)
 	scenario.relations(diplomacy, participants, year, legacy)
 	if year == 1939:
@@ -76,6 +80,7 @@ func advance() -> bool:
 	trade.settle(side, ports, economy, diplomacy)
 	ai.advance(self)
 	turn += 1
+	council_dispatches = council_dispatches.filter(func(row): return int(row["turn"])>=turn-1)
 	government.expire_armistices(self)
 	naval.recover_crews()
 	naval.finish_orders(turn, ports)
@@ -84,6 +89,43 @@ func advance() -> bool:
 		chronicle.pop_front()
 	outcome = victory.evaluate(self)
 	return true
+
+func record_council_dispatch(title: String, result: String, before: Dictionary) -> void:
+	var after := monthly_snapshot()
+	var delta := {}
+	for key: String in COUNCIL_RESOURCE_KEYS:
+		var change: int = int(after[key])-int(before[key])
+		if change != 0:
+			delta[key] = change
+	var reports := council_dispatches.filter(func(row): return row["turn"]==turn)
+	if reports.size()>=COUNCIL_DISPATCH_LIMIT:
+		council_dispatches.erase(reports[0])
+	council_dispatches.append({"turn":turn,"title":title,"result":result,"delta":delta})
+
+func last_council_dispatches() -> Array[Dictionary]:
+	return council_dispatches.filter(func(row): return row["turn"]==turn-1)
+
+# The report is optional display data. A legacy or invalid report cannot affect the campaign.
+func restore_council_dispatches(raw: Variant) -> void:
+	council_dispatches.clear()
+	if not raw is Array or raw.size()>COUNCIL_DISPATCH_LIMIT*2:
+		return
+	var counts: Dictionary = {}
+	for row in raw:
+		if not row is Dictionary or not row.get("title") is String or not row.get("result") is String or not row.get("delta") is Dictionary:
+			continue
+		var stamp = row.get("turn")
+		if not (stamp is int or stamp is float) or not is_finite(float(stamp)) or not (stamp==turn or (turn>1 and stamp==turn-1)):
+			continue
+		if row["title"].is_empty() or row["title"].length()>180 or row["result"].length()>180 or int(counts.get(stamp,0))>=COUNCIL_DISPATCH_LIMIT:
+			continue
+		var delta := {}
+		for key: String in COUNCIL_RESOURCE_KEYS:
+			var value = row["delta"].get(key,0)
+			if (value is int or value is float) and is_finite(float(value)) and absf(float(value))<=1000000000 and float(value)==floorf(float(value)) and value!=0:
+				delta[key] = int(value)
+		council_dispatches.append({"turn":int(stamp),"title":row["title"].replace("\n"," ").replace("\r"," "),"result":row["result"].replace("\n"," ").replace("\r"," "),"delta":delta})
+		counts[stamp] = int(counts.get(stamp,0))+1
 
 func owned_count() -> int:
 	var count := 0
