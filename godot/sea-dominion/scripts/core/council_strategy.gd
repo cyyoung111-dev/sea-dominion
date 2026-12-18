@@ -316,6 +316,10 @@ func _approach_possible(game, kind: String, home: Dictionary) -> bool:
 	return false
 
 func _order_met(game, home: Dictionary) -> bool:
+	# Checkpoint failure is permanent for this order; restoring cash later
+	# cannot rewrite the already filed report.
+	if directive.get("conditional_report",{}).get("state","")=="missed":
+		return false
 	var cost_floor: int = int(directive.get("cash_floor",0))
 	match str(directive.get("kind","")):
 		"fortify": return home["owner"]==game.side and int(home.get("fort",0))>int(directive.get("before",0))
@@ -343,18 +347,34 @@ func order_explanation(kind: String, game) -> String:
 func order_is_met(game) -> bool:
 	return not directive.is_empty() and _order_met(game,game.ports[int(game.goal["home"])])
 
+func conditional_report_line() -> String:
+	var report: Dictionary = directive.get("conditional_report",{})
+	if report.is_empty():
+		return ""
+	var floor_cash := int(report["cash_floor"])
+	var report_turn := int(report["turn"])-1
+	match report["state"]:
+		"pending": return "%d턴 정산 직후 중간 보고 · 실제 자금 %d백만 이상" % [report_turn,floor_cash]
+		"kept": return "중간 보고 통과 · %d턴 정산 자금 %d백만 / 기준 %d백만" % [report_turn,report["actual_cash"],floor_cash]
+		"missed": return "중간 보고 미달 · %d턴 정산 자금 %d백만 / 기준 %d백만. 뒤늦게 채워도 이 보고는 바뀌지 않습니다." % [report_turn,report["actual_cash"],floor_cash]
+	return ""
+
 func offer_directive(game) -> void:
 	var home: Dictionary = game.ports[int(game.goal["home"])]
+	var checkpoint: Dictionary = directive.get("conditional_report",{})
+	if not checkpoint.is_empty() and checkpoint["state"]=="pending" and game.turn>=int(checkpoint["turn"]):
+		checkpoint["actual_cash"] = int(game.economy.gold)
+		checkpoint["state"] = "kept" if game.turn==int(checkpoint["turn"]) and checkpoint["actual_cash"]>=checkpoint["cash_floor"] else "missed"
 	if not directive.is_empty() and game.turn >= int(directive["deadline"]):
 		var met := _order_met(game,home)
-		var award := 3 if directive.get("response","") == "extend" else 5
+		var award: int = {"extend":3,"conditional":4}.get(directive.get("response",""),5)
 		if met:
 			resolved_approaches[str(directive["kind"])] = true
 		var before_confidence := confidence
 		confidence = clampi(confidence + (award if met else -6),0,100)
 		review_reason = "상부 지시 이행 +%d" % award if met else "기한 내 상부 지시 미이행 -6"
 		last_directive_outcome = {"kind":directive["kind"],"met":met,"trust":confidence-before_confidence,
-			"hearing":directive.get("hearing",{}).get("title","")}
+			"hearing":directive.get("hearing",{}).get("title",""),"conditional_report":conditional_report_line()}
 		directive.clear()
 	if dismissed or not directive.is_empty() or (game.turn-1)%3!=0 or game.turn==last_directive or home["owner"]!=game.side:
 		return
@@ -455,14 +475,36 @@ func hearing_options(game, forecast: Dictionary) -> Array[Dictionary]:
 	options.append({"id":"extend","approved":recovering,"title":"같은 목표, 한 달 연장","basis":shortfall+" 한 달 더 주시면 같은 목표를 이행하겠습니다.",
 		"decision":"한 달 연장합니다. 기한 내 달성 시 신임 +3입니다." if recovering else "한 달 연장이 실제로 부족분을 메운다는 근거가 없습니다. 원래 기한을 유지합니다.",
 		"kind":kind,"deadline":int(directive["deadline"])+1,"credit":3})
+	# Unlike an unconditional extension, the extra time here is earned by
+	# proving sufficient cash at the original settlement. The floor covers
+	# both the contingency reserve and one ordinary month of fleet upkeep.
+	var buffer: int = maxi(15,int(game.economy.last_upkeep))
+	var interim_floor: int = min_cash+buffer
+	var original_deadline: int = int(directive["deadline"])
+	var eligible: bool = _approach_possible(game,kind,home) and cash_next>=interim_floor and original_deadline-game.turn>=2
+	if kind=="fortify":
+		eligible = eligible and cash_next>=cost+min_cash
+	elif kind=="fuel":
+		eligible = eligible and oil_next>=int(directive["oil_floor"])
+	elif kind=="ready":
+		eligible = eligible and oil_next>=2
+	options.append({"id":"conditional","approved":eligible,"title":"중간 보고를 약속하고 한 달 연장",
+		"basis":"%d턴 정산에서 자금 %d백만을 남기겠습니다. 목표는 그대로 두고, 그 결과를 먼저 보고드리겠습니다." % [original_deadline-1,interim_floor],
+		"decision":("중간 보고에서 %d백만을 지키고 최종 목표를 이행하는 조건으로 한 달을 더 드립니다." % interim_floor) if eligible else "남은 시간과 예상 잔액으로는 중간 보고 조건과 원래 목표를 함께 지키기 어렵습니다. 원안을 유지합니다.",
+		"kind":kind,"deadline":original_deadline+1,"credit":4,"checkpoint_turn":original_deadline,"checkpoint_cash":interim_floor})
 	return options
 
 func lodge_hearing(game, forecast: Dictionary, expected: Dictionary) -> Dictionary:
 	for offer: Dictionary in hearing_options(game,forecast):
 		if offer!=expected:
 			continue
-		if offer["approved"] and not answer(offer["id"]):
-			return {}
+		if offer["approved"]:
+			if offer["id"]=="conditional":
+				directive["response"] = "conditional"
+				directive["deadline"] = int(offer["deadline"])
+				directive["conditional_report"] = {"turn":offer["checkpoint_turn"],"cash_floor":offer["checkpoint_cash"],"state":"pending"}
+			elif not answer(offer["id"]):
+				return {}
 		directive["hearing"] = offer.duplicate(true)
 		return offer
 	return {}

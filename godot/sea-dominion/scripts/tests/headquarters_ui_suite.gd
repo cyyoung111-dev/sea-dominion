@@ -10,6 +10,14 @@ func check(condition: bool, label: String) -> void:
 		failures += 1
 		printerr("FAIL ",label)
 
+func visible_text(node: Node) -> String:
+	var parts: PackedStringArray = []
+	if node is Label and node.visible:
+		parts.append(node.text)
+	for child: Node in node.get_children():
+		parts.append(visible_text(child))
+	return " ".join(parts)
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -64,5 +72,34 @@ func run() -> void:
 		check(not scene._headquarters_due(),"emergency does not change quarterly cycle")
 	scene.campaign.turn=4
 	check(scene._headquarters_due(),"another regular report on turn 4")
+	scene.free()
+	root.size = Vector2i(320,640)
+	var narrow = load("res://scenes/main.tscn").instantiate()
+	root.add_child(narrow)
+	await process_frame
+	narrow.playtest_session = true
+	check(narrow.campaign.start("us",2,["us","jp","uk","au","nl"]),"mobile council fixture")
+	narrow.strategy_trial.seed_review(narrow.campaign)
+	narrow.strategy_trial.offer_directive(narrow.campaign)
+	var budget = load("res://scripts/core/council_budget.gd")
+	var offers: Array = narrow.strategy_trial.hearing_options(narrow.campaign,budget.forecast(narrow.campaign))
+	check(offers.size()==3 and offers[2]["id"]=="conditional" and offers[2]["approved"],"real budget offers another decision route")
+	if offers.size()==3:
+		narrow.advisor_dialog.popup_centered(Vector2i(268,520))
+		var funds: int = narrow.campaign.economy.gold
+		narrow._open_directive_hearing(offers[2])
+		await process_frame
+		var filing: AcceptDialog = narrow.headquarters_dialog
+		var wording := visible_text(filing)
+		check(filing.visible and filing.size.x<=320 and wording.contains("중간 보고") and wording.contains("대가"),"mobile scene gives context and discloses the binding condition")
+		check(narrow.strategy_trial.directive.get("response","")=="" and narrow.campaign.economy.gold==funds,"opening dialogue never pledges resources")
+		filing.confirmed.emit()
+		await process_frame
+		await process_frame
+		check(narrow.strategy_trial.directive.get("response")=="conditional" and narrow.campaign.economy.gold==funds,"headquarters reply records only the chosen obligation")
+		check(is_instance_valid(narrow.headquarters_dialog) and visible_text(narrow.headquarters_dialog).contains("중간 장부"),"actual reply changes with the player's proposal")
+		narrow._render_directive()
+		check(visible_text(narrow.advisor_details).contains("충족 +4"),"directive card uses the same reward as the final settlement")
+	narrow.free()
 	print("HEADQUARTERS_UI_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)

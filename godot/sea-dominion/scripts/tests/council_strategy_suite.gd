@@ -222,8 +222,8 @@ func _hearing_suite() -> void:
 	council.offer_directive(g)
 	var estimate := {"cash_due":g.economy.gold+30,"resources":{"oil":g.economy.resources["oil"]}}
 	var options := council.hearing_options(g,estimate)
-	check(options.size()==2,"physical alternative and an extension are distinct requests")
-	if options.size()!=2:
+	check(options.size()==3,"physical alternative, extension and milestone-backed extension are distinct options")
+	if options.size()!=3:
 		return
 	var initial: Dictionary = g.monthly_snapshot().duplicate(true)
 	var requested := options[0]
@@ -251,6 +251,45 @@ func _hearing_suite() -> void:
 	var timed := relief.hearing_options(same_game,bridge)[1]
 	check(timed["approved"] and relief.lodge_hearing(same_game,bridge,timed).get("approved",false),"projected cash actually clears the shortfall")
 	check(relief.directive["deadline"]==5 and relief.directive["response"]=="extend" and relief.confidence==50,"valid case gets another month and existing reduced award")
+
+	var written := Council.new()
+	var treasury := Game.new()
+	treasury.start("us",2,["us","jp","uk","au","nl"])
+	written.offer_directive(treasury)
+	var active := written.hearing_options(treasury,estimate)
+	var extension: Dictionary = active[1]
+	var conditional: Dictionary = active[2]
+	var current_cash: int = treasury.economy.gold
+	check(extension["id"]=="extend" and not extension["approved"] and conditional["id"]=="conditional" and conditional["approved"],"a documented cash commitment can earn time when an unconditional extension is rejected")
+	var tampered_clause := conditional.duplicate(true)
+	tampered_clause["checkpoint_cash"] = 1
+	check(written.lodge_hearing(treasury,estimate,tampered_clause).is_empty(),"edited condition cannot be presented to HQ")
+	check(written.lodge_hearing(treasury,estimate,conditional)["approved"] and written.confidence==50 and treasury.economy.gold==current_cash and written.remaining()==5,"conditional review has no immediate money, trust or command-point effects")
+	check(written.directive["kind"]=="fortify" and written.directive["deadline"]==5 and written.conditional_report_line().contains("중간 보고"),"same objective with an enforceable original-deadline checkpoint")
+	var threshold: int = conditional["checkpoint_cash"]
+	treasury.turn=4
+	treasury.economy.gold=threshold
+	written.offer_directive(treasury)
+	check(written.directive["conditional_report"]["state"]=="kept" and written.confidence==50,"first settlement checks actual money; no early reward")
+	treasury.ports[treasury.goal["home"]]["fort"] = int(written.directive["before"])+1
+	treasury.turn=5
+	written.offer_directive(treasury)
+	check(written.last_directive_outcome["met"] and written.last_directive_outcome["trust"]==4 and written.last_directive_outcome["conditional_report"].contains("통과"),"kept promise and final result earn four trust")
+	var broken := Council.new()
+	treasury.start("us",2,["us","jp","uk","au","nl"])
+	broken.offer_directive(treasury)
+	var promising: Dictionary = broken.hearing_options(treasury,estimate)[2]
+	check(broken.lodge_hearing(treasury,estimate,promising)["approved"],"independent second test conditional accepted")
+	treasury.economy.gold = int(promising["checkpoint_cash"])-1
+	treasury.turn = 4
+	broken.offer_directive(treasury)
+	treasury.economy.gold += 999
+	broken.offer_directive(treasury)
+	check(broken.directive["conditional_report"]["state"]=="missed" and broken.confidence==50,"missed intermediate report cannot be rewritten or penalize twice")
+	treasury.ports[treasury.goal["home"]]["fort"] = int(broken.directive["before"])+1
+	treasury.turn=5
+	broken.offer_directive(treasury)
+	check(not broken.last_directive_outcome["met"] and broken.last_directive_outcome["trust"]==-6,"final fort alone cannot erase the failed interim promise")
 
 func _guest_suite() -> void:
 	var game := Game.new()

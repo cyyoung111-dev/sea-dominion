@@ -4650,6 +4650,8 @@ func _open_headquarters(continue_to_council: bool = true) -> void:
 			_label(body,"실제 결과: %s · 신임 %+d" % ["달성" if last["met"] else "미이행",delta])
 			if last["hearing"]!="":
 				_label(body,"당시 건의: "+last["hearing"])
+			if not str(last.get("conditional_report","")).is_empty():
+				_label(body,last["conditional_report"])
 	var order: Dictionary = strategy_trial.directive
 	if not order.is_empty():
 		_display_heading(_label(body,strategy_trial.order_title(order["kind"])+" · %d턴까지" % (int(order["deadline"])-1)),16)
@@ -5820,10 +5822,15 @@ func _open_directive_hearing(selected: Dictionary) -> void:
 	var dialog: AcceptDialog = ui[0]
 	var body: VBoxContainer = ui[1]
 	_display_heading(_label(body,selected["title"]),17)
+	_label(body,"보고실. 상부는 변경안보다 먼저 그 대가를 묻습니다.")
 	_dialogue_bubble(body,"나 · 함대 지휘관",OFFICE_ICONS["operations"],"“"+selected["basis"]+"”","나의 건의",{})
 	var mover := _council_speaker("operations")
 	if not mover.is_empty():
-		var line := "“시간을 더 벌어도 그동안 경계할 함대는 남겨야 합니다.”" if selected["id"]=="extend" else "“대안을 택하면 당장 묶이는 함대와 항구 방어의 우선순위도 바뀝니다.”"
+		var line: String = {
+			"extend":"“시간을 더 벌어도 그동안 경계할 함대는 남겨야 합니다.”",
+			"conditional":"“중간 보고를 넘기기 전에는 다른 공사와 출항이 같은 예산을 쓴다는 점을 잊지 마십시오.”",
+			"alternative":"“대안을 택하면 당장 묶이는 함대와 항구 방어의 우선순위도 바뀝니다.”"
+		}.get(selected["id"],"")
 		_dialogue_bubble(body,COUNCIL_OFFICES["operations"],OFFICE_ICONS["operations"],line,"작전 검토",mover)
 	var accountant := _council_speaker("finance")
 	if not accountant.is_empty():
@@ -5833,6 +5840,10 @@ func _open_directive_hearing(selected: Dictionary) -> void:
 	var original: Dictionary = strategy_trial.directive
 	_label(body,"원안: %d턴까지 · 달성 시 신임 +5" % (int(original["deadline"])-1))
 	_label(body,"채택되면: %d턴까지 · 달성 시 신임 +%d" % [int(selected["deadline"])-1,int(selected["credit"])])
+	if selected["id"]=="conditional":
+		_label(body,"별도 약속: %d턴 정산 직후 실제 자금 %d백만 이상. 놓치면 최종 목표를 달성해도 지시 미이행입니다." % [int(selected["checkpoint_turn"])-1,selected["checkpoint_cash"]])
+	var policy: Dictionary = strategy_trial.board_policy(campaign)
+	_label(body,"결정권자가 중시하는 것: "+str(policy["focus"]))
 	_label(body,"건의는 지시당 한 번. 회신만으로 자원이나 신임은 바뀌지 않습니다.")
 	dialog.ok_button_text = "상부 재가 요청"
 	dialog.add_cancel_button("회의로")
@@ -5858,7 +5869,14 @@ func _show_hearing_decision(outcome: Dictionary) -> void:
 		_label(body,advisor_result)
 	else:
 		_display_heading(_label(body,advisor_result),17)
-		_leadership_exchange(body,"본거지와 외곽 거점을 함께 살피시오.",outcome["decision"])
+		_label(body,"회의실로 돌아오자 상부의 회신이 도착했습니다.")
+		var national := "본거지와 외곽 거점을 함께 살피시오."
+		if outcome["id"]=="conditional":
+			national = "최종 보고만 기다리지 않겠습니다. 중간 장부부터 보겠소."
+		_leadership_exchange(body,national,outcome["decision"])
+		var report := strategy_trial.conditional_report_line()
+		if not report.is_empty():
+			_label(body,report)
 		_label(body,"실제 목표: %s · %d턴까지" % [strategy_trial.order_title(strategy_trial.directive["kind"]),int(strategy_trial.directive["deadline"])-1])
 		_label(body,"재가가 났습니다. 회의로 돌아가 새 계획을 집행하세요. 자원은 아직 사용하지 않았습니다." if outcome["approved"] else "상부가 회의의 대안을 채택하지 않았습니다. 기존 지시와 기한이 유지되며 건의만으로 신임은 낮아지지 않습니다.")
 	dlg.ok_button_text = "회의로 돌아가기"
@@ -5955,6 +5973,12 @@ func _render_directive() -> void:
 	_label(card,"%s · %s" % [strategy_trial.order_title(kind),"현재 요건 충족" if met else "미충족"])
 	_label(card,strategy_trial.order_explanation(kind,campaign))
 	var estimate := BudgetPlan.forecast(campaign)
+	var report := strategy_trial.conditional_report_line()
+	var checkpoint: Dictionary = o.get("conditional_report",{})
+	if not report.is_empty():
+		_label(card,report)
+	if checkpoint.get("state","")=="pending":
+		_label(card,"다음 달 예상 잔액 %d백만 · 목표 %d백만. 다른 지출에 따라 달라집니다." % [estimate["cash_due"],checkpoint["cash_floor"]])
 	var hearing: Dictionary = o.get("hearing",{})
 	if not hearing.is_empty():
 		_label(card,"상부 회신 · "+("채택" if hearing["approved"] else "원안 유지")+" · "+hearing["decision"])
@@ -5971,7 +5995,11 @@ func _render_directive() -> void:
 		if not finance.is_empty():
 			var funds: String = "“다음 달 가용 자금 전망은 %d백만입니다. 이번 지시에 예산을 쓰면 교역과 수리 여유가 줄어듭니다.”" % int(estimate["cash_due"])
 			_dialogue_bubble(card,COUNCIL_OFFICES["finance"],OFFICE_ICONS["finance"],funds,"예산 검토",finance)
-	_label(card,"기한 평가: 충족 +%d / 미충족 -6 · 다른 전황과 별개" % (3 if o.get("response","")=="extend" else 5))
+	var award: int = {"extend":3,"conditional":4}.get(o.get("response",""),5)
+	_label(card,"기한 평가: 충족 +%d / 미충족 -6 · 다른 전황과 별개" % award)
+	if checkpoint.get("state","")=="missed":
+		_label(card,"중간 보고 결과는 확정됐습니다. 이제 본거지 강화 여부는 남은 작전 계획으로 판단하세요." if kind=="fortify" else "중간 보고 결과는 확정됐습니다. 남은 명령은 작전 계획에 따라 따로 검토하세요.")
+		return
 	if not met and kind=="fortify":
 		_button(card,_with_cp("요새 강화 · %d백만" % (60*(int(campaign.ports[int(campaign.goal["home"])].get("fort",0))+1)),_cp("fortify")),
 			_commit_council_defense.bind(campaign.turn,int(o["issued"])))
