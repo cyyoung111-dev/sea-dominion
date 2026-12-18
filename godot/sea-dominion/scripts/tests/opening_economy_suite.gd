@@ -34,7 +34,11 @@ func _run() -> void:
 		var d0:=Budget.forecast(before)
 		var d1:=Budget.forecast(g)
 		check(g.economy.material_storage_balance and g.economy.gold==270,"Eligible historical start "+side)
-		check(d0["cash_due"]==d1["cash_due"] and d0["delta"]["oil"]==d1["delta"]["oil"],"No new oil or cash override "+side)
+		if side in ["uk","jp","us"]:
+			check(g.economy.port_overhead_balance and d0["cash_due"]>d1["cash_due"] and d1["cash_delta"]>0,"major opening treasury still grows, but with operating costs "+side)
+		else:
+			check(not g.economy.port_overhead_balance and d0["cash_due"]==d1["cash_due"],"other countries keep existing cash rule "+side)
+		check(d0["delta"]["oil"]==d1["delta"]["oil"],"No oil override "+side)
 		var save:=saver.snapshot(g)
 		var restored:=Game.new()
 		check(saver.restore(restored,save) and restored.economy.material_storage_balance and Budget.forecast(restored)==d1,"New save restores rule and forecast "+side)
@@ -64,7 +68,28 @@ func _run() -> void:
 	var alt=opening("uk",0,true)
 	var later=opening("us",2)
 	check(not alt.economy.material_storage_balance and alt.economy.resources["food"]==100,"Alternate history unchanged")
-	check(not later.economy.material_storage_balance and later.economy.resources["steel"]==128,"Later profile unchanged")
+	check(later.economy.material_storage_balance and later.economy.resources["steel"]==128,"Reviewed later opening adds storage rule without changing its historical stock")
+	var comparisons := {}
+	for entry: Array in [["jp",2],["uk",2],["us",2],["jp",3],["us",3]]:
+		var prior=start_game(entry[0],entry[1])
+		Historic.apply_resources(prior)
+		prior.economy.material_storage_balance=false
+		prior.economy.port_overhead_balance=false
+		var revised=opening(entry[0],entry[1])
+		var before:=Budget.forecast(prior)
+		var after:=Budget.forecast(revised)
+		var key: String = str(entry)
+		var restored:=Game.new()
+		check(saver.restore(restored,saver.snapshot(prior)) and not restored.economy.material_storage_balance and not restored.economy.port_overhead_balance,"existing saves retain old rule "+key)
+		check(saver.restore(restored,saver.snapshot(revised)) and restored.economy.material_storage_balance and restored.economy.port_overhead_balance and Budget.forecast(restored)==after,"new saves retain rule and exact forecast "+key)
+		var less := false
+		for resource: String in ["steel","food","parts"]:
+			check(after["delta"][resource] <= before["delta"][resource],"stock inflow does not increase "+key+" "+resource)
+			less = less or after["delta"][resource] < before["delta"][resource]
+		check(less and after["delta"]["oil"]==before["delta"]["oil"] and after["cash_delta"]<before["cash_delta"] and after["cash_delta"]>0,"material and cash surpluses lower while oil and operating headroom are preserved "+key)
+		check(revised.advance() and revised.economy.resources==after["resources"] and revised.economy.gold==after["cash_due"],"same no-order forecast and actual settlement "+key)
+		comparisons[key]={"before":before["delta"],"after":after["delta"],"cash_before":before["cash_delta"],"cash_after":after["cash_delta"],"upkeep":after["upkeep"]}
+	print("MUSE_REVIEW_BALANCE ",JSON.stringify(comparisons))
 	var g=opening("uk")
 	g.economy.resources["food"]=900
 	var p: Array=g.ports.filter(func(port):return port["owner"]==g.side)
@@ -84,7 +109,7 @@ func _run() -> void:
 	ui._open_setup_section("brief")
 	await process_frame
 	var label:Label=ui.brief_body.find_child("OpeningCashForecast",true,false)
-	check(label!=null and label.text.contains("첫 월말 예상"),"Opening forecast shown in actual scene")
+	check(label!=null and label.text.contains("첫 월말 예상") and ["순자금","철강","식량","석유","부품"].all(func(key): return label.text.contains(key)),"Opening forecast shows cash and all materials in actual scene")
 	ui._start_campaign()
 	await process_frame
 	check(ui.campaign.economy.material_storage_balance and ui.campaign.economy.resources["food"]==82,"Briefing and actual new campaign use the same profile")

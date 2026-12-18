@@ -26,13 +26,24 @@ static func _refresh_objectives(game) -> void:
 	game.victory.initialize(game)
 	game.outcome = game.victory.evaluate(game)
 
+# The marked setting is retained only for these new historical openings.
+static func storage_balance_eligible(side: String, year: int, month: int, alternate: bool) -> bool:
+	if alternate:
+		return false
+	return (year == 1939 and month == 9) or (year == 1941 and month == 12 and side in ["jp","us","uk"]) or (year == 1942 and month == 8 and side in ["jp","us"])
+
+static func port_overhead_eligible(side: String, year: int, month: int, alternate: bool) -> bool:
+	return storage_balance_eligible(side,year,month,alternate) and side in ["uk","jp","us"]
+
 static func _enable_opening_balance(game) -> void:
-	if not game.alternate_history and game.turn==1 and game.current_date()==[1939,9]:
+	if game.turn == 1 and storage_balance_eligible(game.side,game.year,game.start_month,game.alternate_history):
 		game.economy.material_storage_balance = true
+		game.economy.port_overhead_balance = port_overhead_eligible(game.side,game.year,game.start_month,game.alternate_history)
 		for side in game.ai.economies:
 			var peer = game.ai.economies[side]
 			peer.material_storage_balance = true
-			var data: Dictionary = PROFILES.data.get("193909:"+str(side),{})
+			peer.port_overhead_balance = game.economy.port_overhead_balance and port_overhead_eligible(str(side),game.year,game.start_month,game.alternate_history)
+			var data: Dictionary = PROFILES.data.get("193909:"+str(side),{}) if game.year == 1939 else {}
 			if not data.is_empty():
 				for key in peer.resources:
 					peer.resources[key] = int(data[key])
