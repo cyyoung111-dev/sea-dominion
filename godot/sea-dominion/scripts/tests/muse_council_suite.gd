@@ -149,6 +149,7 @@ func _run() -> void:
 	await _council_quiet_and_supply(ui,saver)
 	await _opening_combination(ui,saver)
 	await _later_port_warning_and_report(ui,saver)
+	await _regular_victory_progress(ui,saver)
 	await _ordinary_counteroffer(ui,saver)
 	await _defer_and_art(ui,saver)
 
@@ -417,6 +418,48 @@ func _later_port_warning_and_report(ui,saver) -> void:
 			check(result!=null and result.text.contains(name) and result.text.contains(status),"Next meeting shows the actual saved monthly port outcome")
 			check(result!=null and (warning_panel==null or result.get_index()<warning_panel.get_parent().get_index()),"Response result sits above the full warning list")
 	ui._close_council()
+	ui.campaign=original
+	ui._show_game()
+	ui._refresh_campaign()
+
+func _regular_victory_progress(ui,saver) -> void:
+	var original = ui.campaign
+	for f in [["jp",3,["jp","us","au"],"national"],["us",2,["jp","us","au"],"sea"],["uk",0,["uk","de","fr"],"survival"]]:
+		var g:=Game.new()
+		check(g.start(f[0],f[1],f[2],f[3]),"Ordinary campaign goal fixture "+f[3])
+		ui.campaign=g
+		ui._show_game()
+		ui._refresh_campaign()
+		ui.council_victory_expanded=false
+		var before: Dictionary = saver.snapshot(g)
+		ui._toggle_advisors()
+		ui._choose_advisor_category("priority")
+		await process_frame
+		var folded: Button = ui.advisor_details.find_child("CouncilVictoryToggle",true,false)
+		var summary: Label = ui.advisor_details.find_child("CouncilVictorySummary",true,false)
+		var progress: Dictionary = g.victory.council_progress(g)
+		check(folded!=null and folded.text.contains("남은 조건 %d개" % progress["remaining"]) and summary!=null and summary.text.contains("부족"),"Initial regular overview displays remaining conditions plus a real unmet indicator")
+		if folded!=null:
+			folded.pressed.emit()
+			await process_frame
+			var panel: Control = ui.advisor_details.find_child("CouncilVictoryProgress",true,false)
+			for row: Dictionary in progress["rows"]:
+				var visible := panel!=null and panel.get_children().any(func(child):return child is Label and child.text==ui._regular_goal_progress_line(row))
+				check(visible,"Expanded regular goal includes authoritative condition "+row["name"])
+			var link: Button
+			var category: String
+			for key: String in ["fleets","home","foreign"]:
+				link=ui.advisor_details.find_child("CouncilVictoryAgenda_"+key,true,false)
+				if link!=null:
+					category=key
+					break
+			check(link!=null,"Unmet regular goal has a relevant agenda shortcut")
+			if link!=null:
+				link.pressed.emit()
+				check(ui.advisor_category==category and ui.advisor_terms.is_empty(),"Goal shortcut navigates without opening or executing any order")
+		check(saver.snapshot(g)==before,"Opening goal and related agendas does not change the campaign")
+		ui._close_council()
+	ui.council_victory_expanded=false
 	ui.campaign=original
 	ui._show_game()
 	ui._refresh_campaign()
