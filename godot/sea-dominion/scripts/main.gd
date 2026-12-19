@@ -911,18 +911,40 @@ func _confirm_turn() -> void:
 	for fleet in campaign.naval.fleets:
 		if fleet["side"] == campaign.side and fleet["used"] != campaign.turn and campaign.combat.strength(fleet,campaign.naval.ships) > 0:
 			available += 1
-	if available == 0:
+	var deferred: Dictionary = campaign.council_deferred_move if not playtest_session else {}
+	var due: bool = deferred.get("due",-1)==campaign.turn
+	if available == 0 and not due:
 		_advance_turn()
 		return
 	var dialog := ConfirmationDialog.new()
+	if due:
+		dialog.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dialog.title = "턴 종료"
 	dialog.ok_button_text = "다음 달로"
 	dialog.get_cancel_button().text = "취소"
-	dialog.dialog_text = "행동 가능한 함대 %d개가 남았습니다. 다음 달로 진행할까요?" % available
+	dialog.dialog_text = "행동 가능한 함대 %d개가 남았습니다. 다음 달로 진행할까요?" % available if available>0 else "다음 달로 진행할까요?"
+	if due:
+		dialog.dialog_text += "\n\n미집행 보류 안건: %s → %s. 지금 넘기면 재검토 기한이 끝납니다." % [_port_name(deferred["origin"]),_port_name(deferred["port"])]
+		dialog.ok_button_text = "넘어가기"
+		dialog.add_button("재검토",true,"deferred_review")
+		dialog.custom_action.connect(func(action):
+			if action!="deferred_review":
+				return
+			dialog.hide()
+			dialog.queue_free()
+			if not advisor_dialog.visible:
+				_toggle_advisors()
+			_choose_advisor_category("priority")
+			var card := advisor_details.find_child("DeferredCouncilMove",true,false) as Control
+			if card!=null:
+				_scroll_to_council_priority_warning.call_deferred(card))
 	add_child(dialog)
-	dialog.confirmed.connect(func(): _advance_turn(); dialog.queue_free())
+	dialog.confirmed.connect(func(): dialog.hide(); dialog.queue_free(); _advance_turn())
 	dialog.canceled.connect(dialog.queue_free)
-	dialog.popup_centered()
+	if due:
+		dialog.popup_centered(Vector2i(int(minf(480,get_viewport_rect().size.x-16)),0))
+	else:
+		dialog.popup_centered()
 
 func _advance_turn() -> void:
 	message.show()
@@ -6855,6 +6877,15 @@ func _render_scheduled_move() -> bool:
 		return true
 	return false
 
+func _render_deferred_move_expiry() -> void:
+	var report: Dictionary = campaign.deferred_move_expiry(campaign.last_settlement_record())
+	if report.is_empty():
+		return
+	var panel := _paper(advisor_details,Color("#3e3432"),true)
+	panel.name = "DeferredCouncilMoveExpired"
+	_display_heading(_label(panel,"지난 회의 보류 안건 · 미집행"),16)
+	_label(panel,"%s → %s · 재검토 기한이 끝났습니다. 이동·자원 차감 없음." % [_port_name(report["origin"]),_port_name(report["port"])]).name = "DeferredCouncilMoveExpiryReason"
+
 func _render_deferred_move() -> void:
 	if _render_scheduled_move():
 		return
@@ -8545,6 +8576,7 @@ func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	_render_regular_council_priority(proposals)
 	if campaign.turn>1:
 		_render_council_port_response(advisor_details,campaign.last_council_dispatches())
+		_render_deferred_move_expiry()
 	_render_victory_progress()
 	_render_opening_port_warnings()
 	_render_deferred_move()

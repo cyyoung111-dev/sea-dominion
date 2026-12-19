@@ -82,6 +82,7 @@ func advance() -> bool:
 	if battle_active or side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
 		return false
 	var before: Dictionary = monthly_snapshot()
+	var due := council_deferred_move.duplicate() if council_deferred_move.get("due",-1)==turn else {}
 	var watch := _port_watch()
 	government.record_admin_month(self)
 	economy.settle(ports, side, naval.lengths(side), 1.0, true, government.administrator_income(self))
@@ -99,6 +100,8 @@ func advance() -> bool:
 	naval.recover_crews()
 	var finished: Array[Dictionary] = naval.finish_orders(turn,ports)
 	var record := {"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep,"port_report":_port_turn_report(watch)}
+	if not due.is_empty():
+		record["deferred_move_expiry"] = {"origin":due["origin"],"port":due["port"]}
 	var own_order_events := finished.filter(func(event):return event["side"]==side)
 	if not own_order_events.is_empty():
 		record["yard_events"] = own_order_events
@@ -174,6 +177,19 @@ func port_month_review(record: Dictionary) -> Dictionary:
 		seen[int(id)] = true
 		valid.append({"port":int(id),"from":a,"to":b,"own":event["own"],"region":int(region),"captured":event["captured"]})
 	return {"region_before":int(raw["region_before"]),"region_after":int(raw["region_after"]),"events":valid}
+
+# Optional history only. It never restores a pending order or reads arbitrary text.
+func deferred_move_expiry(record: Dictionary) -> Dictionary:
+	var raw: Variant = record.get("deferred_move_expiry")
+	if not raw is Dictionary:
+		return {}
+	var route := {}
+	for key: String in ["origin","port"]:
+		var v: Variant = raw.get(key)
+		if not (v is int or v is float) or not is_finite(float(v)) or v!=floorf(float(v)) or v<0 or v>=ports.size():
+			return {}
+		route[key] = int(v)
+	return route if route["origin"]!=route["port"] else {}
 
 func yard_review() -> Dictionary:
 	var pending: Array[Dictionary] = []
