@@ -1,4 +1,10 @@
 {
+  "ptLima": {
+    "slug": "lima-tagus-1933",
+    "reference": "https://arquivohistorico.marinha.pt/details?detailsType=Description&ht=registo&id=33148",
+    "credit": "포르투갈 해군 기록 #33148 · Gazeta dos Caminhos de Ferro 1934 nº 1106, p.59 · 1933 테주강 장면 참고 창작 삽화",
+    "archive_mode": "reference_only"
+  },
   "ukRFA Abbeydale": {
     "slug": "rfa-abbeydale",
     "reference": "https://www.historicalrfa.org/rfa-abbeydale",

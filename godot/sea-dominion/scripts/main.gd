@@ -6846,10 +6846,10 @@ func _council_speaker(role: String, proposal: Dictionary = {}) -> Dictionary:
 		speaker["field_title"] = field_title
 	return speaker
 
-func _council_reply(role: String, line: String, stance: String, speaker: Dictionary, caption: String = "") -> void:
-	_dialogue_bubble(advisor_details,str(speaker.get("field_title",COUNCIL_OFFICES.get(role,GUEST_ROLES.get(role,role)))),OFFICE_ICONS[role],line,stance,speaker,caption)
+func _council_reply(role: String, line: String, stance: String, speaker: Dictionary, caption: String = "") -> Control:
+	return _dialogue_bubble(advisor_details,str(speaker.get("field_title",COUNCIL_OFFICES.get(role,GUEST_ROLES.get(role,role)))),OFFICE_ICONS[role],line,stance,speaker,caption)
 
-func _dialogue_bubble(parent: Control, role_title: String, icon: String, line: String, stance: String, speaker: Dictionary, caption: String = "") -> void:
+func _dialogue_bubble(parent: Control, role_title: String, icon: String, line: String, stance: String, speaker: Dictionary, caption: String = "") -> Control:
 	var tint: Color = {"제안":Color("#254750"),"찬성":Color("#284840"),"신중":Color("#37464a"),"반대":Color("#593f35"),"직접 지시":Color("#334550"),"국가 방침":Color("#454338"),"상부 지시":Color("#364758")}.get(stance,Color("#27424a"))
 	var report := _paper(parent,tint,true)
 	var row := HBoxContainer.new()
@@ -6888,6 +6888,7 @@ func _dialogue_bubble(parent: Control, role_title: String, icon: String, line: S
 		_label(text,caption).add_theme_color_override("font_color",Color("#eef8fb"))
 	# Put the body at full card width. Narrow screens no longer sacrifice every line to the portrait column.
 	_label(report,line).add_theme_color_override("font_color",Color("#edf4f7"))
+	return report
 
 func _person_name_button(parent: Control, caption: String, speaker: Dictionary, role_title: String, tint: Color) -> void:
 	var button := _button(parent,caption+" · 정보",func(): _meeting_person_details(speaker,role_title,parent.get_window()))
@@ -7313,9 +7314,25 @@ func _ask_council_followup(officer: String) -> void:
 	if int(advisor_terms.get("turn",-1))!=campaign.turn or str(advisor_terms.get("side",""))!=campaign.side or _council_speaker(officer).is_empty():
 		return
 	var location := advisor_scroll.scroll_vertical
-	advisor_terms["followup_officer"] = "" if str(advisor_terms.get("followup_officer",""))==officer else officer
+	var opening: bool = str(advisor_terms.get("followup_officer",""))!=officer
+	advisor_terms["followup_officer"] = officer if opening else ""
+	advisor_terms.erase("followup_reason")
 	_refresh_first_turn()
-	advisor_scroll.set_deferred("scroll_vertical",location)
+	_focus_council_followup.call_deferred(officer,advisor_review_epoch,opening,location)
+
+func _focus_council_followup(officer: String, epoch: int, opening: bool, location: int) -> void:
+	for i in range(2):
+		await get_tree().process_frame
+	var active: String = str(advisor_terms.get("followup_officer",""))
+	if not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=1 or advisor_review_epoch!=epoch or active!=(officer if opening else ""):
+		return
+	var key := "CouncilFollowupAnswer" if opening else "AskCouncil_"+officer
+	var target := advisor_details.find_child(key,true,false) as Control
+	if target==null or not target.is_visible_in_tree():
+		advisor_scroll.scroll_vertical = location
+		return
+	var delta: float = target.get_global_rect().position.y-advisor_scroll.get_global_rect().position.y
+	advisor_scroll.scroll_vertical = maxi(0,advisor_scroll.scroll_vertical+floori(delta)-8)
 
 func _go_back_to_council_discussion() -> void:
 	if not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=2 or advisor_terms.is_empty() or advisor_terms.has("warning_move") or not advisor_has_debaters:
@@ -7446,15 +7463,18 @@ func _render_advice() -> void:
 				advisor_read_agendas.pop_front()
 			advisor_read_agendas.append(read_terms.duplicate(true))
 		for reply: Dictionary in replies:
-			_council_reply(reply["role"],reply["line"],reply["stance"],reply["speaker"],reply.get("caption",""))
-		for reply: Dictionary in replies:
 			var officer: String = reply["role"]
+			var position := _council_reply(officer,reply["line"],reply["stance"],reply["speaker"],reply.get("caption",""))
 			var active: bool = advisor_terms.get("followup_officer","")==officer
-			var question := _button(advisor_details,"추가 답변 접기" if active else str(reply["speaker"]["name"])+"에게 근거 다시 묻기",_ask_council_followup.bind(officer))
+			var question := _button(position,"추가 답변 접기" if active else str(reply["speaker"]["name"])+"에게 근거 다시 묻기",_ask_council_followup.bind(officer))
 			question.name = "AskCouncil_"+officer
+			question.custom_minimum_size.y = 44
 			question.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			if active:
-				_council_reply(officer,_council_followup(role,proposal,reply,baseline,projection),"지휘관의 질문에 답변",reply["speaker"])
+				if not advisor_terms.has("followup_reason"):
+					advisor_terms["followup_reason"] = _council_followup(role,proposal,reply,baseline,projection)
+				var answer := _council_reply(officer,str(advisor_terms["followup_reason"]),"지휘관의 질문에 답변",reply["speaker"])
+				answer.name = "CouncilFollowupAnswer"
 		if role=="operations" and not revised:
 			_render_motion_choices(proposal)
 		if revised:
@@ -7473,8 +7493,10 @@ func _render_advice() -> void:
 		var back := _button(stakes,"← 토론 다시 듣기",_go_back_to_council_discussion)
 		back.name = "CouncilReturnToDebate"
 		for reply: Dictionary in replies:
-			if advisor_terms.get("followup_officer","")==reply["role"]:
+			if advisor_terms.get("followup_officer","")==reply["role"] and advisor_terms.has("followup_reason"):
 				_label(stakes,"추가로 들은 근거 · "+str(reply["speaker"]["name"]))
+				var reason := _label(stakes,str(advisor_terms["followup_reason"]))
+				reason.name = "CouncilDecisionHeardReason"
 	var objections: PackedStringArray = []
 	for reply: Dictionary in replies:
 		if reply["stance"] in ["반대","신중"]:
