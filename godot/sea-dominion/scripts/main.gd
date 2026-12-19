@@ -6563,12 +6563,27 @@ func _render_deferred_move() -> void:
 	panel.name = "DeferredCouncilMove"
 	_display_heading(_label(panel,"지난 회의 보류 안건"),16)
 	_label(panel,"%s → %s · 현재 조건을 다시 확인했습니다." % [_port_name(int(note["origin"])),_port_name(int(note["port"]))])
-	if review.has("plan"):
+	var fleet: Dictionary = campaign.naval.find_fleet(int(note["fleet"]))
+	var own_fleet: bool = not fleet.is_empty() and str(fleet.get("side",""))==campaign.side and campaign.combat.strength(fleet,campaign.naval.ships)>0
+	var oil_now := int(campaign.economy.resources["oil"])
+	var booked := _label(panel,"등록 때 · 보급 %d%% · 보유 석유 %s" % [int(note["supply"]),_tonnes(int(note["oil"]))])
+	booked.name = "DeferredMoveAtRegistration"
+	var supply_now := "%d%%" % int(fleet["supply"]) if own_fleet else "확인 불가"
+	var current := _label(panel,"현재 · 보급 %s · 보유 석유 %s" % [supply_now,_tonnes(oil_now)])
+	current.name = "DeferredMoveNow"
+	if review.has("plan") and own_fleet:
 		var plan: Dictionary = review["plan"]
-		_label(panel,"보급 %d%% → %d%% · 석유 %s → %s" % [int(note["supply"]),int(plan["supply"]),_tonnes(int(note["oil"])),_tonnes(int(campaign.economy.resources["oil"]))])
+		var ready: Dictionary = campaign.naval.movement_readiness(fleet)
+		var forecast := _label(panel,"이동 직후 예상 · 보급 %d%% · 보유 석유 %s" % [int(ready["supply"]),_tonnes(oil_now-campaign.naval.MOVE_OIL)])
+		forecast.name = "DeferredMoveForecast"
+		if int(plan.get("source_risk",0))>0:
+			_label(panel,"출발지: 이 함대가 떠나면 인접 교전국 항구가 있는 거점에 자국 함대가 남지 않습니다.")
+		if int(plan.get("dest_risk",0))>0:
+			_label(panel,"도착지: 현재 자국 함대가 없는 거점에 함대가 합류합니다.")
 		_button(panel,"새 조건으로 다시 토론",_open_deferred_move.bind(plan))
 	else:
-		_label(panel,str(review["reason"]))
+		var blocked := _label(panel,str(review.get("reason","같은 함대를 확인할 수 없습니다.")))
+		blocked.name = "DeferredMoveBlocked"
 		if review.has("supply_plan"):
 			var prep := _button(panel,"현 위치에서 선보급 검토 · 부품 200톤",_open_deferred_supply.bind(note.duplicate(true),review["supply_plan"]))
 			prep.name = "DeferredCouncilSupply"
@@ -6817,7 +6832,7 @@ func _meeting_person_details(speaker: Dictionary, role_title: String, owner: Win
 	var portrait_record: Dictionary = PORTRAITS.data.get(key,WEB_ARCHIVE.data["representative_photos"].get(str(speaker["name"]),{}))
 	if not portrait_record.is_empty():
 		_button(details,"실제 기록 사진 · 출처",func(): OS.shell_open(_archive_url(portrait_record,false)))
-	elif key in ["조지 6세","John Anderson","Pierre Mendès France","Henry R. Moore","Donald Macintyre"]:
+	elif key in ["조지 6세","John Anderson","Pierre Mendès France","Henry R. Moore","Donald Macintyre","Lionel Wells"]:
 		var reference: String = str(ART.NAMED_PORTRAITS.data.get(key,{}).get("reference",""))
 		if reference.begins_with("https://commons.wikimedia.org/wiki/File:"):
 			_button(details,"삽화 참고 사진 · 출처",func(): OS.shell_open(reference))

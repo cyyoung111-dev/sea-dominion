@@ -1,4 +1,16 @@
 {
+  "ukRFA Abbeydale": {
+    "slug": "rfa-abbeydale",
+    "reference": "https://www.historicalrfa.org/rfa-abbeydale",
+    "credit": "Historical RFA · 촬영일 미상",
+    "archive_mode": "reference_only"
+  },
+  "dkHavmanden": {
+    "slug": "havmanden-period",
+    "reference": "https://www.navalhistory.dk/Danish/Skibene/H/Havmanden%281938%29.htm",
+    "credit": "Orlogsmuseet / Naval History · 촬영일 미상",
+    "archive_mode": "reference_only"
+  },
   "dkDragen": {
     "slug": "dragen-period-ship",
     "reference": "https://www.navalhistory.dk/Danish/Skibene/D/Dragen%281930%29.htm",
