@@ -7,7 +7,7 @@ var economies: Dictionary = {}
 var difficulty: String = "normal"
 var last_actions: Array = []
 var adjacency: Dictionary = {}
-const OPENING_CAPTURE_CAPS := [3,3,4]
+const OPENING_CAPTURE_CAPS := [3,4,5]
 var opening_capture_pacing := false
 
 func opening_capture_cap(turn: int) -> int:
