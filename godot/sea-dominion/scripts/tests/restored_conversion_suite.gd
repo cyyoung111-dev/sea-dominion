@@ -178,8 +178,8 @@ func _cloud_restore_undo(ui: Control) -> void:
 		check(is_instance_valid(confirm) and confirm.dialog_text.contains("7턴") and confirm.dialog_text.contains("영국"),"Confirm shows the country and turn")
 		if is_instance_valid(confirm):
 			var bounds:=Rect2(Vector2.ZERO,ui.get_viewport_rect().size)
-			var frame:=Rect2(Vector2(cloud.position+confirm.position),Vector2(confirm.size))
-			check(bounds.encloses(frame) and confirm.get_ok_button().size.y>=44,"Mobile confirmation and tap target fit")
+			var frame:=Rect2(Vector2(confirm.position),Vector2(confirm.size))
+			check(bounds.encloses(frame) and confirm.get_ok_button().size.y>=44,"Mobile confirmation fits viewport %s: %s, button %s" % [bounds,frame,confirm.get_ok_button().size])
 			confirm.canceled.emit()
 		await process_frame
 		check(ui.campaign.side=="us" and saver.read_snapshot().get("side")=="us","Cancel keeps both active and device saves")
