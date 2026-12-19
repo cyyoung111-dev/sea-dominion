@@ -444,6 +444,17 @@ func _battle_board(ui) -> void:
 	ui._complete_tactical_battle(true)
 	check(ui.battle_result.visible and ui.battle_result.text.contains("후퇴"),"Published retreat result is unchanged")
 
+func _press_council_enter(window: Window, code: Key = KEY_ENTER, echo_only: bool = false) -> void:
+	var press := InputEventKey.new()
+	press.keycode = code
+	press.pressed = true
+	press.echo = echo_only
+	window.push_input(press)
+	if not echo_only:
+		var release := InputEventKey.new()
+		release.keycode = code
+		window.push_input(release)
+
 func _ordinary_counteroffer(ui,saver) -> void:
 	var battle_fixture = ui.campaign
 	var game:=Game.new()
@@ -462,14 +473,26 @@ func _ordinary_counteroffer(ui,saver) -> void:
 	if not origin.is_empty():
 		var initial_order: Dictionary = saver.snapshot(game)
 		ui._open_advisor_role("operations")
-		check(ui.advisor_details.find_child("CouncilReadDecision",true,false)==null,"First review must not offer a shortcut")
-		ui._proceed_advice_scene()
-		check(ui.advisor_scene_step==1 and saver.snapshot(game)==initial_order,"Reading the discussion spends nothing")
+		check(not ui.advisor_repeat_button.is_visible_in_tree(),"First review must not offer a shortcut")
+		_press_council_enter(ui.advisor_dialog)
+		check(ui.advisor_scene_step==1 and saver.snapshot(game)==initial_order,"Enter opens the first discussion without spending")
+		_press_council_enter(ui.advisor_dialog,KEY_ENTER,true)
+		check(ui.advisor_scene_step==1 and saver.snapshot(game)==initial_order,"Holding Enter does not advance a second stage")
+		_press_council_enter(ui.advisor_dialog,KEY_KP_ENTER)
+		check(ui.advisor_scene_step==2 and saver.snapshot(game)==initial_order,"Keypad Enter reaches decision with no execution")
+		ui.advisor_execute_button.grab_focus()
+		_press_council_enter(ui.advisor_dialog)
+		check(ui.advisor_scene_step==2 and saver.snapshot(game)==initial_order,"Enter on the focused execute button does not execute")
+		ui.advisor_execute_button.release_focus()
 		ui._choose_advisor_category("priority")
 		ui._open_advisor_role("operations")
-		var reread: Button = ui.advisor_details.find_child("CouncilReadDecision",true,false)
-		check(reread!=null and reread.visible,"Same turn and unchanged offer gives a separate decision shortcut")
-		if reread!=null:
+		var reread: Button = ui.advisor_repeat_button
+		check(reread.is_visible_in_tree() and ui.advisor_rehear_button.is_visible_in_tree() and not ui.advisor_scroll.is_ancestor_of(reread),"Same offer has two choices in the fixed footer, outside the scrolling body")
+		check(not ui.advisor_execute_button.is_visible_in_tree(),"The duplicated primary action is hidden while the fixed pair is visible")
+		await process_frame
+		var footer := reread.get_parent() as Control
+		check(footer.get_rect().end.x<=ui.advisor_dialog.size.x and reread.size.x>48 and ui.advisor_rehear_button.size.x>48,"Both footer buttons fit in narrow layout")
+		if reread.is_visible_in_tree():
 			var guarded: Dictionary = ui._council_repeat_terms()
 			var epoch: int = ui.advisor_review_epoch
 			var old_oil: int = game.economy.resources["oil"]
@@ -482,13 +505,20 @@ func _ordinary_counteroffer(ui,saver) -> void:
 			ui._open_advisor_role("operations")
 			ui._reopen_read_council_decision(guarded,epoch)
 			check(ui.advisor_scene_step==0,"An old button cannot advance a reopened review")
-			reread = ui.advisor_details.find_child("CouncilReadDecision",true,false)
-			check(reread!=null,"Unchanged restored quote offers the current button")
-			if reread!=null:
-				reread.pressed.emit()
-				check(ui.advisor_scene_step==2 and saver.snapshot(game)==initial_order and ui.advisor_execute_button.text=="명령 실행","Shortcut opens final decision without spending or applying an order")
+			check(reread.is_visible_in_tree(),"Unchanged restored quote offers the current footer")
+			if reread.is_visible_in_tree():
+				_press_council_enter(ui.advisor_dialog)
+				check(ui.advisor_scene_step==2 and saver.snapshot(game)==initial_order and ui.advisor_execute_button.text=="명령 실행","Revisit Enter opens final decision without applying an order")
 				ui._go_back_to_council_discussion()
 				check(ui.advisor_scene_step==1 and saver.snapshot(game)==initial_order,"Returning to debate from the shortcut is free")
+				ui._choose_advisor_category("priority")
+				ui._open_advisor_role("operations")
+				ui.advisor_rehear_button.pressed.emit()
+				check(ui.advisor_scene_step==1 and saver.snapshot(game)==initial_order,"The adjacent button retains full discussion replay")
+				ui._choose_advisor_category("priority")
+				ui._open_advisor_role("operations")
+				reread.pressed.emit()
+				check(ui.advisor_scene_step==2 and saver.snapshot(game)==initial_order,"Tapping the separate footer shortcut also does not spend")
 		ui._choose_advisor_category("priority")
 
 	check(not origin.is_empty() and not ui.playtest_session,"Ordinary campaign has a legal proposal")

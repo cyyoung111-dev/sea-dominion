@@ -33,6 +33,10 @@ var opening_staff_confirmed := false
 var opening_network: Dictionary = {}
 var tactical_cost_buttons: Array[Dictionary] = []
 var advisor_execute_button: Button
+var advisor_repeat_button: Button
+var advisor_rehear_button: Button
+var advisor_repeat_expected: Dictionary = {}
+var advisor_repeat_epoch := -1
 var regular_capital_open := false
 var capital_preferred_hull := ""
 var capital_debate_open := false
@@ -1566,6 +1570,7 @@ func _roomy_option(parent: Control, title: String) -> OptionButton:
 # a proposal's button or panel consumes the pointer. Mouse and keyboard
 # keep the normal Godot controls. A swipe never submits a button press.
 class CouncilTouchScroll extends ScrollContainer:
+	var on_review_key: Callable
 	var finger := -1
 	var origin := Vector2.ZERO
 	var origin_scroll := 0
@@ -1610,6 +1615,9 @@ class CouncilTouchScroll extends ScrollContainer:
 			candidate = null
 			edit_candidate = null
 			consumed_touch = false
+			return
+		if event is InputEventKey and on_review_key.is_valid():
+			on_review_key.call(event)
 			return
 		# Godot Web may deliver the matching emulated mouse event after touch-up.
 		# The touch path owns activation, even after the finger is cleared.
@@ -5942,6 +5950,7 @@ func _build_first_turn(parent: Control) -> void:
 		tab.add_theme_stylebox_override("pressed",_command_style(Color("#316560"),Color("#a1d5c4")))
 		tab.add_theme_color_override("font_pressed_color",Color("#ffffff"))
 	advisor_scroll = CouncilTouchScroll.new()
+	advisor_scroll.set("on_review_key",_on_council_window_input)
 	_configure_meeting_scroll(advisor_scroll)
 	council.add_child(advisor_scroll)
 	var scroll_content := VBoxContainer.new()
@@ -5973,7 +5982,15 @@ func _build_first_turn(parent: Control) -> void:
 	sync_paging.call_deferred()
 	# AcceptDialog owns this bottom bar. It never scrolls with the debate or grows with multiline labels.
 	advisor_decision = HBoxContainer.new()
+	advisor_decision.name = "CouncilReadFooter"
 	council.add_child(advisor_decision)
+	advisor_rehear_button = _button(advisor_decision,"토론 다시 듣기",_proceed_advice_scene)
+	advisor_repeat_button = _button(advisor_decision,"결정 바로 보기",_open_footer_council_decision)
+	advisor_repeat_button.name = "CouncilReadDecision"
+	advisor_repeat_button.tooltip_text = "조건이 그대로인 안건의 결정 화면 · Enter"
+	for button: Button in [advisor_rehear_button,advisor_repeat_button]:
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_compact_setup_button(button,46,UI_CONTROL_SIZE)
 	advisor_back_button = advisor_dialog.add_button("목록으로",false,"back")
 	advisor_execute_button = advisor_dialog.add_button("실행",true,"execute")
 	advisor_execute_button.add_theme_stylebox_override("normal",_command_style(Color("#236660"),Color("#a0dbce")))
@@ -7247,6 +7264,30 @@ func _council_repeat_terms() -> Dictionary:
 		"alternatives":_motion_alternatives(plan) if role=="operations" else [],
 		"budget":BudgetPlan.alternatives(campaign,role,plan)}
 
+func _open_footer_council_decision() -> void:
+	if not advisor_repeat_button.is_visible_in_tree():
+		return
+	_reopen_read_council_decision(advisor_repeat_expected,advisor_repeat_epoch)
+
+func _on_council_window_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.keycode in [KEY_ENTER,KEY_KP_ENTER] or event.alt_pressed or event.ctrl_pressed or event.meta_pressed or event.shift_pressed:
+		return
+	if not advisor_dialog.visible or not advisor_details_open or advisor_terms.is_empty():
+		return
+	var focus := advisor_dialog.gui_get_focus_owner()
+	# Text entry and other focused review controls keep native keyboard behavior.
+	if focus is LineEdit or focus is TextEdit or focus is OptionButton:
+		return
+	if advisor_scene_step<2 and is_instance_valid(focus) and not focus in [advisor_execute_button,advisor_repeat_button,advisor_rehear_button]:
+		return
+	advisor_dialog.set_input_as_handled()
+	if not event.pressed or event.echo or advisor_scene_step>=2:
+		return
+	if advisor_repeat_button.is_visible_in_tree() and focus!=advisor_rehear_button:
+		_open_footer_council_decision()
+	else:
+		_proceed_advice_scene()
+
 func _reopen_read_council_decision(expected: Dictionary, epoch: int) -> void:
 	if not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=0 or advisor_terms.is_empty() or not advisor_has_debaters or advisor_review_epoch!=epoch:
 		return
@@ -7313,12 +7354,6 @@ func _render_advice() -> void:
 	if advisor_scene_step==0:
 		_council_reply(role,voice,"직접 지시" if direct else "제안",speaker)
 		_label(advisor_details,"다른 담당관의 판단을 듣고 결정합니다." if advisor_has_debaters else "추가 발언은 없습니다. 집행과 보류의 차이를 확인할 수 있습니다.")
-		if advisor_has_debaters:
-			var read_terms := _council_repeat_terms()
-			if not read_terms.is_empty() and read_terms in advisor_read_agendas:
-				var skip := _button(advisor_details,"이미 들은 토론 · 결정 화면으로",_reopen_read_council_decision.bind(read_terms,advisor_review_epoch))
-				skip.name = "CouncilReadDecision"
-				skip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		return
 	if advisor_scene_step==1:
 		var read_terms := _council_repeat_terms()
@@ -7842,6 +7877,10 @@ func _refresh_first_turn() -> void:
 	var lane_title: String = {"priority":"우선 과제","fleets":"함대·군수","home":"내정·재정","foreign":"외교·정보"}.get(advisor_category,"참모회의")
 	advisor_note.text = ["1. 제안 · 아직 집행 전","2. 토론 · 참모들의 판단","3. 결정 · 집행 또는 보류"][advisor_scene_step] if debating else ("%s · 현재 안건 %d건" % [lane_title,count] if advisor_result.is_empty() else advisor_result+"\n현재 안건 %d건" % count)
 	advisor_decision.visible = debating
+	advisor_repeat_button.hide()
+	advisor_rehear_button.hide()
+	advisor_repeat_expected.clear()
+	advisor_repeat_epoch = -1
 	advisor_back_button.visible = debating
 	advisor_execute_button.visible = debating
 	advisor_dialog.get_ok_button().visible = not debating
@@ -7865,6 +7904,14 @@ func _refresh_first_turn() -> void:
 		_render_advice()
 		if advisor_scene_step==0:
 			advisor_execute_button.text = "토론 듣기" if advisor_has_debaters else "쟁점 보기"
+			if advisor_has_debaters:
+				var read_terms := _council_repeat_terms()
+				if not read_terms.is_empty() and read_terms in advisor_read_agendas:
+					advisor_repeat_expected = read_terms.duplicate(true)
+					advisor_repeat_epoch = advisor_review_epoch
+					advisor_repeat_button.show()
+					advisor_rehear_button.show()
+					advisor_execute_button.hide()
 		elif advisor_scene_step==1:
 			advisor_execute_button.text = "결정 보기"
 		else:
