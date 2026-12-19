@@ -7176,6 +7176,34 @@ func _toggle_council_dispatch() -> void:
 	_refresh_first_turn()
 	advisor_scroll.set_deferred("scroll_vertical",position)
 
+func _council_dispatch_effect(entry: Dictionary) -> String:
+	var change: PackedStringArray = []
+	var delta: Dictionary = entry["delta"]
+	if delta.has("gold"):
+		change.append("자금 %+d백만" % int(delta["gold"]))
+	for key: String in ["steel","food","oil","parts"]:
+		if delta.has(key):
+			change.append(RES[key]+" "+_tonnes(int(delta[key]),true))
+	var effect: String = entry["result"]
+	if not change.is_empty():
+		effect += (" · " if not effect.is_empty() else "")+" · ".join(change)
+	return effect if not effect.is_empty() else "집행 완료 · 자원 변화 없음"
+
+func _render_current_council_dispatch(parent: VBoxContainer) -> void:
+	var records: Array = campaign.council_dispatches.filter(func(row):return int(row["turn"]) == campaign.turn)
+	if records.is_empty():
+		return
+	var panel := _paper(parent,Color("#263a49"),true)
+	panel.name = "CurrentCouncilDispatch"
+	_display_heading(_label(panel,"이번 달 이미 집행한 안건 · 최근 %d건" % mini(3,records.size())),16)
+	_label(panel,"실제 집행 직후 변화입니다. 아래 월말 예상은 이 결과가 반영된 현재 상태에서 시작합니다.")
+	for offset: int in range(mini(3,records.size())):
+		var entry: Dictionary = records[records.size()-1-offset]
+		_display_heading(_label(panel,str(entry["title"])),UI_DETAIL_SIZE)
+		_label(panel,_council_dispatch_effect(entry))
+	if records.size()>3:
+		_label(panel,"이전 집행 기록 %d건은 다음 달 보고에서 확인할 수 있습니다." % (records.size()-3))
+
 func _render_last_council_dispatch() -> void:
 	if campaign.turn<=1:
 		return
@@ -7193,17 +7221,7 @@ func _render_last_council_dispatch() -> void:
 		var entry: Dictionary = records[records.size()-1-offset]
 		var title := _label(panel,str(entry["title"]))
 		_display_heading(title,UI_DETAIL_SIZE)
-		var change: PackedStringArray = []
-		var delta: Dictionary = entry["delta"]
-		if delta.has("gold"):
-			change.append("자금 %+d백만" % int(delta["gold"]))
-		for key: String in ["steel","food","oil","parts"]:
-			if delta.has(key):
-				change.append(RES[key]+" "+_tonnes(int(delta[key]),true))
-		var effect: String = entry["result"]
-		if not change.is_empty():
-			effect += (" · " if not effect.is_empty() else "")+" · ".join(change)
-		_label(panel,effect if not effect.is_empty() else "집행 완료 · 자원 변화 없음")
+		_label(panel,_council_dispatch_effect(entry))
 	if records.size()>3:
 		var toggle := _button(panel,"최근 3건만 보기" if council_dispatch_expanded else "집행 기록 %d건 모두 보기" % records.size(),_toggle_council_dispatch)
 		toggle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -7502,12 +7520,13 @@ func _refresh_first_turn() -> void:
 
 # Cross-office trade-offs for the ordinary campaign. Opening a card only reviews it.
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
+	_render_current_council_dispatch(advisor_details)
 	_render_last_council_dispatch()
 	var sheet := _paper(advisor_details,Color("#263a49"),true)
 	sheet.name = "RegularCouncilComparison"
 	_display_heading(_label(sheet,"이번 달 결정 비교"),16)
 	var held := BudgetPlan.forecast(campaign)
-	_label(sheet,"아무 안건도 실행하지 않으면 다음 달 자금 %d백만 · 석유 %s · 부품 %s" % [held["cash_due"],_tonnes(held["resources"]["oil"]),_tonnes(held["resources"]["parts"])])
+	_label(sheet,"지금부터 추가 집행 없이 턴을 끝내면 다음 달 자금 %d백만 · 석유 %s · 부품 %s" % [held["cash_due"],_tonnes(held["resources"]["oil"]),_tonnes(held["resources"]["parts"])])
 	_label(sheet,"각 안건을 따로 실행한 예상입니다. 여러 안건의 수치를 그대로 더할 수 없습니다.")
 	var primary_yard := int(campaign.goal.get("home",-1))
 	var shortest := YardReadiness.earliest(YardReadiness.catalog(campaign,primary_yard,true))

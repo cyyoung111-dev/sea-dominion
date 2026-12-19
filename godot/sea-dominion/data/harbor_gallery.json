@@ -309,11 +309,7 @@
     "port",
     2
   ],
-  "그디니아": [
-    "gdynia",
-    "port",
-    3
-  ],
+  "그디니아": ["gdynia-interwar-archive", "port", 3, "archive-reference"],
   "타란토": [
     "taranto",
     "port",

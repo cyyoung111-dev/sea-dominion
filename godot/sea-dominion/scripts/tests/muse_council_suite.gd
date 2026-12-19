@@ -250,6 +250,24 @@ func _ordinary_counteroffer(ui,saver) -> void:
 		ui._proceed_advice_scene()
 		check(ui._execute_advice() and int(fleet["port"])==mooring and int(fleet["supply"])>70 and game.economy.resources["oil"]==before["economy"]["resources"]["oil"] and game.economy.resources["parts"]==before["economy"]["resources"]["parts"]-2,"Only explicitly chosen supply order runs; movement and oil remain untouched")
 		check(game.council_dispatches.size()==1 and game.council_dispatches[0]["delta"].get("parts",0)==-2,"Ordinary council execution leaves one actual dispatch")
+		ui._choose_advisor_category("priority")
+		await process_frame
+		var current_dispatch = ui.advisor_details.find_child("CurrentCouncilDispatch",true,false)
+		var display_text := ""
+		if current_dispatch!=null:
+			display_text = "\n".join(Array(current_dispatch.find_children("*","Label",true,false)).map(func(label):return label.text))
+		check(current_dispatch!=null and current_dispatch.is_visible_in_tree() and display_text.contains("부품 -200톤"),"Same-turn committed cost is visible on mobile immediately")
+		var saved_execution: Dictionary = saver.snapshot(game)
+		var reloaded := Game.new()
+		check(saver.restore(reloaded,JSON.parse_string(JSON.stringify(saved_execution))) and reloaded.council_dispatches==game.council_dispatches,
+			"Receipt follows existing save data, without a schema change")
+		check(game.advance(),"Ordinary game reaches next monthly close")
+		ui._refresh_campaign()
+		ui._toggle_advisors() if not ui.advisor_dialog.visible else ui._choose_advisor_category("priority")
+		ui._choose_advisor_category("priority")
+		await process_frame
+		check(ui.advisor_details.find_child("CurrentCouncilDispatch",true,false)==null and game.last_council_dispatches().size()==1,
+			"The same dispatch has moved to last-month reporting, not duplicated")
 	# Retry from frozen state, then change the original operation after review.
 	check(saver.restore(game,before),"Counteroffer stale-state fixture resets without a new schema")
 	ui._close_council()
