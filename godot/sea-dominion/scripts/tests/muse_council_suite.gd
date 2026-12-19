@@ -142,6 +142,7 @@ func _run() -> void:
 	ui._show_game()
 	ui._refresh_campaign()
 
+	await _warning_response_choices(ui,saver)
 	await _ordinary_counteroffer(ui,saver)
 
 	await _battle_board(ui)
@@ -155,6 +156,93 @@ func _run() -> void:
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
+
+func _warning_response_choices(ui,saver) -> void:
+	var original = ui.campaign
+	var game:=Game.new()
+	game.ai.difficulty = "easy"
+	var members := ["jp","us","uk","cn","au","nl","nz","de"]
+	check(game.start("jp",3,members),"Opening warning test uses a real multi-country campaign")
+	Historic.apply_resources(game)
+	ui.campaign = game
+	ui._show_game()
+	ui._refresh_campaign()
+	ui._toggle_advisors()
+	ui._choose_advisor_category("priority")
+	await process_frame
+	var before: Dictionary = saver.snapshot(game)
+	var warnings: Array = ui._council_opening_port_warnings()
+	var panel: Control = ui.advisor_details.find_child("CouncilOpeningPortWarnings",true,false)
+	check(panel!=null and panel.is_visible_in_tree() and warnings.size()>3,"Opening notice lists real warnings at 360 px")
+	var next: Button = ui.advisor_details.find_child("CouncilWarningNext",true,false)
+	if next!=null:
+		next.pressed.emit()
+	check(next!=null and ui.warning_port_page==1 and saver.snapshot(game)==before,"Next warning page does not write or spend")
+	ui._set_warning_port_page(-1)
+	var selection: Dictionary = {}
+	var index := -1
+	for j in range(warnings.size()):
+		var candidate: Dictionary = ui._warning_move_quote(int(warnings[j]["port"]))
+		if not candidate.is_empty():
+			selection = candidate
+			index = j
+			break
+	check(not selection.is_empty(),"Fixture offers a legal transfer to a reported port")
+	if not selection.is_empty():
+		var id: int = selection["plan"]["port"]
+		var page := floori(float(index)/3)
+		ui._set_warning_port_page(page)
+		var compare: Button = ui.advisor_details.find_child("CouncilWarningCompare_%d" % id,true,false)
+		if compare!=null:
+			compare.pressed.emit()
+		check(compare!=null and ui.warning_comparison_port==id and saver.snapshot(game)==before,"Reading warning choices spends nothing")
+		var oil: int = game.economy.resources["oil"]
+		var gold: int = game.economy.gold
+		var movement_cost: Label = ui.advisor_details.find_child("CouncilWarningMoveCost",true,false)
+		var from_label: Label = ui.advisor_details.find_child("CouncilWarningOrigin",true,false)
+		var defense_cost: Label = ui.advisor_details.find_child("CouncilWarningDefenseCost",true,false)
+		check(movement_cost!=null and movement_cost.text.contains("200톤") and from_label!=null and from_label.text.contains(ui._port_name(selection["plan"]["origin"])) and defense_cost!=null and defense_cost.text.contains("60백만"),"Comparison names fuel, departing-port consequence, and exact fort cost")
+		var hold: Button = ui.advisor_details.find_child("CouncilWarningHold_%d" % id,true,false)
+		if hold!=null:
+			hold.pressed.emit()
+		check(hold!=null and ui.warning_comparison_port==-1 and saver.snapshot(game)==before,"Holding closes the comparison without applying a command")
+		ui._toggle_council_warning_comparison(id,game.turn)
+		var defend: Button = ui.advisor_details.find_child("CouncilWarningDefense_%d" % id,true,false)
+		if defend!=null:
+			defend.pressed.emit()
+		var confirm: ConfirmationDialog = ui.spending_confirmation
+		check(defend!=null and is_instance_valid(confirm) and confirm.dialog_text.contains(ui._port_name(id)) and saver.snapshot(game)==before,"Fort choice launches the normal confirmation without changing resources")
+		if is_instance_valid(confirm):
+			confirm.canceled.emit()
+		check(saver.snapshot(game)==before,"Canceling a fort quote leaves state unchanged")
+		ui._set_game_page(-1)
+		ui._toggle_advisors()
+		ui._choose_advisor_category("priority")
+		ui._set_warning_port_page(page)
+		ui._toggle_council_warning_comparison(id,game.turn)
+		var pick: Button = ui.advisor_details.find_child("CouncilWarningMove_%d" % id,true,false)
+		if pick!=null:
+			pick.pressed.emit()
+		check(pick!=null and ui.advisor_scene_step==2 and ui.advisor_terms.has("warning_move") and saver.snapshot(game)==before,"Transfer opens the existing decision screen before moving or spending")
+		var f: Dictionary = game.naval.find_fleet(int(selection["plan"]["fleet"]))
+		var used: int = f["used"]
+		f["used"] = game.turn
+		var changed: Dictionary = saver.snapshot(game)
+		check(not ui._execute_advice() and saver.snapshot(game)==changed,"Changed readiness rejects the pending transfer without side effects")
+		f["used"] = used
+		ui._choose_advisor_category("priority")
+		ui._open_warning_move(selection,id,game.turn)
+		check(ui._execute_advice() and f["port"]==id and game.economy.resources["oil"]==oil-2 and game.economy.gold==gold,"Explicit final transfer confirmation charges original oil cost once")
+		check(not ui._execute_advice() and game.economy.resources["oil"]==oil-2,"Duplicate confirmation cannot charge twice")
+	var unmodified:=Game.new()
+	unmodified.ai.difficulty="easy"
+	unmodified.start("jp",3,members)
+	Historic.apply_resources(unmodified)
+	check(unmodified.advance() and unmodified.port_month_review(unmodified.last_settlement_record())["events"].filter(func(e):return e["own"] and e["from"]=="jp").size()>2,"Independent replay confirms this UI release has no opening AI cap")
+	ui._close_council()
+	ui.campaign = original
+	ui._show_game()
+	ui._refresh_campaign()
 
 func _battle_board(ui) -> void:
 	ui._open_tab(3)

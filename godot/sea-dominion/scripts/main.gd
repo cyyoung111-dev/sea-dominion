@@ -38,6 +38,8 @@ var capital_preferred_hull := ""
 var capital_debate_open := false
 var capital_heard_role := ""
 var council_settlement_open := false
+var warning_comparison_port := -1
+var warning_port_page := 0
 var advisor_scene_step := 0
 var advisor_read_agendas: Array[Dictionary] = []
 var advisor_read_campaign := 0
@@ -6006,6 +6008,8 @@ func _finance_offer() -> Dictionary:
 	return {"policy":"liquidity","reserve":reserve,"previous":int(campaign.trade.cash_reserve)}
 
 func _close_council() -> void:
+	warning_comparison_port = -1
+	warning_port_page = 0
 	regular_capital_open = false
 	capital_preferred_hull = ""
 	capital_debate_open = false
@@ -7025,7 +7029,7 @@ func _ask_council_followup(officer: String) -> void:
 	advisor_scroll.set_deferred("scroll_vertical",location)
 
 func _go_back_to_council_discussion() -> void:
-	if not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=2 or advisor_terms.is_empty() or not advisor_has_debaters:
+	if not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=2 or advisor_terms.is_empty() or advisor_terms.has("warning_move") or not advisor_has_debaters:
 		return
 	if int(advisor_terms.get("turn",-1))!=campaign.turn or str(advisor_terms.get("side",""))!=campaign.side:
 		return
@@ -7155,7 +7159,10 @@ func _render_advice() -> void:
 	var decision_title := _council_choice_title(role,proposal)
 	if not decision_title.is_empty():
 		_display_heading(_label(stakes,decision_title),16)
-	if advisor_has_debaters:
+	if advisor_terms.has("warning_move"):
+		_label(stakes,_warning_move_origin_line(advisor_terms["warning_move"]))
+		_label(stakes,"재배치는 방어를 보장하지 않습니다. 확인하기 전에는 자원과 함대 행동을 쓰지 않습니다.")
+	if advisor_has_debaters and not advisor_terms.has("warning_move"):
 		var back := _button(stakes,"← 토론 다시 듣기",_go_back_to_council_discussion)
 		back.name = "CouncilReturnToDebate"
 		for reply: Dictionary in replies:
@@ -7195,7 +7202,7 @@ func _render_advice() -> void:
 	if role=="operations":
 		if playtest_session:
 			_label(stakes,strategy_trial.compatibility(campaign,int(proposal["fleet"])))
-		if not proposal.get("directive",false) and _deferred_council_note().is_empty():
+		if not advisor_terms.has("warning_move") and not proposal.get("directive",false) and _deferred_council_note().is_empty():
 			_button(stakes,"보류하고 다음 회의에서 다시 검토",_defer_current_movement).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func _toggle_reserve_pledge() -> void:
@@ -7444,6 +7451,9 @@ func _execute_advice(authorized: bool = false) -> bool:
 	if entry.has("deferred_supply_note"):
 		var saved: Dictionary = entry["deferred_supply_note"]
 		current = _review_deferred_move().get("supply_plan",{}) if not playtest_session and role=="logistics" and not saved.is_empty() and _deferred_council_note()==saved else {}
+	if entry.has("warning_move"):
+		var quote: Dictionary = entry["warning_move"]
+		current = p if role=="operations" and _warning_move_quote(int(p.get("port",-1)))==quote and quote.get("plan",{})==p else {}
 	var alternative: bool = entry.has("motion_origin")
 	if alternative:
 		var origin: Dictionary = entry["motion_origin"]
@@ -7674,7 +7684,168 @@ func _refresh_first_turn() -> void:
 	_fit_advisor_frame.call_deferred()
 
 # Cross-office trade-offs for the ordinary campaign. Opening a card only reviews it.
+# Forecast only from the map and the player's own readiness, not unseen fleets.
+func _council_opening_port_warnings() -> Array[Dictionary]:
+	var warnings: Array[Dictionary] = []
+	if campaign.side.is_empty() or campaign.turn>3:
+		return warnings
+	var stationed: Dictionary = {}
+	for fleet: Dictionary in campaign.naval.fleets:
+		if fleet["side"]==campaign.side and campaign.combat.strength(fleet,campaign.naval.ships)>0:
+			stationed[int(fleet["port"])] = true
+	var home: int = int(campaign.goal.get("home",-1))
+	for port: Dictionary in campaign.ports:
+		var id: int = int(port["id"])
+		if port["owner"]!=campaign.side or stationed.has(id) or int(port.get("fort",0))>0:
+			continue
+		var nearby: Array[String] = []
+		for near: int in campaign.ai.adjacent_ports(id):
+			var holder: String = campaign.ports[near]["owner"]
+			if campaign.diplomacy.relation(campaign.side,holder)=="war" and not nearby.has(holder):
+				nearby.append(holder)
+		if not nearby.is_empty():
+			warnings.append({"port":id,"neighbors":nearby,"home":id==home})
+	warnings.sort_custom(func(a: Dictionary,b: Dictionary):
+		if a["home"]!=b["home"]:
+			return a["home"]
+		if a["neighbors"].size()!=b["neighbors"].size():
+			return a["neighbors"].size()>b["neighbors"].size()
+		return a["port"]<b["port"])
+	return warnings
+
+func _open_council_port_warning(id: int, turn: int, defense: bool) -> void:
+	if not advisor_dialog.visible or not advisor_details_open or not advisor_terms.is_empty() or campaign.turn!=turn:
+		return
+	if not _council_opening_port_warnings().any(func(row: Dictionary): return row["port"]==id):
+		_refresh_first_turn()
+		return
+	_close_council()
+	_set_game_page(-1)
+	_map_port(id)
+	map_view.focus_port(id)
+	if defense:
+		_open_port_economy()
+		if int(_selected(port_choice,-1))==id:
+			_invest("defense")
+
+func _warning_move_quote(id: int) -> Dictionary:
+	if playtest_session and strategy_trial.posting(campaign,"operations").is_empty():
+		return {}
+	if not _council_opening_port_warnings().any(func(row: Dictionary): return row["port"]==id):
+		return {}
+	var presence: Dictionary = {}
+	for fleet: Dictionary in campaign.naval.fleets:
+		if _advisor_base_fleet_ok(fleet):
+			var from: int = fleet["port"]
+			presence[from] = int(presence.get(from,0))+1
+	var best := {}
+	var risk := 999
+	for fleet: Dictionary in campaign.naval.fleets:
+		if not _advisor_base_fleet_ok(fleet):
+			continue
+		var fid: int = fleet["id"]
+		if not campaign.naval.move_blocker(fid,id,campaign.side,campaign.turn,campaign.ports,campaign.diplomacy,campaign.economy).is_empty():
+			continue
+		var plan := _first_move_offer(fid,id)
+		if plan.is_empty():
+			continue
+		var origin: int = plan["origin"]
+		var empty: bool = int(presence.get(origin,0))<=1
+		var pressure: int = int(plan["source_risk"])
+		var candidate_risk: int = 0 if not empty else (3+pressure+int(origin==int(campaign.goal.get("home",-1)))*10)
+		if candidate_risk<risk:
+			risk = candidate_risk
+			best = {"plan":plan,"origin_empty":empty,"origin_fort":int(campaign.ports[origin].get("fort",0))}
+	return best
+
+func _warning_move_origin_line(quote: Dictionary) -> String:
+	var origin: int = quote["plan"]["origin"]
+	return "%s: 자국 주둔 함대 없음 · 요새 %d단계" % [_port_name(origin),quote["origin_fort"]] if quote["origin_empty"] else _port_name(origin)+": 다른 자국 함대가 남습니다."
+
+func _toggle_council_warning_comparison(id: int, turn: int) -> void:
+	if not advisor_dialog.visible or not advisor_details_open or not advisor_terms.is_empty() or campaign.turn!=turn:
+		return
+	var y := advisor_scroll.scroll_vertical
+	warning_comparison_port = -1 if warning_comparison_port==id else id
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",y)
+
+func _open_warning_move(expected: Dictionary, id: int, turn: int) -> void:
+	if not advisor_dialog.visible or not advisor_details_open or not advisor_terms.is_empty() or campaign.turn!=turn or expected.is_empty() or _warning_move_quote(id)!=expected:
+		_refresh_first_turn()
+		return
+	_open_advisor_role("operations",expected["plan"],true)
+	advisor_terms["warning_move"] = expected.duplicate(true)
+	advisor_scene_step = 2
+	_refresh_first_turn()
+
+func _set_warning_port_page(delta: int) -> void:
+	var y := advisor_scroll.scroll_vertical
+	warning_port_page += delta
+	warning_comparison_port = -1
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",y)
+
+func _render_opening_port_warnings() -> void:
+	var warnings := _council_opening_port_warnings()
+	if warnings.is_empty():
+		return
+	var card := _paper(advisor_details,Color("#3e3432"),true)
+	card.name = "CouncilOpeningPortWarnings"
+	_display_heading(_label(card,"초반 항구 경보 · %d곳" % warnings.size()),16)
+	_label(card,"지도상 교전국 항구와 연결되어 있지만, 자국 주둔 함대와 요새가 없는 항구입니다. 점령 예측은 아닙니다.")
+	var max_page := floori(float(warnings.size()-1)/3.0)
+	warning_port_page = clampi(warning_port_page,0,max_page)
+	var first := warning_port_page*3
+	for warning: Dictionary in warnings.slice(first,first+3):
+		var id: int = warning["port"]
+		var names := PackedStringArray()
+		for owner: String in warning["neighbors"]:
+			names.append(_nation_name(owner))
+		_label(card,"%s · 인접 교전국: %s" % [_port_name(id),", ".join(names)])
+		var map_button := _button(card,_port_name(id)+" 지도에서 보기",_open_council_port_warning.bind(id,campaign.turn,false))
+		map_button.name = "CouncilWarningMap_%d" % id
+		map_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var toggle := _button(card,"대응 비교 접기" if warning_comparison_port==id else _port_name(id)+" 대응 비교",_toggle_council_warning_comparison.bind(id,campaign.turn))
+		toggle.name = "CouncilWarningCompare_%d" % id
+		toggle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if warning_comparison_port==id:
+			var comparison := _paper(card,Color("#243842"),true)
+			var move := _warning_move_quote(id)
+			if move.is_empty():
+				var unavailable := "작전참모를 먼저 배치하세요." if playtest_session and strategy_trial.posting(campaign,"operations").is_empty() else "지금 이동할 수 있는 인접 자국 함대가 없습니다."
+				_label(comparison,"재배치 · "+unavailable)
+			else:
+				var label := _label(comparison,"제%d함대 · %s → %s · 석유 %s, 함대 행동 1회" % [move["plan"]["fleet"],_port_name(move["plan"]["origin"]),_port_name(id),_tonnes(campaign.naval.MOVE_OIL)])
+				label.name = "CouncilWarningMoveCost"
+				_label(comparison,_warning_move_origin_line(move)).name = "CouncilWarningOrigin"
+				var pick := _button(comparison,"재배치 결정 검토",_open_warning_move.bind(move,id,campaign.turn))
+				pick.name = "CouncilWarningMove_%d" % id
+			var fort: int = int(campaign.ports[id].get("fort",0))
+			var cash: int = 60*(fort+1)
+			var cp := _cp("fortify")
+			var price := "요새 %d → %d단계 · 자금 %d백만" % [fort,fort+1,cash]
+			if playtest_session:
+				price = _with_cp(price,cp)
+			_label(comparison,price).name = "CouncilWarningDefenseCost"
+			var defend := _button(comparison,"요새 강화 비용 확인",_open_council_port_warning.bind(id,campaign.turn,true))
+			defend.name = "CouncilWarningDefense_%d" % id
+			defend.disabled = campaign.government.used.get(str(id),0)==campaign.turn or campaign.economy.gold<cash or strategy_trial.remaining()<cp
+			if defend.disabled:
+				_label(comparison,"이번 달 개발 여부·자금·지휘력을 확인하세요.")
+			_label(comparison,"보류 · 이 안건의 자원을 쓰지 않고 현 상태를 유지합니다.")
+			_button(comparison,"이번 달 보류",_toggle_council_warning_comparison.bind(id,campaign.turn)).name = "CouncilWarningHold_%d" % id
+	if max_page>0:
+		var nav := _row(card)
+		var prev := _button(nav,"이전 항구",_set_warning_port_page.bind(-1))
+		prev.disabled = warning_port_page==0
+		_label(nav,"%d / %d" % [warning_port_page+1,max_page+1])
+		var next := _button(nav,"다음 항구",_set_warning_port_page.bind(1))
+		next.name = "CouncilWarningNext"
+		next.disabled = warning_port_page==max_page
+
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
+	_render_opening_port_warnings()
 	_render_deferred_move()
 	_render_current_council_dispatch(advisor_details)
 	_render_last_council_dispatch()
@@ -8449,6 +8620,7 @@ func _render_victory_progress() -> void:
 func _render_priorities(proposals: Dictionary) -> void:
 	var estimate := BudgetPlan.forecast(campaign)
 	_render_directive()
+	_render_opening_port_warnings()
 	_render_victory_progress()
 	_render_reserve_pledge_report()
 	_render_deferred_move()
