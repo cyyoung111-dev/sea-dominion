@@ -14,6 +14,8 @@ func snapshot(game) -> Dictionary:
 		var e = game.ai.economies[side]
 		ai_economies[side] = {"gold": e.gold, "resources": e.resources, "policy": e.policy}
 	var saved: Dictionary = {"schema": SCHEMA, "chronicle": game.chronicle, "council_dispatches": game.council_dispatches, "council_deferred_move": game.council_deferred_move, "alternate_history": game.alternate_history, "government": game.government.snapshot(), "side": game.side, "year": game.year, "start_month": game.start_month, "turn": game.turn, "participants": game.participants, "ports": game.ports, "goal": game.goal, "targets": game.victory.targets, "baseline": game.victory.baseline, "outcome": game.outcome, "economy": {"gold": game.economy.gold, "resources": game.economy.resources, "policy": game.economy.policy, "last_income": game.economy.last_income, "last_upkeep": game.economy.last_upkeep,"infrastructure":game.economy.infrastructure_snapshot(),"civil_research":game.economy.research.snapshot()}, "relations": game.diplomacy.relations, "trade": {"routes": game.trade.routes, "policy": game.trade.policy, "cash_reserve": game.trade.cash_reserve, "foreign": game.trade.foreign, "treasury": game.trade.treasury, "last": game.trade.last}, "naval": {"ships": game.naval.ships, "fleets": game.naval.fleets, "construction": game.naval.construction, "next_id": game.naval.next_id}, "difficulty": game.ai.difficulty, "ai_economies": ai_economies, "combat_reports": game.combat.reports, "ai_actions": game.ai.last_actions}.duplicate(true)
+	if game.ai.opening_capture_pacing and game.ai.difficulty=="easy" and not game.alternate_history:
+		saved["opening_capture_pacing"] = true
 	if game.economy.material_storage_balance:
 		saved["economy"]["material_storage_balance"] = true
 	if game.economy.port_overhead_balance:
@@ -216,6 +218,8 @@ func restore(game, data: Dictionary) -> bool:
 	game.restore_council_deferred_move(data.get("council_deferred_move"))
 	game.chronicle = data.get("chronicle",[]).duplicate(true)
 	game.alternate_history = bool(data.get("alternate_history", false))
+	var pacing: Variant = data.get("opening_capture_pacing",false)
+	game.ai.opening_capture_pacing = pacing is bool and pacing and game.ai.difficulty=="easy" and not game.alternate_history
 	game.ports = data["ports"].duplicate(true)
 	game.goal = data["goal"].duplicate(true)
 	game.goal["home"] = int(game.goal["home"])

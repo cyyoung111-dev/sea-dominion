@@ -7,9 +7,17 @@ var economies: Dictionary = {}
 var difficulty: String = "normal"
 var last_actions: Array = []
 var adjacency: Dictionary = {}
+const OPENING_CAPTURE_CAPS := [3,4,5]
+var opening_capture_pacing := false
+
+func opening_capture_cap(turn: int) -> int:
+	if not opening_capture_pacing or difficulty!="easy" or turn<1 or turn>OPENING_CAPTURE_CAPS.size():
+		return -1
+	return OPENING_CAPTURE_CAPS[turn-1]
 
 func initialize(nations: Array, player: String, ports: Array) -> void:
 	economies.clear()
+	opening_capture_pacing = false
 	last_actions.clear()
 	adjacency.clear()
 	for edge in WORLD.data["edges"]:
@@ -29,6 +37,10 @@ func initialize(nations: Array, player: String, ports: Array) -> void:
 func advance(game) -> void:
 	last_actions.clear()
 	var policy: Dictionary = LEVELS.data.get(difficulty, LEVELS.data["normal"])
+	# One budget across AI countries, per month. Only completed captures of
+	# the player's ports count. Existing AI attacks and alternate orders still run.
+	var player_capture_cap := opening_capture_cap(int(game.turn))
+	var player_captures := 0
 	for side in economies:
 		var economy = economies[side]
 		economy.settle(game.ports, side, game.naval.lengths(side), 0.8 if int(game.government.cabinet.get(side, 0)) > game.turn else 1.0)
@@ -89,7 +101,12 @@ func advance(game) -> void:
 				var owner: String = game.ports[destination]["owner"]
 				if owner != "neutral" and game.diplomacy.relation(side, owner) != "war":
 					continue
+				var is_player_port: bool = owner==game.side
+				if is_player_port and player_capture_cap>=0 and player_captures>=player_capture_cap:
+					continue
 				if game.combat.capture(fleet["id"], destination, side, game.turn, game.ports, game.naval, game.diplomacy, economy):
+					if is_player_port:
+						player_captures += 1
 					acted += 1
 					last_actions.append({"side": side, "action": "capture", "port": destination})
 					break
