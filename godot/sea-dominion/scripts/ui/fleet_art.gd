@@ -226,6 +226,21 @@ static func _gallery_texture(scene: String) -> Texture2D:
 const PAPANIKOLIS_DECK_SOURCE := "https://www.iwm.org.uk/collections/item/object/205147007"
 const PAPANIKOLIS_DECK := "res://assets/named-fleet-gallery/papanikolis-1942-deck.shipart"
 
+const KOUNTOURIOTIS_AERIAL := "res://assets/named-fleet-gallery/kountouriotis-aerial-detail.shipart"
+const KOUNTOURIOTIS_SOURCE := "https://www.searchculture.gr/aggregator/edm/ELIA/000100-22_463327?language=en"
+const SHIP_DETAIL_ART := {
+	"grPapanikolis":{"art":PAPANIKOLIS_DECK,"source":PAPANIKOLIS_DECK_SOURCE,"title":"갑판 삽화","caption":"함정 전체가 아닌 선수·갑판 장면 · 기록 사진 참고 창작 삽화\nImperial War Museums A 13738 · 1942"},
+	"grKountouriotis":{"art":KOUNTOURIOTIS_AERIAL,"source":KOUNTOURIOTIS_SOURCE,"title":"항공 장면 삽화","caption":"항공 사진 참고 창작 삽화 · 기록 사진이나 함정 제원 도해가 아닙니다.\nE.L.I.A. / MIET 463327 · 출처 사진 CC BY 4.0","license_url":"https://creativecommons.org/licenses/by/4.0/"}
+}
+
+static func ship_detail_entry(key: String) -> Dictionary:
+	var entry: Dictionary = SHIP_DETAIL_ART.get(key,{})
+	return entry if not entry.is_empty() and FileAccess.file_exists(entry["art"]) else {}
+
+static func ship_detail_texture(key: String) -> Texture2D:
+	var entry := ship_detail_entry(key)
+	return null if entry.is_empty() else _read_compact_texture(entry["art"])
+
 static func papanikolis_deck_available() -> bool:
 	return FileAccess.file_exists(PAPANIKOLIS_DECK)
 
@@ -237,7 +252,7 @@ static func named_ship_has_reference(key: String) -> bool:
 	if not profile is Dictionary:
 		return false
 	var reference := str(profile.get("reference",""))
-	var verified_refs := {"dkHvalen":"https://navalhistory.dk/Danish/Skibene/H/Hvalen%281931%29.htm","usEnterprise":"https://catalog.archives.gov/id/520587","brTupi":"https://repositoriodphdm.marinha.mil.br/handle/ripcmb/847393", "brMarcílio Dias":"https://www.marinha.mil.br/dphdm/sites/www.marinha.mil.br.dphdm/files/MarcilioDiasContratorpedeiro1943-1965.pdf", "brCarioca":"https://www.marinha.mil.br/dphdm/sites/www.marinha.mil.br.dphdm/files/CariocaNavioMineiroCorveta1939-1960.pdf", "grVasilefs Georgios":"https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89019.html", "grPsara":"https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89019.html", "noUredd":"https://www.krigsseilerregisteret.no/en/skip/315499", "grHydra":"https://laskaridisfoundationarchives.org/omeka/pdfs/navagia/HYDRA.pdf#page=6", "nlPiet Hein": "https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-80000/NH-80907.html", "grVasilissa Olga": "https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89012.html"}
+	var verified_refs := {"dkHvalen":"https://navalhistory.dk/Danish/Skibene/H/Hvalen%281931%29.htm","noÆger":"https://krigsseilerregisteret.no/en/skip/32863","usEnterprise":"https://www.archives.gov/research/military/navy-ships/aircraft-carriers.html","brTupi":"https://repositoriodphdm.marinha.mil.br/handle/ripcmb/847393", "brMarcílio Dias":"https://www.marinha.mil.br/dphdm/sites/www.marinha.mil.br.dphdm/files/MarcilioDiasContratorpedeiro1943-1965.pdf", "brCarioca":"https://www.marinha.mil.br/dphdm/sites/www.marinha.mil.br.dphdm/files/CariocaNavioMineiroCorveta1939-1960.pdf", "grVasilefs Georgios":"https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89019.html", "grPsara":"https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89019.html", "noUredd":"https://www.krigsseilerregisteret.no/en/skip/315499", "grHydra":"https://laskaridisfoundationarchives.org/omeka/pdfs/navagia/HYDRA.pdf#page=6", "nlPiet Hein": "https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-80000/NH-80907.html", "grVasilissa Olga": "https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89012.html"}
 	return (verified_refs.has(key) and reference == verified_refs[key]) or reference.begins_with("https://commons.wikimedia.org/wiki/File:") or (key == "clAldea" and reference == "https://arhisar.infodi.cl/items/show/16803") or (key == "nzMoa" and reference == "https://navymuseum.co.nz/explore/by-collections/ships/kiwi-moa/") or (key == "nzKiwi" and reference == "https://nzhistory.govt.nz/media/photo/hmnzs-kiwi") or (key == "auKurumba" and reference == "https://www.awm.gov.au/collection/300934")
 
 static func named_ship_illustration(key: String) -> Texture2D:
