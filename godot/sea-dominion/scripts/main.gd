@@ -4118,14 +4118,16 @@ func _refresh_ship_art() -> void:
 	var named: Texture2D = ART.named_ship_illustration(key)
 	var painting: String = ART.ship_painting(spec,key) if named == null else ""
 	ship_art.texture = named
-	if key == "usEnterprise":
+	if named == null and key == "usEnterprise":
 		ship_art.texture = preload("res://assets/enterprise-cv6.webp")
 	elif named == null and not painting.is_empty():
 		ship_art.texture = load(painting) as Texture2D
 	elif named == null and not spec.is_empty():
 		ship_art.texture = ART.ship(spec)
 	ship_art.visible = ship_art.texture != null
-	ship_archive_button.visible = WEB_ARCHIVE.data["ships"].has(key) and not spec.is_empty()
+	var deck_available := key == "grPapanikolis" and ART.papanikolis_deck_available()
+	ship_archive_button.text = "함정 상세 · 갑판 삽화" if deck_available else "함정 상세 · 기록 사진"
+	ship_archive_button.visible = (deck_available or WEB_ARCHIVE.data["ships"].has(key)) and not spec.is_empty()
 	if not ship_art.visible:
 		ship_art_note.text = ""
 	else:
@@ -4148,7 +4150,9 @@ func _build_archive_dialog() -> void:
 	archive_image.custom_minimum_size.y = 152
 	archive_note = _label(box)
 	archive_source = _button(box,"사진 출처",func():
-		if not archive_record.is_empty():
+		if archive_key == "illustration:grPapanikolis":
+			OS.shell_open(ART.PAPANIKOLIS_DECK_SOURCE)
+		elif not archive_record.is_empty():
 			OS.shell_open(_archive_url(archive_record,false))
 	)
 	archive_license = _button(box,"라이선스 전문",func():
@@ -4174,6 +4178,19 @@ func _open_person_archive() -> void:
 
 func _open_ship_archive() -> void:
 	var key: String = str(_selected(ship_choice,""))
+	if key == "grPapanikolis":
+		var deck := ART.papanikolis_deck()
+		if deck != null:
+			archive_key = "illustration:grPapanikolis"
+			archive_record = {}
+			archive_dialog.title = "함정 상세 · 갑판 삽화"
+			archive_source.text = "참고 기록 사진 출처"
+			archive_license.hide()
+			archive_image.texture = deck
+			archive_image.show()
+			archive_note.text = "함정 전체가 아닌 선수·갑판 장면 · 기록 사진 참고 창작 삽화\nImperial War Museums A 13738 · 1942"
+			_show_archive_dialog()
+			return
 	_open_archive("ship",key,WEB_ARCHIVE.data["ships"].get(key,{}))
 
 func _open_port_archive() -> void:
@@ -4210,14 +4227,13 @@ func _open_archive(kind: String, key: String, record: Dictionary) -> void:
 	var id: String = kind + ":" + key
 	archive_key = id
 	archive_record = record
+	archive_dialog.title = "상세 · 실제 기록 사진"
+	archive_source.text = "사진 출처"
 	archive_license.visible = str(record.get("license_url","")).begins_with("https://creativecommons.org/")
 	archive_image.texture = photo_cache.get(id)
 	archive_image.visible = archive_image.texture != null
 	archive_note.text = "%s · %s" % [record["credit"],record["license"]]
-	var width: int = mini(390,int(get_viewport_rect().size.x)-30)
-	archive_note.custom_minimum_size.x = width-38
-	archive_dialog.max_size = Vector2i(width,420)
-	archive_dialog.popup_centered(Vector2i(width,272))
+	_show_archive_dialog()
 	if photo_cache.has(id):
 		return
 	if not photo_pending.is_empty():
@@ -4227,6 +4243,12 @@ func _open_archive(kind: String, key: String, record: Dictionary) -> void:
 	if photo_request.request(_archive_url(record,true)) != OK:
 		photo_pending = ""
 		archive_note.text = "%s · %s\n사진 요청 실패. 출처에서 확인할 수 있습니다." % [record["credit"],record["license"]]
+
+func _show_archive_dialog() -> void:
+	var width: int = mini(390,int(get_viewport_rect().size.x)-30)
+	archive_note.custom_minimum_size.x = width-38
+	archive_dialog.max_size = Vector2i(width,420)
+	archive_dialog.popup_centered(Vector2i(width,272))
 
 func _portrait_received(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	var key: String = photo_pending
@@ -6348,14 +6370,32 @@ func _review_deferred_move() -> Dictionary:
 		return {"reason":"목적지가 더 이상 자국 항구가 아닙니다."}
 	if int(campaign.economy.resources["oil"])<2:
 		return {"reason":"이동에 필요한 석유가 부족합니다."}
-	if int(fleet["supply"])<10:
-		return {"reason":"함대 보급이 10% 미만입니다."}
 	if int(fleet["used"])==campaign.turn:
 		return {"reason":"이 함대는 이번 달에 이미 행동했습니다."}
-	var plan := _first_move_offer(int(note["fleet"]),int(note["port"]))
+	# Ignore only the supply threshold here. All other movement rules must still pass.
+	var plan := _first_move_offer(int(note["fleet"]),int(note["port"]),0)
 	if plan.is_empty():
 		return {"reason":"지금은 같은 목적지로 이동할 수 없습니다."}
+	if int(fleet["supply"])<10:
+		var reason := "함대 보급이 10% 미만입니다."
+		if playtest_session:
+			return {"reason":reason}
+		var prep := _same_fleet_supply(int(note["fleet"]))
+		if prep.is_empty():
+			return {"reason": reason+" 현 위치에서 보급하려면 자국 항구와 부품 200톤이 필요합니다."}
+		return {"reason":reason,"supply_plan":prep}
 	return {"plan":plan}
+
+func _open_deferred_supply(expected: Dictionary, quote: Dictionary) -> void:
+	if playtest_session or not advisor_dialog.visible or not advisor_details_open or not advisor_terms.is_empty():
+		return
+	if expected.is_empty() or _deferred_council_note()!=expected or _review_deferred_move().get("supply_plan",{})!=quote:
+		_refresh_first_turn()
+		return
+	_open_advisor_role("logistics",quote,true)
+	advisor_terms["deferred_supply_note"] = expected.duplicate(true)
+	advisor_scene_step = 2
+	_refresh_first_turn()
 
 func _open_deferred_move(expected: Dictionary) -> void:
 	if not advisor_dialog.visible or not advisor_details_open or not advisor_terms.is_empty():
@@ -6390,6 +6430,10 @@ func _render_deferred_move() -> void:
 		_button(panel,"새 조건으로 다시 토론",_open_deferred_move.bind(plan))
 	else:
 		_label(panel,str(review["reason"]))
+		if review.has("supply_plan"):
+			var prep := _button(panel,"현 위치에서 선보급 검토 · 부품 200톤",_open_deferred_supply.bind(note.duplicate(true),review["supply_plan"]))
+			prep.name = "DeferredCouncilSupply"
+			prep.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not playtest_session:
 		_button(panel,"이 안건 접기",_dismiss_deferred_move.bind(note.duplicate()))
 	_label(panel,"자동 집행되지 않으며 이 재검토는 이번 회의까지만 표시됩니다.")
@@ -7076,6 +7120,8 @@ func _render_advice() -> void:
 		_label(stakes,"보류: 이 안건의 비용을 쓰지 않으며 명령을 집행하지 않습니다.")
 	if advisor_terms.get("motion_origin",{}).has("deferred_note"):
 		_label(stakes,"대안을 실제로 집행하면 지난달 보류 안건은 닫힙니다.")
+	if advisor_terms.has("deferred_supply_note"):
+		_label(stakes,"부품 200톤을 써서 현 위치에서 보급만 합니다. 이동은 별도로 결정하며 보류 안건은 이번 회의에 남습니다.")
 	if not objections.is_empty():
 		_label(stakes,"토론에서 이견을 낸 참모: "+", ".join(objections))
 	if not projection.is_empty():
@@ -7341,6 +7387,9 @@ func _execute_advice(authorized: bool = false) -> bool:
 	if entry.has("deferred_note"):
 		rechecked = role=="operations" and _matches_reopened_deferred_motion(entry)
 		current = p if rechecked else {}
+	if entry.has("deferred_supply_note"):
+		var saved: Dictionary = entry["deferred_supply_note"]
+		current = _review_deferred_move().get("supply_plan",{}) if not playtest_session and role=="logistics" and not saved.is_empty() and _deferred_council_note()==saved else {}
 	var alternative: bool = entry.has("motion_origin")
 	if alternative:
 		var origin: Dictionary = entry["motion_origin"]
@@ -7422,6 +7471,8 @@ func _execute_advice(authorized: bool = false) -> bool:
 				trial_merit_events[event] = true
 				trial_merits[name] = int(trial_merits.get(name,0))+1
 	advisor_result = "명령 집행 완료 · "+_advisor_title(role,p) if ok else "명령을 실행하지 못했습니다. 현재 조건을 확인하세요."
+	if ok and entry.has("deferred_supply_note"):
+		advisor_result += "\n현 위치 보급 완료. 지난 회의 안건에서 이동을 따로 결정할 수 있습니다."
 	if ok and not playtest_session:
 		var change := _new_council_agendas(_current_agenda_keys(current_offers),_current_agenda_keys(_staff_proposals()))
 		if change>0:
