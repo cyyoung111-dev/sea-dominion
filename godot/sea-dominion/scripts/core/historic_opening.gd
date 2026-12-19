@@ -40,9 +40,11 @@ static func _opening_profile(side: String, year: int, month: int, ports: Array, 
 	return result
 
 # New campaigns only. Save restoration must keep its stored resources and targets.
-static func apply_resources(game) -> Dictionary:
+static func apply_resources(game, opt_in_parts: bool = false) -> Dictionary:
 	var data := profile(game)
 	_enable_opening_balance(game)
+	if game.turn==1:
+		game.economy.parts_surplus_balance = opt_in_parts and game.economy.surplus_balance and parts_surplus_eligible(game.ai.difficulty,game.alternate_history)
 	if not data.is_empty():
 		_set_resources(game,data)
 		_refresh_objectives(game)
@@ -62,6 +64,9 @@ static func storage_balance_eligible(side: String, year: int, month: int, altern
 	if alternate:
 		return false
 	return SPECIALIZATIONS.data.has(side) and year in [1939,1940,1941,1942,1943,1944] and month == SCENARIO.new().month(year)
+
+static func parts_surplus_eligible(difficulty: String, alternate: bool) -> bool:
+	return not alternate and difficulty in ["normal","hard","expert"]
 
 static func port_overhead_eligible(side: String, year: int, month: int, alternate: bool) -> bool:
 	return not alternate and side in ["uk","jp","us"] and ((year == 1939 and month == 9) or (year == 1941 and month == 12) or (year == 1942 and month == 8 and side in ["jp","us"]))

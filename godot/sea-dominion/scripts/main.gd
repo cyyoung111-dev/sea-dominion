@@ -818,7 +818,7 @@ func _start_campaign() -> void:
 		strategy_trial.seed_review(campaign)
 		strategy_trial.offer_directive(campaign)
 	else:
-		HistoricOpening.apply_resources(campaign)
+		HistoricOpening.apply_resources(campaign,true)
 	_show_game()
 	_refresh_campaign()
 	message.text = "" if campaign.turn == 1 else "함대를 선택해 작전을 시작하세요."
@@ -4949,7 +4949,7 @@ func _brief_preview() -> void:
 			starting_profile = HistoricOpening.configure(trial)
 			network = OpeningNetwork.seed(trial,preload("res://scripts/core/council_strategy.gd").new())
 		else:
-			starting_profile = HistoricOpening.apply_resources(trial)
+			starting_profile = HistoricOpening.apply_resources(trial,true)
 		var strength := _paper(brief_body,Color("#263c44"),true)
 		_brief_heading(strength,"시작 전력")
 		_label(strength,_opening_balance(trial))

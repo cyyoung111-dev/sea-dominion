@@ -24,7 +24,9 @@ var last_upkeep: int = 0
 var material_storage_balance := false
 var port_overhead_balance := false
 var surplus_balance := false
+var parts_surplus_balance := false
 const SURPLUS_RULE_NOTE := "비축 목표 초과 일반 생산분은 첫 3,000톤의 45%, 이후의 25%가 입고됩니다. 운영비가 아직 없는 대형 항구망은 일반 세입 90백만 초과분의 45%를 운영비로 냅니다. 나머지 재고·석유·교역·시설·연구에는 적용되지 않습니다."
+const PARTS_SURPLUS_RULE_NOTE := "부품은 7,500톤까지 일반 생산분이 전량 입고됩니다. 초과분은 첫 3,000톤의 30%, 이후 12%가 입고됩니다. 기존 재고·교역·시설·연구 보너스는 그대로입니다."
 const PORT_OVERHEAD_RULE_NOTE := "일반 항구 세입 중 50백만 초과분의 60%는 항만 운영비로 정산됩니다. 시설·연구 추가 세입과 교역은 별도입니다."
 const STORAGE_RESERVES := {"steel":113,"food":125,"parts":75}
 const STORAGE_RULE_NOTE := "철강·식량·부품은 비축 기준(11,300·12,500·7,500톤)을 넘는 일반 항구 생산분의 60%만 입고됩니다. 기존 재고·석유·교역·시설·연구 보너스는 그대로입니다."
@@ -32,6 +34,8 @@ const STORAGE_RULE_NOTE := "철강·식량·부품은 비축 기준(11,300·12,5
 func material_storage_note() -> String:
 	if not material_storage_balance:
 		return ""
+	if surplus_balance and parts_surplus_balance:
+		return SURPLUS_RULE_NOTE.replace("비축 목표 초과 일반 생산분은","철강·식량의 비축 목표 초과 일반 생산분은")+"\n"+PARTS_SURPLUS_RULE_NOTE
 	return SURPLUS_RULE_NOTE if surplus_balance else STORAGE_RULE_NOTE
 
 func initialize(ports: Array, side: String) -> void:
@@ -43,6 +47,7 @@ func initialize(ports: Array, side: String) -> void:
 	material_storage_balance = false
 	port_overhead_balance = false
 	surplus_balance = false
+	parts_surplus_balance = false
 	policy = "balanced"
 	gold = 340
 	resources = {"steel": 90, "food": 100, "oil": 45, "parts": 60}
@@ -134,7 +139,8 @@ func settle(ports: Array, side: String, fleet_lengths: Array, production_multipl
 			var extra := intake-full
 			var received := ceili(extra*0.6)
 			if surplus_balance:
-				received = ceili(mini(extra,30)*0.45+maxi(0,extra-30)*0.25)
+				var limited_parts: bool = key=="parts" and parts_surplus_balance
+				received = ceili(mini(extra,30)*(0.30 if limited_parts else 0.45)+maxi(0,extra-30)*(0.12 if limited_parts else 0.25))
 			resources[key] = mini(9999,int(resources[key])+full+received+int(facility_bonus[key]))
 	if side==nation:
 		for id in ["food","industry"]:

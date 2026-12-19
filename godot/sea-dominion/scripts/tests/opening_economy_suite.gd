@@ -150,7 +150,7 @@ func _matrix(saver) -> void:
 			var base=start_game(side,idx)
 			var legacy_snapshot: Dictionary=saver.snapshot(base)
 			var candidate=start_game(side,idx)
-			var profile: Dictionary=Historic.apply_resources(candidate)
+			var profile: Dictionary=Historic.apply_resources(candidate,true)
 			check(not profile.is_empty() and candidate.economy.material_storage_balance and candidate.economy.surplus_balance,"Opening coverage: "+side+str(idx))
 			var modeled := bool(profile.get("modeled",false))
 			covered += 1
@@ -172,10 +172,18 @@ func _matrix(saver) -> void:
 				"Older balanced save does not opt in: "+side+str(idx))
 			var expected := Budget.forecast(candidate)
 			var previous := Budget.forecast(restored)
+			var old_parts_rule: Dictionary = saver.snapshot(candidate)
+			old_parts_rule["economy"].erase("parts_surplus_balance")
+			check(candidate.economy.parts_surplus_balance and saver.restore(restored,old_parts_rule) and not restored.economy.parts_surplus_balance
+				and restored.economy.resources==candidate.economy.resources,"Existing save keeps original parts rules and inventory: "+side+str(idx))
+			var unadjusted := Budget.forecast(restored)
+			check(expected["cash_due"]==unadjusted["cash_due"] and ["steel","food","oil"].all(func(key):return expected["resources"][key]==unadjusted["resources"][key])
+				and expected["resources"]["parts"]<=unadjusted["resources"]["parts"],"Only surplus parts can differ: "+side+str(idx))
+			check(restored.ai.economies.values().all(func(peer):return not peer.parts_surplus_balance),"Opponent economy unchanged: "+side+str(idx))
 			check(int(expected["delta"]["oil"])==int(previous["delta"]["oil"]) and int(expected["cash_delta"])<=int(previous["cash_delta"])
 				and ["steel","food","parts"].all(func(key):return int(expected["delta"][key])<=int(previous["delta"][key])),
 				"Only ordinary material surpluses and large port net revenue are reduced: "+side+str(idx))
-			check(saver.restore(restored,saver.snapshot(candidate)) and restored.economy.surplus_balance and Budget.forecast(restored)==expected,"Candidate restoration and forecast: "+side+str(idx))
+			check(saver.restore(restored,saver.snapshot(candidate)) and restored.economy.surplus_balance and restored.economy.parts_surplus_balance and Budget.forecast(restored)==expected,"Candidate restoration and forecast: "+side+str(idx))
 			var matches: bool = candidate.advance() and candidate.economy.resources==expected["resources"] and candidate.economy.gold==expected["cash_due"]
 			check(matches,"First monthly preview matches settlement: "+side+str(idx))
 			month_verified += int(matches)
@@ -183,6 +191,26 @@ func _matrix(saver) -> void:
 			max_food = maxi(max_food,int(expected["delta"]["food"]))
 		check(per_year.size()>=15,"Distinct inventory diversity within date "+str(idx))
 	check(covered==162 and authored==12,"Campaign matrix: 162 combinations; 12 authored profiles retained")
+	for difficulty: String in ["easy","normal","hard","expert"]:
+		for alternate: bool in [false,true]:
+			var fixture=start_game("jp",2,alternate)
+			fixture.ai.difficulty=difficulty
+			var baseline:=Budget.forecast(fixture)
+			Historic.apply_resources(fixture,true)
+			var applies: bool=not alternate and difficulty!="easy"
+			check(fixture.economy.parts_surplus_balance==applies,"Difficulty and alternate-history gate "+difficulty+str(alternate))
+			var revised:=Budget.forecast(fixture)
+			var marked: Dictionary=saver.snapshot(fixture)
+			marked["economy"]["parts_surplus_balance"]=true
+			var reload:=Game.new()
+			check(saver.restore(reload,marked) and reload.economy.parts_surplus_balance==applies,"Save cannot opt an ineligible campaign in "+difficulty+str(alternate))
+			marked["economy"]["parts_surplus_balance"]="true"
+			check(saver.restore(reload,marked) and not reload.economy.parts_surplus_balance,"Invalid parts marker cannot opt in "+difficulty+str(alternate))
+			if alternate:
+				check(revised==baseline,"Alternate history keeps the existing forecast "+difficulty)
+	var practice=start_game("jp",2)
+	Historic.configure(practice)
+	check(not practice.economy.parts_surplus_balance,"Council practice keeps older rules")
 	for idx: int in range(Game.YEARS.size()):
 		var alt=opening("jp",idx,true)
 		check(alt.economy.resources=={"steel":90,"food":100,"oil":45,"parts":60} and not alt.economy.material_storage_balance,"Alternate history preserves rules "+str(idx))
