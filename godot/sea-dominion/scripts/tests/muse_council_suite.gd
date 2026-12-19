@@ -533,11 +533,28 @@ func _ordinary_counteroffer(ui,saver) -> void:
 	check(ui.advisor_scene_step==1 and ui.advisor_details.find_child("CouncilMotion_logistics",true,false)!=null,"Ordinary debate exposes player counteroffer on the same fleet")
 	var question: Button = ui.advisor_details.find_child("AskCouncil_logistics",true,false)
 	check(question!=null,"An appointed staff member offers follow-up")
-	if question!=null:
-		question.pressed.emit()
+	var original_width:Vector2i = root.size
+	root.size = Vector2i(740,320)
+	for i in range(3):
 		await process_frame
-		check(ui.advisor_terms["followup_officer"]=="logistics","Follow-up opens without changing the proposal")
+	var heard := ""
+	if question!=null:
+		check(question.custom_minimum_size.y>=44 and question.get_parent()!=ui.advisor_details,"Follow-up sits in the speaker card and has a touch-sized target")
+		ui.advisor_scroll.ensure_control_visible(question)
+		await process_frame
+		question.pressed.emit()
+		for i in range(5):
+			await process_frame
+		heard = str(ui.advisor_terms.get("followup_reason",""))
+		var answer: Control = ui.advisor_details.find_child("CouncilFollowupAnswer",true,false)
+		check(ui.advisor_terms["followup_officer"]=="logistics" and not heard.is_empty(),"Follow-up opens without changing the proposal")
+		check(answer!=null and ui.advisor_scroll.get_global_rect().intersects(answer.get_global_rect()),"Short landscape view brings the answer into view")
+		check(saver.snapshot(game)==before,"Reading the answer never spends or changes the game")
 	ui._proceed_advice_scene()
+	await process_frame
+	var shown_reason: Label = ui.advisor_details.find_child("CouncilDecisionHeardReason",true,false)
+	check(shown_reason!=null and not heard.is_empty() and shown_reason.text==heard,"Decision repeats the actual heard reason")
+	root.size=original_width
 	await process_frame
 	var back: Button = ui.advisor_details.find_child("CouncilReturnToDebate",true,false)
 	var compare: Label = ui.advisor_details.find_child("CouncilDecisionBalances",true,false)
