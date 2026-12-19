@@ -6652,14 +6652,7 @@ func _toggle_advisors() -> void:
 	advisor_terms.clear()
 	advisor_result = ""
 	advisor_details_open = true
-	var proposed := _staff_proposals()
-	advisor_category = "fleets"
-	for category: String in COUNCIL_TABS:
-		if _category_roles(category).any(func(role): return not proposed.get(role,{}).is_empty()):
-			advisor_category = category
-			break
-	if playtest_session:
-		advisor_category = "priority"
+	advisor_category = "priority"
 	if council_last_tab_turn==campaign.turn and not council_last_tab.is_empty():
 		advisor_category = council_last_tab
 	_refresh_first_turn()
@@ -7579,7 +7572,12 @@ func _render_advice() -> void:
 	var heading := _label(summary,_with_cp(_advisor_title(role,proposal).get_slice(" · ",0),_advisor_points(role,proposal)))
 	heading.add_theme_font_size_override("font_size",16)
 	heading.add_theme_color_override("font_color",Color("#fff0c4"))
-	_label(summary,_review_consequence(role,proposal)).add_theme_color_override("font_color",Color("#ecf7f8"))
+	var baseline := BudgetPlan.forecast(campaign)
+	var projection := BudgetPlan.alternatives(campaign,role,proposal)
+	if advisor_scene_step==2:
+		_render_council_outcome_summary(summary,role,proposal,baseline,projection)
+	else:
+		_label(summary,_review_consequence(role,proposal)).add_theme_color_override("font_color",Color("#ecf7f8"))
 	if advisor_terms.has("compromise_from"):
 		_label(summary,"절충안 검토 중 · 예비금 %d백만" % int(proposal["reserve"]))
 	if revised:
@@ -7606,8 +7604,6 @@ func _render_advice() -> void:
 		var candor: String = strategy_trial.candor(speaker["key"])
 		if not candor.is_empty():
 			voice += " "+candor
-	var baseline := BudgetPlan.forecast(campaign)
-	var projection := BudgetPlan.alternatives(campaign,role,proposal)
 	var replies: Array[Dictionary] = []
 	for reply: Dictionary in _council_reactions(role,proposal,baseline,projection):
 		if reply["role"] == role:
@@ -7671,29 +7667,12 @@ func _render_advice() -> void:
 	for reply: Dictionary in replies:
 		if reply["stance"] in ["반대","신중"]:
 			objections.append(str(reply["speaker"]["name"]))
-	_display_heading(_label(stakes,"집행할 때 / 보류할 때"),16)
-	if role=="intelligence" and proposal.get("action")=="recon":
-		_label(stakes,"집행: 자금 %d백만으로 %s의 함대 수를 확인합니다. 함대 수는 작전 기록의 정보 보고에 남습니다." % [int(proposal["cost"]),_nation_name(proposal["target"])])
-		_label(stakes,"보류: 자금 %d백만과 이번 턴 정보작전 기회를 남깁니다. 지금은 상대 함대 수를 새로 확인하지 않습니다." % int(proposal["cost"]))
-	else:
-		_label(stakes,"집행: "+_review_consequence(role,proposal))
-		_label(stakes,"보류: 이 안건의 비용을 쓰지 않으며 명령을 집행하지 않습니다.")
 	if advisor_terms.get("motion_origin",{}).has("deferred_note"):
 		_label(stakes,"대안을 실제로 집행하면 지난달 보류 안건은 닫힙니다.")
 	if advisor_terms.has("deferred_supply_note"):
-		_label(stakes,"부품 200톤을 써서 현 위치에서 보급만 합니다. 이동은 별도로 결정하며 보류 안건은 이번 회의에 남습니다.")
+		_label(stakes,"이동은 별도로 결정하며 보류 안건은 이번 회의에 남습니다.")
 	if not objections.is_empty():
 		_label(stakes,"토론에서 이견을 낸 참모: "+", ".join(objections))
-	if not projection.is_empty():
-		_label(stakes,"다음 월말 예상 · 보류 → 집행").add_theme_color_override("font_color",Color("#dcecf6"))
-		var base_stock: Dictionary = baseline["resources"]
-		var planned: Dictionary = projection["resources"]
-		var paired := _label(stakes,"자금 %d → %d백만 · 석유 %s → %s · 부품 %s → %s" % [
-			baseline["cash_due"],projection["cash_due"],_tonnes(base_stock["oil"]),_tonnes(planned["oil"]),_tonnes(base_stock["parts"]),_tonnes(planned["parts"])])
-		paired.name = "CouncilDecisionBalances"
-		_label(stakes,"차이: "+_forecast_delta(baseline,projection)+" · 다른 명령과 사건은 포함하지 않습니다.")
-	elif role!="intelligence" or proposal.get("action")!="recon":
-		_label(stakes,"외교·정보 결과는 미리 확정되지 않습니다.")
 	if playtest_session and role=="finance" and proposal.has("reserve"):
 		_render_reserve_pledge_option(stakes,int(proposal["reserve"]))
 	if role=="diplomacy" and playtest_session:
@@ -7706,6 +7685,40 @@ func _render_advice() -> void:
 			var schedule := _button(stakes,"다음 회의에 등록",_defer_current_movement)
 			schedule.name = "RegisterDeferredCouncilMove"
 			schedule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+func _render_council_outcome_summary(parent: VBoxContainer, role: String, proposal: Dictionary, baseline: Dictionary, projection: Dictionary) -> void:
+	parent.name = "CouncilOutcomeSummary"
+	_display_heading(_label(parent,"지금 실행하면"),UI_DETAIL_SIZE)
+	var immediate := _review_consequence(role,proposal)
+	var hold := "이 안건의 비용을 쓰지 않고 현재 상태를 유지합니다."
+	match role:
+		"operations":
+			immediate += " · 항구 소유권은 바뀌지 않습니다."
+			hold = "석유와 함대 행동을 아끼고 현재 항구에 남습니다."
+		"logistics":
+			hold = "부품을 아끼지만 이 명령으로 보급이 오르지 않습니다."
+		"shipyard":
+			hold = "자금을 아끼지만 이 수리·건조는 시작하지 않습니다."
+		"intelligence":
+			if proposal.get("action")=="recon":
+				immediate += " · 상대 함대 수를 확인해 작전 기록에 남깁니다."
+				hold = "자금을 아끼고 정찰 기회를 남기지만, 새 정보는 얻지 못합니다."
+		"diplomacy":
+			immediate = "승인·성공 시: "+immediate if playtest_session else "성공 시: "+immediate
+	_label(parent,immediate).name = "CouncilOutcomeImmediate"
+	_display_heading(_label(parent,"보류하면"),UI_DETAIL_SIZE)
+	_label(parent,hold).name = "CouncilOutcomeHold"
+	_display_heading(_label(parent,"월말 예상 · 보류 → 집행"),UI_DETAIL_SIZE)
+	if not projection.is_empty():
+		var base_stock: Dictionary = baseline["resources"]
+		var planned: Dictionary = projection["resources"]
+		var paired := _label(parent,"자금 %d → %d백만 · 석유 %s → %s · 부품 %s → %s" % [
+			baseline["cash_due"],projection["cash_due"],_tonnes(base_stock["oil"]),_tonnes(planned["oil"]),_tonnes(base_stock["parts"]),_tonnes(planned["parts"])])
+		paired.name = "CouncilDecisionBalances"
+		_label(parent,"차이: "+_forecast_delta(baseline,projection)+" · 다른 명령과 사건은 포함하지 않습니다.")
+	else:
+		_label(parent,"이 안건의 월말 효과는 예측할 수 없습니다.").name = "CouncilOutcomeUncertain"
 
 func _toggle_reserve_pledge() -> void:
 	if not playtest_session or not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=2 or advisor_terms.get("role","")!="finance":
@@ -8096,6 +8109,8 @@ func _execute_advice(authorized: bool = false) -> bool:
 		_close_council()
 	else:
 		_refresh_first_turn()
+		if ok and not playtest_session:
+			advisor_scroll.set_deferred("scroll_vertical",0)
 	return ok
 
 func _refresh_first_turn() -> void:
@@ -8205,6 +8220,8 @@ func _refresh_first_turn() -> void:
 		_enable_setup_touch_scroll(advisor_details,false)
 		_fit_advisor_frame.call_deferred()
 		return
+	if not playtest_session and advisor_result.begins_with("명령 집행 완료"):
+		_render_council_latest_receipt()
 	_render_scheduled_move()
 	if not playtest_session:
 		_render_last_council_dispatch()
@@ -8453,7 +8470,69 @@ func _render_opening_combination(panel: VBoxContainer, id: int, move: Dictionary
 	picker.item_selected.connect(func(_index: int): refresh.call())
 	refresh.call()
 
+func _render_council_latest_receipt() -> void:
+	if campaign.council_dispatches.is_empty():
+		return
+	var entry: Dictionary = campaign.council_dispatches.back()
+	if int(entry["turn"])!=campaign.turn:
+		return
+	var card := _paper(advisor_details,Color("#213e3b"),true)
+	card.name = "CouncilLatestReceipt"
+	_display_heading(_label(card,"방금 집행한 결과"),16)
+	_label(card,str(entry["title"]))
+	_label(card,_council_dispatch_effect(entry)).name = "CouncilLatestReceiptEffect"
+
+func _show_priority_port_comparison(id: int, turn: int) -> void:
+	if not advisor_dialog.visible or not advisor_details_open or not advisor_terms.is_empty() or advisor_category!="priority" or campaign.turn!=turn:
+		return
+	var warnings := _council_opening_port_warnings()
+	var index := warnings.find_custom(func(row: Dictionary): return int(row["port"])==id)
+	if index<0:
+		return
+	warning_port_page = floori(float(index)/3.0)
+	warning_comparison_port = id
+	warning_partner_port = -1
+	_refresh_first_turn()
+	var panel := advisor_details.find_child("CouncilWarningCompare_%d" % id,true,false) as Control
+	if panel!=null:
+		_scroll_to_council_priority_warning.call_deferred(panel)
+
+func _scroll_to_council_priority_warning(panel: Control) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(panel) and panel.is_inside_tree() and advisor_dialog.visible:
+		advisor_scroll.ensure_control_visible(panel)
+
+func _render_regular_council_priority(proposals: Dictionary) -> void:
+	var card := _paper(advisor_details,Color("#243e4c"),true)
+	card.name = "CouncilTurnPriority"
+	_display_heading(_label(card,"이번 턴 먼저 볼 안건"),16)
+	var warnings := _council_opening_port_warnings()
+	var logistics: Dictionary = proposals.get("logistics",{})
+	var diplomacy: Dictionary = proposals.get("diplomacy",{})
+	var reason: String
+	var action: Button
+	if not warnings.is_empty():
+		var id := int(warnings[0]["port"])
+		reason = "%s · 인접한 교전국 항구가 있는데 주둔 함대와 요새가 없습니다. 점령 예측은 아닙니다." % _port_name(id)
+		_label(card,reason).name = "CouncilPriorityReason"
+		action = _button(card,_port_name(id)+" 대응 비교",_show_priority_port_comparison.bind(id,campaign.turn))
+	elif diplomacy.get("action")=="extend" and int(diplomacy.get("remaining",0))==1:
+		_label(card,"%s와의 휴전이 1턴 남았습니다. 이번 턴에 갱신을 검토할 수 있습니다." % _nation_name(diplomacy["target"])).name = "CouncilPriorityReason"
+		action = _button(card,"휴전 갱신 검토",_open_advisor_role.bind("diplomacy"))
+	elif not logistics.is_empty() and int(logistics["supply"])<=50:
+		_label(card,"%s 제%d함대 · 보급 %d%%. 부품 200톤으로 현 위치에서 보급할 수 있습니다." % [_port_name(logistics["port"]),logistics["fleet"],logistics["supply"]]).name = "CouncilPriorityReason"
+		action = _button(card,"함대 보급 검토",_open_advisor_role.bind("logistics"))
+	else:
+		_label(card,"당장 대응할 경보나 급한 보급·휴전 안건이 없습니다. 이번 턴은 보류해도 됩니다.").name = "CouncilPriorityReason"
+	if action!=null:
+		action.name = "CouncilPriorityReview"
+		action.custom_minimum_size.y = 44
+		action.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
+	if advisor_result.begins_with("명령 집행 완료"):
+		_render_council_latest_receipt()
+	_render_regular_council_priority(proposals)
 	_render_opening_port_warnings()
 	_render_deferred_move()
 	_render_current_council_dispatch(advisor_details)
