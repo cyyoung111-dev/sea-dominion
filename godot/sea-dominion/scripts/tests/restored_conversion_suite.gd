@@ -95,6 +95,7 @@ func _run() -> void:
 		dialog.hide()
 	await process_frame
 	await _cloud_dialog_layout(ui)
+	await _cloud_restore_undo(ui)
 	print("RESTORED_CONVERSION_CHECKS ",checks," failures ",failed)
 	quit(1 if failed else 0)
 
@@ -138,3 +139,59 @@ func _cloud_dialog_layout(ui: Control) -> void:
 	close.pressed.emit()
 	await process_frame
 	check(not is_instance_valid(cloud),"Close dismisses the cloud dialog")
+
+func _cloud_restore_undo(ui: Control) -> void:
+	var device:=Game.new()
+	device.start("uk",0,["uk","de","us","jp"])
+	device.turn = 7
+	var remote:=Game.new()
+	remote.start("us",0,["uk","de","us","jp"])
+	remote.turn = 2
+	var fresh:=Game.new()
+	var saver:=Save.new()
+	saver.save_path = "user://muse-cloud-test-%d.json" % Time.get_ticks_usec()
+	ui.saver = saver
+	check(saver.read_before_cloud().is_empty() and saver.save(device),"No backup before the first cloud replacement")
+	check(saver.save_before_cloud_replace(fresh) and saver.save(remote),"Title screen protects the prior device save")
+	remote.turn = 3
+	check(saver.save(remote) and int(saver.read_before_cloud().get("turn",0))==7,"Ordinary saves do not rotate the dedicated backup")
+	check(saver.read_snapshot().get("side")=="us" and saver.read_before_cloud().get("side")=="uk","Both campaign saves are distinct")
+	ui.campaign = remote
+	ui._show_game()
+	ui._refresh_campaign()
+	root.size = Vector2i(320,740)
+	ui._open_cloud()
+	await process_frame
+	await process_frame
+	var cloud: AcceptDialog = null
+	for child in ui.get_children():
+		if child is AcceptDialog and child.title == "Godot 클라우드 저장":
+			cloud = child
+			break
+	check(is_instance_valid(cloud),"Undo test opens the actual cloud window")
+	if is_instance_valid(cloud):
+		var undo: Button=cloud.get("undo_button")
+		check(not undo.disabled and str(cloud.get("token")).is_empty(),"Undo is available without authentication")
+		undo.pressed.emit()
+		await process_frame
+		var confirm: ConfirmationDialog=cloud.get("undo_confirmation")
+		check(is_instance_valid(confirm) and confirm.dialog_text.contains("7턴") and confirm.dialog_text.contains("영국"),"Confirm shows the country and turn")
+		if is_instance_valid(confirm):
+			var bounds:=Rect2(Vector2.ZERO,ui.get_viewport_rect().size)
+			var frame:=Rect2(Vector2(cloud.position+confirm.position),Vector2(confirm.size))
+			check(bounds.encloses(frame) and confirm.get_ok_button().size.y>=44,"Mobile confirmation and tap target fit")
+			confirm.canceled.emit()
+		await process_frame
+		check(ui.campaign.side=="us" and saver.read_snapshot().get("side")=="us","Cancel keeps both active and device saves")
+		undo.pressed.emit()
+		await process_frame
+		confirm=cloud.get("undo_confirmation")
+		if is_instance_valid(confirm):
+			confirm.confirmed.emit()
+		await process_frame
+		check(ui.campaign.side=="uk" and ui.campaign.turn==7 and saver.read_snapshot().get("side")=="uk","Explicit undo restores device save and actual campaign")
+		check(str(cloud.get("token")).is_empty() and saver.read_before_cloud().get("side")=="uk","Undo uses no server connection and preserves backup")
+		cloud.queue_free()
+	for suffix in ["",".tmp",".bak",".before-cloud",".before-cloud.tmp"]:
+		if FileAccess.file_exists(saver.save_path+suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(saver.save_path+suffix))

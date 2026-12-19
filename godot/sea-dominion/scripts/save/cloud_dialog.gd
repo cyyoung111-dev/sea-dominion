@@ -15,6 +15,8 @@ var revision: int = -1
 var busy: bool = false
 var body_scroll: ScrollContainer
 var close_button: Button
+var undo_button: Button
+var undo_confirmation: ConfirmationDialog
 
 func open_for(owner: Control) -> void:
 	main = owner
@@ -56,13 +58,17 @@ func open_for(owner: Control) -> void:
 	upload.text = "현재 캠페인 명시적 업로드"
 	panel.add_child(upload)
 	upload.pressed.connect(_upload)
+	undo_button = Button.new()
+	undo_button.text = "클라우드 복원 전으로 되돌리기"
+	panel.add_child(undo_button)
+	undo_button.pressed.connect(_confirm_undo)
 	notice = Label.new()
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notice.text = "기기 저장과는 별개입니다. 로그인한 뒤 서버 저장 여부를 확인합니다."
 	panel.add_child(notice)
-	for field in [email,password,login,download,upload]:
+	for field in [email,password,login,download,upload,undo_button]:
 		field.custom_minimum_size.y = 44
-	for action in [login,download,upload]:
+	for action in [login,download,upload,undo_button]:
 		action.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	http = HTTPRequest.new()
 	http.timeout = 20
@@ -97,6 +103,47 @@ func _buttons() -> void:
 	login.disabled = busy
 	download.disabled = busy or token.is_empty() or revision <= 0
 	upload.disabled = busy or token.is_empty() or revision < 0 or main.campaign.side.is_empty() or main.campaign.battle_active
+	undo_button.disabled = busy or main.campaign.battle_active or main.saver.read_before_cloud().is_empty()
+
+func _adopt(restored) -> void:
+	main.campaign = restored
+	main.chosen_side = restored.side
+	main.chosen_year = restored.YEARS.find(restored.year)
+	main._show_game()
+	main._refresh_campaign()
+
+func _confirm_undo() -> void:
+	if busy or main.campaign.battle_active or is_instance_valid(undo_confirmation):
+		return
+	var backup: Dictionary = main.saver.read_before_cloud()
+	if backup.is_empty():
+		_buttons()
+		return
+	undo_confirmation = ConfirmationDialog.new()
+	undo_confirmation.title = "기기 저장 되돌리기"
+	undo_confirmation.dialog_text = "%s · %d턴으로 돌아갈까요?\n현재 기기 진행을 바꿉니다.\n서버 저장은 그대로입니다." % [main._nation_name(str(backup["side"])),int(backup["turn"])]
+	undo_confirmation.ok_button_text = "되돌리기"
+	undo_confirmation.cancel_button_text = "취소"
+	add_child(undo_confirmation)
+	for button in [undo_confirmation.get_ok_button(),undo_confirmation.get_cancel_button()]:
+		button.custom_minimum_size.y = 44
+	undo_confirmation.confirmed.connect(func():
+		_restore_local_backup(backup)
+		undo_confirmation.queue_free())
+	undo_confirmation.canceled.connect(undo_confirmation.queue_free)
+	undo_confirmation.popup_centered()
+
+func _restore_local_backup(expected: Dictionary) -> void:
+	if busy or main.campaign.battle_active:
+		return
+	var backup: Dictionary = main.saver.read_before_cloud()
+	var restored = preload("res://scripts/core/campaign_state.gd").new()
+	if backup.is_empty() or backup != expected or not main.saver.restore(restored,backup) or not main.saver.save(restored):
+		notice.text = "기기 저장을 되돌리지 못했습니다. 현재 캠페인을 유지합니다."
+	else:
+		_adopt(restored)
+		notice.text = "복원 전 기기 저장으로 돌아왔습니다. 서버 저장은 그대로입니다."
+	_buttons()
 
 func _request(path: String, method: int, payload: Dictionary = {}) -> Dictionary:
 	var headers := PackedStringArray(["apikey: " + str(CONFIG.data["key"]), "Content-Type: application/json"])
@@ -164,15 +211,11 @@ func _download() -> void:
 	var remote := await _request("/rest/v1/sea_godot_campaigns?select=revision,payload,updated_at", HTTPClient.METHOD_GET)
 	var restored = preload("res://scripts/core/campaign_state.gd").new()
 	if remote.get("ok", false) and remote.get("data") is Array and remote["data"].size() == 1 and remote["data"][0].get("payload") is Dictionary and main.saver.restore(restored, remote["data"][0]["payload"]):
-		if not main.campaign.side.is_empty() and not main.saver.save(main.campaign):
+		if not main.saver.save_before_cloud_replace(main.campaign):
 			notice.text = "현재 캠페인 백업 실패. 불러오기 중단."
 		elif main.saver.save(restored):
 			revision = int(remote["data"][0]["revision"])
-			main.campaign = restored
-			main.chosen_side = restored.side
-			main.chosen_year = restored.YEARS.find(restored.year)
-			main._show_game()
-			main._refresh_campaign()
+			_adopt(restored)
 			server_saved_at = _server_save_time(str(remote["data"][0].get("updated_at","")))
 			notice.text = "클라우드 복원 완료 · "+_server_status(revision,server_saved_at)
 		else:
