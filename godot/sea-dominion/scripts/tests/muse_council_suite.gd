@@ -145,6 +145,7 @@ func _run() -> void:
 	await _warning_response_choices(ui,saver)
 	await _ordinary_counteroffer(ui,saver)
 
+	await _battle_readiness_interface(ui,saver)
 	await _battle_board(ui)
 	var cloud := preload("res://scripts/save/cloud_dialog.gd").new()
 	check(cloud._server_save_time("2026-12-18T22:05:31.24134+00:00")=="2026-12-19 07:05:31 KST","Supabase timestamp shows KST across midnight")
@@ -240,6 +241,70 @@ func _warning_response_choices(ui,saver) -> void:
 	Historic.apply_resources(unmodified)
 	check(unmodified.advance() and unmodified.port_month_review(unmodified.last_settlement_record())["events"].filter(func(e):return e["own"] and e["from"]=="jp").size()>2,"Independent replay confirms this UI release has no opening AI cap")
 	ui._close_council()
+	ui.campaign = original
+	ui._show_game()
+	ui._refresh_campaign()
+
+func _battle_readiness_interface(ui,saver) -> void:
+	var original = ui.campaign
+	var game:=Game.new()
+	check(game.start("jp",2,["jp","us","uk","cn"]),"Readiness fixture opens actual 1941 campaign")
+	ui.campaign = game
+	ui._show_game()
+	ui._refresh_campaign()
+	var friendly: Array = game.naval.fleets.filter(func(f):return f["side"]=="jp")
+	var enemies: Array = game.naval.fleets.filter(func(f):return f["side"]=="us")
+	if friendly.size()<2 or enemies.is_empty():
+		check(false,"Need two friendly fleets and an opponent")
+		return
+	var first: Dictionary = friendly[0]
+	var alternative: Dictionary = friendly[1]
+	var enemy: Dictionary = enemies[0]
+	enemy["port"] = first["port"]
+	ui._open_tab(0)
+	ui._select_value(ui.fleet_choice,first["id"])
+	ui.fleet_choice.item_selected.emit(ui.fleet_choice.selected)
+	ui._open_tab(3)
+	await process_frame
+	check(ui.battle_fleet_choice.is_visible_in_tree() and ui._selected(ui.battle_fleet_choice,-1)==first["id"],"The battle tab displays and preserves the fleet selected from the fleet tab")
+	var state: Dictionary = saver.snapshot(game)
+	check(ui._selected(ui.enemy_choice,-1)==-1 and ui.battle_direct_button.disabled and ui.battle_auto_button.disabled,"Opponent selection remains explicit before action is enabled")
+	if ui._select_value(ui.enemy_choice,enemy["id"]):
+		ui.enemy_choice.item_selected.emit(ui.enemy_choice.selected)
+	check(not ui.battle_direct_button.disabled and not ui.battle_auto_button.disabled and saver.snapshot(game)==state,"Selecting the opposing fleet enables both choices without starting combat")
+	first["used"] = game.turn
+	ui._refresh_campaign()
+	check(ui.battle_readiness_notice.text.contains("행동 완료") and ui.battle_direct_button.disabled and ui.battle_auto_button.disabled,"Used action is explained before an attempt and the buttons are disabled")
+	var changed: Dictionary = saver.snapshot(game)
+	ui._start_battle()
+	ui._auto_battle()
+	check(saver.snapshot(game)==changed,"Legacy execution guards still block stale UI signals without fuel or state changes")
+	first["used"] = 0
+	var actual_supply: int = first["supply"]
+	first["supply"] = 9
+	ui._refresh_campaign()
+	check(ui.battle_readiness_notice.text.contains("보급 부족") and ui.battle_direct_button.disabled,"Supply reason comes from the existing rule")
+	first["supply"] = actual_supply
+	var fuel: int = game.economy.resources["oil"]
+	game.economy.resources["oil"] = 1
+	ui._refresh_campaign()
+	check(ui.battle_readiness_notice.text.contains("석유 부족") and ui.battle_auto_button.disabled,"Fuel reason is visible before confirmation")
+	game.economy.resources["oil"] = fuel
+	ui._refresh_campaign()
+	ui._select_value(ui.battle_fleet_choice,alternative["id"])
+	ui.battle_fleet_choice.item_selected.emit(ui.battle_fleet_choice.selected)
+	check(ui._selected(ui.fleet_choice,-1)==alternative["id"] and ui._selected(ui.enemy_choice,-1)==-1,"Changing the attacker from the battle tab syncs both selectors and clears stale opponents")
+	ui._open_tab(0)
+	check(ui._selected(ui.fleet_choice,-1)==alternative["id"],"Going back to fleet retains the new attacker")
+	ui._select_value(ui.fleet_choice,first["id"])
+	ui.fleet_choice.item_selected.emit(ui.fleet_choice.selected)
+	for f: Dictionary in enemies:
+		var far := 0
+		while game.combat.in_battle_range(first["port"],far):
+			far += 1
+		f["port"] = far
+	ui._open_tab(3)
+	check(ui.enemy_choice.disabled and ui.battle_readiness_notice.text.contains("사거리 내 교전 상대가 없습니다") and ui.battle_direct_button.disabled,"No nearby opponents produces a range message, not a misleading enabled button")
 	ui.campaign = original
 	ui._show_game()
 	ui._refresh_campaign()
