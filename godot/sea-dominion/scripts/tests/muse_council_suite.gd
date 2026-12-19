@@ -148,6 +148,7 @@ func _run() -> void:
 	await _warning_response_choices(ui,saver)
 	await _council_quiet_and_supply(ui,saver)
 	await _opening_combination(ui,saver)
+	await _later_port_warning_and_report(ui,saver)
 	await _ordinary_counteroffer(ui,saver)
 	await _defer_and_art(ui,saver)
 
@@ -354,6 +355,67 @@ func _opening_combination(ui,saver) -> void:
 			ui.campaign=restored
 			var outcomes: PackedStringArray = ui._opening_response_results(restored.last_council_dispatches())
 			check(outcomes.size()==2 and "\n".join(outcomes).contains(ui._port_name(fort_port)) and "\n".join(outcomes).contains(ui._port_name(id)),"The next council lists both actual ports and their verified monthly status")
+	ui._close_council()
+	ui.campaign=original
+	ui._show_game()
+	ui._refresh_campaign()
+
+func _later_port_warning_and_report(ui,saver) -> void:
+	var original = ui.campaign
+	var game:=Game.new()
+	game.ai.difficulty="easy"
+	check(game.start("jp",3,["jp","us","uk","cn","au","nl","nz","de"]),"Late warning starts from historical 1942 Japan")
+	game.ai.opening_capture_pacing=true
+	Historic.apply_resources(game,true)
+	for i in range(3):
+		check(game.advance(),"Advance normally to turn four")
+	check(game.turn==4 and game.ai.opening_capture_cap(game.turn)<0,"Late advice does not extend the first-three-turn AI cap")
+	ui.campaign=game
+	ui._show_game()
+	ui._refresh_campaign()
+	ui._toggle_advisors()
+	ui._choose_advisor_category("priority")
+	await process_frame
+	var warnings: Array = ui._council_opening_port_warnings()
+	var priority: Button = ui.advisor_details.find_child("CouncilPriorityReview",true,false)
+	check(priority!=null and not warnings.is_empty(),"Uncovered ports still have a priority shortcut on turn four")
+	if priority!=null and not warnings.is_empty():
+		var id: int = warnings[0]["port"]
+		var name: String = ui._port_name(id)
+		var opening: Dictionary = saver.snapshot(game)
+		priority.pressed.emit()
+		await process_frame
+		var panel: Control = ui.advisor_details.find_child("CouncilOpeningPortWarnings",true,false)
+		var cost: Label = ui.advisor_details.find_child("CouncilWarningDefenseCost",true,false)
+		var reason: Label = ui.advisor_details.find_child("CouncilPriorityReason",true,false)
+		check(panel!=null and reason!=null and reason.text.contains(name) and reason.text.contains("점령 예측은 아닙니다."),"Late warning identifies the port but does not promise a result")
+		check(cost!=null and cost.text.contains("60백만") and ui.warning_comparison_port==id and saver.snapshot(game)==opening,"Late comparison displays real cost without spending")
+		var defense: Button = ui.advisor_details.find_child("CouncilWarningDefense_%d" % id,true,false)
+		check(defense!=null and not defense.disabled,"Eligible late defense offers the existing spending confirmation")
+		if defense!=null and not defense.disabled:
+			defense.pressed.emit()
+			var modal: ConfirmationDialog = ui.spending_confirmation
+			check(is_instance_valid(modal) and modal.visible and modal.dialog_text.contains(name) and saver.snapshot(game)==opening,"Only confirmation may spend")
+			if is_instance_valid(modal):
+				modal.confirmed.emit()
+			check(game.economy.gold==int(opening["economy"]["gold"])-60 and int(game.ports[id]["fort"])==1 and game.council_dispatches.size()==1,"Confirmed late defense charges once and writes one dispatch")
+			check(not ui._council_opening_port_warnings().any(func(w):return w["port"]==id),"Fortified port leaves the uncovered list immediately")
+			check(game.advance(),"Late response advances to the next meeting")
+			var restored:=Game.new()
+			check(saver.restore(restored,JSON.parse_string(JSON.stringify(saver.snapshot(game)))),"Late response round-trips through the existing save schema")
+			ui.campaign=restored
+			ui._show_game()
+			ui._refresh_campaign()
+			ui._toggle_advisors()
+			ui._choose_advisor_category("priority")
+			await process_frame
+			var result: Label = ui.advisor_details.find_child("CouncilOpeningResponseResults",true,false)
+			var warning_panel: Control = ui.advisor_details.find_child("CouncilOpeningPortWarnings",true,false)
+			var changes: Array = restored.port_month_review(restored.last_settlement_record())["events"]
+			var lost: bool = changes.any(func(e):return e["port"]==id and e["own"] and e["from"]==restored.side)
+			var status: String = "지난 월말 상실" if lost else "현재 보유"
+			check(result!=null and result.text.contains(name) and result.text.contains(status),"Next meeting shows the actual saved monthly port outcome")
+			check(result!=null and (warning_panel==null or result.get_index()<warning_panel.get_parent().get_index()),"Response result sits above the full warning list")
 	ui._close_council()
 	ui.campaign=original
 	ui._show_game()

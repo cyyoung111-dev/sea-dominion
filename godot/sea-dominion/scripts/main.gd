@@ -2864,7 +2864,7 @@ func _invest(kind: String, reviewed: Dictionary = {}, council_defense: bool = fa
 	var old_fort: int = int(port.get("fort",0))
 	var ok: bool = campaign.government.invest(campaign,id,kind)
 	if ok and record_defense:
-		campaign.record_council_dispatch("초반 대응 · 요새 · "+_port_name(id),"요새 %d → %d단계" % [old_fort,int(port["fort"])],before)
+		campaign.record_council_dispatch(_port_response_title("요새",id),"요새 %d → %d단계" % [old_fort,int(port["fort"])],before)
 	if ok and playtest_session:
 		strategy_trial.spent += point_cost
 	_finish_command(ok,"항구 개발")
@@ -7862,7 +7862,7 @@ func _render_current_council_dispatch(parent: VBoxContainer) -> void:
 	if records.size()>3:
 		_label(panel,"이전 집행 기록 %d건은 다음 달 보고에서 확인할 수 있습니다." % (records.size()-3))
 
-func _render_last_council_dispatch() -> void:
+func _render_last_council_dispatch(include_port_results: bool = true) -> void:
 	if campaign.turn<=1:
 		return
 	var records: Array = campaign.last_council_dispatches()
@@ -7874,9 +7874,8 @@ func _render_last_council_dispatch() -> void:
 		_label(panel,"지난달에 기록된 참모회의 집행 안건이 없습니다.")
 		return
 	_label(panel,"집행 직후의 변화입니다. 월말 세입·유지비·교역 정산은 별도입니다.")
-	var opening_results := _opening_response_results(records)
-	if not opening_results.is_empty():
-		_label(panel,"초반 대응 항구 결과\n"+"\n".join(opening_results)).name = "CouncilOpeningResponseResults"
+	if include_port_results:
+		_render_council_port_response(panel,records)
 	var visible_count := records.size() if council_dispatch_expanded else mini(3,records.size())
 	for offset in range(visible_count):
 		var entry: Dictionary = records[records.size()-1-offset]
@@ -7886,6 +7885,17 @@ func _render_last_council_dispatch() -> void:
 	if records.size()>3:
 		var toggle := _button(panel,"최근 3건만 보기" if council_dispatch_expanded else "집행 기록 %d건 모두 보기" % records.size(),_toggle_council_dispatch)
 		toggle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+func _port_response_title(kind: String, id: int) -> String:
+	return "%s · %s · %s" % ["초반 대응" if campaign.turn<=3 else "항구 대응",kind,_port_name(id)]
+
+func _render_council_port_response(parent: VBoxContainer, records: Array) -> void:
+	var results := _opening_response_results(records)
+	if results.is_empty():
+		return
+	var date := CampaignState.date_for_turn(campaign.year,campaign.start_month,campaign.turn-1)
+	_display_heading(_label(parent,"%d년 %02d월 · 항구 대응 결과" % date),16)
+	_label(parent,"\n".join(results)).name = "CouncilOpeningResponseResults"
 
 # Read existing dispatch text and the verified turn's port report. This is
 # display only and does not add a save field or infer that spending caused a win.
@@ -7901,7 +7911,7 @@ func _opening_response_results(records: Array) -> PackedStringArray:
 	var seen: Dictionary = {}
 	for entry: Dictionary in records:
 		var title: String = entry["title"]
-		if not (title.begins_with("초반 대응 · 요새 · ") or title.begins_with("초반 대응 · 재배치 · ")):
+		if title.get_slice_count(" · ")!=3 or title.get_slice(" · ",0) not in ["초반 대응","항구 대응"] or title.get_slice(" · ",1) not in ["요새","재배치"]:
 			continue
 		var name := title.get_slice(" · ",2)
 		if seen.has(name):
@@ -8081,7 +8091,7 @@ func _execute_advice(authorized: bool = false) -> bool:
 		var dispatch_title := _council_choice_title(role,p)
 		var dispatch_result := _dispatch_result(role,p,dispatch_metric)
 		if entry.has("warning_move"):
-			dispatch_title = "초반 대응 · 재배치 · "+_port_name(int(p["port"]))
+			dispatch_title = _port_response_title("재배치",int(p["port"]))
 			dispatch_result = _port_name(int(p["origin"]))+" 출발 · "+dispatch_result
 		campaign.record_council_dispatch(dispatch_title,dispatch_result,dispatch_before)
 	if ok and playtest_session:
@@ -8267,7 +8277,7 @@ func _refresh_first_turn() -> void:
 # Forecast only from the map and the player's own readiness, not unseen fleets.
 func _council_opening_port_warnings() -> Array[Dictionary]:
 	var warnings: Array[Dictionary] = []
-	if campaign.side.is_empty() or campaign.turn>3:
+	if campaign.side.is_empty() or (playtest_session and campaign.turn>3):
 		return warnings
 	var stationed: Dictionary = {}
 	for fleet: Dictionary in campaign.naval.fleets:
@@ -8374,7 +8384,7 @@ func _render_opening_port_warnings() -> void:
 		return
 	var card := _paper(advisor_details,Color("#3e3432"),true)
 	card.name = "CouncilOpeningPortWarnings"
-	_display_heading(_label(card,"초반 항구 경보 · %d곳" % warnings.size()),16)
+	_display_heading(_label(card,"%s · %d곳" % ["초반 항구 경보" if campaign.turn<=3 else "항구 방어 경보",warnings.size()]),16)
 	_label(card,"지도상 교전국 항구와 연결되어 있지만, 자국 주둔 함대와 요새가 없는 항구입니다. 점령 예측은 아닙니다.")
 	var cap: int = campaign.ai.opening_capture_cap(campaign.turn)
 	if cap>=0:
@@ -8533,10 +8543,12 @@ func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	if advisor_result.begins_with("명령 집행 완료"):
 		_render_council_latest_receipt()
 	_render_regular_council_priority(proposals)
+	if campaign.turn>1:
+		_render_council_port_response(advisor_details,campaign.last_council_dispatches())
 	_render_opening_port_warnings()
 	_render_deferred_move()
 	_render_current_council_dispatch(advisor_details)
-	_render_last_council_dispatch()
+	_render_last_council_dispatch(false)
 	var sheet := _paper(advisor_details,Color("#263a49"),true)
 	sheet.name = "RegularCouncilComparison"
 	_display_heading(_label(sheet,"이번 달 결정 비교"),16)
