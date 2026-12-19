@@ -425,7 +425,7 @@ func _battle_board(ui) -> void:
 	button.pressed.emit()
 	await process_frame
 	check(unit["cell"]==next and tactical.points==2,"Clicking highlighted cell moves the selected unit once")
-	check(not ui.battle_log.visible and ui.battle_status.text.contains("최근 기록"),"Current event shown without forcing log open")
+	check((ui.battle_log_dialog==null or not ui.battle_log_dialog.visible) and ui.battle_status.text.contains("최근 기록"),"Current event shown without forcing log open")
 	ui.battle_log_toggle.pressed.emit()
 	ui._end_phase()
 	await process_frame
@@ -440,9 +440,30 @@ func _battle_board(ui) -> void:
 		check(meter.size.y>=4 and Rect2(Vector2.ZERO,tile.size).encloses(meter.get_rect()),"Hull meter remains within tile "+str(width))
 	check(ui.battle_log_toggle.text.contains("접기"),"Full history can be folded")
 	ui.battle_log_toggle.pressed.emit()
-	check(not ui.battle_log.visible,"Folded history restores compact board")
+	check(not ui.battle_log_dialog.visible,"Closing history restores compact board")
+	for i in range(126):
+		tactical.round_number=40+i
+		tactical._remember({"type":"hold"})
+	check(tactical.history_events.size()==120 and tactical.history_events[0]["round"]==46 and tactical.recent_events.size()==12 and tactical.history_omitted>0,"Long encounters retain a bounded 120 records while quick HUD stays compact")
+	ui._paint_battle()
+	ui.battle_log_toggle.pressed.emit()
+	for i in range(3):
+		await process_frame
+	check(ui.battle_log_summary.text.contains("생략") and ui.battle_log.text.contains("46라운드") and ui.battle_log.text.contains("165라운드"),"Full history displays oldest retained, newest and omitted count")
+	var bar: VScrollBar = ui.battle_log_scroll.get_v_scroll_bar()
+	check(bar.max_value>bar.page and ui.battle_log_scroll.horizontal_scroll_mode==ScrollContainer.SCROLL_MODE_DISABLED,"Long battle history scrolls vertically without clipping sideways")
+	var log_button: Button = ui.battle_log_close_button
+	check(log_button.is_visible_in_tree() and log_button.size.y>=44 and log_button.get_global_rect().position.y>=ui.battle_log_scroll.get_global_rect().end.y-1,"Always reachable touch-size close outside the scroll")
+	check(Vector2(ui.battle_log_dialog.size).x>=200 and ui.battle_log_dialog.size.y<=ui.get_viewport_rect().size.y-24,"History dialog keeps readable width and stays within viewport")
+	log_button.pressed.emit()
 	ui._complete_tactical_battle(true)
 	check(ui.battle_result.visible and ui.battle_result.text.contains("후퇴"),"Published retreat result is unchanged")
+	check(ui.battle_log_result_button.visible,"Result links back to completed battle history")
+	ui.battle_log_result_button.pressed.emit()
+	check(ui.battle_log_dialog.visible and ui.battle_log.text.contains("46라운드"),"Post-battle reopening keeps current engagement's initial retained records")
+	ui._close_battle_log()
+	var blank = tactical.get_script().new()
+	check(blank.setup(own,enemy,ui.campaign.naval.ships) and blank.history_events.is_empty() and blank.recent_events.is_empty() and blank.history_omitted==0,"A new tactical engagement has no earlier history")
 
 func _press_council_enter(window: Window, code: Key = KEY_ENTER, echo_only: bool = false) -> void:
 	var press := InputEventKey.new()
