@@ -142,6 +142,7 @@ func _run() -> void:
 	ui._show_game()
 	ui._refresh_campaign()
 
+	await _opening_port_warning(ui,saver)
 	await _ordinary_counteroffer(ui,saver)
 
 	await _battle_board(ui)
@@ -155,6 +156,67 @@ func _run() -> void:
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
+
+func _opening_port_warning(ui,saver) -> void:
+	var original = ui.campaign
+	var easy:=Game.new()
+	easy.ai.difficulty = "easy"
+	var participants := ["jp","us","uk","cn","au","nl","nz","de"]
+	check(easy.start("jp",3,participants),"1942 scenario exposes multiple competing AI ports")
+	Historic.apply_resources(easy)
+	ui.campaign = easy
+	ui._show_game()
+	ui._refresh_campaign()
+	var previous: Dictionary = saver.snapshot(easy)
+	ui._toggle_advisors()
+	ui._choose_advisor_category("priority")
+	await process_frame
+	var panel: Control = ui.advisor_details.find_child("CouncilOpeningPortWarnings",true,false)
+	var warnings: Array = ui._council_opening_port_warnings()
+	check(panel!=null and panel.is_visible_in_tree() and not warnings.is_empty() and saver.snapshot(easy)==previous,"Opening warnings are reachable at 360px and read-only")
+	if not warnings.is_empty():
+		var id: int = warnings[0]["port"]
+		var p: Dictionary = easy.ports[id]
+		var old_fort: int = int(p.get("fort",0))
+		p["fort"] = 1
+		check(not ui._council_opening_port_warnings().any(func(e):return e["port"]==id),"Warning does not claim that a fortified port is undefended")
+		ui._open_council_port_warning(id,easy.turn,false)
+		check(ui.advisor_dialog.visible,"A stale warning does not navigate to a now-protected port")
+		if old_fort==0 and not previous["ports"][id].has("fort"):
+			p.erase("fort")
+		else:
+			p["fort"] = old_fort
+		ui._choose_advisor_category("priority")
+		var map_link: Button = ui.advisor_details.find_child("CouncilWarningMap_%d" % id,true,false)
+		check(map_link!=null,"Visible warning can open the relevant position on the map")
+		if map_link!=null:
+			map_link.pressed.emit()
+			check(not ui.advisor_dialog.visible and ui.map_view.selected_port==id and saver.snapshot(easy)==previous,"Map link focuses the matching port without making any order")
+		ui._toggle_advisors()
+		ui._choose_advisor_category("priority")
+		var defense: Button = ui.advisor_details.find_child("CouncilWarningDefense_%d" % id,true,false)
+		check(defense!=null,"Same warning offers review of the standard defense cost")
+		if defense!=null:
+			defense.pressed.emit()
+			var quote: ConfirmationDialog = ui.spending_confirmation
+			check(is_instance_valid(quote) and quote.dialog_text.contains(p["name"]) and quote.dialog_text.contains("60백만") and saver.snapshot(easy)==previous,"Defense entry only shows a confirmation for that port without spending")
+			if is_instance_valid(quote):
+				quote.canceled.emit()
+				check(saver.snapshot(easy)==previous,"Canceling the defense quote leaves the entire save unchanged")
+	var normal:=Game.new()
+	normal.start("jp",3,participants)
+	Historic.apply_resources(normal)
+	check(easy.advance() and normal.advance(),"Easy and normal fixtures each finish the first month")
+	var easy_lost: Array = easy.port_month_review(easy.last_settlement_record())["events"].filter(func(e):return e["own"] and e["from"]==easy.side)
+	var normal_lost: Array = normal.port_month_review(normal.last_settlement_record())["events"].filter(func(e):return e["own"] and e["from"]==normal.side)
+	check(easy_lost.size()==2 and normal_lost.size()>2,"The two-port opening cap is shared across all opposing AIs and not used by normal")
+	check(easy.advance(),"The second month can advance normally")
+	var second: Array = easy.port_month_review(easy.last_settlement_record())["events"].filter(func(e):return e["own"] and e["from"]==easy.side)
+	check(second.size()>2,"The opening cap is not silently applied to future turns")
+	ui._close_council()
+	ui.campaign = original
+	ui._show_game()
+	ui._refresh_campaign()
 
 func _battle_board(ui) -> void:
 	ui._open_tab(3)

@@ -7674,7 +7674,80 @@ func _refresh_first_turn() -> void:
 	_fit_advisor_frame.call_deferred()
 
 # Cross-office trade-offs for the ordinary campaign. Opening a card only reviews it.
+# Forecast only from the map and the player's own readiness, not unseen fleets.
+func _council_opening_port_warnings() -> Array[Dictionary]:
+	var warnings: Array[Dictionary] = []
+	if campaign.side.is_empty() or campaign.turn>3:
+		return warnings
+	var stationed: Dictionary = {}
+	for fleet: Dictionary in campaign.naval.fleets:
+		if fleet["side"]==campaign.side and campaign.combat.strength(fleet,campaign.naval.ships)>0:
+			stationed[int(fleet["port"])] = true
+	var home: int = int(campaign.goal.get("home",-1))
+	for port: Dictionary in campaign.ports:
+		var id: int = int(port["id"])
+		if port["owner"]!=campaign.side or stationed.has(id) or int(port.get("fort",0))>0:
+			continue
+		var nearby: Array[String] = []
+		for near: int in campaign.ai.adjacent_ports(id):
+			var holder: String = campaign.ports[near]["owner"]
+			if campaign.diplomacy.relation(campaign.side,holder)=="war" and not nearby.has(holder):
+				nearby.append(holder)
+		if not nearby.is_empty():
+			warnings.append({"port":id,"neighbors":nearby,"home":id==home})
+	warnings.sort_custom(func(a: Dictionary,b: Dictionary):
+		if a["home"]!=b["home"]:
+			return a["home"]
+		if a["neighbors"].size()!=b["neighbors"].size():
+			return a["neighbors"].size()>b["neighbors"].size()
+		return a["port"]<b["port"])
+	return warnings
+
+func _open_council_port_warning(id: int, turn: int, defense: bool) -> void:
+	if not advisor_dialog.visible or not advisor_details_open or not advisor_terms.is_empty() or campaign.turn!=turn:
+		return
+	if not _council_opening_port_warnings().any(func(row: Dictionary): return row["port"]==id):
+		_refresh_first_turn()
+		return
+	_close_council()
+	_set_game_page(-1)
+	_map_port(id)
+	map_view.focus_port(id)
+	if defense:
+		_open_port_economy()
+		if int(_selected(port_choice,-1))==id:
+			_invest("defense")
+
+func _render_opening_port_warnings() -> void:
+	var warnings := _council_opening_port_warnings()
+	if warnings.is_empty():
+		return
+	var card := _paper(advisor_details,Color("#3e3432"),true)
+	card.name = "CouncilOpeningPortWarnings"
+	_display_heading(_label(card,"초반 항구 경보 · %d곳" % warnings.size()),16)
+	_label(card,"지도상 교전국 항구와 연결되어 있지만, 자국 주둔 함대와 요새가 없는 항구입니다. 점령 예측은 아닙니다.")
+	if campaign.ai.difficulty=="easy" and campaign.turn==1:
+		_label(card,"초급 첫 달에는 AI가 자국 항구를 최대 2곳까지 점령할 수 있습니다. 2턴부터는 일반 규칙을 적용합니다.")
+	for warning: Dictionary in warnings.slice(0,3):
+		var id: int = warning["port"]
+		var names := PackedStringArray()
+		for owner: String in warning["neighbors"]:
+			names.append(_nation_name(owner))
+		_label(card,"%s · 인접 교전국: %s" % [_port_name(id),", ".join(names)])
+		var map_button := _button(card,_port_name(id)+" 지도에서 보기",_open_council_port_warning.bind(id,campaign.turn,false))
+		map_button.name = "CouncilWarningMap_%d" % id
+		map_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var review := _button(card,_port_name(id)+" 방어 투자 검토",_open_council_port_warning.bind(id,campaign.turn,true))
+		review.name = "CouncilWarningDefense_%d" % id
+		review.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if warnings.size()>3:
+		var more := PackedStringArray()
+		for warning: Dictionary in warnings.slice(3):
+			more.append(_port_name(int(warning["port"])))
+		_label(card,"그 외: "+", ".join(more))
+
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
+	_render_opening_port_warnings()
 	_render_deferred_move()
 	_render_current_council_dispatch(advisor_details)
 	_render_last_council_dispatch()
@@ -8449,6 +8522,7 @@ func _render_victory_progress() -> void:
 func _render_priorities(proposals: Dictionary) -> void:
 	var estimate := BudgetPlan.forecast(campaign)
 	_render_directive()
+	_render_opening_port_warnings()
 	_render_victory_progress()
 	_render_reserve_pledge_report()
 	_render_deferred_move()

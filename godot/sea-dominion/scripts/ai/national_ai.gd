@@ -7,6 +7,7 @@ var economies: Dictionary = {}
 var difficulty: String = "normal"
 var last_actions: Array = []
 var adjacency: Dictionary = {}
+const EASY_OPENING_PLAYER_PORT_LOSS_LIMIT := 2
 
 func initialize(nations: Array, player: String, ports: Array) -> void:
 	economies.clear()
@@ -29,6 +30,8 @@ func initialize(nations: Array, player: String, ports: Array) -> void:
 func advance(game) -> void:
 	last_actions.clear()
 	var policy: Dictionary = LEVELS.data.get(difficulty, LEVELS.data["normal"])
+	var player_port_losses := 0
+	var protect_first_month: bool = difficulty=="easy" and game.turn==1
 	for side in economies:
 		var economy = economies[side]
 		economy.settle(game.ports, side, game.naval.lengths(side), 0.8 if int(game.government.cabinet.get(side, 0)) > game.turn else 1.0)
@@ -89,7 +92,11 @@ func advance(game) -> void:
 				var owner: String = game.ports[destination]["owner"]
 				if owner != "neutral" and game.diplomacy.relation(side, owner) != "war":
 					continue
+				var player_port: bool = owner == game.side
+				if protect_first_month and player_port and player_port_losses>=EASY_OPENING_PLAYER_PORT_LOSS_LIMIT:
+					continue
 				if game.combat.capture(fleet["id"], destination, side, game.turn, game.ports, game.naval, game.diplomacy, economy):
+					player_port_losses += int(player_port)
 					acted += 1
 					last_actions.append({"side": side, "action": "capture", "port": destination})
 					break
