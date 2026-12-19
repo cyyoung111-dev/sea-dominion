@@ -39,6 +39,8 @@ jobs:
         run: timeout 180 godot --headless --import
       - name: Verify opening pace, save compatibility and all campaign fixtures
         run: timeout 180 godot --headless --script scripts/tests/opening_capture_pacing_suite.gd
+      - name: Verify historical economy, save compatibility and parts forecast
+        run: timeout 150 godot --headless --script scripts/tests/opening_economy_suite.gd
       - name: Run functional and MUSE council regressions
         run: |
           timeout 150 godot --headless --script scripts/tests/functional_suite.gd
