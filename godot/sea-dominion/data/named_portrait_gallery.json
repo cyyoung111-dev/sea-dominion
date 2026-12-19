@@ -1927,5 +1927,21 @@
     "reference": "https://commons.wikimedia.org/wiki/File:IATRIDIS-1.jpg",
     "credit": "Miltiadis Iatridis, circa 1940, unknown photographer, PD-EU-anonymous in Commons; reference only"
   },
-"도조 히데키": {"slug":"hideki-tojo-cabinet","civilian":true,"reference":"https://www.ndl.go.jp/portrait/datas/142","credit":"일본 국립국회도서관 헌정자료실 1142; 인물 자료 기반 창작 초상, 민간 복장 재구성. 원본 미수록."}
+"도조 히데키": {"slug":"hideki-tojo-cabinet","civilian":true,"reference":"https://www.ndl.go.jp/portrait/datas/142","credit":"일본 국립국회도서관 헌정자료실 1142; 인물 자료 기반 창작 초상, 민간 복장 재구성. 원본 미수록."},
+  "Frederick H. Sherwood": {
+    "slug": "fred-sherwood-dnd-reference",
+    "civilian": false,
+    "reference": "https://www.canada.ca/en/navy/corporate/history-heritage/canadian-naval-heroes/fred-sherwood.html",
+    "credit": "캐나다 해군 공식 약력·DND 소장 초상 참고 창작. 촬영일 미상, 기록 사진 미수록.",
+    "archive_mode": "reference_only"
+  },
+  "Elias Corneliussen": {
+    "slug": "elias-corneliussen-1941",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Elias_Corneliussen.jpg",
+    "credit": "Forsvarsmuseet FMU.401258의 1941년 12월 7일 단체 사진 중 오른쪽 인물 참고. 창작 재구성, CC BY-SA 3.0. 원본 미수록.",
+    "archive_mode": "reference_only",
+    "art_license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/"
+  }
 }
