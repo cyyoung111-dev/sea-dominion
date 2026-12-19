@@ -145,6 +145,7 @@ func _run() -> void:
 
 	await _opening_peace_groups_and_detail_art(ui,saver)
 	await _warning_response_choices(ui,saver)
+	await _opening_combination(ui,saver)
 	await _ordinary_counteroffer(ui,saver)
 	await _defer_and_art(ui,saver)
 
@@ -245,6 +246,71 @@ func _warning_response_choices(ui,saver) -> void:
 	check(unmodified.advance() and unmodified.port_month_review(unmodified.last_settlement_record())["events"].filter(func(e):return e["own"] and e["from"]=="jp").size()>2,"Independent replay confirms this UI release has no opening AI cap")
 	ui._close_council()
 	ui.campaign = original
+	ui._show_game()
+	ui._refresh_campaign()
+
+func _opening_combination(ui,saver) -> void:
+	var original = ui.campaign
+	var game:=Game.new()
+	game.ai.difficulty="easy"
+	check(game.start("jp",2,["jp","us","uk","cn","au","nl","nz","de"]),"Combination uses a historical Japanese setup")
+	Historic.apply_resources(game)
+	ui.campaign=game
+	ui._show_game()
+	ui._refresh_campaign()
+	ui._toggle_advisors()
+	ui._choose_advisor_category("priority")
+	await process_frame
+	var warnings: Array = ui._council_opening_port_warnings()
+	var id := -1
+	var page := 0
+	for ix in range(warnings.size()):
+		var candidate: int = warnings[ix]["port"]
+		if not ui._warning_move_quote(candidate).is_empty():
+			id = candidate
+			page = floori(ix/3.0)
+			break
+	check(id>=0,"Combination has a legal relocation leg")
+	if id>=0:
+		var saved: Dictionary = saver.snapshot(game)
+		ui._set_warning_port_page(page)
+		ui._toggle_council_warning_comparison(id,game.turn)
+		var picker: OptionButton = ui.advisor_details.find_child("CouncilOpeningPartner",true,false)
+		var spend: Button = ui.advisor_details.find_child("CouncilOpeningPairDefense",true,false)
+		check(picker!=null and picker.item_count>1 and spend!=null and spend.disabled,"Optional second leg initially has no selected port")
+		if picker!=null and picker.item_count>1 and spend!=null:
+			picker.select(1)
+			picker.item_selected.emit(1)
+			var fort_port := int(picker.get_item_metadata(1))
+			var totals: Label = ui.advisor_details.find_child("CouncilOpeningPairCost",true,false)
+			check(fort_port!=id and not spend.disabled and totals!=null and totals.text.contains("60백만") and totals.text.contains("200톤") and saver.snapshot(game)==saved,"Comparison excludes the relocation destination, shows both prices and changes no state")
+			spend.pressed.emit()
+			var dialog: ConfirmationDialog = ui.spending_confirmation
+			check(is_instance_valid(dialog) and dialog.dialog_text.contains(ui._port_name(fort_port)) and saver.snapshot(game)==saved,"Fort review names the selected distinct port and spends nothing")
+			if is_instance_valid(dialog):
+				dialog.canceled.emit()
+			check(saver.snapshot(game)==saved,"Canceling the second leg issues neither order")
+			check(ui.advisor_dialog.visible and ui.warning_comparison_port==id,"Cancel keeps the player in the same decision")
+			spend.pressed.emit()
+			dialog = ui.spending_confirmation
+			if is_instance_valid(dialog):
+				dialog.confirmed.emit()
+			check(game.economy.gold==int(saved["economy"]["gold"])-60 and game.economy.resources["oil"]==saved["economy"]["resources"]["oil"] and int(game.ports[fort_port]["fort"])==1 and game.council_dispatches.size()==1,"Only the explicitly approved fort leg spends and records actual cost")
+			check(ui.advisor_dialog.visible and ui.warning_comparison_port==id,"Fort execution keeps independent relocation available without changing screens")
+			var move: Dictionary = ui._warning_move_quote(id)
+			check(not move.is_empty(),"Second leg leaves independently legal relocation intact")
+			if not move.is_empty():
+				ui._open_warning_move(move,id,game.turn)
+				check(ui._execute_advice() and game.economy.gold==int(saved["economy"]["gold"])-60 and game.economy.resources["oil"]==int(saved["economy"]["resources"]["oil"])-2 and game.council_dispatches.size()==2,"Separate relocation approval spends only oil and adds its own dispatch")
+				check(not ui._execute_advice() and game.council_dispatches.size()==2,"Duplicated relocation confirmation does not spend or record twice")
+			check(game.advance() and game.last_council_dispatches().size()==2,"Both actual orders carry into next council")
+			var restored:=Game.new()
+			check(saver.restore(restored,JSON.parse_string(JSON.stringify(saver.snapshot(game)))),"Report round-trip uses the existing save schema")
+			ui.campaign=restored
+			var outcomes: PackedStringArray = ui._opening_response_results(restored.last_council_dispatches())
+			check(outcomes.size()==2 and "\n".join(outcomes).contains(ui._port_name(fort_port)) and "\n".join(outcomes).contains(ui._port_name(id)),"The next council lists both actual ports and their verified monthly status")
+	ui._close_council()
+	ui.campaign=original
 	ui._show_game()
 	ui._refresh_campaign()
 

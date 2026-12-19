@@ -39,6 +39,7 @@ var capital_debate_open := false
 var capital_heard_role := ""
 var council_settlement_open := false
 var warning_comparison_port := -1
+var warning_partner_port := -1
 var warning_port_page := 0
 var advisor_scene_step := 0
 var advisor_read_agendas: Array[Dictionary] = []
@@ -2683,9 +2684,9 @@ func _open_development_art() -> void:
 	_map_port(id)
 	_open_chart_port_art()
 
-func _spending_quote(kind: String) -> Dictionary:
+func _spending_quote(kind: String, target_id: int = -1) -> Dictionary:
 	var build: bool = kind=="build"
-	var id: int = int(_selected(build_port if build else port_choice,-1))
+	var id: int = target_id if target_id>=0 and kind=="defense" else int(_selected(build_port if build else port_choice,-1))
 	if id<0 or id>=campaign.ports.size() or campaign.ports[id]["owner"]!=campaign.side:
 		return {"error":"내가 보유한 항구를 먼저 선택하세요."}
 	var port: Dictionary = campaign.ports[id]
@@ -2748,8 +2749,8 @@ func _spending_quote(kind: String) -> Dictionary:
 		"cash":cash,"steel":steel,"parts":parts,"food":food,"civil_results":civil_results,"cp":cp,"money_now":campaign.economy.gold,
 		"materials_now":[int(r["steel"]) if steel>0 else 0,int(r["parts"]) if parts>0 else 0]}
 
-func _require_spending_review(kind: String, reviewed: Dictionary) -> bool:
-	var quote := _spending_quote(kind)
+func _require_spending_review(kind: String, reviewed: Dictionary, council_defense: bool = false, target_id: int = -1) -> bool:
+	var quote := _spending_quote(kind,target_id)
 	if not reviewed.is_empty():
 		if quote!=reviewed:
 			action_feedback.text = "대상이나 비용이 바뀌었습니다. 다시 검토하세요."
@@ -2762,6 +2763,7 @@ func _require_spending_review(kind: String, reviewed: Dictionary) -> bool:
 		return false
 	var dialog := ConfirmationDialog.new()
 	spending_confirmation = dialog
+	var original_campaign = campaign
 	dialog.title = "비용 확인"
 	var costs: PackedStringArray = ["자금 %d백만" % quote["cash"]]
 	if quote["steel"]>0:
@@ -2783,10 +2785,12 @@ func _require_spending_review(kind: String, reviewed: Dictionary) -> bool:
 		spending_confirmation = null
 		dialog.hide()
 		dialog.queue_free()
+		if campaign!=original_campaign:
+			return
 		if kind=="build":
 			_fleet_command("build",quote)
 		else:
-			_invest(kind,quote))
+			_invest(kind,quote,council_defense,target_id))
 	var close := func():
 		spending_confirmation = null
 		dialog.hide()
@@ -2796,10 +2800,10 @@ func _require_spending_review(kind: String, reviewed: Dictionary) -> bool:
 	dialog.popup_centered(Vector2i(int(minf(450,get_viewport_rect().size.x-24)),0))
 	return false
 
-func _invest(kind: String, reviewed: Dictionary = {}) -> void:
-	if not _action_allowed() or not _require_spending_review(kind,reviewed):
+func _invest(kind: String, reviewed: Dictionary = {}, council_defense: bool = false, target_id: int = -1) -> void:
+	if not _action_allowed() or not _require_spending_review(kind,reviewed,council_defense,target_id):
 		return
-	var id: int = int(_selected(port_choice,-1))
+	var id: int = target_id if target_id>=0 and kind=="defense" else int(_selected(port_choice,-1))
 	var port: Dictionary = campaign.ports[id] if id >= 0 and id < campaign.ports.size() else {}
 	var level: int = int(port.get(kind,0))
 	var stage: String = ART.named_harbor_stage(port)
@@ -2807,7 +2811,12 @@ func _invest(kind: String, reviewed: Dictionary = {}) -> void:
 	if point_cost > strategy_trial.remaining():
 		action_feedback.text = "지휘력 부족 · 방어·상업 투자에 1 필요"
 		return
+	var record_defense := council_defense and kind=="defense" and not playtest_session
+	var before: Dictionary = campaign.monthly_snapshot() if record_defense else {}
+	var old_fort: int = int(port.get("fort",0))
 	var ok: bool = campaign.government.invest(campaign,id,kind)
+	if ok and record_defense:
+		campaign.record_council_dispatch("초반 대응 · 요새 · "+_port_name(id),"요새 %d → %d단계" % [old_fort,int(port["fort"])],before)
 	if ok and playtest_session:
 		strategy_trial.spent += point_cost
 	_finish_command(ok,"항구 개발")
@@ -6121,6 +6130,7 @@ func _finance_offer() -> Dictionary:
 
 func _close_council() -> void:
 	warning_comparison_port = -1
+	warning_partner_port = -1
 	warning_port_page = 0
 	regular_capital_open = false
 	capital_preferred_hull = ""
@@ -7511,6 +7521,9 @@ func _render_last_council_dispatch() -> void:
 		_label(panel,"지난달에 기록된 참모회의 집행 안건이 없습니다.")
 		return
 	_label(panel,"집행 직후의 변화입니다. 월말 세입·유지비·교역 정산은 별도입니다.")
+	var opening_results := _opening_response_results(records)
+	if not opening_results.is_empty():
+		_label(panel,"초반 대응 항구 결과\n"+"\n".join(opening_results)).name = "CouncilOpeningResponseResults"
 	var visible_count := records.size() if council_dispatch_expanded else mini(3,records.size())
 	for offset in range(visible_count):
 		var entry: Dictionary = records[records.size()-1-offset]
@@ -7520,6 +7533,38 @@ func _render_last_council_dispatch() -> void:
 	if records.size()>3:
 		var toggle := _button(panel,"최근 3건만 보기" if council_dispatch_expanded else "집행 기록 %d건 모두 보기" % records.size(),_toggle_council_dispatch)
 		toggle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+# Read existing dispatch text and the verified turn's port report. This is
+# display only and does not add a save field or infer that spending caused a win.
+func _opening_response_results(records: Array) -> PackedStringArray:
+	var lines := PackedStringArray()
+	var report: Dictionary = campaign.port_month_review(campaign.last_settlement_record())
+	if report.is_empty():
+		return lines
+	var changed: Dictionary = {}
+	for event: Dictionary in report["events"]:
+		if event["own"]:
+			changed[int(event["port"])] = event
+	var seen: Dictionary = {}
+	for entry: Dictionary in records:
+		var title: String = entry["title"]
+		if not (title.begins_with("초반 대응 · 요새 · ") or title.begins_with("초반 대응 · 재배치 · ")):
+			continue
+		var name := title.get_slice(" · ",2)
+		if seen.has(name):
+			continue
+		seen[name] = true
+		var matches: Array = campaign.ports.filter(func(port): return _port_name(int(port["id"]))==name)
+		if matches.size()!=1:
+			continue
+		var port: Dictionary = matches[0]
+		var id: int = int(port["id"])
+		var event: Dictionary = changed.get(id,{})
+		var state: String = "현재 보유 · 지난 월말 소유권 변동 없음" if port["owner"]==campaign.side else "현재 미보유 · 지난 월말 소유권 변동 없음"
+		if not event.is_empty():
+			state = "지난 월말 상실" if event["from"]==campaign.side else "지난 월말 확보"
+		lines.append("%s · %s" % [name,state])
+	return lines
 
 func _render_council_settlement(parent: VBoxContainer) -> void:
 	var settlement: Dictionary = campaign.last_settlement_record()
@@ -7672,7 +7717,12 @@ func _execute_advice(authorized: bool = false) -> bool:
 	if ok and not playtest_session:
 		if rechecked:
 			campaign.council_deferred_move.clear()
-		campaign.record_council_dispatch(_council_choice_title(role,p),_dispatch_result(role,p,dispatch_metric),dispatch_before)
+		var dispatch_title := _council_choice_title(role,p)
+		var dispatch_result := _dispatch_result(role,p,dispatch_metric)
+		if entry.has("warning_move"):
+			dispatch_title = "초반 대응 · 재배치 · "+_port_name(int(p["port"]))
+			dispatch_result = _port_name(int(p["origin"]))+" 출발 · "+dispatch_result
+		campaign.record_council_dispatch(dispatch_title,dispatch_result,dispatch_before)
 	if ok and playtest_session:
 		strategy_trial.spent += points
 		if role=="finance" and p.has("reserve") and bool(entry.get("reserve_pledge",false)):
@@ -7879,7 +7929,7 @@ func _open_council_port_warning(id: int, turn: int, defense: bool) -> void:
 	if defense:
 		_open_port_economy()
 		if int(_selected(port_choice,-1))==id:
-			_invest("defense")
+			_invest("defense",{},true)
 
 func _warning_move_quote(id: int) -> Dictionary:
 	if playtest_session and strategy_trial.posting(campaign,"operations").is_empty():
@@ -7920,6 +7970,7 @@ func _toggle_council_warning_comparison(id: int, turn: int) -> void:
 		return
 	var y := advisor_scroll.scroll_vertical
 	warning_comparison_port = -1 if warning_comparison_port==id else id
+	warning_partner_port = -1
 	_refresh_first_turn()
 	advisor_scroll.set_deferred("scroll_vertical",y)
 
@@ -7936,6 +7987,7 @@ func _set_warning_port_page(delta: int) -> void:
 	var y := advisor_scroll.scroll_vertical
 	warning_port_page += delta
 	warning_comparison_port = -1
+	warning_partner_port = -1
 	_refresh_first_turn()
 	advisor_scroll.set_deferred("scroll_vertical",y)
 
@@ -7986,6 +8038,8 @@ func _render_opening_port_warnings() -> void:
 			defend.disabled = campaign.government.used.get(str(id),0)==campaign.turn or campaign.economy.gold<cash or strategy_trial.remaining()<cp
 			if defend.disabled:
 				_label(comparison,"이번 달 개발 여부·자금·지휘력을 확인하세요.")
+			if not playtest_session and not move.is_empty():
+				_render_opening_combination(comparison,id,move,warnings)
 			_label(comparison,"보류 · 이 안건의 자원을 쓰지 않고 현 상태를 유지합니다.")
 			_button(comparison,"이번 달 보류",_toggle_council_warning_comparison.bind(id,campaign.turn)).name = "CouncilWarningHold_%d" % id
 	if max_page>0:
@@ -7996,6 +8050,45 @@ func _render_opening_port_warnings() -> void:
 		var next := _button(nav,"다음 항구",_set_warning_port_page.bind(1))
 		next.name = "CouncilWarningNext"
 		next.disabled = warning_port_page==max_page
+
+func _render_opening_combination(panel: VBoxContainer, id: int, move: Dictionary, warnings: Array[Dictionary]) -> void:
+	var candidates := warnings.filter(func(row: Dictionary): return int(row["port"])!=id and campaign.government.used.get(str(row["port"]),0)!=campaign.turn)
+	if candidates.is_empty():
+		return
+	_display_heading(_label(panel,"복합안 · 재배치와 다른 항구 요새 강화"),UI_DETAIL_SIZE)
+	_label(panel,"작전참모: 함대를 옮길 때는 출발 항구에 남는 전력도 확인하세요.\n재정참모: 다른 항구의 요새에 예산을 쓸지 따로 결정하세요. 두 명령 모두 승인할 필요는 없습니다.")
+	var picker := _roomy_option(panel,"다른 항구 선택")
+	picker.name = "CouncilOpeningPartner"
+	_item(picker,"요새를 강화할 항구 선택",-1)
+	for candidate: Dictionary in candidates:
+		var other: int = int(candidate["port"])
+		_item(picker,_port_name(other),other)
+		if other==warning_partner_port:
+			picker.select(picker.item_count-1)
+	var detail := _label(panel,"항구를 선택하면 합계 비용이 나옵니다. 점령 여부는 예측하지 않습니다.")
+	detail.name = "CouncilOpeningPairCost"
+	var button := _button(panel,"별도 요새 비용 확인",func():
+		var other: int = int(_selected(picker,-1))
+		if other<0 or other==id or warning_comparison_port!=id or _warning_move_quote(id)!=move:
+			_refresh_first_turn()
+			return
+		_invest("defense",{},true,other))
+	button.name = "CouncilOpeningPairDefense"
+	var refresh := func():
+		var other: int = int(_selected(picker,-1))
+		warning_partner_port = other
+		button.disabled = other<0
+		if other<0:
+			detail.text = "항구를 선택하면 합계 비용이 나옵니다. 점령 여부는 예측하지 않습니다."
+			return
+		var cash: int = 60*(int(campaign.ports[other].get("fort",0))+1)
+		var quote := _spending_quote("defense",other)
+		detail.text = "둘 다 집행할 경우: 자금 %d백만 · 석유 %s · 함대 행동 1회\n집행 후 자금 %d백만 · 점령 방지를 보장하지 않습니다." % [cash,_tonnes(campaign.naval.MOVE_OIL),campaign.economy.gold-cash]
+		button.disabled = quote.has("error")
+		if button.disabled:
+			detail.text += "\n"+str(quote["error"])
+	picker.item_selected.connect(func(_index: int): refresh.call())
+	refresh.call()
 
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	_render_opening_port_warnings()
