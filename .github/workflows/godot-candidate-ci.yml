@@ -1,0 +1,45 @@
+name: Godot candidate checks
+on:
+  pull_request:
+    branches: [godot-prototype]
+    paths:
+      - 'godot/sea-dominion/**'
+      - '.github/workflows/godot-candidate-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-candidate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+        working-directory: godot/sea-dominion
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install the pinned Godot editor
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 --output godot.zip https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          printf '%s  %s\n' df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893 godot.zip | sha256sum --check
+          unzip -q godot.zip
+          chmod +x Godot_v4.8-stable_linux.x86_64
+          mv Godot_v4.8-stable_linux.x86_64 godot
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Import scenes
+        run: timeout 180 godot --headless --import
+      - name: Verify opening pace, save compatibility and all campaign fixtures
+        run: timeout 180 godot --headless --script scripts/tests/opening_capture_pacing_suite.gd
+      - name: Run functional and MUSE council regressions
+        run: |
+          timeout 150 godot --headless --script scripts/tests/functional_suite.gd
+          timeout 150 godot --headless --script scripts/tests/muse_council_suite.gd

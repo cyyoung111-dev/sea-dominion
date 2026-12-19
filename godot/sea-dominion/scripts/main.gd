@@ -787,6 +787,7 @@ func _start_campaign() -> void:
 		message.text = "캠페인을 시작할 수 없습니다."
 		return
 	campaign.alternate_history = history_choice.button_pressed
+	campaign.ai.opening_capture_pacing = not playtest_session and not campaign.alternate_history and campaign.ai.difficulty=="easy"
 	strategy_trial = preload("res://scripts/core/council_strategy.gd").new()
 	trial_merits.clear()
 	trial_merit_events.clear()
@@ -8002,6 +8003,9 @@ func _render_opening_port_warnings() -> void:
 	card.name = "CouncilOpeningPortWarnings"
 	_display_heading(_label(card,"초반 항구 경보 · %d곳" % warnings.size()),16)
 	_label(card,"지도상 교전국 항구와 연결되어 있지만, 자국 주둔 함대와 요새가 없는 항구입니다. 점령 예측은 아닙니다.")
+	var cap: int = campaign.ai.opening_capture_cap(campaign.turn)
+	if cap>=0:
+		_label(card,"신규 초급 · 이번 달 AI의 자국 항구 점령은 총 %d곳까지입니다. 교전은 제한하지 않습니다." % cap)
 	var max_page := floori(float(warnings.size()-1)/3.0)
 	warning_port_page = clampi(warning_port_page,0,max_page)
 	var first := warning_port_page*3
