@@ -89,6 +89,52 @@ func _run() -> void:
 	ui._fleet_details()
 	ui._open_recovery_review()
 	await process_frame
-	check(ui.get_children().any(func(node):return node is AcceptDialog and node.title.contains("경로와 재편")),"360px opens recovery review on actual fleet screen")
+	var recovery := ui.get_children().filter(func(node): return node is AcceptDialog and node.title.contains("경로와 재편"))
+	check(not recovery.is_empty(),"360px opens recovery review on actual fleet screen")
+	for dialog in recovery:
+		dialog.hide()
+	await process_frame
+	await _cloud_dialog_layout(ui)
 	print("RESTORED_CONVERSION_CHECKS ",checks," failures ",failed)
 	quit(1 if failed else 0)
+
+
+func _cloud_dialog_layout(ui: Control) -> void:
+	# Exercise the same entry point as the live UI, without logging in.
+	root.size = Vector2i(320,740)
+	await process_frame
+	ui._open_cloud()
+	await process_frame
+	await process_frame
+	var cloud: AcceptDialog = null
+	for child in ui.get_children():
+		if child is AcceptDialog and child.title == "Godot 클라우드 저장":
+			cloud = child
+			break
+	check(is_instance_valid(cloud),"Cloud dialog opens from the actual scene")
+	if not is_instance_valid(cloud):
+		return
+	var body: ScrollContainer=cloud.get("body_scroll")
+	var notice: Label=cloud.get("notice")
+	var login: Button=cloud.get("login")
+	var upload: Button=cloud.get("upload")
+	var download: Button=cloud.get("download")
+	var close: Button=cloud.get("close_button")
+	check(login.is_visible_in_tree() and upload.disabled and download.disabled,"No unauthenticated cloud writes or reads")
+	notice.text = ("저장 상태를 확인하는 안내입니다. ").repeat(96)
+	for viewport_size in [Vector2i(320,740),Vector2i(360,740),Vector2i(390,740),Vector2i(740,320),Vector2i(1280,800)]:
+		root.size = viewport_size
+		await process_frame
+		await process_frame
+		await process_frame
+		var visible_area := Rect2(Vector2.ZERO,ui.get_viewport_rect().size)
+		var footer := Rect2(Vector2(cloud.position)+close.position,close.size)
+		check(visible_area.encloses(Rect2(Vector2(cloud.position),Vector2(cloud.size))) and visible_area.encloses(footer) and cloud.size.x >= mini(320,int(visible_area.size.x)-28),"Cloud footer fits %s" % viewport_size)
+		check(close.size.y>=44 and body.get_global_rect().end.y<=close.get_global_rect().position.y,"Close stays below scroll body at %s" % viewport_size)
+		var limit:=body.get_v_scroll_bar()
+		body.set_deferred("scroll_vertical",roundi(limit.max_value-limit.page))
+		await process_frame
+		check(body.scroll_vertical>0 and body.scroll_horizontal==0 and Rect2(Vector2(cloud.position)+close.position,close.size)==footer,"Long notice scrolls while close stays fixed at %s" % viewport_size)
+	close.pressed.emit()
+	await process_frame
+	check(not is_instance_valid(cloud),"Close dismisses the cloud dialog")
