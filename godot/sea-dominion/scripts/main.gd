@@ -2563,13 +2563,13 @@ func _render_civilian_investment(body: VBoxContainer) -> void:
 		_label(body,"이번 턴 예산과 항구 조건을 충족하는 후보가 없습니다.")
 		return
 	var visible_plans: int = mini(plans.size(),12 if civilian_candidate_more else 3)
-	_label(body,"유효 후보 %d곳 · 최대 %d곳 표시 · 생산증가 우선(비용 별도)" % [plans.size(),visible_plans])
+	_label(body,"유효 후보 %d곳 · 최대 %d곳 표시 · %s" % [plans.size(),visible_plans,"월 순증 우선(일회성 비용 별도)" if civilian_investment_kind=="commerce" else "생산증가 우선(비용 별도)"])
 	for i in range(visible_plans):
 		var row: Dictionary = plans[i]
 		var q: Dictionary = row["quote"]
 		var changes: PackedStringArray = []
-		if row["cash"]>0:
-			changes.append("세입 +%d백만" % row["cash"])
+		if civilian_investment_kind=="commerce" or int(row["cash_effect"]["net"])!=0:
+			changes.append("월 순증 %+d백만" % row["cash_effect"]["net"])
 		for key: String in RES:
 			if int(row["resources"][key])>0:
 				changes.append("%s +%d톤" % [RES[key],int(row["resources"][key])*100])
@@ -2580,12 +2580,25 @@ func _render_civilian_investment(body: VBoxContainer) -> void:
 	if plans.size()>visible_plans and not civilian_candidate_more:
 		_button(body,"후보 더 보기",func(): civilian_candidate_more=true; _refresh_civilian_planning())
 
+func _investment_cash_caption(effect: Dictionary) -> String:
+	return "월 세입 %+d · 운영비 %+d · 순증 %+d백만 (교역 제외)" % [effect["income"],effect["upkeep"],effect["net"]]
+
+func _investment_payback_caption(effect: Dictionary) -> String:
+	var turns: int = effect["payback"]
+	if turns<=0:
+		return "현재 월 순증으로는 현금 비용을 회수할 수 없습니다."
+	return "항구 보유·현재 월 순증 유지 시 현금 비용 회수까지 약 %d턴" % turns
+
 func _review_civilian_investment(row: Dictionary) -> void:
 	if playtest_session or not _action_allowed():
 		return
 	var q: Dictionary = row["quote"]
 	var kind: String = q["kind"]
 	var detail := "시설 피해 %d%% → %d%%" % [q["was"],q["next"]] if kind=="repair" else "개발 수준 %d → %d" % [q["was"],q["next"]]
+	if kind=="commerce" or int(row["cash_effect"]["income"])!=0 or int(row["cash_effect"]["upkeep"])!=0:
+		detail += "\n"+_investment_cash_caption(row["cash_effect"])
+	if kind=="commerce":
+		detail += "\n"+_investment_payback_caption(row["cash_effect"])
 	_open_civic_review(_port_name(q["id"])+" · "+campaign.government.CIVIL_INVESTMENTS[kind],"%s\n비용 %d백만 / 부품 %d톤 · 집행 후 자금 %d백만\n예비금 %d백만 · 예상 다음 결산 잔액 %d백만\n취소 시 차감 없음" % [detail,q["cash"],int(q["parts"])*100,q["balance"],q["reserve"],row["cash_due"]],func(): return campaign.government.confirm_civil_investment(campaign,q))
 
 func _refresh_infrastructure(id: int) -> void:
@@ -8346,11 +8359,14 @@ func _render_capital_review(parent: VBoxContainer, held: Dictionary) -> void:
 		if int(row["reserve_gap"])>0:
 			_label(item,"즉시 예비금보다 %d백만 적습니다." % row["reserve_gap"])
 		var forecast: Dictionary = row["month"]
-		_label(item,"월말 자금 %d백만 · 보류 대비 세입 %+d백만" % [forecast["cash_due"],row["extra_income"]])
-		if name=="commerce" and int(row["extra_income"])>0:
-			var payback := ceili(float(row["cost"])/int(row["extra_income"]))
-			var timing := _label(item,"지금과 같은 세입 증가가 계속되면 개발비 회수까지 약 %d턴" % payback)
-			timing.name = "CapitalCommercePayback"
+		_label(item,"월말 자금 %d백만" % forecast["cash_due"])
+		if name in ["commerce","both"]:
+			var effect: Dictionary = row["cash_effect"]
+			var recurring := _label(item,"보류 대비 · "+_investment_cash_caption(effect))
+			recurring.name = "CapitalInvestmentCashEffect"
+			if name=="commerce":
+				var timing := _label(item,_investment_payback_caption(effect))
+				timing.name = "CapitalCommercePayback"
 		var shortfall: int = row["month_gap"]
 		if shortfall>0:
 			_label(item,"월말 예비금보다 %d백만 적습니다." % shortfall)

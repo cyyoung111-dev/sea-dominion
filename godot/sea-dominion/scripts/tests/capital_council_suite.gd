@@ -25,6 +25,21 @@ func _row(bundle:Dictionary,key:String) -> Dictionary:
 	return {}
 func _run() -> void:
 	var saver:=Save.new()
+	for spec in [["uk",0,["uk","de","fr","it","no","nl","pl","us"],3,40],
+			["jp",2,["jp","us","uk","au","cn","nl","nz"],4,60],
+			["us",2,["jp","us","uk","au","cn","nl","nz"],4,60]]:
+		var held:=Game.new()
+		var developed:=Game.new()
+		for state in [held,developed]:
+			check(state.start(spec[0],spec[1],spec[2]),"recurring investment fixture "+str(spec[0]))
+			Historic.apply_resources(state)
+		var reviewed:=Budget.capital_options(developed)
+		var effect:Dictionary=_row(reviewed,"commerce")["cash_effect"]
+		check(effect=={"income":6,"upkeep":spec[3],"net":6-int(spec[3]),"payback":spec[4]},"net payback fixture "+str(spec[0]))
+		var before_cash:int=developed.economy.gold
+		check(developed.government.invest(developed,reviewed["home"],"commerce") and developed.economy.gold==before_cash-120,"actual fixed development cost "+str(spec[0]))
+		check(held.advance() and developed.advance() and developed.economy.last_income-held.economy.last_income==effect["income"] and developed.economy.last_upkeep-held.economy.last_upkeep==effect["upkeep"],"actual recurring settlement matches forecast "+str(spec[0]))
+	check(Budget.recurring_cash_effect({"income":10,"upkeep":4},{"income":12,"upkeep":6},120)["payback"]==0,"no fictional payback at zero net gain")
 	for side:String in ["nz","tr","uk","us","jp","pl","nl"]:
 		var g=open(side)
 		var initial:=saver.snapshot(g)
@@ -133,7 +148,15 @@ func _run() -> void:
 		var hint:Label=ui.advisor_details.find_child("CapitalReserveGuidance",true,false)
 		check(hint!=null and hint.text.contains("예비금을 지킬 수"),"Mobile summary explains the reserve condition")
 		var cost_stat:Label=ui.advisor_details.find_child("CapitalCommercePayback",true,false)
-		check(cost_stat!=null and cost_stat.text.contains("약 20턴"),"Payback reflects the verified 120 cost and six monthly income")
+		var local_base:=Budget.forecast(ui.campaign)
+		var local_options:=Budget.capital_options(ui.campaign,local_base)
+		var commerce_row:=_row(local_options,"commerce")
+		var local_plan:Dictionary=commerce_row["month"]
+		var net:int=int(local_plan["income"])-int(local_base["income"])-int(local_plan["upkeep"])+int(local_base["upkeep"])
+		var local_turns:=ceili(int(commerce_row["cost"])/float(net))
+		check(net>0 and cost_stat!=null and cost_stat.text.contains("약 %d턴"%local_turns),"Mobile payback uses net recurring cash")
+		var effect_stat:Label=ui.advisor_details.find_child("CapitalInvestmentCashEffect",true,false)
+		check(effect_stat!=null and effect_stat.text.contains("운영비") and effect_stat.text.contains("순증 %+d백만"%net),"Mobile comparison distinguishes gross, overhead and net")
 		var again:Button=ui.advisor_details.find_child("OpenCapitalReview",true,false)
 		check(again!=null,"Mobile collapse remains reachable")
 		if again!=null:
