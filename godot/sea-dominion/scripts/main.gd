@@ -311,6 +311,12 @@ var battle_result: Label
 var battle_board_scroll: ScrollContainer
 var battle_log_toggle: Button
 var battle_log: Label
+var battle_log_dialog: AcceptDialog
+var battle_log_scroll: ScrollContainer
+var battle_log_summary: Label
+var battle_log_close_button: Button
+var battle_log_result_button: Button
+var battle_log_campaign := 0
 var selected_unit: String = ""
 var selected_port: int = -1
 var tabs: TabContainer
@@ -854,6 +860,9 @@ func _show_game() -> void:
 	_unselect_option(fleet_choice)
 	_unselect_option(enemy_choice)
 	battle_result.hide()
+	battle_log_result_button.hide()
+	battle_log_campaign = 0
+	_close_battle_log()
 	_close_council()
 	advisor_detail_turn = 0
 	council_last_tab = ""
@@ -3344,6 +3353,9 @@ func _build_battle_tab(panel: VBoxContainer) -> void:
 	battle_choice_note.hide()
 	battle_result = _label(readiness)
 	battle_result.hide()
+	battle_log_result_button = _button(readiness,"지난 직접전투 기록 보기",_toggle_battle_log)
+	battle_log_result_button.name = "BattleLogResult"
+	battle_log_result_button.hide()
 	battle_panel = VBoxContainer.new()
 	panel.add_child(battle_panel)
 	battle_status = _label(battle_panel)
@@ -3370,17 +3382,90 @@ func _build_battle_tab(panel: VBoxContainer) -> void:
 	_button(row,"후퇴",_complete_tactical_battle.bind(true))
 	battle_log_toggle = _button(battle_panel,"전투 기록 펼치기",_toggle_battle_log)
 	battle_log_toggle.name = "BattleLogToggle"
-	battle_log = _label(battle_panel)
-	battle_log.name = "BattleLog"
-	battle_log.hide()
 	battle_panel.hide()
 
+func _build_battle_history_window() -> void:
+	battle_log_dialog = AcceptDialog.new()
+	battle_log_dialog.name = "BattleHistoryDialog"
+	battle_log_dialog.title = "직접전투 기록"
+	battle_log_dialog.get_ok_button().hide()
+	battle_log_dialog.confirmed.connect(_close_battle_log)
+	battle_log_dialog.canceled.connect(_close_battle_log)
+	add_child(battle_log_dialog)
+	var frame := VBoxContainer.new()
+	frame.add_theme_constant_override("separation",6)
+	battle_log_dialog.add_child(frame)
+	battle_log_summary = _label(frame)
+	battle_log_summary.add_theme_font_size_override("font_size",14)
+	battle_log_scroll = CouncilTouchScroll.new()
+	battle_log_scroll.name = "BattleHistoryScroll"
+	_configure_meeting_scroll(battle_log_scroll)
+	frame.add_child(battle_log_scroll)
+	battle_log = _label(battle_log_scroll)
+	battle_log.name = "BattleLog"
+	battle_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	battle_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	battle_log.add_theme_font_size_override("font_size",15)
+	battle_log.hide()
+	battle_log_close_button = _button(frame,"닫기",_close_battle_log)
+	battle_log_close_button.name = "BattleHistoryClose"
+	battle_log_close_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	battle_log_close_button.custom_minimum_size = Vector2(112,44)
+	get_viewport().size_changed.connect(_fit_battle_history_window,CONNECT_DEFERRED)
+
+func _battle_history_extent() -> Vector2i:
+	var area: Vector2 = get_viewport_rect().size
+	return Vector2i(int(minf(600,area.x-28)),int(minf(470,area.y-50))).max(Vector2i(1,1))
+
+func _fit_battle_history_body(extent: Vector2i) -> void:
+	battle_log_scroll.custom_minimum_size = Vector2i(maxi(1,extent.x-16),maxi(1,extent.y-115))
+
+func _fit_battle_history_window() -> void:
+	if not is_instance_valid(battle_log_dialog) or not battle_log_dialog.visible:
+		return
+	var extent := _battle_history_extent()
+	_fit_battle_history_body(extent)
+	battle_log_dialog.size = extent
+	battle_log_dialog.move_to_center()
+
 func _toggle_battle_log() -> void:
-	battle_log.visible = not battle_log.visible
+	if battle_log_dialog!=null and battle_log_dialog.visible:
+		_close_battle_log()
+		return
+	if not campaign.battle_active and (battle_log_campaign!=campaign.get_instance_id() or not battle_log_result_button.is_visible_in_tree()):
+		return
+	if battle_log_dialog==null:
+		_build_battle_history_window()
+	var extent := _battle_history_extent()
+	_fit_battle_history_body(extent)
+	_update_battle_history_text()
+	battle_log.show()
+	battle_log_dialog.popup_centered(extent)
+	_fit_battle_history_window.call_deferred()
+	battle_log_scroll.set_deferred("scroll_vertical",0)
 	_refresh_battle_log_caption()
 
+func _close_battle_log() -> void:
+	if battle_log_dialog==null:
+		return
+	battle_log.hide()
+	battle_log_dialog.hide()
+	_refresh_battle_log_caption()
+
+func _update_battle_history_text() -> void:
+	var lines := PackedStringArray()
+	for event: Dictionary in campaign.tactical.history_events:
+		var line := _battle_event_line(event)
+		if not line.is_empty():
+			lines.append(line)
+	var omitted: int = campaign.tactical.history_omitted
+	battle_log_summary.text = "첫 기록부터 보기 · %d건" % lines.size()
+	if omitted>0:
+		battle_log_summary.text += " · 앞선 %d건 생략" % omitted
+	battle_log.text = "\n".join(lines) if not lines.is_empty() else "아직 전투 기록이 없습니다."
+
 func _refresh_battle_log_caption() -> void:
-	battle_log_toggle.text = "전투 기록 접기" if battle_log.visible else "전투 기록 펼치기 · %d건" % campaign.tactical.recent_events.size()
+	battle_log_toggle.text = "전투 기록 접기" if battle_log_dialog!=null and battle_log_dialog.visible else "전투 기록 펼치기 · %d건" % campaign.tactical.history_events.size()
 
 func _battle_event_line(event: Dictionary) -> String:
 	var who := "아군" if event["side"] == campaign.side else "적군"
@@ -3419,10 +3504,12 @@ func _apply_battle(a: int, b: int, posture: String) -> void:
 		return
 	if campaign.begin_battle(a,b,[Vector2i(5,4),Vector2i(5,5),Vector2i(6,5)]):
 		battle_result.hide()
+		battle_log_result_button.hide()
+		battle_log_campaign = campaign.get_instance_id()
+		_close_battle_log()
 		campaign.tactical.set_posture(posture)
 		battle_preparation.hide()
 		battle_panel.show()
-		battle_log.hide()
 		end_turn.disabled = true
 		mobile_turn.disabled = true
 		selected_unit = ""
@@ -3451,11 +3538,14 @@ func _auto_battle() -> void:
 	_apply_auto_battle(a,b)
 
 func _apply_auto_battle(a: int, b: int, loss_cap: int = 0) -> void:
-	battle_result.hide()
 	var reason := _battle_blocker(a,b)
 	if not reason.is_empty():
 		_finish_command(false,"자동전투",reason)
 		return
+	battle_result.hide()
+	battle_log_result_button.hide()
+	battle_log_campaign = 0
+	_close_battle_log()
 	var own_before := _battle_fleet_totals(a)
 	var other_before := _battle_fleet_totals(b)
 	var report: Dictionary = campaign.combat.engage(a,b,campaign.side,campaign.turn,campaign.naval,campaign.diplomacy,campaign.economy,loss_cap if playtest_session else 0)
@@ -3562,7 +3652,8 @@ func _paint_battle() -> void:
 		battle_status.text += "\n최근 기록: "+lines[-1]
 		if not last_hit.is_empty() and last_hit != lines[-1]:
 			battle_status.text += "\n최근 피해: "+last_hit
-	battle_log.text = "\n".join(lines) if not lines.is_empty() else "아직 전투 기록이 없습니다."
+	if battle_log_dialog!=null and battle_log_dialog.visible:
+		_update_battle_history_text()
 	_refresh_battle_log_caption()
 	var tile_edge := _tactical_tile_edge()
 	battle_board_scroll.custom_minimum_size.y = tile_edge * 12 + 35
@@ -3683,6 +3774,9 @@ func _complete_tactical_battle(retreat: bool) -> void:
 	var result := "후퇴" if retreat else ("승리" if victor==campaign.side else ("양측 전투 불능" if own_after["ships"]==0 and foe_after["ships"]==0 else "패배"))
 	battle_result.text = "직접전투 결과 · %s\n아군 내구도 %d → %d · 전투 불능 %d척\n상대 내구도 %d → %d · 전투 불능 %d척\n항구는 자동 점령되지 않습니다." % [result,own_before["hp"],own_after["hp"],own_before["ships"]-own_after["ships"],foe_before["hp"],foe_after["hp"],foe_before["ships"]-foe_after["ships"]]
 	battle_result.show()
+	battle_log_result_button.visible = battle_log_campaign==campaign.get_instance_id() and not campaign.tactical.history_events.is_empty()
+	if battle_log_dialog!=null and battle_log_dialog.visible:
+		_update_battle_history_text()
 	action_feedback.text = battle_result.text.get_slice("\n",0)
 	_focus_tactical_result.call_deferred()
 

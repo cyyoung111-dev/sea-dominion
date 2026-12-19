@@ -12,13 +12,18 @@ var points: int = 3
 var posture: String = "balanced"
 var guard_used: bool = false
 var posture_locked: bool = false
+const HISTORY_LIMIT := 120
 var recent_events: Array[Dictionary] = []
+var history_events: Array[Dictionary] = []
+var history_omitted := 0
 
 func setup(attacker: Dictionary, defender: Dictionary, ships: Dictionary, obstacles: Array = []) -> bool:
 	if attacker["side"] == defender["side"]:
 		return false
 	units.clear()
 	recent_events.clear()
+	history_events.clear()
+	history_omitted = 0
 	terrain = obstacles.duplicate()
 	sides = [attacker["side"], defender["side"]]
 	active_side = sides[0]
@@ -126,6 +131,10 @@ func _remember(event: Dictionary) -> void:
 	recent_events.append(event)
 	if recent_events.size()>12:
 		recent_events.pop_front()
+	history_events.append(event)
+	if history_events.size()>HISTORY_LIMIT:
+		history_events.pop_front()
+		history_omitted += 1
 
 # Find a legal approach to firing range, even when a barrier requires an
 # initial sideways step. The route is planning only; one move uses one point.
