@@ -200,7 +200,7 @@ func _run() -> void:
 	check(art.named_ship_illustration("fiIku-Turso").get_size() == Vector2(650,406),"Iku-Turso standard ship plate")
 	for hull_key_148: String in ["frLe Malin","nzKiwi","grAdrias","nlPiet Hein","grVasilissa Olga","roMărăști","roMărășești","seGöteborg","seStockholm","ptTejo","fiRiilahti","roNăluca","roRegina Maria","ptDouro","seDraken","seUlven","seGripen","deDithmarschen","brGreenhalgh","grSpetsai","brCabedelo","clSerrano","suOktyabrskaya Revolutsiya","seEhrensköld","brMarcílio Dias","brCarioca","brTupi"]:
 		check(art.named_ship_illustration(hull_key_148).get_size()==Vector2(650,406),"standard complete hull plate "+hull_key_148)
-	check(art.named_ship_illustration("usEnterprise") == null and art.named_ship_illustration("unknown") == null,"named art preserves Enterprise and class fallback")
+	check(art.named_ship_illustration("unknown") == null,"unknown hulls still use class fallback")
 	var harbor_pairs: Dictionary = {"그디니아":["gdynia-interwar-archive","port",3],"요코스카":["yokosuka","port"],"구레":["kure-irifuneyama-archive","industry",4],"지브롤터":["gibraltar","port"],"케이프타운":["cape-town-period-archive","commerce",4],"도버":["dover-period-archive","port",3],"알렉산드리아":["alexandria","port",4],"시드니":["sydney-period-archive","industry",4],"홍콩":["hong-kong-victoria-archive","commerce",3]}
 	var early_images: Array[PackedByteArray] = []
 	for title: String in harbor_pairs:
@@ -256,6 +256,12 @@ func _run() -> void:
 		gallery_port["damage"] = 18
 		var expanded_scene := str(gallery_entry[4]) if gallery_entry.size()>4 else str(gallery_entry[0])+"-expanded"
 		_check_harbor_damage(gallery_port, advanced, expanded_scene, gallery_name)
+	for ship_id: String in ["dkHvalen","usEnterprise"]:
+		var picture: Texture2D = art.named_ship_illustration(ship_id)
+		check(picture!=null and picture.get_size()==Vector2(650,406) and art.named_ship_has_reference(ship_id),"Exact standard referenced exterior art "+ship_id)
+	var detail_deck: Texture2D = art.papanikolis_deck()
+	check(detail_deck!=null and detail_deck.get_size()==Vector2(650,406) and art.named_ship_illustration("grPapanikolis")==null,"Papanikolis deck art is distinct and detail only")
+	check(ResourceLoader.exists("res://assets/enterprise-cv6.webp") and detail_records.has("usEnterprise") and not detail_records.has("grPapanikolis"),"Prior Enterprise art and documentary record remain; the new Greek drawing is not a documentary photo")
 	var piraeus := {"name":"피레아스","commerce":3}
 	var piraeus_basic: Image = art.harbor(piraeus).get_image()
 	piraeus["commerce"] = 4

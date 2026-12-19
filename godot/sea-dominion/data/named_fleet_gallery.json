@@ -1,4 +1,15 @@
 {
+  "dkHvalen": {
+    "slug": "hvalen-1931",
+    "reference": "https://navalhistory.dk/Danish/Skibene/H/Hvalen%281931%29.htm",
+    "credit": "Orlogsmuseet / Naval History, date not recorded",
+    "archive_mode": "reference_only"
+  },
+  "usEnterprise": {
+    "slug": "enterprise-1939",
+    "reference": "https://catalog.archives.gov/id/520587",
+    "credit": "U.S. Navy 80-G-463246 / NARA NAID 520587"
+  },
   "usIowa": {
     "slug": "iowa",
     "reference": "https://commons.wikimedia.org/wiki/File:USS_Iowa_%28BB-61%29_at_a_Pacific_anchorage_c1944.jpg",

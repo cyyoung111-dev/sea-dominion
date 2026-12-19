@@ -391,6 +391,47 @@ func _ordinary_counteroffer(ui,saver) -> void:
 				fleet_before["supply"]>70 and resumed.economy.resources["parts"]==parts_before-2 and resumed.economy.resources["oil"]==oil_before,
 				"An explicitly confirmed alternative to an outranked route executes once, resupplies without moving and closes the note")
 			check(not ui._execute_advice() and resumed.economy.resources["parts"]==parts_before-2,"A second click cannot spend from the closed counteroffer")
+	check(saver.restore(resumed,with_note) and resumed.advance(),"Pre-supply fixture reaches the original review month")
+	ui._choose_advisor_category("priority")
+	var supply_note: Dictionary = resumed.council_deferred_move.duplicate(true)
+	var supply_fleet: Dictionary = resumed.naval.find_fleet(int(supply_note["fleet"]))
+	supply_fleet["supply"] = 8
+	var parts_start: int = resumed.economy.resources["parts"]
+	var oil_start: int = resumed.economy.resources["oil"]
+	var used_start: int = supply_fleet["used"]
+	var supply_origin: int = supply_fleet["port"]
+	var supply_target: int = supply_note["port"]
+	ui._choose_advisor_category("priority")
+	await process_frame
+	var prep: Button = ui.advisor_details.find_child("DeferredCouncilSupply",true,false)
+	check(prep!=null and prep.is_visible_in_tree() and not ui._review_deferred_move().has("plan"),"Due agenda blocked only by low supply offers a distinct mobile pre-supply review")
+	if prep!=null:
+		var pre_quote: Dictionary = saver.snapshot(resumed)
+		prep.pressed.emit()
+		check(ui.advisor_scene_step==2 and ui.advisor_terms.get("deferred_supply_note")==supply_note and saver.snapshot(resumed)==pre_quote,"Opening the confirmation does not spend, move, or rewrite the note")
+		resumed.ports[supply_target]["owner"] = "neutral"
+		var stale_prep: Dictionary = saver.snapshot(resumed)
+		check(not ui._execute_advice() and saver.snapshot(resumed)==stale_prep and not ui._review_deferred_move().has("supply_plan"),"A stale pre-supply approval cannot spend after the route loses ownership")
+		resumed.ports[supply_target]["owner"] = resumed.side
+		supply_fleet["used"] = resumed.turn
+		check(not ui._review_deferred_move().has("supply_plan"),"No pre-supply when the held movement is also blocked by a spent action")
+		supply_fleet["used"] = used_start
+		resumed.economy.resources["parts"] = 1
+		check(not ui._review_deferred_move().has("supply_plan"),"No pre-supply without the full parts cost")
+		resumed.economy.resources["parts"] = parts_start
+		ui._choose_advisor_category("priority")
+		var quote: Dictionary = ui._review_deferred_move().get("supply_plan",{})
+		ui._open_deferred_supply(supply_note,quote)
+		var expected_supply: int = 38+clampi(resumed.government.bonus(resumed,"logistics"),0,8)
+		check(ui._execute_advice() and supply_fleet["supply"]==expected_supply and supply_fleet["port"]==supply_origin and supply_fleet["used"]==used_start and resumed.economy.resources["parts"]==parts_start-2 and resumed.economy.resources["oil"]==oil_start,"Confirmation supplies exactly once without movement, fuel, or movement action")
+		check(resumed.council_deferred_move==supply_note and not ui._execute_advice() and resumed.economy.resources["parts"]==parts_start-2,"Pre-supply retains the exact original agenda and cannot double-charge")
+		var prepared_save: Dictionary = JSON.parse_string(JSON.stringify(saver.snapshot(resumed)))
+		check(saver.restore(resumed,prepared_save) and resumed.council_deferred_move==supply_note,"Saving after pre-supply preserves the original agenda and its deadline")
+		ui._choose_advisor_category("priority")
+		var fresh_move: Dictionary = ui._review_deferred_move().get("plan",{})
+		ui._open_deferred_move(fresh_move)
+		ui.advisor_scene_step = 2
+		check(not fresh_move.is_empty() and ui._execute_advice() and resumed.council_deferred_move.is_empty() and resumed.economy.resources["parts"]==parts_start-2 and resumed.economy.resources["oil"]==oil_start-2 and resumed.naval.find_fleet(int(supply_note["fleet"]))["port"]==supply_target,"The freshly quoted movement is an independent choice with its original cost")
 	check(saver.restore(resumed,with_note) and resumed.advance() and resumed.advance() and resumed.council_deferred_move.is_empty(),
 		"An unused note expires after its one review month")
 	ui._close_council()

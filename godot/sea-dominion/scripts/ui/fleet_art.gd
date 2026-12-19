@@ -223,12 +223,21 @@ static func _gallery_texture(scene: String) -> Texture2D:
 	gallery_cache[scene] = texture
 	return texture
 
+const PAPANIKOLIS_DECK_SOURCE := "https://www.iwm.org.uk/collections/item/object/205147007"
+const PAPANIKOLIS_DECK := "res://assets/named-fleet-gallery/papanikolis-1942-deck.shipart"
+
+static func papanikolis_deck_available() -> bool:
+	return FileAccess.file_exists(PAPANIKOLIS_DECK)
+
+static func papanikolis_deck() -> Texture2D:
+	return _read_compact_texture(PAPANIKOLIS_DECK)
+
 static func named_ship_has_reference(key: String) -> bool:
 	var profile: Variant = NAMED_FLEET.data.get(key,{})
 	if not profile is Dictionary:
 		return false
 	var reference := str(profile.get("reference",""))
-	var verified_refs := {"brTupi":"https://repositoriodphdm.marinha.mil.br/handle/ripcmb/847393", "brMarcílio Dias":"https://www.marinha.mil.br/dphdm/sites/www.marinha.mil.br.dphdm/files/MarcilioDiasContratorpedeiro1943-1965.pdf", "brCarioca":"https://www.marinha.mil.br/dphdm/sites/www.marinha.mil.br.dphdm/files/CariocaNavioMineiroCorveta1939-1960.pdf", "grVasilefs Georgios":"https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89019.html", "grPsara":"https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89019.html", "noUredd":"https://www.krigsseilerregisteret.no/en/skip/315499", "grHydra":"https://laskaridisfoundationarchives.org/omeka/pdfs/navagia/HYDRA.pdf#page=6", "nlPiet Hein": "https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-80000/NH-80907.html", "grVasilissa Olga": "https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89012.html"}
+	var verified_refs := {"dkHvalen":"https://navalhistory.dk/Danish/Skibene/H/Hvalen%281931%29.htm","usEnterprise":"https://catalog.archives.gov/id/520587","brTupi":"https://repositoriodphdm.marinha.mil.br/handle/ripcmb/847393", "brMarcílio Dias":"https://www.marinha.mil.br/dphdm/sites/www.marinha.mil.br.dphdm/files/MarcilioDiasContratorpedeiro1943-1965.pdf", "brCarioca":"https://www.marinha.mil.br/dphdm/sites/www.marinha.mil.br.dphdm/files/CariocaNavioMineiroCorveta1939-1960.pdf", "grVasilefs Georgios":"https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89019.html", "grPsara":"https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89019.html", "noUredd":"https://www.krigsseilerregisteret.no/en/skip/315499", "grHydra":"https://laskaridisfoundationarchives.org/omeka/pdfs/navagia/HYDRA.pdf#page=6", "nlPiet Hein": "https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-80000/NH-80907.html", "grVasilissa Olga": "https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89012.html"}
 	return (verified_refs.has(key) and reference == verified_refs[key]) or reference.begins_with("https://commons.wikimedia.org/wiki/File:") or (key == "clAldea" and reference == "https://arhisar.infodi.cl/items/show/16803") or (key == "nzMoa" and reference == "https://navymuseum.co.nz/explore/by-collections/ships/kiwi-moa/") or (key == "nzKiwi" and reference == "https://nzhistory.govt.nz/media/photo/hmnzs-kiwi") or (key == "auKurumba" and reference == "https://www.awm.gov.au/collection/300934")
 
 static func named_ship_illustration(key: String) -> Texture2D:
