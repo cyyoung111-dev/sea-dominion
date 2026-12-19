@@ -172,6 +172,8 @@ var setup_settings: Array[Control] = []
 var setup_selection: Label
 var setup_map_home_key := ""
 var setup_country_pinned := false
+var setup_theater_pinned := false
+var setup_reveal_country := false
 var setup_title: Label
 var faction_filters: GridContainer
 var time_cards: GridContainer
@@ -3954,8 +3956,27 @@ func _run_smoke_test() -> void:
 		return
 	_theater_card("asia")
 	_date_card(1)
-	if browse_sector != "med":
-		push_error("Theater recommendations must follow the new opening when no country is pinned")
+	if browse_sector != "asia" or chosen_side!="th":
+		push_error("An explicitly chosen theater survives a date change without a country pin")
+		get_tree().quit(1)
+		return
+	_show_setup()
+	_date_card(1)
+	if browse_sector != "med" or chosen_side!=str(ScenarioState.period(1940)["theaters"]["med"][0]):
+		push_error("Without a manual choice, the new date still selects its recommended theater and nation")
+		get_tree().quit(1)
+		return
+	_theater_card("atlantic")
+	expanded_choices = true
+	_render_setup_cards()
+	_country_card("no")
+	_date_card(4)
+	var visible_norway := false
+	for card: Button in nation_cards.get_children():
+		if "노르웨이" in card.text:
+			visible_norway = true
+	if not expanded_choices or browse_sector!="atlantic" or chosen_side!="no" or not visible_norway:
+		push_error("Expanded mode and the selected country card survive a date change")
 		get_tree().quit(1)
 		return
 	_open_setup_section("factions")
@@ -4669,6 +4690,8 @@ func _show_playtest_setup() -> void:
 
 func _show_setup() -> void:
 	setup_country_pinned = false
+	setup_theater_pinned = false
+	setup_reveal_country = false
 	_close_navigation_menu()
 	for command_chrome in [turn_digest,resource_strip,settlement_panel,chart_options,chart_options_button,regional_focus,first_panel,navigation]:
 		command_chrome.hide()
@@ -5180,13 +5203,17 @@ func _automatic_participants() -> Array:
 	return ScenarioState.ANCHORS.data[str(_country_preview_year())]["defaults"][chosen_side][str(count)].duplicate()
 
 func _year_changed(_unused: int) -> void:
-	expanded_choices = false
-	nation_page = 0
 	var keep := str(_selected(start_nation,chosen_side))
 	var opening := ScenarioState.period(_country_preview_year())
-	if not opening["theaters"].has(browse_sector) and (not setup_country_pinned or not _theater_info()["keys"].has(keep)):
+	var follow_recommendation := not setup_theater_pinned and not setup_country_pinned
+	if follow_recommendation:
 		browse_sector = opening["lead"]
+		nation_page = 0
 	_filter_nations()
+	if follow_recommendation:
+		var recommended: Array = opening["theaters"].get(browse_sector,[])
+		if not recommended.is_empty():
+			_select_value(start_nation,recommended[0])
 	if setup_country_pinned and not _select_value(start_nation,keep) and GOALS.data.has(keep):
 		for sector: Dictionary in CAMPAIGN_THEATERS.data["theaters"]:
 			if sector["keys"].has(keep):
@@ -5194,6 +5221,7 @@ func _year_changed(_unused: int) -> void:
 				_filter_nations()
 				_select_value(start_nation,keep)
 				break
+	setup_reveal_country = setup_country_pinned
 	_preview()
 
 
@@ -5440,6 +5468,7 @@ func _date_card(yi: int) -> void:
 
 func _theater_card(key: String) -> void:
 	setup_country_pinned = false
+	setup_theater_pinned = true
 	browse_sector = key
 	nation_page = 0
 	_filter_nations()
@@ -5486,6 +5515,7 @@ func _render_setup_cards() -> void:
 	_setup_card(theater_cards,"추천만 보기" if expanded_choices else "다른 국가·전역",false,func():
 		expanded_choices = not expanded_choices
 		nation_page = 0
+		setup_reveal_country = setup_country_pinned
 		_render_setup_cards())
 	var keys: Array = scope.get("keys",[]).duplicate()
 	if not expanded_choices and recommended.has(browse_sector):
@@ -5500,6 +5530,11 @@ func _render_setup_cards() -> void:
 			keys.append(selected)
 	var per_page: int = 6 if small else 8
 	var page_count: int = maxi(1,ceili(float(keys.size())/per_page))
+	if setup_reveal_country:
+		setup_reveal_country = false
+		var selected_index: int = keys.find(str(_selected(start_nation,"")))
+		if selected_index>=0:
+			nation_page = floori(float(selected_index)/per_page)
 	nation_page = clampi(nation_page,0,page_count-1)
 	for i in range(nation_page*per_page,mini((nation_page+1)*per_page,keys.size())):
 		var key: String = str(keys[i])
