@@ -126,10 +126,13 @@ func _confirm_undo() -> void:
 	undo_confirmation.title = "기기 저장 되돌리기"
 	add_child(undo_confirmation)
 	undo_confirmation.get_ok_button().hide()
+	var dialog_width := mini(296,int(main.get_viewport_rect().size.x)-28)
 	var content := VBoxContainer.new()
+	content.custom_minimum_size.x = dialog_width-24
 	undo_confirmation.add_child(content)
 	undo_prompt = Label.new()
 	undo_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	undo_prompt.custom_minimum_size.x = dialog_width-24
 	undo_prompt.text = "%s · %d턴으로 돌아갈까요?\n현재 기기 진행을 바꿉니다.\n서버 저장은 그대로입니다." % [main._nation_name(str(backup["side"])),int(backup["turn"])]
 	content.add_child(undo_prompt)
 	var actions := HBoxContainer.new()
@@ -147,7 +150,7 @@ func _confirm_undo() -> void:
 	undo_ok.pressed.connect(func():
 		_restore_local_backup(backup)
 		undo_confirmation.queue_free())
-	undo_confirmation.popup_centered(Vector2i(mini(296,int(main.get_viewport_rect().size.x)-28),180))
+	undo_confirmation.popup_centered(Vector2i(dialog_width,180))
 	undo_cancel.grab_focus()
 
 func _restore_local_backup(expected: Dictionary) -> void:
