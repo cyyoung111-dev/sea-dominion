@@ -90,9 +90,10 @@ func _run() -> void:
 	ui._refresh_campaign()
 	var snap:=saver.snapshot(ui.campaign)
 	ui._toggle_advisors()
-	ui._choose_advisor_category("priority")
 	await process_frame
 	var panel = ui.advisor_details.find_child("RegularCouncilComparison",true,false)
+	var top = ui.advisor_details.find_child("CouncilTurnPriority",true,false)
+	check(top!=null and top.get_parent().get_index()==0,"New ordinary council opens directly on its one priority summary")
 	check(ui.advisor_dialog.visible and ui.advisor_priority_button.visible and panel!=null,"Priority comparison reachable in ordinary campaign at 360px")
 	if panel!=null:
 		var operations=panel.find_child("Compare_operations",true,false)
@@ -145,6 +146,7 @@ func _run() -> void:
 
 	await _opening_peace_groups_and_detail_art(ui,saver)
 	await _warning_response_choices(ui,saver)
+	await _council_quiet_and_supply(ui,saver)
 	await _opening_combination(ui,saver)
 	await _ordinary_counteroffer(ui,saver)
 	await _defer_and_art(ui,saver)
@@ -163,6 +165,40 @@ func _run() -> void:
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
 
+func _council_quiet_and_supply(ui,saver) -> void:
+	var original=ui.campaign
+	var game:=Game.new()
+	game.start("uk",0,["uk","de","us","jp"])
+	game.turn=4
+	ui.campaign=game
+	ui._close_council()
+	ui._show_game()
+	ui._refresh_campaign()
+	for w in [320,390]:
+		root.size=Vector2i(w,740)
+		ui._close_council()
+		ui._toggle_advisors()
+		ui._choose_advisor_category("priority")
+		await process_frame
+		var reason: Label=ui.advisor_details.find_child("CouncilPriorityReason",true,false)
+		check(reason!=null and reason.text.contains("이번 턴은 보류해도 됩니다") and ui.advisor_details.find_child("CouncilPriorityReview",true,false)==null,"Quiet turn does not present an optional proposal as urgent")
+	var fleet: Dictionary=game.naval.fleets.filter(func(row): return row["side"]=="uk" and game.ports[int(row["port"])]["owner"]=="uk")[0]
+	fleet["supply"]=45
+	game.economy.resources["parts"]=20
+	ui._refresh_first_turn()
+	await process_frame
+	var before: Dictionary=saver.snapshot(game)
+	var review: Button=ui.advisor_details.find_child("CouncilPriorityReview",true,false)
+	check(review!=null and review.text=="함대 보급 검토","Legal critically low supply receives one review shortcut")
+	if review!=null:
+		review.pressed.emit()
+		check(ui.advisor_terms.get("role")=="logistics" and ui.advisor_scene_step==0 and saver.snapshot(game)==before,"Priority shortcut opens review with no spend")
+	ui._close_council()
+	ui.campaign=original
+	ui._show_game()
+	ui._refresh_campaign()
+	root.size=Vector2i(360,740)
+
 func _warning_response_choices(ui,saver) -> void:
 	var original = ui.campaign
 	var game:=Game.new()
@@ -180,6 +216,14 @@ func _warning_response_choices(ui,saver) -> void:
 	var warnings: Array = ui._council_opening_port_warnings()
 	var panel: Control = ui.advisor_details.find_child("CouncilOpeningPortWarnings",true,false)
 	check(panel!=null and panel.is_visible_in_tree() and warnings.size()>3,"Opening notice lists real warnings at 360 px")
+	var priority: Button=ui.advisor_details.find_child("CouncilPriorityReview",true,false)
+	check(priority!=null and not warnings.is_empty(),"Opening warning has one priority review shortcut")
+	if priority!=null and not warnings.is_empty():
+		priority.pressed.emit()
+		await process_frame
+		check(ui.warning_comparison_port==int(warnings[0]["port"]) and ui.advisor_terms.is_empty() and saver.snapshot(game)==before,"Priority opens the live comparison without commanding an action")
+		ui._toggle_council_warning_comparison(int(warnings[0]["port"]),game.turn)
+		await process_frame
 	var next: Button = ui.advisor_details.find_child("CouncilWarningNext",true,false)
 	if next!=null:
 		next.pressed.emit()
@@ -653,6 +697,11 @@ func _ordinary_counteroffer(ui,saver) -> void:
 	var back: Button = ui.advisor_details.find_child("CouncilReturnToDebate",true,false)
 	var compare: Label = ui.advisor_details.find_child("CouncilDecisionBalances",true,false)
 	check(back!=null and compare!=null and compare.text.contains("→"),"Decision compares remaining resources and offers a route back")
+	var outcome: Control=ui.advisor_details.find_child("CouncilOutcomeSummary",true,false)
+	var immediate: Label=ui.advisor_details.find_child("CouncilOutcomeImmediate",true,false)
+	var hold: Label=ui.advisor_details.find_child("CouncilOutcomeHold",true,false)
+	check(outcome!=null and outcome.get_parent().get_index()==0 and immediate!=null and immediate.text.contains("석유") and hold!=null and hold.text.contains("현재 항구") and compare.get_parent()==outcome,"Opening decision separates immediate result, hold, and forecast above the replay controls")
+	check(saver.snapshot(game)==before,"Reading split decision outcomes changes no campaign state")
 	if back!=null:
 		back.pressed.emit()
 		await process_frame
@@ -667,6 +716,9 @@ func _ordinary_counteroffer(ui,saver) -> void:
 		ui._proceed_advice_scene()
 		check(ui._execute_advice() and int(fleet["port"])==mooring and int(fleet["supply"])>70 and game.economy.resources["oil"]==before["economy"]["resources"]["oil"] and game.economy.resources["parts"]==before["economy"]["resources"]["parts"]-2,"Only explicitly chosen supply order runs; movement and oil remain untouched")
 		check(game.council_dispatches.size()==1 and game.council_dispatches[0]["delta"].get("parts",0)==-2,"Ordinary council execution leaves one actual dispatch")
+		var latest: Control=ui.advisor_details.find_child("CouncilLatestReceipt",true,false)
+		var effect: Label=ui.advisor_details.find_child("CouncilLatestReceiptEffect",true,false)
+		check(latest!=null and latest.get_parent().get_index()==0 and effect!=null and effect.text.contains("부품 -200톤") and not effect.text.contains("예상"),"After explicit execution the same top area shows actual spending, not a forecast")
 		ui._choose_advisor_category("priority")
 		await process_frame
 		var current_dispatch = ui.advisor_details.find_child("CurrentCouncilDispatch",true,false)
