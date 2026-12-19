@@ -334,6 +334,63 @@ func _ordinary_counteroffer(ui,saver) -> void:
 			int(resumed.naval.find_fleet(int(note["fleet"]))["port"])==target,"A confirmed fresh decision moves once, charges once, and removes the note")
 	else:
 		check(false,"The due note is still feasible in the ordinary campaign fixture")
+	check(saver.restore(resumed,with_note) and resumed.advance() and resumed.council_deferred_move.get("due")==resumed.turn,
+		"A saved note can seed the ordinary counteroffer fixture")
+	# Use legal test-only destinations to ensure the reopened route is not the global top offer.
+	for candidate_fleet: Dictionary in resumed.naval.fleets:
+		if candidate_fleet["side"]!=resumed.side:
+			continue
+		candidate_fleet["supply"] = 70
+		for port_id: int in resumed.ai.adjacent_ports(int(candidate_fleet["port"])):
+			resumed.ports[port_id]["owner"] = resumed.side
+	var primary: Dictionary = ui._staff_proposals()["operations"]
+	var lower: Dictionary = {}
+	for candidate_fleet: Dictionary in resumed.naval.fleets:
+		for port_id: int in resumed.ai.adjacent_ports(int(candidate_fleet["port"])):
+			var option: Dictionary = ui._first_move_offer(candidate_fleet["id"],port_id)
+			if not option.is_empty() and option!=primary:
+				lower = option
+				break
+		if not lower.is_empty():
+			break
+	check(not primary.is_empty() and not lower.is_empty() and primary!=lower,"Ordinary fixture has a legal route that is not the current top recommendation")
+	if not lower.is_empty():
+		resumed.restore_council_deferred_move({"side":resumed.side,"due":resumed.turn,"fleet":lower["fleet"],
+			"origin":lower["origin"],"port":lower["port"],"supply":lower["supply"],"oil":resumed.economy.resources["oil"]})
+		ui._choose_advisor_category("priority")
+		ui._open_deferred_move(lower)
+		ui._proceed_advice_scene()
+		await process_frame
+		var alternatives: Array = ui._motion_alternatives(lower).filter(func(option):return option["role"]=="logistics")
+		check(alternatives.size()==1 and ui.advisor_scene_step==1,"The lower-ranked reopened route offers its own same-fleet resupply")
+		if alternatives.size()==1:
+			var note_before: Dictionary = resumed.council_deferred_move.duplicate(true)
+			var before_choice: Dictionary = saver.snapshot(resumed)
+			ui._choose_motion_alternative(alternatives[0],true)
+			ui._restore_motion_origin()
+			check(ui.advisor_terms.get("deferred_note")==note_before and saver.snapshot(resumed)==before_choice,
+				"Going back from the counteroffer retains the exact note without a charge")
+			ui._choose_motion_alternative(alternatives[0],true)
+			ui._proceed_advice_scene()
+			var target: int = int(lower["port"])
+			var owner: String = resumed.ports[target]["owner"]
+			resumed.ports[target]["owner"] = "neutral"
+			var after_external_change: Dictionary = saver.snapshot(resumed)
+			check(not ui._execute_advice() and saver.snapshot(resumed)==after_external_change and resumed.council_deferred_move==note_before,
+				"A stale reopened counteroffer neither charges nor removes the saved agenda")
+			resumed.ports[target]["owner"] = owner
+			ui._choose_advisor_category("priority")
+			ui._open_deferred_move(lower)
+			ui._proceed_advice_scene()
+			ui._choose_motion_alternative(alternatives[0],true)
+			ui._proceed_advice_scene()
+			var fleet_before: Dictionary = resumed.naval.find_fleet(int(lower["fleet"]))
+			var parts_before: int = resumed.economy.resources["parts"]
+			var oil_before: int = resumed.economy.resources["oil"]
+			check(ui._execute_advice() and resumed.council_deferred_move.is_empty() and fleet_before["port"]==lower["origin"] and
+				fleet_before["supply"]>70 and resumed.economy.resources["parts"]==parts_before-2 and resumed.economy.resources["oil"]==oil_before,
+				"An explicitly confirmed alternative to an outranked route executes once, resupplies without moving and closes the note")
+			check(not ui._execute_advice() and resumed.economy.resources["parts"]==parts_before-2,"A second click cannot spend from the closed counteroffer")
 	check(saver.restore(resumed,with_note) and resumed.advance() and resumed.advance() and resumed.council_deferred_move.is_empty(),
 		"An unused note expires after its one review month")
 	ui._close_council()
