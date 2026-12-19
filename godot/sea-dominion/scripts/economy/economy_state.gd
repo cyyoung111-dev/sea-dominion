@@ -29,6 +29,11 @@ const PORT_OVERHEAD_RULE_NOTE := "일반 항구 세입 중 50백만 초과분의
 const STORAGE_RESERVES := {"steel":113,"food":125,"parts":75}
 const STORAGE_RULE_NOTE := "철강·식량·부품은 비축 기준(11,300·12,500·7,500톤)을 넘는 일반 항구 생산분의 60%만 입고됩니다. 기존 재고·석유·교역·시설·연구 보너스는 그대로입니다."
 
+func material_storage_note() -> String:
+	if not material_storage_balance:
+		return ""
+	return SURPLUS_RULE_NOTE if surplus_balance else STORAGE_RULE_NOTE
+
 func initialize(ports: Array, side: String) -> void:
 	research = Research.new()
 	project.clear()

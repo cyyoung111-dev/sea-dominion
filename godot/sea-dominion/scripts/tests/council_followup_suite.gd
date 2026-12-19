@@ -124,6 +124,24 @@ func _run() -> void:
 	chart._show_game()
 	chart._refresh_campaign()
 	check(chart._monthly_port_lines(last_with_changes,3).size()>1,"Current reports show at least one named port instead of only net counts")
+	check("\n".join(chart._monthly_port_lines(last_with_changes,3)).contains("새 소유권은 다음 달 정산부터 반영"),"Real captured home-side ports explain the current-before and next-after order")
+	check(chart._monthly_port_lines(older,3).is_empty(),"No port-transition explanation is invented for legacy records lacking the actual report")
+	var econ = pacific.economy
+	var original_flags := [bool(econ.material_storage_balance),bool(econ.surplus_balance)]
+	econ.material_storage_balance = true
+	econ.surplus_balance = true
+	chart._refresh_settlement()
+	check(econ.material_storage_note()==econ.SURPLUS_RULE_NOTE and chart.settlement_goods.text.contains(econ.material_storage_note()) and not chart.settlement_goods.text.contains(econ.STORAGE_RULE_NOTE),"Monthly panel displays the same tiered storage rule as the brief")
+	econ.surplus_balance = false
+	chart._refresh_settlement()
+	check(econ.material_storage_note()==econ.STORAGE_RULE_NOTE and chart.settlement_goods.text.contains(econ.STORAGE_RULE_NOTE),"Legacy governed 60 percent wording is used only with that rule")
+	econ.material_storage_balance = false
+	chart._refresh_settlement()
+	check(econ.material_storage_note().is_empty() and not chart.settlement_goods.text.contains(econ.STORAGE_RULE_NOTE),"Existing snapshots with no reduction flags gain no invented rule")
+	econ.material_storage_balance = original_flags[0]
+	econ.surplus_balance = original_flags[1]
+	check(chart._opening_threshold_text("해역 확보",18,25,"개 항구").contains("목표 해역 내 자국·동맹 항구") and chart.goal_label.text.contains("목표 해역 내 자국·동맹 항구"),"Brief and in-game progress both name allied port coverage")
+
 	var america:=Game.new()
 	check(america.start("us",2,["us","jp","au","uk"]),"US combat dropdown fixture")
 	america.diplomacy.change("us","au","ally")

@@ -39,6 +39,10 @@ var capital_debate_open := false
 var capital_heard_role := ""
 var council_settlement_open := false
 var advisor_scene_step := 0
+var advisor_read_agendas: Array[Dictionary] = []
+var advisor_read_campaign := 0
+var advisor_read_turn := -1
+const AFFILIATED_REGION_GOAL := "목표 해역 내 자국·동맹 항구"
 var advisor_has_debaters := false
 var advisor_back_button: Button
 var advisor_priority_button: Button
@@ -826,6 +830,7 @@ func _new_campaign() -> void:
 	dialog.popup_centered()
 
 func _show_game() -> void:
+	advisor_read_agendas.clear()
 	battle_result.hide()
 	_close_council()
 	advisor_detail_turn = 0
@@ -1141,7 +1146,7 @@ func _refresh_campaign() -> void:
 	status.text = ("플레이 테스트 · 저장 안 함 · %d턴" if playtest_session else "Godot 시험판 · %d턴") % turn
 	var progress: PackedStringArray = []
 	for item in campaign.outcome.get("conditions", []):
-		progress.append("%s %d/%d" % item)
+		progress.append("%s %d/%d" % [_goal_measure_label(str(item[0])),item[1],item[2]])
 	goal_label.text = "%s | %s%s" % [_display_goal_title(str(campaign.outcome.get("title","")),campaign.side,int(date[0])), " · ".join(progress), " | 승리" if campaign.outcome.get("win",false) else (" | 패배" if campaign.outcome.get("defeat",false) else "")]
 	if campaign.outcome.has("failure_reason"):
 		goal_label.text = "미션 실패 | " + str(campaign.outcome["failure_reason"])
@@ -3538,6 +3543,8 @@ func _monthly_port_lines(record: Dictionary, limit: int) -> PackedStringArray:
 		lines.append("%s %s%s" % [_port_name(event["port"]),change,cause])
 	if review["events"].size()>limit:
 		lines.append("외 %d건 · 작전 기록에서 모두 보기" % (review["events"].size()-limit))
+	if review["events"].any(func(event: Dictionary): return event["own"]):
+		lines.append("이번 달 정산은 소유권 변경 전 기준입니다. 새 소유권은 다음 달 정산부터 반영됩니다.")
 	return lines
 
 func _refresh_settlement() -> void:
@@ -3555,8 +3562,9 @@ func _refresh_settlement() -> void:
 	settlement_goods.text = "철강 %s · 식량 %s · 석유 %s · 부품 %s" % [
 		_tonnes(int(a["steel"])-int(b["steel"]),true),_tonnes(int(a["food"])-int(b["food"]),true),
 		_tonnes(int(a["oil"])-int(b["oil"]),true),_tonnes(int(a["parts"])-int(b["parts"]),true)]
-	if campaign.economy.material_storage_balance:
-		settlement_goods.text += "\n"+campaign.economy.STORAGE_RULE_NOTE
+	var storage_note: String = campaign.economy.material_storage_note()
+	if not storage_note.is_empty():
+		settlement_goods.text += "\n"+storage_note
 	var port_lines := _monthly_port_lines(record,3)
 	settlement_ports.text = "\n".join(port_lines)
 	settlement_ports.visible = not port_lines.is_empty()
@@ -4718,10 +4726,9 @@ func _brief_preview() -> void:
 		var first_month := BudgetPlan.forecast(trial)
 		var summary := _label(strength,_opening_forecast_text(first_month))
 		summary.name = "OpeningCashForecast"
-		if trial.economy.surplus_balance:
-			_label(strength,trial.economy.SURPLUS_RULE_NOTE)
-		elif trial.economy.material_storage_balance:
-			_label(strength,trial.economy.STORAGE_RULE_NOTE)
+		var storage_note: String = trial.economy.material_storage_note()
+		if not storage_note.is_empty():
+			_label(strength,storage_note)
 		if trial.economy.port_overhead_balance:
 			_label(strength,trial.economy.PORT_OVERHEAD_RULE_NOTE)
 		if not starting_profile.is_empty():
@@ -4795,7 +4802,11 @@ func _opening_forecast_text(estimate: Dictionary) -> String:
 	var rates: Dictionary = estimate["delta"]
 	return "첫 월말 예상 · 순자금 %+d백만 · 유지비 %d백만\n철강 %s · 식량 %s · 석유 %s · 부품 %s\n현재 배치·등록 교역 기준. 턴 중 명령과 사건에 따라 달라질 수 있습니다." % [estimate["cash_delta"],estimate["upkeep"],_tonnes(rates["steel"],true),_tonnes(rates["food"],true),_tonnes(rates["oil"],true),_tonnes(rates["parts"],true)]
 
+func _goal_measure_label(measure: String) -> String:
+	return AFFILIATED_REGION_GOAL if measure=="해역 확보" else measure
+
 func _opening_threshold_text(measure: String, current: int, target: int, unit: String) -> String:
+	measure = _goal_measure_label(measure)
 	if current >= target:
 		return "%s · 충족 (현재 %d%s, 기준 %d%s 이상)" % [measure,current,unit,target,unit]
 	return "%s · 현재 %d%s / 목표 %d%s 이상" % [measure,current,unit,target,unit]
@@ -7022,6 +7033,38 @@ func _go_back_to_council_discussion() -> void:
 	_refresh_first_turn()
 	advisor_scroll.set_deferred("scroll_vertical",0)
 
+func _council_repeat_terms() -> Dictionary:
+	var instance: int = campaign.get_instance_id()
+	if advisor_read_campaign!=instance or advisor_read_turn!=campaign.turn:
+		advisor_read_agendas.clear()
+		advisor_read_campaign = instance
+		advisor_read_turn = campaign.turn
+	if advisor_terms.is_empty() or advisor_terms.get("turn")!=campaign.turn or advisor_terms.get("side")!=campaign.side or advisor_terms.has("motion_origin") or advisor_terms.has("deferred_supply_note"):
+		return {}
+	var role: String = advisor_terms["role"]
+	var plan: Dictionary = advisor_terms["proposal"]
+	var speakers: Dictionary = {}
+	for office: String in COUNCIL_OFFICES:
+		var person: Dictionary = _council_speaker(office,plan if office==role else {})
+		if not person.is_empty():
+			speakers[office] = person.get("key",person.get("name",""))
+	# Keep the shortcut local to this meeting and to the same offer and context.
+	return {"side":campaign.side,"terms":[role,plan,advisor_terms.get("deferred_note",{})],
+		"resources":campaign.economy.resources.duplicate(),"gold":campaign.economy.gold,
+		"speakers":speakers,"cost":_advisor_points(role,plan),"effect":_review_consequence(role,plan),
+		"alternatives":_motion_alternatives(plan) if role=="operations" else [],
+		"budget":BudgetPlan.alternatives(campaign,role,plan)}
+
+func _reopen_read_council_decision(expected: Dictionary, epoch: int) -> void:
+	if not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=0 or advisor_terms.is_empty() or not advisor_has_debaters or advisor_review_epoch!=epoch:
+		return
+	if expected.is_empty() or expected not in advisor_read_agendas or _council_repeat_terms()!=expected:
+		_refresh_first_turn()
+		return
+	advisor_scene_step = 2
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",0)
+
 func _render_advice() -> void:
 	var role: String = advisor_terms["role"]
 	var proposal: Dictionary = advisor_terms["proposal"]
@@ -7078,8 +7121,19 @@ func _render_advice() -> void:
 	if advisor_scene_step==0:
 		_council_reply(role,voice,"직접 지시" if direct else "제안",speaker)
 		_label(advisor_details,"다른 담당관의 판단을 듣고 결정합니다." if advisor_has_debaters else "추가 발언은 없습니다. 집행과 보류의 차이를 확인할 수 있습니다.")
+		if advisor_has_debaters:
+			var read_terms := _council_repeat_terms()
+			if not read_terms.is_empty() and read_terms in advisor_read_agendas:
+				var skip := _button(advisor_details,"이미 들은 토론 · 결정 화면으로",_reopen_read_council_decision.bind(read_terms,advisor_review_epoch))
+				skip.name = "CouncilReadDecision"
+				skip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		return
 	if advisor_scene_step==1:
+		var read_terms := _council_repeat_terms()
+		if not read_terms.is_empty() and read_terms not in advisor_read_agendas:
+			if advisor_read_agendas.size()>=24:
+				advisor_read_agendas.pop_front()
+			advisor_read_agendas.append(read_terms.duplicate(true))
 		for reply: Dictionary in replies:
 			_council_reply(reply["role"],reply["line"],reply["stance"],reply["speaker"],reply.get("caption",""))
 		for reply: Dictionary in replies:
@@ -8359,7 +8413,7 @@ func _render_victory_progress() -> void:
 		var name: String = row["name"]
 		var missing: int = row["missing"]
 		var gap := "충족" if missing==0 else ("%d턴 더 진행" % missing if name=="경과 턴" else "%d 부족" % missing)
-		_label(panel,"%s · %d / %d · %s" % [name,row["actual"],row["target"],gap])
+		_label(panel,"%s · %d / %d · %s" % [_goal_measure_label(name),row["actual"],row["target"],gap])
 		if missing==0:
 			continue
 		match name:

@@ -215,6 +215,38 @@ func _ordinary_counteroffer(ui,saver) -> void:
 	ui._choose_advisor_category("priority")
 	await process_frame
 	var origin: Dictionary = ui._staff_proposals().get("operations",{})
+	if not origin.is_empty():
+		var initial_order: Dictionary = saver.snapshot(game)
+		ui._open_advisor_role("operations")
+		check(ui.advisor_details.find_child("CouncilReadDecision",true,false)==null,"First review must not offer a shortcut")
+		ui._proceed_advice_scene()
+		check(ui.advisor_scene_step==1 and saver.snapshot(game)==initial_order,"Reading the discussion spends nothing")
+		ui._choose_advisor_category("priority")
+		ui._open_advisor_role("operations")
+		var reread: Button = ui.advisor_details.find_child("CouncilReadDecision",true,false)
+		check(reread!=null and reread.visible,"Same turn and unchanged offer gives a separate decision shortcut")
+		if reread!=null:
+			var guarded: Dictionary = ui._council_repeat_terms()
+			var epoch: int = ui.advisor_review_epoch
+			var old_oil: int = game.economy.resources["oil"]
+			game.economy.resources["oil"] = old_oil+2
+			var changed_oil: Dictionary = saver.snapshot(game)
+			ui._reopen_read_council_decision(guarded,epoch)
+			check(ui.advisor_scene_step==0 and saver.snapshot(game)==changed_oil,"A changed balance invalidates the previously offered shortcut")
+			game.economy.resources["oil"] = old_oil
+			ui._choose_advisor_category("priority")
+			ui._open_advisor_role("operations")
+			ui._reopen_read_council_decision(guarded,epoch)
+			check(ui.advisor_scene_step==0,"An old button cannot advance a reopened review")
+			reread = ui.advisor_details.find_child("CouncilReadDecision",true,false)
+			check(reread!=null,"Unchanged restored quote offers the current button")
+			if reread!=null:
+				reread.pressed.emit()
+				check(ui.advisor_scene_step==2 and saver.snapshot(game)==initial_order and ui.advisor_execute_button.text=="명령 실행","Shortcut opens final decision without spending or applying an order")
+				ui._go_back_to_council_discussion()
+				check(ui.advisor_scene_step==1 and saver.snapshot(game)==initial_order,"Returning to debate from the shortcut is free")
+		ui._choose_advisor_category("priority")
+
 	check(not origin.is_empty() and not ui.playtest_session,"Ordinary campaign has a legal proposal")
 	if origin.is_empty():
 		return
