@@ -3,6 +3,8 @@ const Game=preload("res://scripts/core/campaign_state.gd")
 const Save=preload("res://scripts/save/campaign_save.gd")
 const Yard=preload("res://scripts/core/yard_readiness.gd")
 const Scene=preload("res://scenes/main.tscn")
+const Historic=preload("res://scripts/core/historic_opening.gd")
+const Budget=preload("res://scripts/core/council_budget.gd")
 var count:=0
 var fails:=0
 func _initialize() -> void:
@@ -23,6 +25,45 @@ func _order(g,id:int) -> String:
 	var key: String=y["id"]
 	var ok:bool=g.naval.order_repeat(key,g.side,id,1939,g.turn,g.ports,g.economy) if y["held"] else g.naval.order_ship(key,g.side,id,1939,g.turn,g.ports,g.economy)
 	return key if ok else ""
+func _settlement_lookahead(chart,saver) -> void:
+	var g:=Game.new()
+	g.ai.difficulty="easy"
+	check(g.start("jp",3,["jp","us","uk","cn","au","nl","nz","de"]),"1942 Japan month-label fixture")
+	Historic.apply_resources(g)
+	chart.campaign=g
+	chart._refresh_campaign()
+	check(not chart.settlement_outlook.visible and chart.settlement_outlook.text.is_empty(),"First month does not invent a prior settlement or month comparison")
+	check(g.advance(),"Actual August closes")
+	var state: Dictionary=saver.snapshot(g)
+	chart._refresh_campaign()
+	var current: Dictionary=Budget.forecast(g)
+	var settled: Dictionary=g.last_settlement_record()
+	var lost: Array=g.port_month_review(settled)["events"].filter(func(event): return event["own"] and event["from"]=="jp")
+	check(lost.size()==5 and int(settled["after"]["gold"])-int(settled["before"]["gold"])==130 and current["cash_delta"]==114,"Real August port loss changes expected September cash")
+	check(chart.settlement_cash.text.begins_with("확정 · 1942년 08월") and chart.settlement_cash.text.contains("자금 +130백만") and chart.settlement_goods.text.contains("3,700톤"),"The map report labels actual cash and goods with their August date")
+	check(chart.settlement_outlook.visible and chart.settlement_outlook.text.contains("1942년 09월") and chart.settlement_outlook.text.contains("자금 +114백만") and chart.settlement_outlook.text.contains("2,600톤"),"The map separately labels September cash and goods as a current forecast")
+	check(chart.settlement_goods.text.contains("항구 수가 같아도") and chart.settlement_ports.text.contains("다음 달 정산부터 반영"),"Stockpile effects and ownership timing are separately explained")
+	chart._toggle_advisors()
+	chart._choose_advisor_category("priority")
+	await process_frame
+	var toggle: Button=chart.advisor_details.find_child("CouncilSettlementToggle",true,false)
+	if toggle!=null:
+		toggle.pressed.emit()
+		await process_frame
+	var estimate:Label=chart.advisor_details.find_child("CouncilSettlementOutlook",true,false)
+	var treasury:Label=chart.advisor_details.find_child("CouncilSettlementTreasury",true,false)
+	check(estimate!=null and treasury!=null and estimate.text==chart.settlement_outlook.text and treasury.text.begins_with("확정 · 1942년 08월"),"The same distinct dates and forecast are visible in the 360px council")
+	check(saver.snapshot(g)==state,"Opening and expanding both displays does not modify the campaign")
+	chart._close_council()
+	var restored:=Game.new()
+	check(saver.restore(restored,JSON.parse_string(JSON.stringify(state))),"Lookahead remains available from unchanged save format")
+	chart.campaign=restored
+	chart._refresh_settlement()
+	check(chart.settlement_outlook.text.contains("자금 +114백만") and restored.advance() and int(restored.economy.gold)==int(current["cash_due"]),"Forecast survives a reload and matches the next no-order settlement")
+	restored.outcome={"win":true}
+	chart._refresh_settlement()
+	check(not chart.settlement_outlook.visible and chart.settlement_outlook.text.is_empty(),"A completed campaign does not forecast another settlement")
+
 func _run() -> void:
 	var saver:=Save.new()
 	var nz=open("nz")
@@ -141,6 +182,8 @@ func _run() -> void:
 	econ.material_storage_balance = original_flags[0]
 	econ.surplus_balance = original_flags[1]
 	check(chart._opening_threshold_text("해역 확보",18,25,"개 항구").contains("목표 해역 내 자국·동맹 항구") and chart.goal_label.text.contains("목표 해역 내 자국·동맹 항구"),"Brief and in-game progress both name allied port coverage")
+
+	await _settlement_lookahead(chart,saver)
 
 	var america:=Game.new()
 	check(america.start("us",2,["us","jp","au","uk"]),"US combat dropdown fixture")

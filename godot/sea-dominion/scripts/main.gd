@@ -33,6 +33,10 @@ var opening_staff_confirmed := false
 var opening_network: Dictionary = {}
 var tactical_cost_buttons: Array[Dictionary] = []
 var advisor_execute_button: Button
+var advisor_repeat_button: Button
+var advisor_rehear_button: Button
+var advisor_repeat_expected: Dictionary = {}
+var advisor_repeat_epoch := -1
 var regular_capital_open := false
 var capital_preferred_hull := ""
 var capital_debate_open := false
@@ -133,6 +137,7 @@ var settlement_panel: Control
 var settlement_ports: Label
 var settlement_cash: Label
 var settlement_goods: Label
+var settlement_outlook: Label
 var resource_strip: VBoxContainer
 var mobile_resource_detail: AcceptDialog
 const RESOURCE_KEYS := ["gold","steel","food","oil","parts"]
@@ -167,6 +172,8 @@ var setup_settings: Array[Control] = []
 var setup_selection: Label
 var setup_map_home_key := ""
 var setup_country_pinned := false
+var setup_theater_pinned := false
+var setup_reveal_country := false
 var setup_title: Label
 var faction_filters: GridContainer
 var time_cards: GridContainer
@@ -610,7 +617,9 @@ func _build_campaign_controls() -> void:
 	settlement_goods = _label(settlement)
 	settlement_ports = _label(settlement)
 	settlement_ports.name = "MonthlyTerritoryReport"
-	for line in [settlement_cash,settlement_goods,settlement_ports]:
+	settlement_outlook = _label(settlement)
+	settlement_outlook.name = "MonthlySettlementOutlook"
+	for line in [settlement_cash,settlement_goods,settlement_ports,settlement_outlook]:
 		line.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
 	settlement_panel.hide()
 	_build_first_turn(panel)
@@ -1564,6 +1573,7 @@ func _roomy_option(parent: Control, title: String) -> OptionButton:
 # a proposal's button or panel consumes the pointer. Mouse and keyboard
 # keep the normal Godot controls. A swipe never submits a button press.
 class CouncilTouchScroll extends ScrollContainer:
+	var on_review_key: Callable
 	var finger := -1
 	var origin := Vector2.ZERO
 	var origin_scroll := 0
@@ -1608,6 +1618,9 @@ class CouncilTouchScroll extends ScrollContainer:
 			candidate = null
 			edit_candidate = null
 			consumed_touch = false
+			return
+		if event is InputEventKey and on_review_key.is_valid():
+			on_review_key.call(event)
 			return
 		# Godot Web may deliver the matching emulated mouse event after touch-up.
 		# The touch path owns activation, even after the finger is cleared.
@@ -3650,27 +3663,50 @@ func _monthly_port_lines(record: Dictionary, limit: int) -> PackedStringArray:
 		lines.append("이번 달 정산은 소유권 변경 전 기준입니다. 새 소유권은 다음 달 정산부터 반영됩니다.")
 	return lines
 
+func _settlement_goods_summary(record: Dictionary) -> String:
+	var after: Dictionary = record["after"]
+	var before: Dictionary = record["before"]
+	return "철강 %s · 식량 %s · 석유 %s · 부품 %s" % [
+		_tonnes(int(after["steel"])-int(before["steel"]),true),_tonnes(int(after["food"])-int(before["food"]),true),
+		_tonnes(int(after["oil"])-int(before["oil"]),true),_tonnes(int(after["parts"])-int(before["parts"]),true)]
+
+func _settlement_storage_note() -> String:
+	var rule: String = campaign.economy.material_storage_note()
+	if rule.is_empty():
+		return ""
+	return "항구 수가 같아도 비축 기준을 넘으면 일부 생산분은 입고되지 않습니다.\n"+rule
+
+func _settlement_outlook_text() -> String:
+	if campaign.last_settlement_record().is_empty() or campaign.outcome.get("win",false) or campaign.outcome.get("defeat",false):
+		return ""
+	var estimate := BudgetPlan.forecast(campaign)
+	var date: Array = campaign.current_date()
+	var resources: Dictionary = estimate["delta"]
+	return "다음 정산 전망 · %d년 %02d월 · 현재 보유 항구 기준\n세입 %d · 유지비 %d · 교역 등 %+d → 자금 %+d백만\n철강 %s · 식량 %s · 석유 %s · 부품 %s\n추가 명령과 소유권 변동 전 전망입니다." % [
+		date[0],date[1],estimate["income"],estimate["upkeep"],int(estimate["cash_delta"])-int(estimate["income"])+int(estimate["upkeep"]),estimate["cash_delta"],
+		_tonnes(int(resources["steel"]),true),_tonnes(int(resources["food"]),true),_tonnes(int(resources["oil"]),true),_tonnes(int(resources["parts"]),true)]
+
 func _refresh_settlement() -> void:
 	settlement_panel.visible = not campaign.chronicle.is_empty()
 	if not settlement_panel.visible:
 		settlement_cash.text = ""
 		settlement_goods.text = ""
 		settlement_ports.hide()
+		settlement_outlook.text = ""
+		settlement_outlook.hide()
 		return
 	var record: Dictionary = campaign.chronicle.back()
 	var date: Array = CampaignState.date_for_turn(campaign.year,campaign.start_month,int(record["turn"])-1)
-	var a: Dictionary = record["after"]
-	var b: Dictionary = record["before"]
-	settlement_cash.text = "%d년 %02d월 %s" % [date[0],date[1],_settlement_cash_summary(record)]
-	settlement_goods.text = "철강 %s · 식량 %s · 석유 %s · 부품 %s" % [
-		_tonnes(int(a["steel"])-int(b["steel"]),true),_tonnes(int(a["food"])-int(b["food"]),true),
-		_tonnes(int(a["oil"])-int(b["oil"]),true),_tonnes(int(a["parts"])-int(b["parts"]),true)]
-	var storage_note: String = campaign.economy.material_storage_note()
+	settlement_cash.text = "확정 · %d년 %02d월 %s" % [date[0],date[1],_settlement_cash_summary(record)]
+	settlement_goods.text = _settlement_goods_summary(record)
+	var storage_note := _settlement_storage_note()
 	if not storage_note.is_empty():
 		settlement_goods.text += "\n"+storage_note
 	var port_lines := _monthly_port_lines(record,3)
 	settlement_ports.text = "\n".join(port_lines)
 	settlement_ports.visible = not port_lines.is_empty()
+	settlement_outlook.text = _settlement_outlook_text()
+	settlement_outlook.visible = not settlement_outlook.text.is_empty()
 
 func _refresh_logs() -> void:
 	var lines: PackedStringArray = []
@@ -3921,8 +3957,27 @@ func _run_smoke_test() -> void:
 		return
 	_theater_card("asia")
 	_date_card(1)
-	if browse_sector != "med":
-		push_error("Theater recommendations must follow the new opening when no country is pinned")
+	if browse_sector != "asia" or chosen_side!="th":
+		push_error("An explicitly chosen theater survives a date change without a country pin")
+		get_tree().quit(1)
+		return
+	_show_setup()
+	_date_card(1)
+	if browse_sector != "med" or chosen_side!=str(ScenarioState.period(1940)["theaters"]["med"][0]):
+		push_error("Without a manual choice, the new date still selects its recommended theater and nation")
+		get_tree().quit(1)
+		return
+	_theater_card("atlantic")
+	expanded_choices = true
+	_render_setup_cards()
+	_country_card("no")
+	_date_card(4)
+	var visible_norway := false
+	for card: Button in nation_cards.get_children():
+		if "노르웨이" in card.text:
+			visible_norway = true
+	if not expanded_choices or browse_sector!="atlantic" or chosen_side!="no" or not visible_norway:
+		push_error("Expanded mode and the selected country card survive a date change")
 		get_tree().quit(1)
 		return
 	_open_setup_section("factions")
@@ -4636,6 +4691,8 @@ func _show_playtest_setup() -> void:
 
 func _show_setup() -> void:
 	setup_country_pinned = false
+	setup_theater_pinned = false
+	setup_reveal_country = false
 	_close_navigation_menu()
 	for command_chrome in [turn_digest,resource_strip,settlement_panel,chart_options,chart_options_button,regional_focus,first_panel,navigation]:
 		command_chrome.hide()
@@ -5147,13 +5204,17 @@ func _automatic_participants() -> Array:
 	return ScenarioState.ANCHORS.data[str(_country_preview_year())]["defaults"][chosen_side][str(count)].duplicate()
 
 func _year_changed(_unused: int) -> void:
-	expanded_choices = false
-	nation_page = 0
 	var keep := str(_selected(start_nation,chosen_side))
 	var opening := ScenarioState.period(_country_preview_year())
-	if not opening["theaters"].has(browse_sector) and (not setup_country_pinned or not _theater_info()["keys"].has(keep)):
+	var follow_recommendation := not setup_theater_pinned and not setup_country_pinned
+	if follow_recommendation:
 		browse_sector = opening["lead"]
+		nation_page = 0
 	_filter_nations()
+	if follow_recommendation:
+		var recommended: Array = opening["theaters"].get(browse_sector,[])
+		if not recommended.is_empty():
+			_select_value(start_nation,recommended[0])
 	if setup_country_pinned and not _select_value(start_nation,keep) and GOALS.data.has(keep):
 		for sector: Dictionary in CAMPAIGN_THEATERS.data["theaters"]:
 			if sector["keys"].has(keep):
@@ -5161,6 +5222,7 @@ func _year_changed(_unused: int) -> void:
 				_filter_nations()
 				_select_value(start_nation,keep)
 				break
+	setup_reveal_country = setup_country_pinned
 	_preview()
 
 
@@ -5407,6 +5469,7 @@ func _date_card(yi: int) -> void:
 
 func _theater_card(key: String) -> void:
 	setup_country_pinned = false
+	setup_theater_pinned = true
 	browse_sector = key
 	nation_page = 0
 	_filter_nations()
@@ -5453,6 +5516,7 @@ func _render_setup_cards() -> void:
 	_setup_card(theater_cards,"추천만 보기" if expanded_choices else "다른 국가·전역",false,func():
 		expanded_choices = not expanded_choices
 		nation_page = 0
+		setup_reveal_country = setup_country_pinned
 		_render_setup_cards())
 	var keys: Array = scope.get("keys",[]).duplicate()
 	if not expanded_choices and recommended.has(browse_sector):
@@ -5467,6 +5531,11 @@ func _render_setup_cards() -> void:
 			keys.append(selected)
 	var per_page: int = 6 if small else 8
 	var page_count: int = maxi(1,ceili(float(keys.size())/per_page))
+	if setup_reveal_country:
+		setup_reveal_country = false
+		var selected_index: int = keys.find(str(_selected(start_nation,"")))
+		if selected_index>=0:
+			nation_page = floori(float(selected_index)/per_page)
 	nation_page = clampi(nation_page,0,page_count-1)
 	for i in range(nation_page*per_page,mini((nation_page+1)*per_page,keys.size())):
 		var key: String = str(keys[i])
@@ -5917,6 +5986,7 @@ func _build_first_turn(parent: Control) -> void:
 		tab.add_theme_stylebox_override("pressed",_command_style(Color("#316560"),Color("#a1d5c4")))
 		tab.add_theme_color_override("font_pressed_color",Color("#ffffff"))
 	advisor_scroll = CouncilTouchScroll.new()
+	advisor_scroll.set("on_review_key",_on_council_window_input)
 	_configure_meeting_scroll(advisor_scroll)
 	council.add_child(advisor_scroll)
 	var scroll_content := VBoxContainer.new()
@@ -5948,7 +6018,15 @@ func _build_first_turn(parent: Control) -> void:
 	sync_paging.call_deferred()
 	# AcceptDialog owns this bottom bar. It never scrolls with the debate or grows with multiline labels.
 	advisor_decision = HBoxContainer.new()
+	advisor_decision.name = "CouncilReadFooter"
 	council.add_child(advisor_decision)
+	advisor_rehear_button = _button(advisor_decision,"토론 다시 듣기",_proceed_advice_scene)
+	advisor_repeat_button = _button(advisor_decision,"결정 바로 보기",_open_footer_council_decision)
+	advisor_repeat_button.name = "CouncilReadDecision"
+	advisor_repeat_button.tooltip_text = "조건이 그대로인 안건의 결정 화면 · Enter"
+	for button: Button in [advisor_rehear_button,advisor_repeat_button]:
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_compact_setup_button(button,46,UI_CONTROL_SIZE)
 	advisor_back_button = advisor_dialog.add_button("목록으로",false,"back")
 	advisor_execute_button = advisor_dialog.add_button("실행",true,"execute")
 	advisor_execute_button.add_theme_stylebox_override("normal",_command_style(Color("#236660"),Color("#a0dbce")))
@@ -7222,6 +7300,30 @@ func _council_repeat_terms() -> Dictionary:
 		"alternatives":_motion_alternatives(plan) if role=="operations" else [],
 		"budget":BudgetPlan.alternatives(campaign,role,plan)}
 
+func _open_footer_council_decision() -> void:
+	if not advisor_repeat_button.is_visible_in_tree():
+		return
+	_reopen_read_council_decision(advisor_repeat_expected,advisor_repeat_epoch)
+
+func _on_council_window_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.keycode in [KEY_ENTER,KEY_KP_ENTER] or event.alt_pressed or event.ctrl_pressed or event.meta_pressed or event.shift_pressed:
+		return
+	if not advisor_dialog.visible or not advisor_details_open or advisor_terms.is_empty():
+		return
+	var focus := advisor_dialog.gui_get_focus_owner()
+	# Text entry and other focused review controls keep native keyboard behavior.
+	if focus is LineEdit or focus is TextEdit or focus is OptionButton:
+		return
+	if advisor_scene_step<2 and is_instance_valid(focus) and not focus in [advisor_execute_button,advisor_repeat_button,advisor_rehear_button]:
+		return
+	advisor_dialog.set_input_as_handled()
+	if not event.pressed or event.echo or advisor_scene_step>=2:
+		return
+	if advisor_repeat_button.is_visible_in_tree() and focus!=advisor_rehear_button:
+		_open_footer_council_decision()
+	else:
+		_proceed_advice_scene()
+
 func _reopen_read_council_decision(expected: Dictionary, epoch: int) -> void:
 	if not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=0 or advisor_terms.is_empty() or not advisor_has_debaters or advisor_review_epoch!=epoch:
 		return
@@ -7288,12 +7390,6 @@ func _render_advice() -> void:
 	if advisor_scene_step==0:
 		_council_reply(role,voice,"직접 지시" if direct else "제안",speaker)
 		_label(advisor_details,"다른 담당관의 판단을 듣고 결정합니다." if advisor_has_debaters else "추가 발언은 없습니다. 집행과 보류의 차이를 확인할 수 있습니다.")
-		if advisor_has_debaters:
-			var read_terms := _council_repeat_terms()
-			if not read_terms.is_empty() and read_terms in advisor_read_agendas:
-				var skip := _button(advisor_details,"이미 들은 토론 · 결정 화면으로",_reopen_read_council_decision.bind(read_terms,advisor_review_epoch))
-				skip.name = "CouncilReadDecision"
-				skip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		return
 	if advisor_scene_step==1:
 		var read_terms := _council_repeat_terms()
@@ -7583,12 +7679,20 @@ func _render_council_settlement(parent: VBoxContainer) -> void:
 	var panel := _paper(parent,Color("#2a414b"),true)
 	panel.name = "CouncilSettlementReport"
 	if not settlement.is_empty():
-		var treasury := _label(panel,"실제 월말 자금 %d → %d백만\n%s" % [settlement["before"]["gold"],settlement["after"]["gold"],_settlement_cash_summary(settlement)])
+		var settled: Array = CampaignState.date_for_turn(campaign.year,campaign.start_month,int(settlement["turn"])-1)
+		var treasury := _label(panel,"확정 · %d년 %02d월\n실제 월말 자금 %d → %d백만\n%s" % [settled[0],settled[1],settlement["before"]["gold"],settlement["after"]["gold"],_settlement_cash_summary(settlement)])
 		treasury.name = "CouncilSettlementTreasury"
+		_label(panel,_settlement_goods_summary(settlement))
 		_label(panel,"턴 종료 직전과 월말 정산 직후를 비교합니다. 개별 안건 집행비는 이미 직전 잔액에 반영됐습니다.")
 		var movements := _monthly_port_lines(settlement,5)
 		if not movements.is_empty():
 			_label(panel,"\n".join(movements))
+		var estimate := _settlement_outlook_text()
+		if not estimate.is_empty():
+			_label(panel,estimate).name = "CouncilSettlementOutlook"
+		var storage_note := _settlement_storage_note()
+		if not storage_note.is_empty():
+			_label(panel,storage_note)
 	var counts := {"delivered":0,"lost_yard":0}
 	for row: Dictionary in yard["events"]:
 		counts[row["state"]] += 1
@@ -7809,6 +7913,10 @@ func _refresh_first_turn() -> void:
 	var lane_title: String = {"priority":"우선 과제","fleets":"함대·군수","home":"내정·재정","foreign":"외교·정보"}.get(advisor_category,"참모회의")
 	advisor_note.text = ["1. 제안 · 아직 집행 전","2. 토론 · 참모들의 판단","3. 결정 · 집행 또는 보류"][advisor_scene_step] if debating else ("%s · 현재 안건 %d건" % [lane_title,count] if advisor_result.is_empty() else advisor_result+"\n현재 안건 %d건" % count)
 	advisor_decision.visible = debating
+	advisor_repeat_button.hide()
+	advisor_rehear_button.hide()
+	advisor_repeat_expected.clear()
+	advisor_repeat_epoch = -1
 	advisor_back_button.visible = debating
 	advisor_execute_button.visible = debating
 	advisor_dialog.get_ok_button().visible = not debating
@@ -7832,6 +7940,14 @@ func _refresh_first_turn() -> void:
 		_render_advice()
 		if advisor_scene_step==0:
 			advisor_execute_button.text = "토론 듣기" if advisor_has_debaters else "쟁점 보기"
+			if advisor_has_debaters:
+				var read_terms := _council_repeat_terms()
+				if not read_terms.is_empty() and read_terms in advisor_read_agendas:
+					advisor_repeat_expected = read_terms.duplicate(true)
+					advisor_repeat_epoch = advisor_review_epoch
+					advisor_repeat_button.show()
+					advisor_rehear_button.show()
+					advisor_execute_button.hide()
 		elif advisor_scene_step==1:
 			advisor_execute_button.text = "결정 보기"
 		else:
