@@ -243,6 +243,11 @@ var start_goal: OptionButton
 var setup_mobile_choices: VBoxContainer
 var setup_selector_chips: Dictionary = {}
 var fleet_choice: OptionButton
+var battle_fleet_choice: OptionButton
+var battle_readiness_notice: Label
+var battle_direct_button: Button
+var battle_auto_button: Button
+var battle_attacker_displayed := -1
 var destination_choice: OptionButton
 var ship_choice: OptionButton
 var transfer_choice: OptionButton
@@ -833,6 +838,9 @@ func _new_campaign() -> void:
 
 func _show_game() -> void:
 	advisor_read_agendas.clear()
+	battle_attacker_displayed = -1
+	_unselect_option(fleet_choice)
+	_unselect_option(enemy_choice)
 	battle_result.hide()
 	_close_council()
 	advisor_detail_turn = 0
@@ -1767,6 +1775,7 @@ func _refresh_fleets() -> void:
 		if fleet["side"] == campaign.side and campaign.combat.strength(fleet,campaign.naval.ships) > 0:
 			_item(fleet_choice,"제%d함대 · %s" % [int(fleet["id"]),_port_name(fleet["port"])],int(fleet["id"]))
 	_select_value(fleet_choice, old)
+	_rebuild_battle_fleets()
 	_fleet_details()
 	var prior = _selected(build_port,-1)
 	_clear_option(build_port)
@@ -1776,8 +1785,76 @@ func _refresh_fleets() -> void:
 	_select_value(build_port, prior)
 	_build_choices()
 
+func _rebuild_battle_fleets() -> void:
+	if not is_instance_valid(battle_fleet_choice):
+		return
+	_clear_option(battle_fleet_choice)
+	for i in range(fleet_choice.item_count):
+		var id := int(fleet_choice.get_item_metadata(i))
+		var fleet: Dictionary = campaign.naval.find_fleet(id)
+		var line := fleet_choice.get_item_text(i)
+		if fleet.get("used",-1)==campaign.turn:
+			line += " · 행동 완료"
+		_item(battle_fleet_choice,line,id)
+	_sync_battle_fleet_selection()
+
+func _sync_battle_fleet_selection() -> void:
+	if not is_instance_valid(battle_fleet_choice):
+		return
+	if not _select_value(battle_fleet_choice,int(_selected(fleet_choice,-1))):
+		_unselect_option(battle_fleet_choice)
+	battle_fleet_choice.disabled = battle_fleet_choice.item_count==0 or campaign.battle_active
+
+func _select_battle_fleet(index: int) -> void:
+	if campaign.battle_active or index<0 or index>=battle_fleet_choice.item_count:
+		_sync_battle_fleet_selection()
+		return
+	var id := int(battle_fleet_choice.get_item_metadata(index))
+	if _select_value(fleet_choice,id):
+		fleet_choice.item_selected.emit(fleet_choice.selected)
+	else:
+		_sync_battle_fleet_selection()
+		_refresh_battle_readiness()
+
+func _refresh_battle_readiness() -> void:
+	if not is_instance_valid(battle_readiness_notice):
+		return
+	var id := int(_selected(fleet_choice,-1))
+	var foe := int(_selected(enemy_choice,-1))
+	var fleet: Dictionary = campaign.naval.find_fleet(id)
+	var hint := ""
+	if campaign.battle_active:
+		hint = "전투 진행 중에는 아군이나 상대 함대를 바꿀 수 없습니다."
+	elif not _action_allowed():
+		hint = "현재는 전투 명령을 내릴 수 없습니다."
+	elif fleet.is_empty():
+		hint = "이 화면에서 교전에 나설 아군 함대를 먼저 고르세요."
+	elif fleet.get("used",-1)==campaign.turn:
+		hint = "이번 턴 행동 완료 · 이동과 전투는 같은 행동을 사용합니다. 다른 아군 함대를 고르거나 다음 턴에 진행하세요."
+	elif enemy_choice.item_count==0:
+		hint = "사거리 내 교전 상대가 없습니다. 같은 항구 또는 인접 항로의 적 함대만 선택할 수 있습니다."
+	elif foe<0:
+		hint = "교전할 상대 함대를 직접 선택하세요."
+	else:
+		var reason := _battle_blocker(id,foe)
+		match reason:
+			"": pass
+			"supply": hint = "보급 부족 · 전투에 나서려면 보급률 10% 이상이 필요합니다."
+			"oil": hint = "석유 부족 · 전투에 석유 200톤이 필요합니다."
+			"battle_range": hint = "사거리 밖 · 같은 항구 또는 인접 항로의 적 함대만 교전할 수 있습니다."
+			"battle_relation": hint = "교전 관계가 바뀌었습니다. 상대 함대를 다시 확인하세요."
+			"battle_strength": hint = "전투 가능 함정이 부족합니다. 아군·상대 함대를 다시 확인하세요."
+			_: hint = "아군 또는 상대 함대가 달라졌습니다. 선택을 다시 확인하세요."
+	battle_direct_button.disabled = not hint.is_empty()
+	battle_auto_button.disabled = not hint.is_empty()
+	battle_readiness_notice.text = "교전 가능 · 석유 200톤과 이번 턴 함대 행동을 사용합니다." if hint.is_empty() else hint
+	enemy_choice.disabled = enemy_choice.item_count==0 or campaign.battle_active
+	_sync_battle_fleet_selection()
+
 func _refresh_battle_opponents(fleet: Dictionary) -> void:
-	var previous = _selected(enemy_choice,-1)
+	var active_id: int = int(fleet.get("id",-1))
+	var previous = _selected(enemy_choice,-1) if active_id==battle_attacker_displayed else -1
+	battle_attacker_displayed = active_id
 	_clear_option(enemy_choice)
 	if not fleet.is_empty():
 		for opponent: Dictionary in campaign.naval.fleets:
@@ -1789,6 +1866,7 @@ func _refresh_battle_opponents(fleet: Dictionary) -> void:
 		_unselect_option(enemy_choice)
 	enemy_choice.disabled = enemy_choice.item_count==0
 	enemy_choice.tooltip_text = "현재 함대 위치에서 교전 가능한 상대가 없습니다." if enemy_choice.disabled else "같은 항구 또는 인접 항로의 교전 함대만 표시합니다."
+	_refresh_battle_readiness()
 
 func _distinct_destination_ids(ids: Array) -> Array[int]:
 	var unique: Array[int] = []
@@ -3194,9 +3272,13 @@ func _open_blocked_capture_review() -> void:
 	battle_choice_note.show()
 
 func _build_battle_tab(panel: VBoxContainer) -> void:
-	var readiness := _game_section(panel,"전투 준비","함대 메뉴에서 아군을 고른 뒤, 인접한 교전 상대를 선택하세요.")
-	var row := _row(readiness)
+	var readiness := _game_section(panel,"전투 준비","아군 함대를 확인하고 교전할 상대를 직접 선택하세요.")
+	battle_fleet_choice = _roomy_option(readiness,"아군 함대")
+	battle_fleet_choice.name = "BattleFriendlyFleet"
+	battle_fleet_choice.item_selected.connect(_select_battle_fleet)
 	enemy_choice = _roomy_option(readiness,"상대 함대")
+	enemy_choice.item_selected.connect(func(_index: int): _refresh_battle_readiness())
+	var row := _row(readiness)
 	posture_choice = _option(row,"첫 라운드 방침")
 	for posture in ["balanced","scan","rush","guard"]:
 		_item(posture_choice,{"balanced":"균형","scan":"탐색: 사거리 +2 / 행동 -1","rush":"공격: 행동 +1 / 사거리 -1","guard":"방어: 첫 피해 -25 / 행동 -1"}[posture],posture)
@@ -3209,9 +3291,12 @@ func _build_battle_tab(panel: VBoxContainer) -> void:
 	delegation_order.select(0)
 	_label(appoint,"한도 초과 시 포격 없이 철수. 석유 200톤·보급 5%p·함대 행동 사용.")
 	appoint.hide()
+	battle_readiness_notice = _label(readiness)
+	battle_readiness_notice.name = "BattleReadinessNotice"
+	battle_readiness_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var choices := _row(readiness)
-	_button(choices,"직접전투",_start_battle)
-	_button(choices,"자동전투",_auto_battle)
+	battle_direct_button = _button(choices,"직접전투",_start_battle)
+	battle_auto_button = _button(choices,"자동전투",_auto_battle)
 	battle_choice_note = _label(readiness)
 	battle_choice_note.hide()
 	battle_result = _label(readiness)
@@ -3298,6 +3383,7 @@ func _apply_battle(a: int, b: int, posture: String) -> void:
 		mobile_turn.disabled = true
 		selected_unit = ""
 		battle_notice = ""
+		_refresh_battle_readiness()
 		_paint_battle()
 	else:
 		_show_blocker("직접전투","전장을 준비하지 못했습니다. 대상 함대를 다시 선택하세요.")
