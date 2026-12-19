@@ -235,6 +235,7 @@ const SHIP_DETAIL_ART := {
 
 const RECORD_DETAIL_ART := {
 	"port:트롬쇠":{"art":GALLERY_DIR+"tromso-atelier-kk-harbor-detail.portart","title":"트롬쇠 부두 · 1930–1933년 자료 참고","source":"https://marcus.uib.no/instance/postcard/ubb-bs-pkn-01310.html","caption":"Atelier KK / 베르겐 대학교 도서관 UBB-BS-PKN-01310 소장 엽서 참고 창작 삽화. 기존 기본·확장 그림과 별도입니다."},
+	"port:트론헤임":{"art":GALLERY_DIR+"trondheim-1930s-river-view.portart","title":"트론헤임 강변 · 1930–1936년 자료 참고","source":"https://commons.wikimedia.org/wiki/File:211_Trondheim_-_no-nb_digifoto_20150623_00300_bldsa_PK16775.jpg","caption":"노르웨이 국립도서관 PK16775, 촬영자 불명. 시가지와 강을 참고한 창작 조망이며 군항 기록 사진이 아닙니다."},
 	"port:크리스티안산":{"art":GALLERY_DIR+"kristiansand-historic-quay.portart","title":"크리스티안산 부두 · 1900–1915년 자료 참고","source":"https://marcus.uib.no/instance/photograph/ubb-bros-01479.html","caption":"Lauritz Johan Bekker Larsen / 베르겐 대학교 도서관 UBB-BROS-01479 기록 참고 창작 삽화. 전시 사진이 아니며 기존 기본·확장 그림과 별도입니다."},
 	"port:베르겐":{"art":GALLERY_DIR+"bergen-vagen-atk-5085.portart","title":"베르겐 내항 · 1935–1939년 기록 참고","source":"https://marcus.uib.no/instance/photograph/ubb-kk-pk-5085.html","caption":"Vågen 수면에서 본 내항 · Atelier KK / 베르겐 대학교 도서관 UBB-KK-PK-5085 기록을 참고한 창작 삽화. 기존 기본·확장 그림과 별도입니다."},
 	"port:마르세유":{"art":GALLERY_DIR+"marseille-vieux-port-1927.portart","title":"마르세유 구항 · 1927년 기록 참고","source":"https://gallica.bnf.fr/ark:/12148/btv1b53178742m","caption":"마르세유 구항과 운반교 · 1927년 Agence Rol 기록을 참고한 창작 삽화. 프랑스 국립도서관 EI-13 (1425)."},

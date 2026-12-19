@@ -1443,5 +1443,11 @@
     "reference": "https://commons.wikimedia.org/wiki/File:Submarino_Golfinho_(1934).jpg",
     "credit": "포르투갈 해군 역사기록관 #34570 / 58434 및 제2대 골피뉴 앨범 #59387 참고. 원본 촬영일 미상, 기록 사진 미수록.",
     "archive_mode": "reference_only"
+  },
+  "ptEspadarte": {
+    "slug": "pt-espadarte-II-1934",
+    "reference": "https://commons.wikimedia.org/wiki/File:Lan%C3%A7amento_do_Submarino_Portugu%C3%AAs_Espadarte_(2.%C2%BA)_(1934).jpg",
+    "credit": "포르투갈 해군 기록관 59402 (기록 34564 / 파일 58425), 촬영자 불명. 1934년 제2대 에스파다르트 진수 자료 참고 창작 삽화. 기록 사진 미수록.",
+    "archive_mode": "reference_only"
   }
 }

@@ -1943,5 +1943,14 @@
     "archive_mode": "reference_only",
     "art_license": "CC BY-SA 3.0",
     "license_url": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  "Thore Horve": {
+    "slug": "thore-horve-sleipner",
+    "civilian": false,
+    "reference": "https://snl.no/Thore_Horve",
+    "credit": "촬영자 불명 / Forsvarsmuseet, 기록 011012735158. Sleipner 선내 사진(CC BY 2.0)을 참고한 별도 창작 초상이며 원본 사진은 수록하지 않았습니다.",
+    "archive_mode": "reference_only",
+    "art_license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/"
   }
 }
