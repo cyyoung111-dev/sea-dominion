@@ -150,6 +150,7 @@ func _run() -> void:
 	await _defer_and_art(ui,saver)
 
 	await _battle_readiness_interface(ui,saver)
+	await _fleet_touch_scroll(ui,saver)
 	await _battle_board(ui)
 	var cloud := preload("res://scripts/save/cloud_dialog.gd").new()
 	check(cloud._server_save_time("2026-12-18T22:05:31.24134+00:00")=="2026-12-19 07:05:31 KST","Supabase timestamp shows KST across midnight")
@@ -399,6 +400,78 @@ func _battle_readiness_interface(ui,saver) -> void:
 	ui.campaign = original
 	ui._show_game()
 	ui._refresh_campaign()
+
+func _fleet_touch_event(point: Vector2, pressed: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = 0
+	event.position = point
+	event.pressed = pressed
+	root.push_input(event,true)
+
+func _fleet_swipe(point: Vector2, delta: Vector2) -> void:
+	_fleet_touch_event(point,true)
+	var event := InputEventScreenDrag.new()
+	event.index = 0
+	event.position = point+delta
+	event.relative = delta
+	root.push_input(event,true)
+	_fleet_touch_event(point+delta,false)
+
+func _fleet_touch_scroll(ui,saver) -> void:
+	var old_width := root.size
+	var previous = ui.campaign
+	var g:=Game.new()
+	check(g.start("us",3,["us","jp","uk","au","cn","nl"]),"Fleet touch reproduces 1942 US")
+	ui.campaign = g
+	ui._show_game()
+	ui._refresh_campaign()
+	ui._open_tab(0)
+	var scroller: ScrollContainer = ui.get_node("Center")
+	for width: int in [320,390,430]:
+		root.size=Vector2i(width,773)
+		for i in range(5):
+			await process_frame
+		scroller.scroll_vertical=0
+		await process_frame
+		var before: Dictionary = saver.snapshot(g)
+		var option: OptionButton = ui.fleet_choice
+		var center := option.get_global_rect().get_center()
+		var origin := scroller.scroll_vertical
+		_fleet_swipe(center,Vector2(0,-135))
+		await process_frame
+		check(scroller.scroll_vertical>origin and not option.get_popup().visible,"Selector swipe scrolls without opening list "+str(width))
+		scroller.scroll_vertical=0
+		await process_frame
+		center = option.get_global_rect().get_center()
+		_fleet_touch_event(center,true)
+		_fleet_touch_event(center,false)
+		await process_frame
+		check(option.get_popup().visible,"Fleet selector tap still opens list "+str(width))
+		option.get_popup().hide()
+		await process_frame
+		var commands: Array[Node] = ui.fleet_touch_panel.find_children("*","Button",true,false).filter(func(node):return node.text.begins_with("이동 ·") or node.text.begins_with("점령 (") or node.text.begins_with("보급 ("))
+		check(commands.size()==3,"All primary fleet actions present "+str(width))
+		var hits := [0]
+		var observe := func(): hits[0]+=1
+		for node in commands:
+			var control := node as Button
+			scroller.scroll_vertical = 0
+			await process_frame
+			scroller.ensure_control_visible(control)
+			await process_frame
+			var at := control.get_global_rect().get_center()
+			var former := scroller.scroll_vertical
+			control.pressed.connect(observe)
+			_fleet_swipe(at,Vector2(0,-120))
+			await process_frame
+			control.pressed.disconnect(observe)
+			check(scroller.scroll_vertical>former,"Command swipe scrolls "+str(width)+control.text)
+		check(hits[0]==0 and saver.snapshot(g)==before,"No command or resource mutation from any swipe "+str(width))
+	root.size=old_width
+	ui.campaign=previous
+	ui._show_game()
+	ui._refresh_campaign()
+	await process_frame
 
 func _battle_board(ui) -> void:
 	ui._open_tab(3)

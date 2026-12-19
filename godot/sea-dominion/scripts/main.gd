@@ -161,6 +161,13 @@ var setup_tabs_index := 0
 var home_new_entry: Button
 var home_mode_note: Label
 var setup_section: String = "settings"
+var fleet_touch_panel: Control
+var fleet_touch_index := -1
+var fleet_touch_point := Vector2.ZERO
+var fleet_touch_scroll := 0
+var fleet_touch_dragged := false
+var fleet_touch_owned := false
+var fleet_touch_candidate: BaseButton
 var briefing_touch := -1
 var briefing_touch_origin := Vector2.ZERO
 var briefing_scroll_origin := 0
@@ -1743,6 +1750,7 @@ func _advisor_points(role: String, proposal: Dictionary) -> int:
 	return _cp("shipbuilding" if role=="shipyard" and proposal.get("action","")=="build" else ("commerce" if role=="administration" else ""))
 
 func _build_fleet_tab(panel: VBoxContainer) -> void:
+	fleet_touch_panel = panel
 	var commands := _game_section(panel,"1. 함대와 목적지","함대와 이동할 항구를 고른 뒤 명령을 내리세요.")
 	fleet_choice = _roomy_option(commands, "작전 함대")
 	destination_choice = _roomy_option(commands, "인접 항구")
@@ -5485,7 +5493,75 @@ func _briefing_source_at(point: Vector2) -> LinkButton:
 			return control
 	return null
 
+func _fleet_touch_button_at(node: Control, point: Vector2) -> BaseButton:
+	if not node.is_visible_in_tree() or (node.clip_contents and not node.get_global_rect().has_point(point)):
+		return null
+	if node is BaseButton and not node.disabled and node.get_global_rect().has_point(point):
+		return node
+	var children := node.get_children()
+	for i in range(children.size()-1,-1,-1):
+		if children[i] is Control:
+			var target := _fleet_touch_button_at(children[i],point)
+			if target!=null:
+				return target
+	return null
+
+func _fleet_touch_pan(scroller: ScrollContainer, point: Vector2) -> void:
+	var delta: Vector2 = fleet_touch_point-point
+	fleet_touch_dragged = fleet_touch_dragged or delta.length() >= 8.0
+	if fleet_touch_dragged:
+		var bar := scroller.get_v_scroll_bar()
+		scroller.scroll_vertical = clampi(fleet_touch_scroll+roundi(delta.y),0,maxi(0,roundi(bar.max_value-bar.page)))
+
+func _handle_fleet_touch(event: InputEvent) -> bool:
+	if active_game_page!=0 or not is_instance_valid(fleet_touch_panel) or not fleet_touch_panel.is_visible_in_tree():
+		fleet_touch_index = -1
+		fleet_touch_candidate = null
+		fleet_touch_owned = false
+		return false
+	var scroller := $Center as ScrollContainer
+	var area := fleet_touch_panel.get_global_rect().intersection(scroller.get_global_rect())
+	if event is InputEventMouse and event.device==InputEvent.DEVICE_ID_EMULATION:
+		var bar := scroller.get_v_scroll_bar()
+		if bar.visible and bar.get_global_rect().has_point(event.position) and fleet_touch_index==-1:
+			return false
+		return fleet_touch_owned or (event is InputEventMouseButton and area.has_point(event.position))
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if fleet_touch_index!=-1:
+				return area.has_point(event.position)
+			fleet_touch_owned = false
+			var bar := scroller.get_v_scroll_bar()
+			if not area.has_point(event.position) or (bar.visible and bar.get_global_rect().has_point(event.position)):
+				return false
+			fleet_touch_owned = true
+			fleet_touch_index = event.index
+			fleet_touch_point = event.position
+			fleet_touch_scroll = scroller.scroll_vertical
+			fleet_touch_dragged = false
+			fleet_touch_candidate = _fleet_touch_button_at(fleet_touch_panel,event.position)
+			return true
+		if event.index==fleet_touch_index:
+			if not event.canceled:
+				_fleet_touch_pan(scroller,event.position)
+			var target := fleet_touch_candidate
+			fleet_touch_index = -1
+			fleet_touch_candidate = null
+			if not event.canceled and not fleet_touch_dragged and is_instance_valid(target) and not target.disabled and area.has_point(event.position) and _fleet_touch_button_at(fleet_touch_panel,event.position)==target:
+				if target is OptionButton:
+					target.show_popup()
+				else:
+					target.pressed.emit()
+			return true
+	if event is InputEventScreenDrag and event.index==fleet_touch_index:
+		_fleet_touch_pan(scroller,event.position)
+		return true
+	return false
+
 func _input(event: InputEvent) -> void:
+	if _handle_fleet_touch(event):
+		get_viewport().set_input_as_handled()
+		return
 	if not is_instance_valid(brief_body) or not brief_body.is_visible_in_tree():
 		briefing_touch = -1
 		return
