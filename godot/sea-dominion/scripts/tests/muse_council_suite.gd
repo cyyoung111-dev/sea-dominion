@@ -281,6 +281,61 @@ func _ordinary_counteroffer(ui,saver) -> void:
 		game.naval.find_fleet(int(origin["fleet"]))["used"] = game.turn
 		var stale: Dictionary = saver.snapshot(game)
 		check(not ui._execute_advice() and saver.snapshot(game)==stale,"Changed original motion rejects the stale alternative without a charge")
+	# Ordinary saved campaigns can re-open a deferred route; the note is never a command.
+	ui._close_council()
+	check(saver.restore(game,before),"Deferred movement starts from the ordinary campaign fixture")
+	ui.campaign = game
+	ui._refresh_campaign()
+	ui._toggle_advisors()
+	ui._choose_advisor_category("priority")
+	ui._open_advisor_role("operations")
+	ui.advisor_scene_step = 2
+	var no_order: Dictionary = saver.snapshot(game)
+	ui._defer_current_movement()
+	var note: Dictionary = game.council_deferred_move.duplicate()
+	var with_note: Dictionary = saver.snapshot(game)
+	var no_order_fields: Dictionary = with_note.duplicate()
+	no_order_fields["council_deferred_move"] = {}
+	check(not note.is_empty() and note.get("due")==game.turn+1 and no_order_fields==no_order,"Deferring an ordinary movement saves a note and never executes or charges it")
+	check(ui._review_deferred_move().is_empty(),"Deferred agenda does not reopen in the same month")
+	var resumed := Game.new()
+	check(saver.restore(resumed,JSON.parse_string(JSON.stringify(with_note))) and resumed.council_deferred_move==note,
+		"Deferred agenda survives a JSON save round-trip")
+	var corrupted: Dictionary = with_note.duplicate(true)
+	corrupted["council_deferred_move"]["port"] = "0"
+	check(saver.restore(resumed,corrupted) and resumed.council_deferred_move.is_empty(),"Malformed optional note is ignored")
+	check(saver.restore(resumed,with_note) and resumed.advance(),"Next month activates the saved note")
+	ui.campaign = resumed
+	ui._refresh_campaign()
+	if not ui.advisor_dialog.visible:
+		ui._toggle_advisors()
+	ui._choose_advisor_category("priority")
+	await process_frame
+	var deferred_panel = ui.advisor_details.find_child("DeferredCouncilMove",true,false)
+	check(deferred_panel!=null and deferred_panel.is_visible_in_tree(),"The ordinary council shows the due note at mobile width")
+	var review: Dictionary = ui._review_deferred_move()
+	if review.has("plan"):
+		var snapshot: Dictionary = saver.snapshot(resumed)
+		ui._open_deferred_move(review["plan"])
+		check(ui.advisor_terms.get("proposal")==review["plan"] and saver.snapshot(resumed)==snapshot,"Reopening fresh debate spends nothing")
+		ui.advisor_scene_step = 2
+		var target: int = int(note["port"])
+		var current_owner: String = resumed.ports[target]["owner"]
+		resumed.ports[target]["owner"] = "neutral"
+		var changed: Dictionary = saver.snapshot(resumed)
+		check(not ui._execute_advice() and saver.snapshot(resumed)==changed and not ui._review_deferred_move().get("reason","").is_empty(),
+			"An ownership change blocks an old decision, identifies why, and keeps the note")
+		resumed.ports[target]["owner"] = current_owner
+		ui._choose_advisor_category("priority")
+		ui._open_deferred_move(review["plan"])
+		ui.advisor_scene_step = 2
+		var oil_before: int = resumed.economy.resources["oil"]
+		check(ui._execute_advice() and resumed.council_deferred_move.is_empty() and resumed.economy.resources["oil"]==oil_before-2 and
+			int(resumed.naval.find_fleet(int(note["fleet"]))["port"])==target,"A confirmed fresh decision moves once, charges once, and removes the note")
+	else:
+		check(false,"The due note is still feasible in the ordinary campaign fixture")
+	check(saver.restore(resumed,with_note) and resumed.advance() and resumed.advance() and resumed.council_deferred_move.is_empty(),
+		"An unused note expires after its one review month")
 	ui._close_council()
 	ui.campaign = battle_fixture
 	ui._show_game()
