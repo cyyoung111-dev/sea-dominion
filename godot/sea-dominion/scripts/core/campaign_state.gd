@@ -19,6 +19,7 @@ var chronicle: Array = []
 const COUNCIL_DISPATCH_LIMIT := 8
 const COUNCIL_RESOURCE_KEYS := ["gold","steel","food","oil","parts"]
 var council_dispatches: Array[Dictionary] = []
+var council_deferred_move: Dictionary = {}
 var alternate_history: bool = false
 var battle_active: bool = false
 var battle_attacker: int = -1
@@ -51,6 +52,7 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	government.reset()
 	chronicle.clear()
 	council_dispatches.clear()
+	council_deferred_move.clear()
 	diplomacy.initialize(participants)
 	scenario.relations(diplomacy, participants, year, legacy)
 	if year == 1939:
@@ -86,6 +88,8 @@ func advance() -> bool:
 	trade.settle(side, ports, economy, diplomacy)
 	ai.advance(self)
 	turn += 1
+	if not council_deferred_move.is_empty() and int(council_deferred_move["due"])<turn:
+		council_deferred_move.clear()
 	council_dispatches = council_dispatches.filter(func(row): return int(row["turn"])>=turn-1)
 	government.expire_armistices(self)
 	government.reconcile_civil_access(self)
@@ -191,6 +195,21 @@ func yard_review() -> Dictionary:
 			seen[key] = true
 			events.append({"key":key,"port":int(id),"state":event["state"]})
 	return {"pending":pending,"events":events}
+
+# A saved council note never authorizes a command. The current move is revalidated on review and execution.
+func restore_council_deferred_move(raw: Variant) -> void:
+	council_deferred_move = {}
+	if not raw is Dictionary or raw.get("side")!=side:
+		return
+	var entry := {"side":side}
+	for key: String in ["due","fleet","origin","port","supply","oil"]:
+		var v: Variant = raw.get(key)
+		if not (v is int or v is float) or not is_finite(float(v)) or v!=floorf(float(v)) or v<0 or v>1000000000:
+			return
+		entry[key] = int(v)
+	if entry["due"]<=1 or (entry["due"]!=turn and entry["due"]!=turn+1) or entry["origin"]>=ports.size() or entry["port"]>=ports.size() or entry["origin"]==entry["port"] or entry["supply"]>100:
+		return
+	council_deferred_move = entry
 
 func record_council_dispatch(title: String, result: String, before: Dictionary) -> void:
 	var after := monthly_snapshot()
