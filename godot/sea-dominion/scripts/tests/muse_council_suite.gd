@@ -152,6 +152,7 @@ func _run() -> void:
 	await _regular_victory_progress(ui,saver)
 	await _ordinary_counteroffer(ui,saver)
 	await _defer_and_art(ui,saver)
+	await _deferred_expiry_flow(ui,saver)
 
 	await _battle_readiness_interface(ui,saver)
 	await _fleet_touch_scroll(ui,saver)
@@ -1013,6 +1014,66 @@ func _ordinary_counteroffer(ui,saver) -> void:
 	ui._show_game()
 	ui._refresh_campaign()
 
+
+func _deferred_expiry_flow(ui,saver) -> void:
+	var old_game=ui.campaign
+	for used in [false,true]:
+		var g:=Game.new()
+		check(g.start("uk",0,["uk","de","us","jp"]),"Expiry review uses an ordinary British campaign")
+		ui.campaign=g
+		ui._show_game()
+		ui._refresh_campaign()
+		var plan: Dictionary = ui._staff_proposals().get("operations",{})
+		check(not plan.is_empty(),"Expiry scenario has a legal starting movement")
+		if plan.is_empty(): continue
+		g.restore_council_deferred_move({"side":g.side,"due":2,"fleet":plan["fleet"],"origin":plan["origin"],"port":plan["port"],"supply":plan["supply"],"oil":g.economy.resources["oil"]})
+		check(g.advance() and not g.council_deferred_move.is_empty() and g.deferred_move_expiry(g.last_settlement_record()).is_empty(),"Registration survives until the due month")
+		if used:
+			for fleet: Dictionary in g.naval.fleets:
+				if fleet["side"]==g.side: fleet["used"]=g.turn
+		ui._refresh_campaign()
+		var before: Dictionary = saver.snapshot(g)
+		var control:=Game.new()
+		check(saver.restore(control,before),"Expiry control snapshot restores")
+		control.council_deferred_move.clear()
+		check(control.advance(),"Without a note the control reaches the same following month")
+		var modal: ConfirmationDialog
+		for attempt in range(2):
+			ui._confirm_turn()
+			await process_frame
+			modal=null
+			for node in ui.get_children():
+				if node is ConfirmationDialog and node.visible and node.title=="턴 종료":
+					modal=node
+					break
+			check(modal!=null and modal.dialog_text.contains("미집행 보류 안건") and modal.dialog_text.contains(ui._port_name(plan["port"])),"Both spent and unspent fleets get a dated expiry warning")
+			if modal==null: break
+			if attempt==0:
+				modal.custom_action.emit("deferred_review")
+				await process_frame
+				check(ui.advisor_dialog.visible and ui.advisor_details.find_child("DeferredCouncilMove",true,false)!=null and saver.snapshot(g)==before,"Returning to review does not advance or change the campaign")
+				ui._close_council()
+			else:
+				modal.confirmed.emit()
+		if g.turn!=3: continue
+		check(g.council_deferred_move.is_empty() and g.council_dispatches.is_empty(),"Expiry does not appear as an executed order")
+		check(g.economy.resources==control.economy.resources and g.economy.gold==control.economy.gold and g.naval.fleets==control.naval.fleets,"Expiry never spends or moves beyond ordinary turn settlement")
+		var restored:=Game.new()
+		check(saver.restore(restored,JSON.parse_string(JSON.stringify(saver.snapshot(g)))),"Information-only expiry report survives an old-schema round-trip")
+		var expiry: Dictionary = restored.deferred_move_expiry(restored.last_settlement_record())
+		check(expiry=={"origin":plan["origin"],"port":plan["port"]} and restored.deferred_move_expiry({"deferred_move_expiry":{"origin":-1,"port":0}}).is_empty(),"Validated expiry stores only the route and ignores malformed history")
+		ui.campaign=restored
+		ui._show_game()
+		ui._refresh_campaign()
+		ui._toggle_advisors()
+		ui._choose_advisor_category("priority")
+		await process_frame
+		var notice: Label = ui.advisor_details.find_child("DeferredCouncilMoveExpiryReason",true,false)
+		check(notice!=null and notice.text.contains(ui._port_name(plan["port"])) and notice.text.contains("이동·자원 차감 없음"),"Next meeting shows why the actual deferred move disappeared")
+		ui._close_council()
+	ui.campaign=old_game
+	ui._show_game()
+	ui._refresh_campaign()
 
 func _defer_and_art(ui,saver) -> void:
 	var old_game = ui.campaign
