@@ -8545,6 +8545,7 @@ func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	_render_regular_council_priority(proposals)
 	if campaign.turn>1:
 		_render_council_port_response(advisor_details,campaign.last_council_dispatches())
+	_render_victory_progress()
 	_render_opening_port_warnings()
 	_render_deferred_move()
 	_render_current_council_dispatch(advisor_details)
@@ -9269,14 +9270,38 @@ func _render_victory_operations(panel: VBoxContainer, plans: Array[Dictionary]) 
 		_button(panel,label+" · "+cost,_prepare_victory_operation.bind(plan.duplicate(true))).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_label(panel,"이동만으로 승리 수치는 늘지 않습니다." if plan["staging"] else "점령 가능 여부는 방어 전력과 상부 승인에 따라 결정됩니다.")
 
+func _regular_goal_progress_line(row: Dictionary) -> String:
+	var label: String = row["name"]
+	var unit: String = {"자국 항구":"곳","해역 확보":"곳","본토 상업":"단계","보유 자금":"백만",
+		"경과 턴":"턴","국가 발전 과제":"개"}.get(label,"")
+	if label in ["본토 유지","비교전 상태"]:
+		return label+" · "+("충족" if int(row["missing"])==0 else "미충족")
+	var text := "%s · %d%s / %d%s" % [_goal_measure_label(label),row["actual"],unit,row["target"],unit]
+	if int(row["missing"])==0:
+		return text+" · 충족"
+	return text+(" · %d턴 더 진행" % row["missing"] if label=="경과 턴" else " · %d%s 부족" % [row["missing"],unit])
+
 func _render_victory_progress() -> void:
 	var data: Dictionary = campaign.victory.council_progress(campaign)
 	var panel := _paper(advisor_details,Color("#263b49"),true)
-	_button(panel,"승리까지 · 남은 조건 %d개 · %s" % [data["remaining"],"접기" if council_victory_expanded else "보기"],_toggle_victory_progress).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	panel.name = "CouncilVictoryProgress"
+	var toggle := _button(panel,"승리까지 · 남은 조건 %d개 · %s" % [data["remaining"],"접기" if council_victory_expanded else "보기"],_toggle_victory_progress)
+	toggle.name = "CouncilVictoryToggle"
+	toggle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not playtest_session:
+		toggle.custom_minimum_size.y = 44
 	var next_operations := _victory_operations()
 	if not council_victory_expanded:
 		if not next_operations.is_empty():
 			_render_victory_operations(panel,[next_operations[0]])
+		if not playtest_session:
+			var unmet: Array = data["rows"].filter(func(row): return int(row["missing"])>0)
+			if not unmet.is_empty():
+				var actionable: Array = unmet.filter(func(row): return row["name"]!="경과 턴")
+				var first: Dictionary = unmet[0] if actionable.is_empty() else actionable[0]
+				_label(panel,_regular_goal_progress_line(first)).name = "CouncilVictorySummary"
+			else:
+				_label(panel,"현재 승리 조건 충족").name = "CouncilVictorySummary"
 		return
 	_display_heading(_label(panel,data["title"]),16)
 	if not next_operations.is_empty():
@@ -9287,7 +9312,7 @@ func _render_victory_progress() -> void:
 		var name: String = row["name"]
 		var missing: int = row["missing"]
 		var gap := "충족" if missing==0 else ("%d턴 더 진행" % missing if name=="경과 턴" else "%d 부족" % missing)
-		_label(panel,"%s · %d / %d · %s" % [_goal_measure_label(name),row["actual"],row["target"],gap])
+		_label(panel,("%s · %d / %d · %s" % [_goal_measure_label(name),row["actual"],row["target"],gap]) if playtest_session else _regular_goal_progress_line(row))
 		if missing==0:
 			continue
 		match name:
@@ -9316,7 +9341,13 @@ func _render_victory_progress() -> void:
 			"비교전 상태":
 				categories["foreign"] = "외교·정보 안건"
 	for category: String in categories:
-		_button(panel,categories[category],_choose_advisor_category.bind(category))
+		var shortcut := _button(panel,categories[category],_choose_advisor_category.bind(category))
+		shortcut.name = "CouncilVictoryAgenda_"+category
+		shortcut.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if not playtest_session:
+			shortcut.custom_minimum_size.y = 44
+	if not playtest_session:
+		return
 	for entry: Dictionary in council_choices.victory_changes:
 		_label(panel,"%d턴 %s · %s %+d (%d/%d)" % [entry["turn"],entry["source"],entry["name"],entry["change"],entry["actual"],entry["target"]])
 
