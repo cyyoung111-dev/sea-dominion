@@ -233,6 +233,20 @@ const SHIP_DETAIL_ART := {
 	"grKountouriotis":{"art":KOUNTOURIOTIS_AERIAL,"source":KOUNTOURIOTIS_SOURCE,"title":"항공 장면 삽화","caption":"항공 사진 참고 창작 삽화 · 기록 사진이나 함정 제원 도해가 아닙니다.\nE.L.I.A. / MIET 463327 · 출처 사진 CC BY 4.0","license_url":"https://creativecommons.org/licenses/by/4.0/"}
 }
 
+const RECORD_DETAIL_ART := {
+	"port:리스본":{"art":GALLERY_DIR+"lisbon-cais-das-colunas-period.portart","title":"리스본 부두 삽화","source":"https://commons.wikimedia.org/wiki/File:Embarca%C3%A7%C3%B5es_no_Tejo_junto_ao_Cais_das_Colunas_1939_Foto_n%C3%A3o_identificada_1.jpg","caption":"카이스 다스 콜루나스 · 1939년 이전 기록 사진을 참고한 창작 삽화. 리스본 시립기록관 PT/AMLSB/ACU/000465."},
+	"person:Ioannis Toumbas":{"art":NAMED_PORTRAIT_DIR+"toumbas-later-life-bio.personart","title":"툼바스 말년 삽화","source":"https://www.searchculture.gr/aggregator/edm/ELIA/000100-22_429955","caption":"말년 민간 복장 참고 삽화 · 전시 초상이 아닙니다. 원본: 안토니오스 파차보스 / E.L.I.A.–MIET (CC BY 4.0).","license_url":"https://creativecommons.org/licenses/by/4.0/"},
+	"ship:dkDragen":{"art":NAMED_FLEET_DIR+"dragen-period-ship.shipart","title":"드라겐 외관 삽화","source":"https://www.navalhistory.dk/Danish/Skibene/D/Dragen%281930%29.htm","caption":"Orlogsmuseet 기록 사진을 참고한 창작 삽화 · 기록 사진이나 함정 제원 도해가 아닙니다."}
+}
+
+static func record_detail_entry(kind: String, key: String) -> Dictionary:
+	var entry: Dictionary = RECORD_DETAIL_ART.get(kind+":"+key,{})
+	return entry if not entry.is_empty() and FileAccess.file_exists(entry["art"]) else {}
+
+static func record_detail_texture(kind: String, key: String) -> Texture2D:
+	var entry := record_detail_entry(kind,key)
+	return null if entry.is_empty() else _read_compact_texture(entry["art"])
+
 static func ship_detail_entry(key: String) -> Dictionary:
 	var entry: Dictionary = SHIP_DETAIL_ART.get(key,{})
 	return entry if not entry.is_empty() and FileAccess.file_exists(entry["art"]) else {}

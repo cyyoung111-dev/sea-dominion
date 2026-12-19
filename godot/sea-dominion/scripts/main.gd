@@ -1438,7 +1438,9 @@ func _show_port(id: int) -> void:
 	var port: Dictionary = ports[id]
 	chart_art_id = id
 	chart_art_button.disabled = false
-	port_archive_button.visible = WEB_ARCHIVE.data["ports"].has(str(port["name"]))
+	var port_detail := ART.record_detail_entry("port",str(port["name"]))
+	port_archive_button.text = "항구 상세 · 부두 삽화" if not port_detail.is_empty() else "항구 상세 · 기록 사진"
+	port_archive_button.visible = not port_detail.is_empty() or WEB_ARCHIVE.data["ports"].has(str(port["name"]))
 	port_art.texture = ART.harbor(port)
 	port_art.show()
 	var designation: String = port["kind"] if str(port["owner"]) == campaign.side else "%s | %s" % [_nation_name(port["owner"]),port["kind"]]
@@ -4222,6 +4224,8 @@ func _refresh_ship_art() -> void:
 		ship_art.texture = ART.ship(spec)
 	ship_art.visible = ship_art.texture != null
 	var detail := ART.ship_detail_entry(key)
+	if detail.is_empty():
+		detail = ART.record_detail_entry("ship",key)
 	ship_archive_button.text = "함정 상세 · 기록 사진" if detail.is_empty() else "함정 상세 · "+str(detail["title"])
 	ship_archive_button.visible = (not detail.is_empty() or WEB_ARCHIVE.data["ships"].has(key)) and not spec.is_empty()
 	if not ship_art.visible:
@@ -4270,7 +4274,24 @@ func _archive_url(record: Dictionary, thumbnail: bool) -> String:
 
 func _open_person_archive() -> void:
 	var key: String = str(_selected(person_choice,""))
-	_open_archive("person",key,PORTRAITS.data.get(key,{}))
+	if not _open_record_detail("person",key):
+		_open_archive("person",key,PORTRAITS.data.get(key,{}))
+
+func _open_record_detail(kind: String, key: String) -> bool:
+	var record := ART.record_detail_entry(kind,key)
+	var picture := ART.record_detail_texture(kind,key)
+	if record.is_empty() or picture == null:
+		return false
+	archive_key = "illustration:"+kind+":"+key
+	archive_record = record
+	archive_dialog.title = record["title"]
+	archive_source.text = "참고 기록 사진 출처"
+	archive_license.visible = str(record.get("license_url","")).begins_with("https://creativecommons.org/")
+	archive_image.texture = picture
+	archive_image.show()
+	archive_note.text = record["caption"]
+	_show_archive_dialog()
+	return true
 
 func _open_ship_archive() -> void:
 	var key: String = str(_selected(ship_choice,""))
@@ -4288,11 +4309,13 @@ func _open_ship_archive() -> void:
 			archive_note.text = detail["caption"]
 			_show_archive_dialog()
 			return
-	_open_archive("ship",key,WEB_ARCHIVE.data["ships"].get(key,{}))
+	if not _open_record_detail("ship",key):
+		_open_archive("ship",key,WEB_ARCHIVE.data["ships"].get(key,{}))
 
 func _open_port_archive() -> void:
 	var key: String = _port_name(selected_port)
-	_open_archive("port",key,WEB_ARCHIVE.data["ports"].get(key,{}))
+	if not _open_record_detail("port",key):
+		_open_archive("port",key,WEB_ARCHIVE.data["ports"].get(key,{}))
 
 func _representative() -> Array:
 	if campaign.side.is_empty():
@@ -4381,7 +4404,9 @@ func _refresh_person_art() -> void:
 	var key: String = str(_selected(person_choice,""))
 	var civilian: bool = key in ["Franklin D. Roosevelt","Franklin Roosevelt","Winston Churchill","Cordell Hull","Anthony Eden","William Lyon Mackenzie King","John Curtin","Joseph Stalin","Vyacheslav Molotov","Shigeru Yoshida","Fumimaro Konoe","Wang Jingwei"]
 	var rank: int = clampi(int(campaign.government.staff.get(key,0)),0,3)
-	photo_button.visible = PORTRAITS.data.has(key)
+	var life_detail := ART.record_detail_entry("person",key)
+	photo_button.text = "인물 상세 · 말년 삽화" if not life_detail.is_empty() else "인물 상세 · 기록 사진"
+	photo_button.visible = not life_detail.is_empty() or PORTRAITS.data.has(key)
 	person_art.texture = null if key.is_empty() else ART.portrait(key,civilian,rank,"",campaign.side)
 	var person_caption: String = "민간 복장" if civilian else "제복 · "+ART.RANK_NAMES[rank]
 	var person_basis: String = "실물 사진 참고 삽화" if not ART.documented_portrait_path(key,civilian).is_empty() else "역할 삽화"
@@ -6517,7 +6542,19 @@ func _dismiss_deferred_move(expected: Dictionary) -> void:
 	_refresh_first_turn()
 	_autosave()
 
+func _render_scheduled_move() -> bool:
+	var note := _deferred_council_note()
+	if not note.is_empty() and int(note.get("due",-1))==campaign.turn+1 and str(note.get("side",""))==campaign.side:
+		var scheduled := _paper(advisor_details,Color("#263a49"),true)
+		scheduled.name = "ScheduledCouncilMove"
+		_display_heading(_label(scheduled,"다음 회의에 등록됨"),16)
+		_label(scheduled,"%s → %s · %d턴 재검토 · 아직 집행하지 않았습니다." % [_port_name(int(note["origin"])),_port_name(int(note["port"])),int(note["due"])])
+		return true
+	return false
+
 func _render_deferred_move() -> void:
+	if _render_scheduled_move():
+		return
 	var review := _review_deferred_move()
 	if review.is_empty():
 		return
@@ -6780,10 +6817,20 @@ func _meeting_person_details(speaker: Dictionary, role_title: String, owner: Win
 	var portrait_record: Dictionary = PORTRAITS.data.get(key,WEB_ARCHIVE.data["representative_photos"].get(str(speaker["name"]),{}))
 	if not portrait_record.is_empty():
 		_button(details,"실제 기록 사진 · 출처",func(): OS.shell_open(_archive_url(portrait_record,false)))
-	elif key in ["조지 6세","John Anderson","Pierre Mendès France"]:
+	elif key in ["조지 6세","John Anderson","Pierre Mendès France","Henry R. Moore","Donald Macintyre"]:
 		var reference: String = str(ART.NAMED_PORTRAITS.data.get(key,{}).get("reference",""))
 		if reference.begins_with("https://commons.wikimedia.org/wiki/File:"):
 			_button(details,"삽화 참고 사진 · 출처",func(): OS.shell_open(reference))
+	var life_detail := ART.record_detail_entry("person",key)
+	var life_picture := ART.record_detail_texture("person",key)
+	if not life_detail.is_empty() and life_picture != null:
+		var biography_art := _paper(details,Color("#213e4a"),true)
+		_display_heading(_label(biography_art,"말년 삽화"),16)
+		var picture := _art_panel(biography_art)
+		picture.custom_minimum_size.y = 152
+		picture.texture = life_picture
+		_label(biography_art,life_detail["caption"])
+		_button(biography_art,"참고 기록 사진 출처",func(): OS.shell_open(life_detail["source"]))
 	_enable_setup_touch_scroll(details,false)
 	owner.add_child(dialog)
 	dialog.confirmed.connect(dialog.queue_free)
@@ -7290,7 +7337,10 @@ func _render_advice() -> void:
 		if playtest_session:
 			_label(stakes,strategy_trial.compatibility(campaign,int(proposal["fleet"])))
 		if not advisor_terms.has("warning_move") and not proposal.get("directive",false) and _deferred_council_note().is_empty():
-			_button(stakes,"보류하고 다음 회의에서 다시 검토",_defer_current_movement).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_label(stakes,"목록으로 돌아가면 안건을 등록하지 않습니다. 다시 논의하려면 아래에서 다음 회의에 등록하세요.")
+			var schedule := _button(stakes,"다음 회의에 등록",_defer_current_movement)
+			schedule.name = "RegisterDeferredCouncilMove"
+			schedule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func _toggle_reserve_pledge() -> void:
 	if not playtest_session or not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=2 or advisor_terms.get("role","")!="finance":
@@ -7717,7 +7767,7 @@ func _refresh_first_turn() -> void:
 			advisor_execute_button.text = "결정 보기"
 		else:
 			advisor_execute_button.text = "실행 · %d점" % cost if playtest_session else "명령 실행"
-		advisor_back_button.text = "보류" if advisor_scene_step==2 else "안건 목록"
+		advisor_back_button.text = "목록으로"
 		advisor_execute_button.disabled = advisor_scene_step==2 and playtest_session and cost > strategy_trial.remaining()
 		_enable_setup_touch_scroll(advisor_details,false)
 		_fit_advisor_frame.call_deferred()
@@ -7730,6 +7780,7 @@ func _refresh_first_turn() -> void:
 		_enable_setup_touch_scroll(advisor_details,false)
 		_fit_advisor_frame.call_deferred()
 		return
+	_render_scheduled_move()
 	if not playtest_session:
 		_render_last_council_dispatch()
 	var quiet: Array[String] = []

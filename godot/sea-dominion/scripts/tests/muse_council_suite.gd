@@ -5,6 +5,7 @@ const Yard=preload("res://scripts/core/yard_readiness.gd")
 const Historic=preload("res://scripts/core/historic_opening.gd")
 const Save=preload("res://scripts/save/campaign_save.gd")
 const WebBrief=preload("res://scripts/ui/web_campaign_brief.gd")
+const Art=preload("res://scripts/ui/fleet_art.gd")
 const Scene=preload("res://scenes/main.tscn")
 var n:=0
 var failures:=0
@@ -145,6 +146,7 @@ func _run() -> void:
 	await _opening_peace_groups_and_detail_art(ui,saver)
 	await _warning_response_choices(ui,saver)
 	await _ordinary_counteroffer(ui,saver)
+	await _defer_and_art(ui,saver)
 
 	await _battle_readiness_interface(ui,saver)
 	await _battle_board(ui)
@@ -646,3 +648,73 @@ func _ordinary_counteroffer(ui,saver) -> void:
 	ui.campaign = battle_fixture
 	ui._show_game()
 	ui._refresh_campaign()
+
+
+func _defer_and_art(ui,saver) -> void:
+	var old_game = ui.campaign
+	var g := Game.new()
+	check(g.start("uk",0,["uk","de","us","jp"]),"deferral uses ordinary UK opening")
+	ui.campaign=g
+	ui._show_game()
+	ui._refresh_campaign()
+	ui._toggle_advisors()
+	ui._choose_advisor_category("priority")
+	var before: Dictionary=saver.snapshot(g)
+	for do_register in [false,true]:
+		var choice: Button=ui.advisor_details.find_child("Compare_operations",true,false)
+		check(choice!=null,"priority has a valid movement")
+		if choice==null:
+			break
+		choice.pressed.emit()
+		for step in range(2):
+			if ui.advisor_scene_step<2:
+				ui._proceed_advice_scene()
+		var button: Button=ui.advisor_details.find_child("RegisterDeferredCouncilMove",true,false)
+		check(ui.advisor_back_button.text=="목록으로" and button!=null,"decision distinguishes going back from registration")
+		if not do_register:
+			ui.advisor_dialog.custom_action.emit("back")
+			await process_frame
+			await process_frame
+			check(saver.snapshot(g)==before,"return to list changes no part of the save")
+		elif button!=null:
+			button.pressed.emit()
+			var after: Dictionary=saver.snapshot(g)
+			check(int(after.get("council_deferred_move",{}).get("due",-1))==g.turn+1,"registration is for next turn")
+			after.erase("council_deferred_move")
+			before.erase("council_deferred_move")
+			check(after==before,"registering does not spend, move, or write another gameplay field")
+			ui._choose_advisor_category("fleets")
+			check(ui.advisor_details.find_child("ScheduledCouncilMove",true,false)!=null,"pending review stays visible even after tab change")
+			var restored:=Game.new()
+			check(saver.restore(restored,saver.snapshot(g)) and restored.advance(),"registered review round trips and advances")
+			ui._close_council()
+			ui.campaign=restored
+			ui._refresh_campaign()
+			ui._refresh_first_turn()
+			ui._toggle_advisors()
+			ui._choose_advisor_category("priority")
+			check(ui.advisor_details.find_child("DeferredCouncilMove",true,false)!=null and ui.advisor_details.find_child("ScheduledCouncilMove",true,false)==null,"next turn actual review replaces scheduling notice")
+	ui._close_council()
+	ui.campaign=old_game
+	ui._show_game()
+	ui._refresh_campaign()
+	var lisbon := Art.record_detail_texture("port","리스본")
+	var toumbas := Art.record_detail_texture("person","Ioannis Toumbas")
+	var dragen := Art.named_ship_illustration("dkDragen")
+	var moore := Art.portrait("Henry R. Moore",false,0,"","uk",false)
+	var mac := Art.portrait("Donald Macintyre",false,0,"","uk",false)
+	check(lisbon!=null and lisbon.get_size()==Vector2(700,438) and Art.harbor_scene({"name":"리스본","commerce":0})=="lisbon","Lisbon detail does not replace basic port artwork")
+	check(toumbas!=null and toumbas.get_size()==Vector2(500,625) and Art.documented_portrait_path("Ioannis Toumbas",false).is_empty(),"Toumbas later-life art does not overwrite wartime portrait")
+	check(dragen!=null and dragen.get_size()==Vector2(650,406) and dragen!=Art.named_ship_illustration("dkHvalen"),"Dragen is distinct from Hvalen")
+	check(moore!=null and mac!=null and moore!=mac and moore.get_size()==Vector2(500,625) and mac.get_size()==Vector2(500,625),"two distinct named serving officer illustrations")
+	for w: int in [320,360,390,1280]:
+		root.size=Vector2i(w,740)
+		await process_frame
+		check(ui._open_record_detail("port","리스본") and ui.archive_image.texture!=null and ui.archive_dialog.size.x<=w,"Lisbon record display fits "+str(w))
+		ui.archive_dialog.hide()
+		check(ui._open_record_detail("person","Ioannis Toumbas") and ui.archive_note.text.contains("전시 초상이 아닙니다") and ui.archive_license.visible,"Toumbas label and attribution fit "+str(w))
+		ui.archive_dialog.hide()
+		check(ui._open_record_detail("ship","dkDragen") and ui.archive_note.text.contains("창작 삽화"),"Dragen archival attribution loaded "+str(w))
+		ui.archive_dialog.hide()
+	root.size=Vector2i(360,740)
+	await process_frame
