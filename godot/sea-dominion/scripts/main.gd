@@ -300,6 +300,7 @@ var trade_route: OptionButton
 var trade_policy: OptionButton
 var trade_reserve: SpinBox
 var trade_quantity: SpinBox
+var battle_preparation: VBoxContainer
 var battle_panel: VBoxContainer
 var battle_grid: GridContainer
 var battle_status: Label
@@ -3314,6 +3315,7 @@ func _open_blocked_capture_review() -> void:
 
 func _build_battle_tab(panel: VBoxContainer) -> void:
 	var readiness := _game_section(panel,"전투 준비","아군 함대를 확인하고 교전할 상대를 직접 선택하세요.")
+	battle_preparation = readiness
 	battle_fleet_choice = _roomy_option(readiness,"아군 함대")
 	battle_fleet_choice.name = "BattleFriendlyFleet"
 	battle_fleet_choice.item_selected.connect(_select_battle_fleet)
@@ -3418,6 +3420,7 @@ func _apply_battle(a: int, b: int, posture: String) -> void:
 	if campaign.begin_battle(a,b,[Vector2i(5,4),Vector2i(5,5),Vector2i(6,5)]):
 		battle_result.hide()
 		campaign.tactical.set_posture(posture)
+		battle_preparation.hide()
 		battle_panel.show()
 		battle_log.hide()
 		end_turn.disabled = true
@@ -3426,6 +3429,7 @@ func _apply_battle(a: int, b: int, posture: String) -> void:
 		battle_notice = ""
 		_refresh_battle_readiness()
 		_paint_battle()
+		_focus_tactical_entry.call_deferred()
 	else:
 		_show_blocker("직접전투","전장을 준비하지 못했습니다. 대상 함대를 다시 선택하세요.")
 
@@ -3491,6 +3495,38 @@ func _end_phase() -> void:
 		battle_notice = ""
 		_paint_battle()
 
+func _tactical_tile_edge() -> int:
+	# On entry the previously hidden panel may still have a zero or stale width.
+	var usable: float = get_viewport_rect().size.x - 32.0
+	var measured: float = battle_board_scroll.size.x
+	if measured >= 220.0:
+		usable = minf(usable,measured-16.0)
+	return clampi(floori((usable-22.0)/12.0),16,38)
+
+func _focus_tactical_entry() -> void:
+	for i in range(2):
+		await get_tree().process_frame
+	if not campaign.battle_active or not battle_panel.is_visible_in_tree() or battle_grid.get_child_count()==0:
+		return
+	var first: Control = battle_grid.get_child(0)
+	if not is_equal_approx(first.custom_minimum_size.x,float(_tactical_tile_edge())):
+		_paint_battle()
+		await get_tree().process_frame
+	if campaign.battle_active and battle_panel.is_visible_in_tree():
+		_align_tactical_view(battle_status)
+
+func _align_tactical_view(control: Control) -> void:
+	if not control.is_visible_in_tree():
+		return
+	var center := $Center as ScrollContainer
+	var delta: float = control.get_global_rect().position.y-center.get_global_rect().position.y
+	center.scroll_vertical = maxi(0,center.scroll_vertical+floori(delta)-8)
+
+func _focus_tactical_result() -> void:
+	await get_tree().process_frame
+	if not campaign.battle_active and battle_result.is_visible_in_tree():
+		_align_tactical_view(battle_result)
+
 func _paint_battle() -> void:
 	if not campaign.tactical.winner().is_empty():
 		_complete_tactical_battle(false)
@@ -3528,10 +3564,7 @@ func _paint_battle() -> void:
 			battle_status.text += "\n최근 피해: "+last_hit
 	battle_log.text = "\n".join(lines) if not lines.is_empty() else "아직 전투 기록이 없습니다."
 	_refresh_battle_log_caption()
-	var width: float = minf(get_viewport_rect().size.x - 66.0,battle_panel.size.x)
-	if width < 120.0:
-		width = get_viewport_rect().size.x - 80.0
-	var tile_edge: int = clampi(floori((width - 26.0) / 12.0),16,38)
+	var tile_edge := _tactical_tile_edge()
 	battle_board_scroll.custom_minimum_size.y = tile_edge * 12 + 35
 	var occupied: Dictionary = {}
 	for key: String in campaign.tactical.units:
@@ -3645,11 +3678,13 @@ func _complete_tactical_battle(retreat: bool) -> void:
 	var own_after := _battle_fleet_totals(attacker)
 	var foe_after := _battle_fleet_totals(defender)
 	battle_panel.hide()
+	battle_preparation.show()
 	_finish_command(true,"직접전투")
 	var result := "후퇴" if retreat else ("승리" if victor==campaign.side else ("양측 전투 불능" if own_after["ships"]==0 and foe_after["ships"]==0 else "패배"))
 	battle_result.text = "직접전투 결과 · %s\n아군 내구도 %d → %d · 전투 불능 %d척\n상대 내구도 %d → %d · 전투 불능 %d척\n항구는 자동 점령되지 않습니다." % [result,own_before["hp"],own_after["hp"],own_before["ships"]-own_after["ships"],foe_before["hp"],foe_after["hp"],foe_before["ships"]-foe_after["ships"]]
 	battle_result.show()
 	action_feedback.text = battle_result.text.get_slice("\n",0)
+	_focus_tactical_result.call_deferred()
 
 func _settlement_cash_summary(record: Dictionary) -> String:
 	var cash_change: int = int(record["after"]["gold"])-int(record["before"]["gold"])

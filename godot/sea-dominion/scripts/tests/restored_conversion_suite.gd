@@ -96,6 +96,9 @@ func _run() -> void:
 	await process_frame
 	await _cloud_dialog_layout(ui)
 	await _cloud_restore_undo(ui)
+	ui.queue_free()
+	await process_frame
+	await _tactical_entry_layout()
 	print("RESTORED_CONVERSION_CHECKS ",checks," failures ",failed)
 	quit(1 if failed else 0)
 
@@ -197,3 +200,60 @@ func _cloud_restore_undo(ui: Control) -> void:
 	for suffix in ["",".tmp",".bak",".before-cloud",".before-cloud.tmp"]:
 		if FileAccess.file_exists(saver.save_path+suffix):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(saver.save_path+suffix))
+
+func _tactical_entry_layout() -> void:
+	for dimensions: Vector2i in [Vector2i(320,740),Vector2i(390,740),Vector2i(740,320),Vector2i(1280,800)]:
+		root.size = dimensions
+		var ui=Scene.instantiate()
+		root.add_child(ui)
+		ui.saver.save_path = "user://tactical_layout_%d.json" % Time.get_ticks_usec()
+		await process_frame
+		var state: Game = ui.campaign
+		check(state.start("jp",2,["jp","us","uk","au","cn","nl","nz"]),"historical tactical viewport fixture "+str(dimensions))
+		check(state.advance(),"natural second-turn opponent fixture "+str(dimensions))
+		ui._show_game()
+		ui._refresh_campaign()
+		ui._open_tab(3)
+		for i in range(3):
+			await process_frame
+		var selected := false
+		for attacker: Dictionary in state.naval.fleets:
+			if selected or attacker["side"]!=state.side:
+				continue
+			for defender: Dictionary in state.naval.fleets:
+				if defender["side"]==state.side or not ui._battle_blocker(attacker["id"],defender["id"]).is_empty():
+					continue
+				selected = ui._select_value(ui.fleet_choice,attacker["id"])
+				ui._refresh_battle_opponents(attacker)
+				selected = selected and ui._select_value(ui.enemy_choice,defender["id"])
+				break
+		check(selected,"normal selectors establish a legal battle "+str(dimensions))
+		ui.battle_direct_button.pressed.emit()
+		for i in range(6):
+			await process_frame
+		var center := ui.get_node("Center") as ScrollContainer
+		var bounds: Rect2 = center.get_global_rect()
+		var board: Rect2 = ui.battle_grid.get_global_rect()
+		check(state.battle_active and ui.battle_panel.is_visible_in_tree() and not ui.battle_preparation.visible,"battle replaces preceding preparation "+str(dimensions))
+		check(ui.battle_grid.get_child_count()==144,"first paint populates the complete board "+str(dimensions))
+		var tile: Control = ui.battle_grid.get_child(0)
+		check(tile.size.x>=20.0 and tile.size.x==ui._tactical_tile_edge(),"first paint uses final readable width "+str(dimensions))
+		check(bounds.intersection(board).size.x>=board.size.x-3.0 and bounds.intersection(board).size.y>=2.0*tile.size.y,"board already visible without an extra scroll "+str(dimensions))
+		var edge: float = tile.size.x
+		var points: int = state.tactical.points
+		var round_number: int = state.tactical.round_number
+		for ship: String in state.tactical.units:
+			if state.tactical.units[ship]["side"]!=state.side:
+				continue
+			var at: Vector2i = state.tactical.units[ship]["cell"]
+			ui.battle_grid.get_child(at.y*12+at.x).pressed.emit()
+			break
+		await process_frame
+		check(not ui.selected_unit.is_empty() and state.tactical.points==points and state.tactical.round_number==round_number and ui.battle_grid.get_child(0).size.x==edge,"selecting a ship neither resizes the board nor spends action points "+str(dimensions))
+		ui._complete_tactical_battle(true)
+		for i in range(4):
+			await process_frame
+		check(not state.battle_active and ui.battle_preparation.visible and ui.battle_result.is_visible_in_tree() and ui.battle_result.text.contains("후퇴"),"retreat restores preparation and result "+str(dimensions))
+		check(center.get_global_rect().intersects(ui.battle_result.get_global_rect()),"retreat result is brought into view "+str(dimensions))
+		ui.queue_free()
+		await process_frame
