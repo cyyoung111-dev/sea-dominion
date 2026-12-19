@@ -7702,8 +7702,8 @@ func _render_council_outcome_summary(parent: VBoxContainer, role: String, propos
 			hold = "자금을 아끼지만 이 수리·건조는 시작하지 않습니다."
 		"intelligence":
 			if proposal.get("action")=="recon":
-				immediate += " · 상대 함대 수를 확인해 작전 기록에 남깁니다."
-				hold = "자금을 아끼고 정찰 기회를 남기지만, 새 정보는 얻지 못합니다."
+				immediate = "자금 %d백만 사용 · 상대 함대 수를 확인해 작전 기록에 남깁니다." % int(proposal["cost"])
+				hold = "이번 턴 정보작전 기회와 자금을 남기지만, 새 정보는 얻지 못합니다."
 		"diplomacy":
 			immediate = "승인·성공 시: "+immediate if playtest_session else "성공 시: "+immediate
 	_label(parent,immediate).name = "CouncilOutcomeImmediate"

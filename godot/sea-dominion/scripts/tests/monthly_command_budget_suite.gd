@@ -142,7 +142,7 @@ func _test_mobile_battle_and_council(ui) -> void:
 	var prior_intel: int = game.government.intelligence.size()
 	ui._proceed_advice_scene()
 	var text := _text_under(ui.advisor_details)
-	check(ui.advisor_scene_step == 2 and text.contains("집행할 때 / 보류할 때") and text.contains("25백만") and text.contains("함대 수") and text.contains("이번 턴 정보작전 기회"),"regular recon has factual decision stakes")
+	check(ui.advisor_scene_step == 2 and text.contains("지금 실행하면") and text.contains("보류하면") and text.contains("월말 예상 · 보류 → 집행") and text.contains("25백만") and text.contains("함대 수") and text.contains("이번 턴 정보작전 기회"),"regular recon has factual decision stakes")
 	check(game.economy.gold == cash and game.government.intelligence.size() == prior_intel,"preview reveals no opponent count and consumes neither cash nor the operation")
 	ui._proceed_advice_scene()
 	check(game.economy.gold == cash-25 and game.government.intelligence.size() == prior_intel+1 and game.government.intelligence[-1].has("fleet_count"),"confirmed game order alone creates the record")
