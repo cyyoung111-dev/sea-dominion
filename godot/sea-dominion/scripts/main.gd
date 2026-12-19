@@ -133,6 +133,7 @@ var settlement_panel: Control
 var settlement_ports: Label
 var settlement_cash: Label
 var settlement_goods: Label
+var settlement_outlook: Label
 var resource_strip: VBoxContainer
 var mobile_resource_detail: AcceptDialog
 const RESOURCE_KEYS := ["gold","steel","food","oil","parts"]
@@ -610,7 +611,9 @@ func _build_campaign_controls() -> void:
 	settlement_goods = _label(settlement)
 	settlement_ports = _label(settlement)
 	settlement_ports.name = "MonthlyTerritoryReport"
-	for line in [settlement_cash,settlement_goods,settlement_ports]:
+	settlement_outlook = _label(settlement)
+	settlement_outlook.name = "MonthlySettlementOutlook"
+	for line in [settlement_cash,settlement_goods,settlement_ports,settlement_outlook]:
 		line.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
 	settlement_panel.hide()
 	_build_first_turn(panel)
@@ -3649,27 +3652,50 @@ func _monthly_port_lines(record: Dictionary, limit: int) -> PackedStringArray:
 		lines.append("이번 달 정산은 소유권 변경 전 기준입니다. 새 소유권은 다음 달 정산부터 반영됩니다.")
 	return lines
 
+func _settlement_goods_summary(record: Dictionary) -> String:
+	var after: Dictionary = record["after"]
+	var before: Dictionary = record["before"]
+	return "철강 %s · 식량 %s · 석유 %s · 부품 %s" % [
+		_tonnes(int(after["steel"])-int(before["steel"]),true),_tonnes(int(after["food"])-int(before["food"]),true),
+		_tonnes(int(after["oil"])-int(before["oil"]),true),_tonnes(int(after["parts"])-int(before["parts"]),true)]
+
+func _settlement_storage_note() -> String:
+	var rule: String = campaign.economy.material_storage_note()
+	if rule.is_empty():
+		return ""
+	return "항구 수가 같아도 비축 기준을 넘으면 일부 생산분은 입고되지 않습니다.\n"+rule
+
+func _settlement_outlook_text() -> String:
+	if campaign.last_settlement_record().is_empty() or campaign.outcome.get("win",false) or campaign.outcome.get("defeat",false):
+		return ""
+	var estimate := BudgetPlan.forecast(campaign)
+	var date: Array = campaign.current_date()
+	var resources: Dictionary = estimate["delta"]
+	return "다음 정산 전망 · %d년 %02d월 · 현재 보유 항구 기준\n세입 %d · 유지비 %d · 교역 등 %+d → 자금 %+d백만\n철강 %s · 식량 %s · 석유 %s · 부품 %s\n추가 명령과 소유권 변동 전 전망입니다." % [
+		date[0],date[1],estimate["income"],estimate["upkeep"],int(estimate["cash_delta"])-int(estimate["income"])+int(estimate["upkeep"]),estimate["cash_delta"],
+		_tonnes(int(resources["steel"]),true),_tonnes(int(resources["food"]),true),_tonnes(int(resources["oil"]),true),_tonnes(int(resources["parts"]),true)]
+
 func _refresh_settlement() -> void:
 	settlement_panel.visible = not campaign.chronicle.is_empty()
 	if not settlement_panel.visible:
 		settlement_cash.text = ""
 		settlement_goods.text = ""
 		settlement_ports.hide()
+		settlement_outlook.text = ""
+		settlement_outlook.hide()
 		return
 	var record: Dictionary = campaign.chronicle.back()
 	var date: Array = CampaignState.date_for_turn(campaign.year,campaign.start_month,int(record["turn"])-1)
-	var a: Dictionary = record["after"]
-	var b: Dictionary = record["before"]
-	settlement_cash.text = "%d년 %02d월 %s" % [date[0],date[1],_settlement_cash_summary(record)]
-	settlement_goods.text = "철강 %s · 식량 %s · 석유 %s · 부품 %s" % [
-		_tonnes(int(a["steel"])-int(b["steel"]),true),_tonnes(int(a["food"])-int(b["food"]),true),
-		_tonnes(int(a["oil"])-int(b["oil"]),true),_tonnes(int(a["parts"])-int(b["parts"]),true)]
-	var storage_note: String = campaign.economy.material_storage_note()
+	settlement_cash.text = "확정 · %d년 %02d월 %s" % [date[0],date[1],_settlement_cash_summary(record)]
+	settlement_goods.text = _settlement_goods_summary(record)
+	var storage_note := _settlement_storage_note()
 	if not storage_note.is_empty():
 		settlement_goods.text += "\n"+storage_note
 	var port_lines := _monthly_port_lines(record,3)
 	settlement_ports.text = "\n".join(port_lines)
 	settlement_ports.visible = not port_lines.is_empty()
+	settlement_outlook.text = _settlement_outlook_text()
+	settlement_outlook.visible = not settlement_outlook.text.is_empty()
 
 func _refresh_logs() -> void:
 	var lines: PackedStringArray = []
@@ -7582,12 +7608,20 @@ func _render_council_settlement(parent: VBoxContainer) -> void:
 	var panel := _paper(parent,Color("#2a414b"),true)
 	panel.name = "CouncilSettlementReport"
 	if not settlement.is_empty():
-		var treasury := _label(panel,"실제 월말 자금 %d → %d백만\n%s" % [settlement["before"]["gold"],settlement["after"]["gold"],_settlement_cash_summary(settlement)])
+		var settled: Array = CampaignState.date_for_turn(campaign.year,campaign.start_month,int(settlement["turn"])-1)
+		var treasury := _label(panel,"확정 · %d년 %02d월\n실제 월말 자금 %d → %d백만\n%s" % [settled[0],settled[1],settlement["before"]["gold"],settlement["after"]["gold"],_settlement_cash_summary(settlement)])
 		treasury.name = "CouncilSettlementTreasury"
+		_label(panel,_settlement_goods_summary(settlement))
 		_label(panel,"턴 종료 직전과 월말 정산 직후를 비교합니다. 개별 안건 집행비는 이미 직전 잔액에 반영됐습니다.")
 		var movements := _monthly_port_lines(settlement,5)
 		if not movements.is_empty():
 			_label(panel,"\n".join(movements))
+		var estimate := _settlement_outlook_text()
+		if not estimate.is_empty():
+			_label(panel,estimate).name = "CouncilSettlementOutlook"
+		var storage_note := _settlement_storage_note()
+		if not storage_note.is_empty():
+			_label(panel,storage_note)
 	var counts := {"delivered":0,"lost_yard":0}
 	for row: Dictionary in yard["events"]:
 		counts[row["state"]] += 1
