@@ -142,6 +142,7 @@ func _run() -> void:
 	ui._show_game()
 	ui._refresh_campaign()
 
+	await _opening_peace_groups_and_detail_art(ui,saver)
 	await _warning_response_choices(ui,saver)
 	await _ordinary_counteroffer(ui,saver)
 
@@ -243,6 +244,28 @@ func _warning_response_choices(ui,saver) -> void:
 	ui._close_council()
 	ui.campaign = original
 	ui._show_game()
+	ui._refresh_campaign()
+
+func _opening_peace_groups_and_detail_art(ui,saver) -> void:
+	var usa := Game.new()
+	check(usa.start("us",0,["us","uk","pt","jp"]),"1939 USA opening contains comparable relations")
+	var snapshot: Dictionary = saver.snapshot(usa)
+	var first: String = ui._opening_relations(usa,1939)
+	check(first.contains("평화(비교전) · 영국") and first.contains("중립 · 없음") and not first.contains("그 외 ·") and saver.snapshot(usa)==snapshot,"Peace is a distinct, read-only presentation group rather than Other")
+	usa.diplomacy.change("us","pt","neutral")
+	var independent: String = ui._opening_relations(usa,1939)
+	check(independent.contains("중립 · 포르투갈") and independent.contains("평화(비교전) · 영국") and usa.diplomacy.relation("us","uk")=="peace","Neutral remains an independent actual relation")
+	for asset: Array in [["grKountouriotis","항공 장면 삽화",true],["grPapanikolis","갑판 삽화",false]]:
+		ui.ship_choice.clear()
+		ui._item(ui.ship_choice,str(asset[0]),str(asset[0]))
+		ui._select_value(ui.ship_choice,str(asset[0]))
+		ui._refresh_ship_art()
+		check(ui.ship_archive_button.visible and ui.ship_archive_button.text.contains(asset[1]),"Selected hull advertises the proper local detail")
+		ui.ship_archive_button.pressed.emit()
+		await process_frame
+		check(ui.archive_dialog.visible and ui.archive_dialog.title.contains(asset[1]) and ui.archive_image.visible and ui.archive_image.texture.get_size()==Vector2(650,406) and ui.photo_pending.is_empty(),"The selected detail displays an actual local image without a network fetch")
+		check(ui.archive_license.visible==asset[2] and not str(ui.archive_record.get("source","")).is_empty(),"Only the appropriate source and photo license are shown")
+		ui.archive_dialog.hide()
 	ui._refresh_campaign()
 
 func _battle_readiness_interface(ui,saver) -> void:

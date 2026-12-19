@@ -5,10 +5,16 @@
     "credit": "Orlogsmuseet / Naval History, date not recorded",
     "archive_mode": "reference_only"
   },
+  "noÆger": {
+    "slug": "aeger-1936",
+    "reference": "https://krigsseilerregisteret.no/en/skip/32863",
+    "credit": "Krigsseilerregisteret, unknown photographer / Thor Eickstedt, image 65942",
+    "archive_mode": "reference_only"
+  },
   "usEnterprise": {
     "slug": "enterprise-1939",
-    "reference": "https://catalog.archives.gov/id/520587",
-    "credit": "U.S. Navy 80-G-463246 / NARA NAID 520587"
+    "reference": "https://www.archives.gov/research/military/navy-ships/aircraft-carriers.html",
+    "credit": "U.S. Navy 80-G-463246 / NARA official index (item 50, NAID 520811)"
   },
   "usIowa": {
     "slug": "iowa",

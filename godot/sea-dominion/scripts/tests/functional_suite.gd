@@ -262,6 +262,12 @@ func _run() -> void:
 	var detail_deck: Texture2D = art.papanikolis_deck()
 	check(detail_deck!=null and detail_deck.get_size()==Vector2(650,406) and art.named_ship_illustration("grPapanikolis")==null,"Papanikolis deck art is distinct and detail only")
 	check(ResourceLoader.exists("res://assets/enterprise-cv6.webp") and detail_records.has("usEnterprise") and not detail_records.has("grPapanikolis"),"Prior Enterprise art and documentary record remain; the new Greek drawing is not a documentary photo")
+	var aeger: Texture2D = art.named_ship_illustration("noÆger")
+	check(aeger!=null and aeger.get_size()==Vector2(650,406) and art.named_ship_has_reference("noÆger") and not detail_records.has("noÆger"),"Æger uses its own standard archive-informed artwork without republishing the photo")
+	var kount: Texture2D = art.ship_detail_texture("grKountouriotis")
+	check(kount!=null and kount.get_size()==Vector2(650,406) and art.named_ship_illustration("grKountouriotis")==null and not detail_records.has("grKountouriotis"),"Kountouriotis artwork is 650x406, detail-only, and never registered as a photograph")
+	check(art.ship_detail_entry("grKountouriotis").get("license_url","")=="https://creativecommons.org/licenses/by/4.0/" and art.ship_detail_entry("grPapanikolis").get("source","")==art.PAPANIKOLIS_DECK_SOURCE,"Detail source captions keep the matching archive and original photo license")
+	check(named_hulls["usEnterprise"]["reference"]=="https://www.archives.gov/research/military/navy-ships/aircraft-carriers.html" and named_hulls["usEnterprise"]["credit"].contains("520811") and detail_records.has("usEnterprise"),"Enterprise official catalog index corrected without replacing the documentary record")
 	var piraeus := {"name":"피레아스","commerce":3}
 	var piraeus_basic: Image = art.harbor(piraeus).get_image()
 	piraeus["commerce"] = 4

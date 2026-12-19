@@ -4221,9 +4221,9 @@ func _refresh_ship_art() -> void:
 	elif named == null and not spec.is_empty():
 		ship_art.texture = ART.ship(spec)
 	ship_art.visible = ship_art.texture != null
-	var deck_available := key == "grPapanikolis" and ART.papanikolis_deck_available()
-	ship_archive_button.text = "함정 상세 · 갑판 삽화" if deck_available else "함정 상세 · 기록 사진"
-	ship_archive_button.visible = (deck_available or WEB_ARCHIVE.data["ships"].has(key)) and not spec.is_empty()
+	var detail := ART.ship_detail_entry(key)
+	ship_archive_button.text = "함정 상세 · 기록 사진" if detail.is_empty() else "함정 상세 · "+str(detail["title"])
+	ship_archive_button.visible = (not detail.is_empty() or WEB_ARCHIVE.data["ships"].has(key)) and not spec.is_empty()
 	if not ship_art.visible:
 		ship_art_note.text = ""
 	else:
@@ -4246,9 +4246,9 @@ func _build_archive_dialog() -> void:
 	archive_image.custom_minimum_size.y = 152
 	archive_note = _label(box)
 	archive_source = _button(box,"사진 출처",func():
-		if archive_key == "illustration:grPapanikolis":
-			OS.shell_open(ART.PAPANIKOLIS_DECK_SOURCE)
-		elif not archive_record.is_empty():
+		if archive_key.begins_with("illustration:") and str(archive_record.get("source","")).begins_with("https://"):
+			OS.shell_open(archive_record["source"])
+		elif not archive_record.is_empty() and archive_record.has("file"):
 			OS.shell_open(_archive_url(archive_record,false))
 	)
 	archive_license = _button(box,"라이선스 전문",func():
@@ -4274,17 +4274,18 @@ func _open_person_archive() -> void:
 
 func _open_ship_archive() -> void:
 	var key: String = str(_selected(ship_choice,""))
-	if key == "grPapanikolis":
-		var deck := ART.papanikolis_deck()
-		if deck != null:
-			archive_key = "illustration:grPapanikolis"
-			archive_record = {}
-			archive_dialog.title = "함정 상세 · 갑판 삽화"
+	var detail := ART.ship_detail_entry(key)
+	if not detail.is_empty():
+		var picture := ART.ship_detail_texture(key)
+		if picture != null:
+			archive_key = "illustration:"+key
+			archive_record = detail
+			archive_dialog.title = "함정 상세 · "+str(detail["title"])
 			archive_source.text = "참고 기록 사진 출처"
-			archive_license.hide()
-			archive_image.texture = deck
+			archive_license.visible = str(detail.get("license_url","")).begins_with("https://creativecommons.org/")
+			archive_image.texture = picture
 			archive_image.show()
-			archive_note.text = "함정 전체가 아닌 선수·갑판 장면 · 기록 사진 참고 창작 삽화\nImperial War Museums A 13738 · 1942"
+			archive_note.text = detail["caption"]
 			_show_archive_dialog()
 			return
 	_open_archive("ship",key,WEB_ARCHIVE.data["ships"].get(key,{}))
@@ -4707,7 +4708,7 @@ func _opening_balance(trial) -> String:
 	return "함대 %d개 · 함정 %d척 · 보유 항구 %d곳\n본거지 %s" % [fleet_count,hull_count,trial.owned_count(),_port_name(int(trial.goal["home"]))]
 
 func _opening_relations(trial, year: int) -> String:
-	var groups := {"war":PackedStringArray(),"ally":PackedStringArray(),"truce":PackedStringArray(),"neutral":PackedStringArray(),"other":PackedStringArray()}
+	var groups := {"war":PackedStringArray(),"ally":PackedStringArray(),"truce":PackedStringArray(),"peace":PackedStringArray(),"neutral":PackedStringArray(),"other":PackedStringArray()}
 	for nation: String in trial.participants:
 		if nation == trial.side:
 			continue
@@ -4717,11 +4718,11 @@ func _opening_relations(trial, year: int) -> String:
 		group.append(WebBrief.name_for(nation,year,nation,trial.start_month))
 		groups[key] = group
 	var lines: PackedStringArray = []
-	for key: String in ["war","ally","truce","neutral","other"]:
+	for key: String in ["war","ally","truce","peace","neutral","other"]:
 		var names: PackedStringArray = groups[key]
-		if key == "truce" and names.is_empty():
+		if key in ["truce","other"] and names.is_empty():
 			continue
-		lines.append("%s · %s" % [{"war":"교전","ally":"동맹","truce":"휴전","neutral":"중립","other":"그 외"}[key],", ".join(names) if not names.is_empty() else "없음"])
+		lines.append("%s · %s" % [{"war":"교전","ally":"동맹","truce":"휴전","peace":"평화(비교전)","neutral":"중립","other":"그 외"}[key],", ".join(names) if not names.is_empty() else "없음"])
 	return "\n".join(lines)
 
 func _brief_historical_context(side: String, year: int, section: Control) -> Array:
