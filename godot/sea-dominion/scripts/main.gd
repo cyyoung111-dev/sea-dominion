@@ -20,6 +20,8 @@ const BudgetPlan = preload("res://scripts/core/council_budget.gd")
 const OpeningNetwork = preload("res://scripts/core/historic_opening_network.gd")
 const HistoricOpening = preload("res://scripts/core/historic_opening.gd")
 const ART = preload("res://scripts/ui/fleet_art.gd")
+const FeedbackSound = preload("res://scripts/ui/feedback_sound.gd")
+var feedback_sound := FeedbackSound.new()
 const GOALS = preload("res://data/national_goals.json")
 const REL = {"ally":"동맹", "peace":"평화", "war":"전쟁", "truce":"휴전", "neutral":"중립", "self":"자국"}
 const RES = {"steel":"철강", "food":"식량", "oil":"석유", "parts":"부품"}
@@ -355,6 +357,7 @@ func _ready() -> void:
 	playtest_session = "--playtest" in OS.get_cmdline_user_args()
 	_setup_theme()
 	_read_type_choice()
+	add_child(feedback_sound)
 	_build_campaign_controls()
 	_build_feedback_toast()
 	_build_home($Center/Panel)
@@ -2083,7 +2086,7 @@ func _show_blocker(label: String, feedback: String) -> void:
 	feedback_toast.show()
 	feedback_timer.start(6.0)
 
-func _finish_command(ok: bool, label: String, reason: String = "") -> void:
+func _finish_command(ok: bool, label: String, reason: String = "", cue: String = "command") -> void:
 	if not ok:
 		_show_blocker(label,ACTION_BLOCKERS.get(reason,"선택한 대상과 남은 자원을 확인하세요."))
 		return
@@ -2091,6 +2094,7 @@ func _finish_command(ok: bool, label: String, reason: String = "") -> void:
 	campaign.outcome = campaign.victory.evaluate(campaign)
 	_refresh_campaign()
 	message.text = label + " 완료"
+	feedback_sound.play_cue(cue)
 	_autosave()
 	action_feedback.text = message.text
 
@@ -4797,7 +4801,7 @@ func _build_home(panel: VBoxContainer) -> void:
 		regular_play_controls.append(_home_tile(home_actions,"클라우드 이어하기","계정 저장 열기","log",_open_cloud))
 	_home_tile(home_actions,"해군사관학교","22개 과정·실습", "anchor",_show_academy)
 	var utilities := _row(home_screen)
-	_mark(_button(utilities,"옵션 · 글꼴",_font_settings),"log")
+	_mark(_button(utilities,"옵션 · 글꼴·소리",_font_settings),"log")
 	playtest_entry = _button(utilities,"참모회의 체험 · 저장 안 함",_toggle_playtest_from_home)
 	home_mode_note = _label(home_screen,"상부 지시와 지휘력은 저장 없는 체험에서 먼저 써볼 수 있습니다.")
 	home_mode_note.add_theme_color_override("font_color",Color("#b9d2da"))
@@ -8145,7 +8149,7 @@ func _execute_advice(authorized: bool = false) -> bool:
 		var change := _new_council_agendas(_current_agenda_keys(current_offers),_current_agenda_keys(_staff_proposals()))
 		if change>0:
 			advisor_result += "\n상황을 다시 검토한 결과 새 안건 %d건이 올라왔습니다." % change
-	_finish_command(ok,("지휘관 발의" if alternative and entry["motion_author"]=="player" else COUNCIL_OFFICES[role]+" 제안"))
+	_finish_command(ok,("지휘관 발의" if alternative and entry["motion_author"]=="player" else COUNCIL_OFFICES[role]+" 제안"), "", "council")
 	if not first_panel.visible:
 		_close_council()
 	else:
@@ -9024,6 +9028,7 @@ func _show_hearing_decision(outcome: Dictionary) -> void:
 	if outcome.is_empty():
 		_label(body,advisor_result)
 	else:
+		feedback_sound.play_cue("council")
 		_display_heading(_label(body,advisor_result),17)
 		_label(body,"회의실로 돌아오자 상부의 회신이 도착했습니다.")
 		var national := "본거지와 외곽 거점을 함께 살피시오."
@@ -9522,6 +9527,7 @@ func _read_type_choice() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://sd-ui.cfg") == OK:
 		type_choice = clampi(int(cfg.get_value("appearance","font",1)),0,2)
+		feedback_sound.set_level(int(cfg.get_value("audio","feedback",2)))
 
 func _set_type_choice(value: int) -> void:
 	type_choice = clampi(value,0,2)
@@ -9557,7 +9563,7 @@ func _font_settings() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var sheet := _paper(center,Color("#19323e"))
 	sheet.custom_minimum_size.x = minf(320,get_viewport_rect().size.x-38)
-	_display_heading(_label(sheet,"옵션 · 글꼴"),24)
+	_display_heading(_label(sheet,"옵션 · 글꼴·소리"),24)
 	var copy := _label(sheet,"목록을 고르면 아래 예시만 바뀝니다. 적용해야 화면에 반영되며, 정규 캠페인에서는 이 기기에 저장됩니다.")
 	var choice := _option(sheet,"글꼴")
 	for caption in ["고딕 전체","명조 제목 · 고딕 본문","명조 제목 · 고정폭 고딕"]:
@@ -9566,12 +9572,20 @@ func _font_settings() -> void:
 	var sample := _label(sheet,"해양패권 · 작전 지도
 항구 12개 · 석유 4,500톤 · 1942년 8월")
 	sample.add_theme_font_size_override("font_size",19)
+	_label(sheet,"회의·명령 효과음")
+	var sound_choice := _option(sheet,"효과음 음량")
+	for caption in ["끔","낮게","보통","높게"]:
+		sound_choice.add_item(caption)
+	sound_choice.select(feedback_sound.level)
 	var actions := _row(sheet)
 	_mark(_button(actions,"적용",func():
 		_set_type_choice(choice.selected)
+		feedback_sound.set_level(sound_choice.selected)
 		var cfg := ConfigFile.new()
+		cfg.load("user://sd-ui.cfg")
 		cfg.set_value("appearance","font",type_choice)
-		copy.text = "글꼴을 저장했습니다." if not playtest_session and cfg.save("user://sd-ui.cfg") == OK else "이 화면에만 적용했습니다."
+		cfg.set_value("audio","feedback",feedback_sound.level)
+		copy.text = "글꼴과 효과음 설정을 저장했습니다." if not playtest_session and cfg.save("user://sd-ui.cfg") == OK else "이번 실행에만 적용했습니다."
 	),"next",true)
 	_button(actions,"닫기",veil.queue_free)
 	choice.item_selected.connect(func(i): sample.add_theme_font_override("font",BodyFont if i == 0 else (DisplayFont if i == 1 else TechFont)))
