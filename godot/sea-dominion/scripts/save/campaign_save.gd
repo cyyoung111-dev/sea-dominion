@@ -27,17 +27,34 @@ func snapshot(game) -> Dictionary:
 func save(game) -> bool:
 	if game.side.is_empty() or game.battle_active:
 		return false
-	var file := FileAccess.open(save_path + ".tmp", FileAccess.WRITE)
+	return _write_snapshot(save_path,snapshot(game),true)
+
+# This slot is not rotated by ordinary saves.
+func save_before_cloud_replace(game) -> bool:
+	if game.battle_active:
+		return false
+	var data: Dictionary = read_snapshot() if game.side.is_empty() else snapshot(game)
+	return data.is_empty() or (_valid_snapshot(data) and _write_snapshot(save_path+".before-cloud",data,false))
+
+func read_before_cloud() -> Dictionary:
+	var path := save_path+".before-cloud"
+	if not FileAccess.file_exists(path):
+		return {}
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return data if _valid_snapshot(data) else {}
+
+func _write_snapshot(path: String,data: Dictionary,rotate: bool) -> bool:
+	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(JSON.stringify(snapshot(game)))
+	file.store_string(JSON.stringify(data))
 	file.flush()
 	var ok: bool = file.get_error() == OK
 	file.close()
 	if not ok:
 		return false
-	var absolute: String = ProjectSettings.globalize_path(save_path)
-	if FileAccess.file_exists(save_path) and _valid_snapshot(JSON.parse_string(FileAccess.get_file_as_string(save_path))):
+	var absolute: String = ProjectSettings.globalize_path(path)
+	if rotate and FileAccess.file_exists(path) and _valid_snapshot(JSON.parse_string(FileAccess.get_file_as_string(path))):
 		if DirAccess.copy_absolute(absolute, absolute + ".bak") != OK:
 			return false
 	return DirAccess.rename_absolute(absolute + ".tmp", absolute) == OK
