@@ -175,20 +175,21 @@ func _cloud_restore_undo(ui: Control) -> void:
 		undo.pressed.emit()
 		await process_frame
 		await process_frame
-		var confirm: ConfirmationDialog=cloud.get("undo_confirmation")
-		check(is_instance_valid(confirm) and confirm.dialog_text.contains("7턴") and confirm.dialog_text.contains("영국"),"Confirm shows the country and turn")
+		var confirm: AcceptDialog=cloud.get("undo_confirmation")
+		var prompt: Label=cloud.get("undo_prompt")
+		check(is_instance_valid(confirm) and prompt.text.contains("7턴") and prompt.text.contains("영국"),"Confirm shows the country and turn")
 		if is_instance_valid(confirm):
 			var bounds:=Rect2(Vector2.ZERO,ui.get_viewport_rect().size)
 			var frame:=Rect2(Vector2(confirm.position),Vector2(confirm.size))
-			check(bounds.encloses(frame) and confirm.get_ok_button().size.y>=44,"Mobile confirmation fits viewport %s: %s, button %s" % [bounds,frame,confirm.get_ok_button().size])
-			confirm.canceled.emit()
+			check(bounds.encloses(frame) and cloud.get("undo_ok").size.y>=44,"Mobile confirmation fits viewport %s: %s, button %s" % [bounds,frame,cloud.get("undo_ok").size])
+			cloud.get("undo_cancel").pressed.emit()
 		await process_frame
 		check(ui.campaign.side=="us" and saver.read_snapshot().get("side")=="us","Cancel keeps both active and device saves")
 		undo.pressed.emit()
 		await process_frame
 		confirm=cloud.get("undo_confirmation")
 		if is_instance_valid(confirm):
-			confirm.confirmed.emit()
+			cloud.get("undo_ok").pressed.emit()
 		await process_frame
 		check(ui.campaign.side=="uk" and ui.campaign.turn==7 and saver.read_snapshot().get("side")=="uk","Explicit undo restores device save and actual campaign")
 		check(str(cloud.get("token")).is_empty() and saver.read_before_cloud().get("side")=="uk","Undo uses no server connection and preserves backup")

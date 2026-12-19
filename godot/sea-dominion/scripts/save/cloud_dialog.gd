@@ -16,7 +16,10 @@ var busy: bool = false
 var body_scroll: ScrollContainer
 var close_button: Button
 var undo_button: Button
-var undo_confirmation: ConfirmationDialog
+var undo_confirmation: AcceptDialog
+var undo_ok: Button
+var undo_cancel: Button
+var undo_prompt: Label
 
 func open_for(owner: Control) -> void:
 	main = owner
@@ -119,25 +122,33 @@ func _confirm_undo() -> void:
 	if backup.is_empty():
 		_buttons()
 		return
-	undo_confirmation = ConfirmationDialog.new()
+	undo_confirmation = AcceptDialog.new()
 	undo_confirmation.title = "기기 저장 되돌리기"
-	undo_confirmation.dialog_text = "%s · %d턴으로 돌아갈까요?\n현재 기기 진행을 바꿉니다.\n서버 저장은 그대로입니다." % [main._nation_name(str(backup["side"])),int(backup["turn"])]
-	undo_confirmation.ok_button_text = "되돌리기"
-	undo_confirmation.cancel_button_text = "취소"
 	add_child(undo_confirmation)
-	undo_confirmation.confirmed.connect(func():
+	undo_confirmation.get_ok_button().hide()
+	var content := VBoxContainer.new()
+	undo_confirmation.add_child(content)
+	undo_prompt = Label.new()
+	undo_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	undo_prompt.text = "%s · %d턴으로 돌아갈까요?\n현재 기기 진행을 바꿉니다.\n서버 저장은 그대로입니다." % [main._nation_name(str(backup["side"])),int(backup["turn"])]
+	content.add_child(undo_prompt)
+	var actions := HBoxContainer.new()
+	content.add_child(actions)
+	undo_cancel = Button.new()
+	undo_cancel.text = "취소"
+	undo_ok = Button.new()
+	undo_ok.text = "되돌리기"
+	for button in [undo_cancel,undo_ok]:
+		button.custom_minimum_size.y = 44
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		actions.add_child(button)
+	undo_cancel.pressed.connect(undo_confirmation.queue_free)
+	undo_confirmation.canceled.connect(undo_confirmation.queue_free)
+	undo_ok.pressed.connect(func():
 		_restore_local_backup(backup)
 		undo_confirmation.queue_free())
-	undo_confirmation.canceled.connect(undo_confirmation.queue_free)
-	undo_confirmation.popup_centered()
-	# The dialog initializes its footer during popup and resets minimums.
-	_fit_undo_buttons.call_deferred()
-
-func _fit_undo_buttons() -> void:
-	if not is_instance_valid(undo_confirmation):
-		return
-	for button in [undo_confirmation.get_ok_button(),undo_confirmation.get_cancel_button()]:
-		button.custom_minimum_size = Vector2(button.custom_minimum_size.x,44)
+	undo_confirmation.popup_centered(Vector2i(mini(296,int(main.get_viewport_rect().size.x)-28),180))
+	undo_cancel.grab_focus()
 
 func _restore_local_backup(expected: Dictionary) -> void:
 	if busy or main.campaign.battle_active:
