@@ -689,11 +689,39 @@ func _defer_and_art(ui,saver) -> void:
 			check(saver.restore(restored,saver.snapshot(g)) and restored.advance(),"registered review round trips and advances")
 			ui._close_council()
 			ui.campaign=restored
+			var saved: Dictionary=restored.council_deferred_move.duplicate(true)
+			var fleet: Dictionary=restored.naval.find_fleet(int(saved["fleet"]))
+			fleet["supply"]=68
+			restored.economy.resources["oil"]=42
 			ui._refresh_campaign()
 			ui._refresh_first_turn()
 			ui._toggle_advisors()
 			ui._choose_advisor_category("priority")
 			check(ui.advisor_details.find_child("DeferredCouncilMove",true,false)!=null and ui.advisor_details.find_child("ScheduledCouncilMove",true,false)==null,"next turn actual review replaces scheduling notice")
+			var actual_before: Dictionary=saver.snapshot(restored)
+			var booked: Label=ui.advisor_details.find_child("DeferredMoveAtRegistration",true,false)
+			var now: Label=ui.advisor_details.find_child("DeferredMoveNow",true,false)
+			var forecast: Label=ui.advisor_details.find_child("DeferredMoveForecast",true,false)
+			check(booked!=null and booked.text.contains("등록 때") and booked.text.contains("%d%%" % saved["supply"]) and now!=null and now.text.contains("68%") and now.text.contains("4,200톤"),"stored and current conditions are separately labelled")
+			check(forecast!=null and forecast.text.contains("58%") and forecast.text.contains("4,000톤") and saver.snapshot(restored)==actual_before,"pre-decision forecast uses current readiness and no writes")
+			var moved_game:=Game.new()
+			var copied: bool=saver.restore(moved_game,actual_before)
+			var moved: bool=copied and moved_game.naval.move(saved["fleet"],saved["port"],moved_game.side,moved_game.turn,moved_game.ports,moved_game.diplomacy,moved_game.economy)
+			check(moved and moved_game.naval.find_fleet(saved["fleet"])["supply"]==58 and moved_game.economy.resources["oil"]==40,"pre-decision forecast matches actual move cost and readiness")
+			restored.economy.resources["oil"]=1
+			ui._choose_advisor_category("priority")
+			var blocked: Label=ui.advisor_details.find_child("DeferredMoveBlocked",true,false)
+			check(blocked!=null and blocked.text.contains("석유") and ui.advisor_details.find_child("DeferredMoveForecast",true,false)==null,"low fuel shows a reason and no forecast")
+			restored.economy.resources["oil"]=42
+			fleet["supply"]=5
+			ui._choose_advisor_category("priority")
+			blocked=ui.advisor_details.find_child("DeferredMoveBlocked",true,false)
+			check(blocked!=null and blocked.text.contains("보급") and ui.advisor_details.find_child("DeferredMoveForecast",true,false)==null and ui.advisor_details.find_child("DeferredCouncilSupply",true,false)!=null,"low readiness keeps only the permitted pre-supply option")
+			fleet["supply"]=68
+			restored.ports[int(saved["port"])]["owner"]="de"
+			ui._choose_advisor_category("priority")
+			blocked=ui.advisor_details.find_child("DeferredMoveBlocked",true,false)
+			check(blocked!=null and blocked.text.contains("자국 항구") and ui.advisor_details.find_child("DeferredMoveForecast",true,false)==null,"lost port hides forecast and does not spend")
 	ui._close_council()
 	ui.campaign=old_game
 	ui._show_game()
@@ -707,6 +735,13 @@ func _defer_and_art(ui,saver) -> void:
 	check(toumbas!=null and toumbas.get_size()==Vector2(500,625) and Art.documented_portrait_path("Ioannis Toumbas",false).is_empty(),"Toumbas later-life art does not overwrite wartime portrait")
 	check(dragen!=null and dragen.get_size()==Vector2(650,406) and dragen!=Art.named_ship_illustration("dkHvalen"),"Dragen is distinct from Hvalen")
 	check(moore!=null and mac!=null and moore!=mac and moore.get_size()==Vector2(500,625) and mac.get_size()==Vector2(500,625),"two distinct named serving officer illustrations")
+	var marseille := Art.record_detail_texture("port","마르세유")
+	var wells := Art.portrait("Lionel Wells",false,0,"","uk",false)
+	var abbey := Art.named_ship_illustration("ukRFA Abbeydale")
+	var hav := Art.named_ship_illustration("dkHavmanden")
+	check(marseille!=null and marseille.get_size()==Vector2(700,438) and Art.harbor_scene({"name":"마르세유","commerce":0})=="marseille","Marseille period detail does not override inherited harbor illustration")
+	check(wells!=null and wells.get_size()==Vector2(500,625) and wells!=moore and not Art.documented_portrait_path("Lionel Wells",false).is_empty(),"new Wells portrait is not reused art")
+	check(abbey!=null and hav!=null and abbey.get_size()==Vector2(650,406) and hav.get_size()==Vector2(650,406) and Art.named_ship_has_reference("dkHavmanden") and Art.named_ship_has_reference("ukRFA Abbeydale"),"named ship plates and exact archive provenance are available")
 	for w: int in [320,360,390,1280]:
 		root.size=Vector2i(w,740)
 		await process_frame
@@ -715,6 +750,12 @@ func _defer_and_art(ui,saver) -> void:
 		check(ui._open_record_detail("person","Ioannis Toumbas") and ui.archive_note.text.contains("전시 초상이 아닙니다") and ui.archive_license.visible,"Toumbas label and attribution fit "+str(w))
 		ui.archive_dialog.hide()
 		check(ui._open_record_detail("ship","dkDragen") and ui.archive_note.text.contains("창작 삽화"),"Dragen archival attribution loaded "+str(w))
+		ui.archive_dialog.hide()
+		check(ui._open_record_detail("port","마르세유") and ui.archive_dialog.title.contains("1927년") and ui.archive_dialog.size.x<=w,"1927 Marseille illustration is explicit and fits "+str(w))
+		ui.archive_dialog.hide()
+		check(ui._open_record_detail("ship","ukRFA Abbeydale") and ui.archive_note.text.contains("촬영일 미상"),"Abbeydale source description is reachable "+str(w))
+		ui.archive_dialog.hide()
+		check(ui._open_record_detail("ship","dkHavmanden") and ui.archive_note.text.contains("창작 삽화"),"Havmanden is identified as art rather than a photo "+str(w))
 		ui.archive_dialog.hide()
 	root.size=Vector2i(360,740)
 	await process_frame

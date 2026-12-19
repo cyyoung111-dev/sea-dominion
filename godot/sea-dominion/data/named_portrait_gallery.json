@@ -1,4 +1,11 @@
 {
+  "Lionel Wells": {
+    "slug": "lionel-wells",
+    "reference": "https://commons.wikimedia.org/wiki/File:The_Royal_Navy_during_the_Second_World_War_A20918.jpg",
+    "credit": "IWM A 20918 · F. A. Hudson",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
   "Henry R. Moore": {
     "slug": "henry-moore-portrait",
     "civilian": false,
