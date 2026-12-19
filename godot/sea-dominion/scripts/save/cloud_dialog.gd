@@ -13,13 +13,30 @@ var http: HTTPRequest
 var token: String = ""
 var revision: int = -1
 var busy: bool = false
+var body_scroll: ScrollContainer
+var close_button: Button
 
 func open_for(owner: Control) -> void:
 	main = owner
 	title = "Godot 클라우드 저장"
-	get_ok_button().text = "닫기"
+	get_ok_button().hide()
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation",6)
+	add_child(layout)
+	body_scroll = ScrollContainer.new()
+	body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body_scroll.follow_focus = true
+	layout.add_child(body_scroll)
+	close_button = Button.new()
+	close_button.text = "닫기"
+	close_button.custom_minimum_size.y = 44
+	close_button.pressed.connect(queue_free)
+	layout.add_child(close_button)
 	var panel := VBoxContainer.new()
-	add_child(panel)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_constant_override("separation",6)
+	body_scroll.add_child(panel)
 	email = LineEdit.new()
 	email.placeholder_text = "이메일"
 	panel.add_child(email)
@@ -43,6 +60,10 @@ func open_for(owner: Control) -> void:
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notice.text = "기기 저장과는 별개입니다. 로그인한 뒤 서버 저장 여부를 확인합니다."
 	panel.add_child(notice)
+	for field in [email,password,login,download,upload]:
+		field.custom_minimum_size.y = 44
+	for action in [login,download,upload]:
+		action.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	http = HTTPRequest.new()
 	http.timeout = 20
 	http.body_size_limit = 3000000
@@ -50,7 +71,27 @@ func open_for(owner: Control) -> void:
 	confirmed.connect(queue_free)
 	canceled.connect(queue_free)
 	_buttons()
-	popup_centered(Vector2i(420, 330))
+	main.get_viewport().size_changed.connect(_fit_dialog,CONNECT_DEFERRED)
+	var desired := _dialog_size()
+	_fit_body(desired)
+	popup_centered(desired)
+	_fit_dialog.call_deferred()
+
+func _dialog_size() -> Vector2i:
+	var area: Vector2 = main.get_viewport_rect().size
+	return Vector2i(int(minf(420,area.x-28)),int(minf(412,area.y-50))).max(Vector2i(1,1))
+
+func _fit_body(desired: Vector2i) -> void:
+	# Reserve space for the fixed footer and the AcceptDialog margins.
+	body_scroll.custom_minimum_size = Vector2i(maxi(1,desired.x-16),maxi(1,desired.y-92))
+
+func _fit_dialog() -> void:
+	if not visible:
+		return
+	var desired := _dialog_size()
+	_fit_body(desired)
+	size = desired
+	move_to_center()
 
 func _buttons() -> void:
 	login.disabled = busy
