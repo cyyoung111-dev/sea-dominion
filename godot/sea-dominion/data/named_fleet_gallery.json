@@ -1,4 +1,10 @@
 {
+  "dkDragen": {
+    "slug": "dragen-period-ship",
+    "reference": "https://www.navalhistory.dk/Danish/Skibene/D/Dragen%281930%29.htm",
+    "credit": "Orlogsmuseet / Naval History · 촬영일 미상",
+    "archive_mode": "reference_only"
+  },
   "dkHvalen": {
     "slug": "hvalen-1931",
     "reference": "https://navalhistory.dk/Danish/Skibene/H/Hvalen%281931%29.htm",

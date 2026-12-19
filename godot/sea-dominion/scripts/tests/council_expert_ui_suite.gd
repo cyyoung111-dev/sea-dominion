@@ -508,12 +508,13 @@ func _exercise() -> void:
 		revisit._open_advisor_role("operations",fleet_plan)
 		revisit.advisor_scene_step = 2
 		revisit._refresh_first_turn()
-		check(labels(revisit.advisor_details).contains("보류하고 다음 회의에서 다시 검토"),"next-meeting review is visibly optional")
+		check(revisit.advisor_back_button.text=="목록으로" and labels(revisit.advisor_details).contains("다음 회의에 등록"),"leaving and scheduling are distinct buttons")
 		var cp_before: int = revisit.strategy_trial.remaining()
 		var review_oil: int = revisit.campaign.economy.resources["oil"]
 		var port_before: int = revisit.campaign.naval.find_fleet(fleet_plan["fleet"])["port"]
 		revisit._defer_current_movement()
 		check(revisit._review_deferred_move().is_empty() and revisit.council_choices.deferred_move.get("due")==2 and revisit.campaign.economy.resources["oil"]==review_oil and revisit.strategy_trial.remaining()==cp_before and revisit.campaign.naval.find_fleet(fleet_plan["fleet"])["port"]==port_before,"deferral books only a review and no cost or movement")
+		check(revisit.advisor_details.find_child("ScheduledCouncilMove",true,false)!=null,"current turn shows a pending review")
 		check(not revisit.council_choices.defer_move(1,revisit.campaign.side,fleet_plan,review_oil),"one pending review cannot be silently replaced")
 		revisit.campaign.turn = 2
 		revisit.council_choices.roll(2)

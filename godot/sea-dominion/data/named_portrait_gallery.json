@@ -1,4 +1,18 @@
 {
+  "Henry R. Moore": {
+    "slug": "henry-moore-portrait",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Sir_Henry_Ruthven_Moore_TR2390.jpg",
+    "credit": "IWM TR 2390 · Royal Navy official photographer",
+    "archive_mode": "reference_only"
+  },
+  "Donald Macintyre": {
+    "slug": "donald-macintyre-portrait",
+    "civilian": false,
+    "reference": "https://commons.wikimedia.org/wiki/File:The_Battle_of_the_Atlantic_1939-1945_A16868.jpg",
+    "credit": "IWM A 16868 · D. C. Oulds · 1943-05-21",
+    "archive_mode": "reference_only"
+  },
   "William Halsey": {
     "slug": "halsey",
     "civilian": false,
