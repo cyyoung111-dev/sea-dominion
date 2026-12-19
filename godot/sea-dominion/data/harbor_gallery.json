@@ -150,9 +150,11 @@
     4
   ],
   "피레아스": [
-    "piraeus-new-archive",
+    "piraeus-momus-archive",
     "commerce",
-    4
+    4,
+    "archive-reference",
+    "piraeus-new-archive-expanded"
   ],
   "이스탄불": [
     "istanbul",

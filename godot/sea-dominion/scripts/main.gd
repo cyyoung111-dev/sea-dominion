@@ -6287,7 +6287,7 @@ func _advisor_card(voice: String, detail: String, role: String, proposal: Dictio
 	pick.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
 
-func _open_advisor_role(role: String, detail: Dictionary = {}, reviewed_counteroffer: bool = false) -> void:
+func _open_advisor_role(role: String, detail: Dictionary = {}, reviewed_counteroffer: bool = false, deferred_note: Dictionary = {}) -> void:
 	var p: Dictionary = detail if not detail.is_empty() and (playtest_session or reviewed_counteroffer) else _staff_proposals().get(role,{})
 	if not advisor_dialog.visible or not advisor_details_open or p.is_empty():
 		return
@@ -6297,6 +6297,8 @@ func _open_advisor_role(role: String, detail: Dictionary = {}, reviewed_countero
 	advisor_has_debaters = false
 	advisor_return_scroll = advisor_scroll.scroll_vertical
 	advisor_terms = {"role":role,"proposal":p,"turn":campaign.turn,"side":campaign.side,"gold":campaign.economy.gold,"oil":campaign.economy.resources["oil"],"parts":campaign.economy.resources["parts"],"steel":campaign.economy.resources["steel"]}
+	if not deferred_note.is_empty():
+		advisor_terms["deferred_note"] = deferred_note.duplicate(true)
 	_refresh_first_turn()
 	advisor_scroll.set_deferred("scroll_vertical",0)
 
@@ -6364,7 +6366,7 @@ func _open_deferred_move(expected: Dictionary) -> void:
 		return
 	if playtest_session:
 		council_choices.deferred_move.clear()
-	_open_advisor_role("operations",now["plan"],true)
+	_open_advisor_role("operations",now["plan"],true,{} if playtest_session else _deferred_council_note())
 
 func _dismiss_deferred_move(expected: Dictionary) -> void:
 	if playtest_session or not advisor_dialog.visible or not advisor_details_open or not advisor_terms.is_empty() or _deferred_council_note()!=expected or expected.get("due")!=campaign.turn:
@@ -7072,6 +7074,8 @@ func _render_advice() -> void:
 	else:
 		_label(stakes,"집행: "+_review_consequence(role,proposal))
 		_label(stakes,"보류: 이 안건의 비용을 쓰지 않으며 명령을 집행하지 않습니다.")
+	if advisor_terms.get("motion_origin",{}).has("deferred_note"):
+		_label(stakes,"대안을 실제로 집행하면 지난달 보류 안건은 닫힙니다.")
 	if not objections.is_empty():
 		_label(stakes,"토론에서 이견을 낸 참모: "+", ".join(objections))
 	if not projection.is_empty():
@@ -7311,6 +7315,10 @@ func _new_council_agendas(before: Dictionary, after: Dictionary) -> int:
 		count += int(not before.has(key))
 	return count
 
+func _matches_reopened_deferred_motion(entry: Dictionary) -> bool:
+	var saved: Dictionary = entry.get("deferred_note",{})
+	return not playtest_session and not saved.is_empty() and saved==campaign.council_deferred_move and 		entry.get("turn")==campaign.turn and entry.get("side")==campaign.side and 		_review_deferred_move().get("plan",{})==entry.get("proposal")
+
 func _execute_advice(authorized: bool = false) -> bool:
 	if advisor_scene_step<2 or advisor_terms.is_empty() or not advisor_dialog.visible or not advisor_details_open:
 		return false
@@ -7329,9 +7337,10 @@ func _execute_advice(authorized: bool = false) -> bool:
 		current = _directive_move_offer()
 	if playtest_session and role == "finance" and p.get("action","") != "oil_route":
 		current = _finance_offer()
-	var rechecked: bool = not playtest_session and role=="operations" and _review_deferred_move().get("plan",{})==p
-	if rechecked:
-		current = p
+	var rechecked := false
+	if entry.has("deferred_note"):
+		rechecked = role=="operations" and _matches_reopened_deferred_motion(entry)
+		current = p if rechecked else {}
 	var alternative: bool = entry.has("motion_origin")
 	if alternative:
 		var origin: Dictionary = entry["motion_origin"]
@@ -7351,7 +7360,11 @@ func _execute_advice(authorized: bool = false) -> bool:
 		var primary: Dictionary = current_offers.get("operations",{})
 		if playtest_session:
 			primary = _directive_move_offer() if origin["proposal"].get("directive",false) else _first_move_offer(int(origin["proposal"].get("fleet",-1)))
-		if primary!=origin["proposal"] or (entry["motion_author"]!="player" and _council_speaker(str(entry["motion_author"])).is_empty()):
+		var original_still_valid: bool = primary==origin["proposal"]
+		if origin.has("deferred_note"):
+			rechecked = _matches_reopened_deferred_motion(origin)
+			original_still_valid = rechecked
+		if not original_still_valid or (entry["motion_author"]!="player" and _council_speaker(str(entry["motion_author"])).is_empty()):
 			current = {}
 	var direct: bool = p.get("direct",false) and playtest_session and role == "administration"
 	if p.get("victory_home",false) and playtest_session and role=="administration":

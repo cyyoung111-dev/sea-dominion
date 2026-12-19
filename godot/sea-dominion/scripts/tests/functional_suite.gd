@@ -254,7 +254,12 @@ func _run() -> void:
 		var advanced: Image = art.harbor(gallery_port).get_image()
 		check(art.named_harbor_stage(gallery_port) == "확장" and advanced.get_width() >= 400 and early.get_data() != advanced.get_data(),"gallery upgrade uses new art "+gallery_name)
 		gallery_port["damage"] = 18
-		_check_harbor_damage(gallery_port, advanced, str(gallery_entry[0])+"-expanded", gallery_name)
+		var expanded_scene := str(gallery_entry[4]) if gallery_entry.size()>4 else str(gallery_entry[0])+"-expanded"
+		_check_harbor_damage(gallery_port, advanced, expanded_scene, gallery_name)
+	var piraeus := {"name":"피레아스","commerce":3}
+	var piraeus_basic: Image = art.harbor(piraeus).get_image()
+	piraeus["commerce"] = 4
+	check(art.uses_archive_harbor_reference(piraeus) and art.harbor_scene(piraeus)=="piraeus-new-archive-expanded" and piraeus_basic.get_size()==Vector2i(700,438) and FileAccess.file_exists("res://assets/harbor-gallery/piraeus-new-archive.portart"),"Piraeus archive plate keeps the existing expanded painting and preserves the original basic asset")
 	var reused_backgrounds := {"나탈":"natal-recife-reuse","퍼스":"fremantle","베르겐 외항":"bergen","벨렝":"santos-reused","살라미스":"salamis-reused","프레데릭스하운":"frederikshavn-reused","이스트런던":"east-london-reused","디에고수아레스":"diego-suarez-reused","이키케":"iquique-reused","로사이스":"rosyth-reused","난퉁":"nantong-reused","망갈리아":"mangalia-reused","송클라":"songkhla-reused","룰레오":"lulea-reused"}
 	var port_photo_records: Dictionary = preload("res://data/web_entity_archive.json").data["ports"]
 	for reuse_port_name: String in reused_backgrounds:

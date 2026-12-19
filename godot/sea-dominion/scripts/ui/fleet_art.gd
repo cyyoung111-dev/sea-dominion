@@ -136,7 +136,9 @@ static func harbor_scene(port: Dictionary) -> String:
 	var kind: String = str(port.get("kind",""))
 	var named: Array = _named_harbor_profile(title)
 	if not named.is_empty():
-		return named[0]+"-expanded" if named_harbor_development(port) == "확장" else named[0]
+		if named_harbor_development(port) != "확장":
+			return named[0]
+		return str(named[4]) if named.size()>4 else str(named[0])+"-expanded"
 	if int(port.get("damage",0)) >= HARBOR_DAMAGE_THRESHOLD:
 		return ""
 	if "웨이크" in title:
