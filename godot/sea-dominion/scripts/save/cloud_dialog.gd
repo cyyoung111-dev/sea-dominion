@@ -125,13 +125,19 @@ func _confirm_undo() -> void:
 	undo_confirmation.ok_button_text = "되돌리기"
 	undo_confirmation.cancel_button_text = "취소"
 	add_child(undo_confirmation)
-	for button in [undo_confirmation.get_ok_button(),undo_confirmation.get_cancel_button()]:
-		button.custom_minimum_size.y = 44
 	undo_confirmation.confirmed.connect(func():
 		_restore_local_backup(backup)
 		undo_confirmation.queue_free())
 	undo_confirmation.canceled.connect(undo_confirmation.queue_free)
 	undo_confirmation.popup_centered()
+	# The dialog initializes its footer during popup and resets minimums.
+	_fit_undo_buttons.call_deferred()
+
+func _fit_undo_buttons() -> void:
+	if not is_instance_valid(undo_confirmation):
+		return
+	for button in [undo_confirmation.get_ok_button(),undo_confirmation.get_cancel_button()]:
+		button.custom_minimum_size = Vector2(button.custom_minimum_size.x,44)
 
 func _restore_local_backup(expected: Dictionary) -> void:
 	if busy or main.campaign.battle_active:

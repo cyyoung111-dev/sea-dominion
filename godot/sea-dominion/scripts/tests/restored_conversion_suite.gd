@@ -174,6 +174,7 @@ func _cloud_restore_undo(ui: Control) -> void:
 		check(not undo.disabled and str(cloud.get("token")).is_empty(),"Undo is available without authentication")
 		undo.pressed.emit()
 		await process_frame
+		await process_frame
 		var confirm: ConfirmationDialog=cloud.get("undo_confirmation")
 		check(is_instance_valid(confirm) and confirm.dialog_text.contains("7턴") and confirm.dialog_text.contains("영국"),"Confirm shows the country and turn")
 		if is_instance_valid(confirm):
