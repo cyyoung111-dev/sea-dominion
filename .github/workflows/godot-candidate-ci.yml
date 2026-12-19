@@ -43,5 +43,9 @@ jobs:
         run: |
           timeout 150 godot --headless --script scripts/tests/functional_suite.gd
           timeout 150 godot --headless --script scripts/tests/muse_council_suite.gd
+      - name: Verify capital and national investment forecasts
+        run: |
+          timeout 150 godot --headless --script scripts/tests/capital_council_suite.gd
+          timeout 150 godot --headless --script scripts/tests/civil_planning_suite.gd
       - name: Verify the restored features and cloud undo in the game scene
         run: timeout 150 godot --headless --script scripts/tests/restored_conversion_suite.gd

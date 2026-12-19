@@ -75,6 +75,14 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 	var reserve: int = maxi(45,int(trade.cash_reserve)+economy.last_upkeep*(1 if trade.policy=="liquidity" else 0))
 	return {"trade_flows":trade_flows,"last_trade":trade.last,"cash_delta":economy.gold-game.economy.gold,"cash_due":economy.gold,"income":economy.last_income,"upkeep":economy.last_upkeep,"resources":economy.resources,"delta":changes,"production_delta":produced,"fleet_oil":fleets*2,"reserve":reserve,"cash_now":game.economy.gold}
 
+## Compare recurring domestic cash, excluding the one-time outlay and trade execution.
+static func recurring_cash_effect(base: Dictionary, plan: Dictionary, cost: int) -> Dictionary:
+	var income: int = int(plan["income"])-int(base["income"])
+	var upkeep: int = int(plan["upkeep"])-int(base["upkeep"])
+	var net: int = income-upkeep
+	return {"income":income,"upkeep":upkeep,"net":net,
+		"payback":ceili(cost/float(net)) if net>0 and cost>0 else 0}
+
 ## Rank affordable projects by actual next-month benefit before the one-time cost.
 ## Keep category rankings separate; cash and material units are not interchangeable.
 static func civilian_candidates(game, kind: String) -> Array[Dictionary]:
@@ -89,12 +97,12 @@ static func civilian_candidates(game, kind: String) -> Array[Dictionary]:
 		var plan: Dictionary = forecast(game,{},{"role":"civil_investment","quote":q})
 		if plan.is_empty():
 			continue
-		var cash: int = int(plan["income"])-int(base["income"])
+		var effect := recurring_cash_effect(base,plan,int(q["cash"]))
 		var resources := {}
 		for key in plan["resources"]:
 			resources[key] = int(plan["production_delta"][key])-int(base["production_delta"][key])+(int(q["parts"]) if key=="parts" else 0)
-		var gain: int = cash if kind=="commerce" else int(resources["steel"])+int(resources["food"])+int(resources["parts"])+int(resources["oil"])
-		out.append({"quote":q,"rank":gain,"cash":cash,"resources":resources,"cash_due":plan["cash_due"]})
+		var gain: int = effect["net"] if kind=="commerce" else int(resources["steel"])+int(resources["food"])+int(resources["parts"])+int(resources["oil"])
+		out.append({"quote":q,"rank":gain,"cash":effect["income"],"cash_effect":effect,"resources":resources,"cash_due":plan["cash_due"]})
 	out.sort_custom(func(a,b):
 		if a["rank"]!=b["rank"]:
 			return a["rank"]>b["rank"]
@@ -304,7 +312,8 @@ static func capital_options(game, held: Dictionary = {}, preferred_hull: String 
 		rows.append({"key":key,"cost":spent,"cash_now":cash_now,"steel_now":steel_now,
 			"reserve_gap":maxi(0,reserve_now-cash_now),"month":estimate,
 			"month_gap":maxi(0,int(estimate["reserve"])-int(estimate["cash_due"])) if not estimate.is_empty() else 0,
-			"extra_income":int(estimate["income"])-int(baseline["income"]) if not estimate.is_empty() else 0})
+			"extra_income":int(estimate["income"])-int(baseline["income"]) if not estimate.is_empty() else 0,
+			"cash_effect":recurring_cash_effect(baseline,estimate,spent) if not estimate.is_empty() else {}})
 	var guidance := capital_reserve_guidance(rows)
 	var alternate := {}
 	if quote>=0 and not yard.is_empty() and guidance["action"]!="both":

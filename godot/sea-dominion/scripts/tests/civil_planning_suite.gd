@@ -68,6 +68,12 @@ func _run() -> void:
 	var list: Array = Budget.civilian_candidates(g,"repair")
 	var commercial: Array = Budget.civilian_candidates(g,"commerce")
 	check(saver.snapshot(g)==picture and list.size()==1 and list[0]["quote"]["id"]==home and not commercial.is_empty(),"national rankings find eligible owned ports without writes")
+	var base_investment:=Budget.forecast(g)
+	for item: Dictionary in commercial:
+		var planned:=Budget.forecast(g,{},{"role":"civil_investment","quote":item["quote"]})
+		var income:=int(planned["income"])-int(base_investment["income"])
+		var upkeep:=int(planned["upkeep"])-int(base_investment["upkeep"])
+		check(item["rank"]==income-upkeep and item["cash_effect"]["upkeep"]==upkeep,"national commerce candidates rank by recurring net cash")
 	var q: Dictionary = list[0]["quote"]
 	var before: int = g.economy.gold
 	var parts := int(g.economy.resources["parts"])
