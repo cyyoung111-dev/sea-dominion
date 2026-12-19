@@ -345,6 +345,20 @@ func _run() -> void:
 	check(bergen_detail!=null and bergen_detail.get_size()==Vector2(700,438) and preload("res://data/harbor_gallery.json").data["베르겐"][0]=="bergen-archive","Bergen harbor detail coexists with the original gallery")
 	var institutional_portrait_refs := {"Henry Morgenthau Jr.":"https://home.treasury.gov/about/history/prior-secretaries/henry-morgenthau-jr-1934-1945", "Georges Cabanier":"https://www.ordredelaliberation.fr/fr/compagnons/georges-cabanier", "Georges Thierry d’Argenlieu":"https://www.ordredelaliberation.fr/fr/compagnons/georges-thierry-dargenlieu", "Jean L’Herminier":"https://museedelaresistanceenligne.org/media2772-Commandant-Lherminier", "Marcel Gensoul":"https://museedesetoiles.fr/piece/amiral-gensoul-3/", "Robert Sherbrooke":"https://www.npg.org.uk/collections/search/portrait/mw102968/Robert-Rupert-St-Vincent-Sherbrooke", "Philippe Auboyneau":"https://www.ordredelaliberation.fr/fr/collection/630f095a18d4961067e38359","Rollo Mainguy":"https://www.canada.ca/en/navy/services/history/leaders/commanders-list/edmond-rollo-mainguy.html","Victor Brodeur":"https://www.warmuseum.ca/cwm/exhibitions/navy/print_description-e.aspx%40source%3Dsearch%26section%3D4%26h_number%3D4-A-15-m%26img_file%3De-20000209-005_front.html","Frederick Getting": "https://collection.awm.gov.au/C324532", "Harold Showers": "https://www.awm.gov.au/collection/C358723","Harry DeWolf": "https://www.canada.ca/en/navy/services/history/leaders/commanders-list/harry-george-dewolf.html", "Jorge Dodsworth Martins": "https://www.marinha.mil.br/com1dn/conteudo/contra-almirante-jorge-dodsworth-martins", "Alfredo Carlos Soares Dutra": "https://repositoriodphdm.marinha.mil.br/bitstream/handle/123456789/849673/Alfredo%20Carlos%20Soares%20Dutra%20-%20AE.pdf?isAllowed=y&sequence=3", "Julio Allard Pinto": "https://arhisar.infodi.cl/items/show/10511", "Ary dos Santos Rangel": "https://hotsites.marinha.mil.br/construcao-naval/ary-rongel.html"}
 	institutional_portrait_refs["James D. Prentice"] = "https://legionmagazine.com/the-newfoundland-escort-force/"
+	institutional_portrait_refs["Frederick H. Sherwood"] = "https://www.canada.ca/en/navy/corporate/history-heritage/canadian-naval-heroes/fred-sherwood.html"
+	var registered_people_photos: Dictionary = preload("res://data/historical_portraits.json").data
+	for name_key: String in ["Frederick H. Sherwood","Elias Corneliussen"]:
+		var t: Texture2D = art.portrait(name_key,false,0,"","",false)
+		check(t!=null and t.get_size()==Vector2(500,625) and documented_people[name_key]["archive_mode"]=="reference_only" and not registered_people_photos.has(name_key),"New sourced portrait without documentary photo "+name_key)
+	check(documented_people["Elias Corneliussen"]["art_license"]=="CC BY-SA 3.0","Portrait adaptation credits the original license")
+	for ship_key: String in ["ptDelfim","ptGolfinho"]:
+		var t: Texture2D = art.named_ship_illustration(ship_key)
+		check(t!=null and t.get_size()==Vector2(650,406) and not detail_records.has(ship_key),"New ship reference installs only the redrawn hull "+ship_key)
+	var harbor_base: Dictionary = preload("res://data/harbor_gallery.json").data
+	for port: String in ["트롬쇠","크리스티안산"]:
+		var t: Texture2D = art.record_detail_texture("port",port)
+		var base_slug := "tromso" if port=="트롬쇠" else "kristiansand"
+		check(t!=null and t.get_size()==Vector2(700,438) and harbor_base[port][0]==base_slug and harbor_base[port][1]=="commerce" and int(harbor_base[port][2])==2,"Optional historical harbor view keeps base/development selection "+port)
 	institutional_portrait_refs["도조 히데키"] = "https://www.ndl.go.jp/portrait/datas/142"
 	institutional_portrait_refs["요나이 미쓰마사"] = "https://www.ndl.go.jp/portrait/e/datas/218/"
 	institutional_portrait_refs["히라누마 기이치로"] = "https://www.ndl.go.jp/portrait/e/datas/179/"

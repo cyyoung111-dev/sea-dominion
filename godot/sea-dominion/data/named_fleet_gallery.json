@@ -1431,5 +1431,17 @@
 "grPsara": {"slug":"psara-98","reference":"https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/NH-89000/NH-89019.html","credit":"NHHC NH 89019, 배경의 98번 함정. 동명 구형 철갑함과 구분한 창작 삽화, 기록 사진 미수록.","archive_mode":"reference_only"},
 "brMarcílio Dias": {"slug":"marcilio-dias-1943","archive_mode":"reference_only","reference":"https://www.marinha.mil.br/dphdm/sites/www.marinha.mil.br.dphdm/files/MarcilioDiasContratorpedeiro1943-1965.pdf","credit":"브라질 해군 DPHDM 함력·소장 사진 안내; 1943년 취역 구축함. 독립 창작 삽화, 기록 사진 미수록."},
 "brCarioca": {"slug":"carioca-c1-1939","archive_mode":"reference_only","reference":"https://www.marinha.mil.br/dphdm/sites/www.marinha.mil.br.dphdm/files/CariocaNavioMineiroCorveta1939-1960.pdf","credit":"브라질 해군 DPHDM 함력·소장 사진 안내; 1939년 취역 C1 소해함. 독립 창작 삽화, 기록 사진 미수록."},
-"brTupi": {"slug":"tupi-1937","archive_mode":"reference_only","reference":"https://repositoriodphdm.marinha.mil.br/handle/ripcmb/847393","credit":"브라질 해군 DPHDM 1937년형 함력과 소장 사진 안내 참조. 독자 창작 삽화, 사진 미수록."}
+"brTupi": {"slug":"tupi-1937","archive_mode":"reference_only","reference":"https://repositoriodphdm.marinha.mil.br/handle/ripcmb/847393","credit":"브라질 해군 DPHDM 1937년형 함력과 소장 사진 안내 참조. 독자 창작 삽화, 사진 미수록."},
+  "ptDelfim": {
+    "slug": "delfim-archive-tagucard",
+    "reference": "https://commons.wikimedia.org/wiki/File:Submarino_Delfim_(1934).jpg",
+    "credit": "포르투갈 해군 역사기록관 #34559 참고 창작 삽화. 별도 #34563 기록은 정박 배경에만 참고, 원본 촬영일 미상. 기록 사진 미수록.",
+    "archive_mode": "reference_only"
+  },
+  "ptGolfinho": {
+    "slug": "golfinho-archive",
+    "reference": "https://commons.wikimedia.org/wiki/File:Submarino_Golfinho_(1934).jpg",
+    "credit": "포르투갈 해군 역사기록관 #34570 / 58434 및 제2대 골피뉴 앨범 #59387 참고. 원본 촬영일 미상, 기록 사진 미수록.",
+    "archive_mode": "reference_only"
+  }
 }
