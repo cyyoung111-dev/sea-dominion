@@ -2780,7 +2780,10 @@ func _require_spending_review(kind: String, reviewed: Dictionary, council_defens
 	dialog.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dialog.ok_button_text = "확인하고 집행"
 	dialog.get_cancel_button().text = "취소"
-	add_child(dialog)
+	if target_id>=0 and is_instance_valid(advisor_dialog) and advisor_dialog.visible:
+		advisor_dialog.add_child(dialog)
+	else:
+		add_child(dialog)
 	dialog.confirmed.connect(func():
 		spending_confirmation = null
 		dialog.hide()

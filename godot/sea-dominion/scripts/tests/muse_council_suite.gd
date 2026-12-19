@@ -286,7 +286,7 @@ func _opening_combination(ui,saver) -> void:
 			check(fort_port!=id and not spend.disabled and totals!=null and totals.text.contains("60백만") and totals.text.contains("200톤") and saver.snapshot(game)==saved,"Comparison excludes the relocation destination, shows both prices and changes no state")
 			spend.pressed.emit()
 			var dialog: ConfirmationDialog = ui.spending_confirmation
-			check(is_instance_valid(dialog) and dialog.dialog_text.contains(ui._port_name(fort_port)) and saver.snapshot(game)==saved,"Fort review names the selected distinct port and spends nothing")
+			check(is_instance_valid(dialog) and dialog.visible and dialog.get_parent()==ui.advisor_dialog and dialog.dialog_text.contains(ui._port_name(fort_port)) and saver.snapshot(game)==saved,"Visible nested fort review names the selected distinct port and spends nothing")
 			if is_instance_valid(dialog):
 				dialog.canceled.emit()
 			check(saver.snapshot(game)==saved,"Canceling the second leg issues neither order")
