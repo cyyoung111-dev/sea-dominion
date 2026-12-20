@@ -24,6 +24,7 @@ var council_plan: Dictionary = {}
 var major_council_order: Dictionary = {}
 var foreign_council_cases: Dictionary = {}
 var foreign_civil_cases: Dictionary = {}
+var neutral_harbor = preload("res://scripts/core/neutral_harbor_supply.gd").new()
 var alternate_history: bool = false
 var battle_active: bool = false
 var battle_attacker: int = -1
@@ -61,6 +62,7 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	major_council_order.clear()
 	foreign_council_cases.clear()
 	foreign_civil_cases.clear()
+	neutral_harbor.reset()
 	diplomacy.initialize(participants)
 	scenario.relations(diplomacy, participants, year, legacy)
 	if year == 1939:
@@ -97,6 +99,7 @@ func advance() -> bool:
 	trade.settle(side, ports, economy, diplomacy)
 	_bind_foreign_council_settlement()
 	ai.advance(self)
+	neutral_harbor.settle(self)
 	turn += 1
 	if not council_deferred_move.is_empty() and int(council_deferred_move["due"])<turn:
 		council_deferred_move.clear()

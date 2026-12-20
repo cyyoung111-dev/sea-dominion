@@ -9395,6 +9395,58 @@ func _choose_foreign_civil_port(partner: String, id: int, turn: int) -> void:
 	_refresh_first_turn()
 	advisor_scroll.set_deferred("scroll_vertical",y)
 
+func _apply_neutral_council_request(quote: Dictionary, cancel: bool) -> bool:
+	if playtest_session or not advisor_dialog.visible or not advisor_details_open or advisor_category!="foreign" or not _action_allowed():
+		return false
+	var ok: bool
+	if cancel:
+		ok = campaign.neutral_harbor.cancel(campaign,quote)
+	else:
+		if foreign_council_partner!=quote["host"] or _foreign_civil_port_for(foreign_council_partner)!=int(quote["port"]):
+			return false
+		ok = campaign.neutral_harbor.request(campaign,quote)
+	if ok:
+		advisor_result = "월말 보급 신청을 취소했습니다. 차감 없음." if cancel else "신청을 접수했습니다. 지급과 수령은 월말 결과에 따릅니다."
+		_refresh_first_turn.call_deferred()
+	return ok
+
+func _review_neutral_council_request(quote: Dictionary, cancel: bool) -> void:
+	var title := "월말 보급 신청 취소" if cancel else "중립항 월말 보급 신청"
+	var terms := _port_name(int(quote["port"]))+" · "+_nation_name(str(quote["host"]))
+	if cancel:
+		terms += "\n기존 신청을 없앱니다. 차감은 없으며 다른 항구를 고를 수 있습니다."
+	else:
+		terms += "\n식량 %s 신청 · 실제 수령 시 %d백만\n지금은 차감하지 않습니다. 월말에 항구의 자국 비축분과 접수 한도, 다른 나라의 신청 및 기항권을 다시 확인합니다." % [_tonnes(quote["food"]),quote["fee"]]
+	_open_civic_review(title,terms,_apply_neutral_council_request.bind(quote.duplicate(true),cancel),advisor_dialog)
+
+func _render_neutral_council_report(parent: VBoxContainer) -> void:
+	var pending: Dictionary=campaign.neutral_harbor.pending
+	var latest: Dictionary=campaign.neutral_harbor.report
+	if not latest.is_empty():
+		var outcome := _paper(parent,Color("#30504f"),true)
+		outcome.name = "NeutralHarborOutcome"
+		_display_heading(_label(outcome,"중립항 월말 실제 결과"),15)
+		_label(outcome,"%d턴 · %s / %s · %s" % [latest["month"],_nation_name(latest["host"]),_port_name(latest["port"]),campaign.neutral_harbor.status_text(latest["status"])])
+		_label(outcome,"실제 식량 %s · 지급 %d백만 · 같은 항구의 다른 신청 %d건" % [_tonnes(latest["food"]),latest["paid"],latest["others"]]).name = "NeutralHarborActual"
+		if latest["status"]!="filled":
+			_label(outcome,"현재 기항권으로 재신청하거나, 상대국·항구를 바꾸거나, 이번 달은 자국 재고를 사용할 수 있습니다.")
+	if not pending.is_empty():
+		var wait_card := _paper(parent,Color("#30504f"),true)
+		wait_card.name = "NeutralHarborPending"
+		_label(wait_card,"이번 달 접수 중 · %s %s · 차감 없음 · 입고 전망에는 미반영" % [_port_name(pending["port"]),_tonnes(pending["food"])])
+		_button(wait_card,"신청 취소 · 다른 항구 선택 가능",_review_neutral_council_request.bind(pending.duplicate(true),true)).name = "NeutralHarborCancel"
+
+func _render_neutral_council_request(parent: VBoxContainer, port: int) -> void:
+	var quote: Dictionary=campaign.neutral_harbor.terms(campaign,port)
+	var button := _button(parent,"월말 경쟁 보급 신청 조건 보기",_review_neutral_council_request.bind(quote.duplicate(true),false))
+	button.name = "NeutralHarborRequest"
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.disabled = quote.has("error")
+	if quote.has("error"):
+		_label(parent,str(quote["error"]))
+	else:
+		_label(parent,"즉시 민간 보급과 달리 월말에 배분됩니다. 이번 달에는 두 방식 중 한 번만 수령할 수 있습니다.")
+
 func _render_foreign_civil_council(panel: VBoxContainer, partner: String) -> void:
 	var detail := _paper(panel,Color("#294651"),true)
 	detail.name = "ForeignCivilCouncil"
@@ -9448,6 +9500,8 @@ func _render_foreign_civil_council(panel: VBoxContainer, partner: String) -> voi
 			_label(detail,"기존 기항권 사용 · 식량 %s / %d백만 · 자동 보급 아님" % [_tonnes(int(quote["civil"]["food"])),quote["cost"]])
 		else:
 			_label(detail,"%d백만 · %d턴까지 식량 보급을 별도로 신청할 수 있습니다." % [quote["cost"],quote["civil"]["until"]])
+	if active:
+		_render_neutral_council_request(detail,selected)
 	_label(detail,"민간 기항은 항구 소유·동맹·함대 이동·해역 확보 권한을 주지 않습니다.")
 
 func _foreign_council_choice(partner: String, kind: String) -> Dictionary:
@@ -9623,6 +9677,7 @@ func _render_foreign_council_link() -> void:
 			_label(panel,_foreign_route_receipt_line(case_data)).name = "ForeignCouncilReceipt"
 		if case_data["action"]=="treaty" and relation not in ["peace","ally","truce"]:
 			_label(panel,"기존 협정은 남아 있어도 현재 교역은 막혀 있습니다.").name = "ForeignCouncilTreatyBlocked"
+	_render_neutral_council_report(panel)
 	_render_foreign_civil_council(panel,partner)
 	var kinds: Array[String] = ["treaty","oil","pause","resume"]
 	if relation=="truce":
