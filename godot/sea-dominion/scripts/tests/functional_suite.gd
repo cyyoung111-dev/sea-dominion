@@ -382,12 +382,12 @@ func _run() -> void:
 		var base_slug := "tromso" if port=="트롬쇠" else "kristiansand"
 		check(t!=null and t.get_size()==Vector2(700,438) and harbor_base[port][0]==base_slug and harbor_base[port][1]=="commerce" and int(harbor_base[port][2])==2,"Optional historical harbor view keeps base/development selection "+port)
 
-	for key: String in ["Jacques-Yves Cousteau","Philippe de Gaulle"]:
-		var portrait: Texture2D = art.portrait(key,false,0,"","fr",false)
-		check(portrait!=null and portrait.get_size()==Vector2(500,625) and documented_people[key]["archive_mode"]=="reference_only" and not registered_people_photos.has(key),"Dedicated early-career creative French portrait "+key)
-	for key: String in ["esHuesca","esTeruel"]:
-		var hull: Texture2D = art.named_ship_illustration(key)
-		check(hull!=null and hull.get_size()==Vector2(650,406) and art.named_ship_has_reference(key) and not detail_records.has(key),"Dedicated reference-only Spanish ship "+key)
+	for iberia_person_key: String in ["Jacques-Yves Cousteau","Philippe de Gaulle"]:
+		var portrait: Texture2D = art.portrait(iberia_person_key,false,0,"","fr",false)
+		check(portrait!=null and portrait.get_size()==Vector2(500,625) and documented_people[iberia_person_key]["archive_mode"]=="reference_only" and not registered_people_photos.has(iberia_person_key),"Dedicated early-career creative French portrait "+iberia_person_key)
+	for iberia_ship_key: String in ["esHuesca","esTeruel"]:
+		var hull: Texture2D = art.named_ship_illustration(iberia_ship_key)
+		check(hull!=null and hull.get_size()==Vector2(650,406) and art.named_ship_has_reference(iberia_ship_key) and not detail_records.has(iberia_ship_key),"Dedicated reference-only Spanish ship "+iberia_ship_key)
 	var palma: Texture2D = art.record_detail_texture("port","팔마")
 	check(palma!=null and palma.get_size()==Vector2(700,438) and harbor_base["팔마"]==["palma-archive","commerce",2.0],"Palma detail preserves the original harbor selector")
 	var trondheim: Texture2D = art.record_detail_texture("port","트론헤임")
