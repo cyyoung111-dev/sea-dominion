@@ -276,6 +276,8 @@ var yard_status_panel: VBoxContainer
 var yard_status_expanded := false
 var enemy_choice: OptionButton
 var port_choice: OptionButton
+var development_focus: VBoxContainer
+var development_region: OptionButton
 var development_note: Label
 var civil_programs: VBoxContainer
 var infrastructure_panel: VBoxContainer
@@ -1338,6 +1340,44 @@ func _port_finder_ids(ports: Array, query: String, side: String, home: int) -> A
 		return own_a if own_a != own_b else str(left["name"]) < str(right["name"]))
 	return ids
 
+func _management_port_focus() -> Dictionary:
+	var focus := {}
+	var home := int(campaign.goal.get("home",-1))
+	if home>=0 and home<campaign.ports.size():
+		focus[home] = "본거지"
+	var report: Dictionary = campaign.port_month_review(campaign.last_settlement_record())
+	for event: Dictionary in report.get("events",[]):
+		if event["own"]:
+			var id := int(event["port"])
+			focus[id] = "본거지 · 최근 월말 변동" if id==home else "최근 월말 변동"
+	for entry: Dictionary in campaign.council_dispatches:
+		var id := int(entry.get("review",{}).get("port",-1))
+		if int(entry["turn"])==campaign.turn and id>=0 and not focus.has(id):
+			focus[id] = "이번 달 회의에서 집행"
+	var ranked: Array[Dictionary] = []
+	for port: Dictionary in campaign.ports:
+		var id := int(port["id"])
+		if id!=home and port["owner"]==campaign.side:
+			ranked.append(port)
+	ranked.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		var x := int(a["size"])
+		var y := int(b["size"])
+		return x>y if x!=y else int(a["id"])<int(b["id"]))
+	for port: Dictionary in ranked.slice(0,2):
+		var id := int(port["id"])
+		if not focus.has(id):
+			focus[id] = "주요 항구"
+	return focus
+
+func _add_port_region_filter(parent: Control, first_label: String) -> OptionButton:
+	var picker := _roomy_option(parent,first_label)
+	_item(picker,first_label,-1)
+	var regions: Array = WORLD.data["regions"]
+	for i: int in range(regions.size()):
+		_item(picker,str(regions[i]),i)
+	picker.select(0)
+	return picker
+
 func _open_port_finder() -> void:
 	var preview: bool = setup.is_visible_in_tree() and setup_section == "map"
 	if not preview and (campaign.side.is_empty() or active_game_page >= 0):
@@ -1357,6 +1397,11 @@ func _open_port_finder() -> void:
 	search.placeholder_text = "항구 이름 검색 · 예: 요코스카"
 	search.custom_minimum_size.y = UI_TAP_HEIGHT
 	body.add_child(search)
+	var region_picker: OptionButton
+	var focus := {} if preview else _management_port_focus()
+	if not preview:
+		region_picker = _add_port_region_filter(body,"주요 항구·최근 변동")
+		region_picker.name = "ManagedPortRegion"
 	var summary := _label(body)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1370,10 +1415,19 @@ func _open_port_finder() -> void:
 			list.remove_child(node)
 			node.queue_free()
 		var ids := _port_finder_ids(ports,query,side,home)
-		summary.text = "%d곳 · 앞 %d곳 표시" % [ids.size(),20] if ids.size() > 20 else "%d곳" % ids.size()
-		for id: int in ids.slice(0,20):
+		if is_instance_valid(region_picker):
+			var region := int(_selected(region_picker,-1))
+			if region>=0:
+				ids = ids.filter(func(id: int):return int(ports[id]["region"])==region)
+			elif query.strip_edges().is_empty():
+				ids = ids.filter(func(id: int):return focus.has(id))
+		var limit := 20 if preview else ids.size()
+		summary.text = "%d곳 · 앞 %d곳 표시" % [ids.size(),limit] if ids.size() > limit else "%d곳" % ids.size()
+		for id: int in ids.slice(0,limit):
 			var owner := str(ports[id]["owner"])
 			var suffix := "본거지" if id == home else ("자국" if owner == side else ("미확보" if owner.is_empty() else WebBrief.name_for(owner,year,owner,month)))
+			if focus.has(id) and id!=home:
+				suffix += " · "+str(focus[id])
 			var button := _button(list,"%s · %s" % [ports[id]["name"],suffix],func():
 				if preview:
 					map_view.select_port(id)
@@ -1394,6 +1448,8 @@ func _open_port_finder() -> void:
 			observed[0] = search.text
 			render.call(search.text)
 	search.text_changed.connect(func(_query: String): update_search.call())
+	if is_instance_valid(region_picker):
+		region_picker.item_selected.connect(func(_i: int): render.call(search.text))
 	var keyboard_sync := Timer.new()
 	keyboard_sync.wait_time = 0.15
 	keyboard_sync.timeout.connect(update_search)
@@ -1448,7 +1504,7 @@ func _open_port_fleet() -> void:
 	quick_status.text = "선택 항구에 작전 가능한 자국 함대가 없습니다."
 
 func _open_port_economy() -> void:
-	if selected_port >= 0 and _select_value(port_choice,selected_port):
+	if selected_port >= 0 and _select_managed_development(selected_port):
 		_refresh_development_note()
 		_open_tab(1)
 	else:
@@ -1478,7 +1534,7 @@ func _map_port(id: int) -> void:
 		# A non-adjacent map tap must never leave a previous destination armed.
 		if not _select_value(destination_choice,id):
 			_unselect_option(destination_choice)
-		if _select_value(port_choice,id):
+		if _select_managed_development(id):
 			_select_value(build_port,id)
 		else:
 			_unselect_option(port_choice)
@@ -2175,7 +2231,15 @@ func _build_economy_tab(panel: VBoxContainer) -> void:
 	civilian_investment_body.name = "CivilianInvestmentOptions"
 	civilian_investment_body.hide()
 	civilian_planning.add_child(civilian_investment_body)
-	var develop := _game_section(panel,"항구 개발","항구를 먼저 고르면 시설과 비용을 확인할 수 있습니다.")
+	var develop := _game_section(panel,"항구 개발","주요 항구를 바로 열거나 해역에서 다른 자국 항구를 고르세요.")
+	development_focus = VBoxContainer.new()
+	development_focus.name = "DevelopmentFocus"
+	develop.add_child(development_focus)
+	development_region = _add_port_region_filter(develop,"전체 자국 항구")
+	development_region.name = "DevelopmentRegion"
+	development_region.item_selected.connect(func(_i: int):
+		_refresh_development_ports(int(_selected(port_choice,-1)))
+		_refresh_development_note())
 	var row := _row(develop)
 	port_choice = _option(row, "개발 항구")
 	for entry in [["commerce","상업"],["industry","산업"],["port","항만"],["defense","방어"],["civil","민생"],["repair","시설 복구"]]:
@@ -2242,11 +2306,49 @@ func _build_economy_tab(panel: VBoxContainer) -> void:
 	civil_access_port.item_selected.connect(func(_i): _refresh_civil_access_note())
 	supply_planner = _game_section(panel,"자원 수급 전망","다음 달 생산과 기존 교역 이행을 추정합니다. 새 명령과 상황 변화는 반영하지 않습니다.")
 
+func _refresh_development_ports(preferred: int) -> void:
+	var region := int(_selected(development_region,-1))
+	_clear_option(port_choice)
+	for port: Dictionary in campaign.ports:
+		if port["owner"]==campaign.side and (region<0 or int(port["region"])==region):
+			_item(port_choice,str(port["name"]),int(port["id"]))
+	_select_value(port_choice,preferred)
+
+func _select_managed_development(id: int) -> bool:
+	if id<0 or id>=campaign.ports.size() or campaign.ports[id]["owner"]!=campaign.side:
+		return false
+	if not _select_value(port_choice,id):
+		_select_value(development_region,int(campaign.ports[id]["region"]))
+		_refresh_development_ports(id)
+	return int(_selected(port_choice,-1))==id
+
+func _refresh_development_focus() -> void:
+	for child in development_focus.get_children():
+		development_focus.remove_child(child)
+		child.queue_free()
+	if playtest_session or campaign.side.is_empty():
+		development_region.hide()
+		return
+	development_region.show()
+	var focus := _management_port_focus()
+	for raw in focus:
+		var id := int(raw)
+		var port: Dictionary = campaign.ports[id]
+		var label := "%s · %s" % [_port_name(id),focus[raw]]
+		if port["owner"]!=campaign.side:
+			_label(development_focus,label+" · 현재 자국 아님")
+			continue
+		var pick := _button(development_focus,label,func():
+			if _select_managed_development(id):
+				_refresh_development_note())
+		pick.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
 func _refresh_economy() -> void:
 	var old = _selected(port_choice,-1)
 	var prev = _selected(trade_partner,"")
 	var prior_origin = _selected(trade_origin,-1)
-	_clear_option(port_choice)
+	_refresh_development_ports(int(old))
+	_refresh_development_focus()
 	_clear_option(trade_origin)
 	_clear_option(trade_partner)
 	var prior_route = _selected(trade_route,-1)
@@ -2255,7 +2357,6 @@ func _refresh_economy() -> void:
 	trade_reserve.value = campaign.trade.cash_reserve
 	for port in campaign.ports:
 		if port["owner"] == campaign.side:
-			_item(port_choice,port["name"],int(port["id"]))
 			_item(trade_origin,port["name"],int(port["id"]))
 	for side in campaign.participants:
 		if side != campaign.side:
@@ -3085,6 +3186,8 @@ func _open_regular_personnel() -> void:
 	var posting := _paper(body,Color("#263a49"),true)
 	_display_heading(_label(posting,"보직 임명"),16)
 	_label(posting,"제독·부관은 해당 함대 안건에서 보고합니다. 항구 책임자는 월말 세입을 1백만, 교육 수료자는 2백만 늘립니다.")
+	var area := _add_port_region_filter(posting,"함대·주요 항구 보직")
+	area.name = "FieldRegion"
 	var seats := _roomy_option(posting,"보직 선택")
 	seats.name = "FieldSeat"
 	var candidates := _roomy_option(posting,"인물 선택")
@@ -3092,6 +3195,9 @@ func _open_regular_personnel() -> void:
 	var save_post := _button(posting,"발령 확정",func(): pass)
 	save_post.name = "FieldConfirm"
 	var post_note := _label(posting)
+	var shortlist := VBoxContainer.new()
+	shortlist.name = "FieldShortlist"
+	posting.add_child(shortlist)
 	var academy := _paper(body,Color("#263a49"),true)
 	_display_heading(_label(academy,"참모교육"),16)
 	_label(academy,"교육비 30백만 · 2턴 소요 · 동시 교육 1명. 수료 시 기존 본부 참모 보너스에 +1(상한 8), 항구 책임자 세입에 +1백만이 적용됩니다.")
@@ -3115,21 +3221,60 @@ func _open_regular_personnel() -> void:
 		var trainee: String = str(_selected(education_choices,""))
 		_clear_option(seats)
 		var labels := _regular_personnel_slots()
-		for place: String in labels:
+		var focus := _management_port_focus()
+		var region := int(_selected(area,-1))
+		var ordered: Array = labels.keys()
+		ordered.sort_custom(func(a: String,b: String) -> bool:
+			var vacant_a: bool = campaign.government.field_person(campaign,a).is_empty()
+			var vacant_b: bool = campaign.government.field_person(campaign,b).is_empty()
+			return vacant_a and not vacant_b if vacant_a!=vacant_b else a<b)
+		for place: String in ordered:
+			var is_port := place.begins_with("port:")
+			if is_port:
+				var id := int(place.get_slice(":",1))
+				if (region<0 and not focus.has(id)) or (region>=0 and int(campaign.ports[id]["region"])!=region):
+					continue
+			elif region>=0:
+				continue
 			var assigned: String = campaign.government.field_person(campaign,place)
 			_item(seats,"%s · %s" % [labels[place], "공석" if assigned.is_empty() else _personnel_display(assigned)],place)
-		_select_value(seats,slot)
+		if not _select_value(seats,slot) and seats.item_count>0:
+			seats.select(0)
 		slot = str(_selected(seats,""))
 		var person_now: String = campaign.government.field_person(campaign,slot)
 		_clear_option(candidates)
 		_item(candidates,"공석으로 두기","")
 		_clear_option(education_choices)
+		for child in shortlist.get_children():
+			shortlist.remove_child(child)
+			child.queue_free()
+		var options: Array[Dictionary] = []
+		var field_role: String = campaign.government.field_role(campaign,slot)
 		for key: String in eligible:
 			var trained: bool = campaign.government.graduates.has(key)
 			if campaign.government.field_candidate(campaign,slot,key) and (key==person_now or (not campaign.government._field_occupied(campaign,key) and not key in campaign.government.appointments.values())):
 				_item(candidates,_personnel_display(key)+(" · 교육 수료" if trained else ""),key)
 			if not trained:
 				_item(education_choices,_personnel_display(key),key)
+			if key==person_now or not campaign.government.field_candidate(campaign,slot,key):
+				continue
+			var info: Dictionary = campaign.government.person_entry(key,campaign.side,campaign.current_date()[0])
+			var expertise := str(info.get("expertise",""))
+			var fits := expertise in (["administration","finance"] if field_role=="administrator" else ["operations","logistics"])
+			var occupied: bool = campaign.government._field_occupied(campaign,key) or key in campaign.government.appointments.values()
+			options.append({"key":key,"fits":fits,"trained":trained,"occupied":occupied,"score":(4 if fits else 0)+(1 if trained else 0)-(10 if occupied else 0)})
+		options.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["score"])>int(b["score"]) if a["score"]!=b["score"] else str(a["key"])<str(b["key"]))
+		if not slot.is_empty():
+			_label(shortlist,"후보 비교 · 선택만으로는 발령하지 않습니다.")
+		for row: Dictionary in options.slice(0,3):
+			var key: String = row["key"]
+			var fit := "전문 분야 일치" if row["fits"] else "임명 가능"
+			var effect := ("월 세입 +2백만" if row["trained"] else "월 세입 +1백만") if field_role=="administrator" else "해당 함대 안건 보고"
+			var availability := "다른 보직 재임 중" if row["occupied"] else "겸직 없음"
+			var pick := _button(shortlist,"%s · %s
+%s · %s" % [_personnel_display(key),fit,effect,availability],func(): _select_value(candidates,key))
+			pick.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			pick.disabled = bool(row["occupied"])
 		_select_value(candidates,previous if not previous.is_empty() else person_now)
 		_select_value(education_choices,trainee)
 		var locked: bool = int(campaign.government.posting_turns.get(slot,0))==campaign.turn
@@ -3138,6 +3283,10 @@ func _open_regular_personnel() -> void:
 		study.text = _education_status()
 		enroll.disabled = education_choices.item_count==0 or not campaign.government.education.is_empty() or campaign.economy.gold<campaign.government.EDUCATION_COST
 	seats.item_selected.connect(func(_index):
+		_unselect_option(candidates)
+		refresh.call())
+	area.item_selected.connect(func(_index: int):
+		_unselect_option(seats)
 		_unselect_option(candidates)
 		refresh.call())
 	save_post.pressed.connect(func():
@@ -7307,6 +7456,20 @@ func _same_fleet_supply(fleet_id: int) -> Dictionary:
 
 func _motion_alternatives(proposal: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
+	if not playtest_session and not bool(proposal.get("directive",false)):
+		var start := int(proposal.get("origin",-1))
+		var fleet_id := int(proposal.get("fleet",-1))
+		if start>=0 and start<campaign.ports.size() and fleet_id>=0:
+			var choices: Array[Dictionary] = []
+			for target: int in campaign.ai.adjacent_ports(start):
+				if target!=int(proposal.get("port",-1)):
+					var move := _first_move_offer(fleet_id,target)
+					if not move.is_empty():
+						choices.append(move)
+			choices.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+				return int(a["dest_risk"])>int(b["dest_risk"]) if a["dest_risk"]!=b["dest_risk"] else int(a["port"])<int(b["port"]))
+			if not choices.is_empty():
+				result.append({"role":"operations","proposal":choices[0],"label":"다른 목적지 · "+_port_name(int(choices[0]["port"])),"author":"operations"})
 	var supply := _same_fleet_supply(int(proposal.get("fleet",-1)))
 	if not supply.is_empty():
 		result.append({"role":"logistics","proposal":supply,"label":"출항 대신 현 위치에서 먼저 보급","author":"logistics"})
@@ -7354,6 +7517,12 @@ func _render_motion_comparison(box: Control, proposal: Dictionary, offers: Array
 	options.append_array(offers)
 	_display_heading(_label(box,"원안·대안 한눈에 비교"),16)
 	_label(box,"비교 기준: 이번 안건 보류. 아래 수치는 다른 명령을 내리지 않았을 때의 예상입니다.")
+	if not playtest_session:
+		_label(box,"보류 · 즉시 지출과 이동 없음 · 월말 자금 %d백만" % int(baseline["cash_due"]))
+		if _deferred_council_note().is_empty() and not advisor_terms.has("deferred_note"):
+			var defer := _button(box,"보류 등록 검토",_proceed_advice_scene)
+			defer.name = "CouncilMotionHold"
+			defer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for plan: Dictionary in options:
 		var role: String = plan["role"]
 		var order: Dictionary = plan["proposal"]
@@ -7958,7 +8127,10 @@ func _dispatch_result(role: String, p: Dictionary, before: int) -> String:
 			for order: Dictionary in campaign.naval.construction:
 				if order["key"]==p["ship"]:
 					return "건조 발주 · %d턴 완공 예정" % int(order["ready"])
-		"finance": return "교역 예비금 %d → %d백만" % [before,_dispatch_metric(role,p)]
+		"finance":
+			if p.get("action","")=="oil_route":
+				return "석유 수입 계약 개설 · 입고량은 월말 정산에서 확인"
+			return "교역 예비금 %d → %d백만" % [before,_dispatch_metric(role,p)]
 	return ""
 
 func _toggle_council_dispatch() -> void:
@@ -7980,6 +8152,38 @@ func _council_dispatch_effect(entry: Dictionary) -> String:
 		effect += (" · " if not effect.is_empty() else "")+" · ".join(change)
 	return effect if not effect.is_empty() else "집행 완료 · 자원 변화 없음"
 
+func _render_dispatch_comparison(parent: VBoxContainer, entry: Dictionary, settled: bool) -> void:
+	var receipt: Dictionary = entry.get("review",{})
+	if receipt.is_empty():
+		_label(parent,_council_dispatch_effect(entry))
+		return
+	_label(parent,"결정 전 예상 · "+str(receipt["expected"]))
+	_label(parent,"집행 직후 실제 · "+_council_dispatch_effect(entry))
+	if not settled:
+		return
+	var actual: Dictionary = campaign.last_settlement_record()
+	if actual.is_empty():
+		return
+	if receipt.has("projected_gold") and actual.get("after",{}).has("gold"):
+		var forecast := int(receipt["projected_gold"])
+		var observed := int(actual["after"]["gold"])
+		_label(parent,"월말 자금 · 당시 예상 %d / 실제 %d백만 (차이 %+d백만)" % [forecast,observed,observed-forecast])
+		var amounts := PackedStringArray()
+		for key: String in ["oil","parts"]:
+			if receipt.has("projected_"+key) and actual["after"].has(key):
+				var expected := int(receipt["projected_"+key])
+				var obtained := int(actual["after"][key])
+				amounts.append("%s %s → %s (차이 %s)" % [RES[key],_tonnes(expected),_tonnes(obtained),_tonnes(obtained-expected,true)])
+		if not amounts.is_empty():
+			_label(parent,"예상 → 실제 · "+" / ".join(amounts))
+		_label(parent,"당시 예상은 추가 명령이 없다는 가정입니다. 차이는 다른 명령·교역·정산도 포함합니다.")
+	var related := [int(receipt.get("port",-1)),int(receipt.get("origin",-1))]
+	var report: Dictionary = campaign.port_month_review(actual)
+	for event: Dictionary in report.get("events",[]):
+		var id := int(event["port"])
+		if id in related:
+			_label(parent,"월말 별도 사건 · %s 소유권 %s → %s (이 안건의 효과로 단정할 수 없음)" % [_port_name(id),_nation_name(str(event["from"])),_nation_name(str(event["to"]))])
+
 func _render_current_council_dispatch(parent: VBoxContainer) -> void:
 	var records: Array = campaign.council_dispatches.filter(func(row):return int(row["turn"]) == campaign.turn)
 	if records.is_empty():
@@ -7991,7 +8195,7 @@ func _render_current_council_dispatch(parent: VBoxContainer) -> void:
 	for offset: int in range(mini(3,records.size())):
 		var entry: Dictionary = records[records.size()-1-offset]
 		_display_heading(_label(panel,str(entry["title"])),UI_DETAIL_SIZE)
-		_label(panel,_council_dispatch_effect(entry))
+		_render_dispatch_comparison(panel,entry,false)
 	if records.size()>3:
 		_label(panel,"이전 집행 기록 %d건은 다음 달 보고에서 확인할 수 있습니다." % (records.size()-3))
 
@@ -8014,7 +8218,7 @@ func _render_last_council_dispatch(include_port_results: bool = true) -> void:
 		var entry: Dictionary = records[records.size()-1-offset]
 		var title := _label(panel,str(entry["title"]))
 		_display_heading(title,UI_DETAIL_SIZE)
-		_label(panel,_council_dispatch_effect(entry))
+		_render_dispatch_comparison(panel,entry,true)
 	if records.size()>3:
 		var toggle := _button(panel,"최근 3건만 보기" if council_dispatch_expanded else "집행 기록 %d건 모두 보기" % records.size(),_toggle_council_dispatch)
 		toggle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -8193,7 +8397,8 @@ func _execute_advice(authorized: bool = false) -> bool:
 	var before_choice: Dictionary = _council_choice_resources() if playtest_session else {}
 	var dispatch_before: Dictionary = {} if playtest_session else campaign.monthly_snapshot()
 	var dispatch_metric := 0 if playtest_session else _dispatch_metric(role,p)
-	var expected_now := _review_consequence(role,p) if playtest_session else ""
+	var expected_now := _review_consequence(role,p)
+	var projected := {} if playtest_session else BudgetPlan.alternatives(campaign,role,p)
 	var before_goal: Array = campaign.victory.council_progress(campaign)["rows"] if playtest_session else []
 	var ok := false
 	match role:
@@ -8226,7 +8431,12 @@ func _execute_advice(authorized: bool = false) -> bool:
 		if entry.has("warning_move"):
 			dispatch_title = _port_response_title("재배치",int(p["port"]))
 			dispatch_result = _port_name(int(p["origin"]))+" 출발 · "+dispatch_result
-		campaign.record_council_dispatch(dispatch_title,dispatch_result,dispatch_before)
+		var receipt := {"expected":expected_now,"port":int(p.get("port",-1)),"origin":int(p.get("origin",-1))}
+		if not projected.is_empty():
+			receipt["projected_gold"] = int(projected["cash_due"])
+			receipt["projected_oil"] = int(projected["resources"]["oil"])
+			receipt["projected_parts"] = int(projected["resources"]["parts"])
+		campaign.record_council_dispatch(dispatch_title,dispatch_result,dispatch_before,receipt)
 	if ok and playtest_session:
 		strategy_trial.spent += points
 		if role=="finance" and p.has("reserve") and bool(entry.get("reserve_pledge",false)):
@@ -8623,6 +8833,9 @@ func _render_council_latest_receipt() -> void:
 	card.name = "CouncilLatestReceipt"
 	_display_heading(_label(card,"방금 집행한 결과"),16)
 	_label(card,str(entry["title"]))
+	var receipt: Dictionary = entry.get("review",{})
+	if not receipt.is_empty():
+		_label(card,"결정 전 예상 · "+str(receipt["expected"]))
 	_label(card,_council_dispatch_effect(entry)).name = "CouncilLatestReceiptEffect"
 
 func _show_priority_port_comparison(id: int, turn: int) -> void:
@@ -8941,7 +9154,7 @@ func _open_capital_staff_quote(role: String, kind: String, reviewed: Dictionary,
 		if not _select_value(build_ship,reviewed["hull"]):
 			return
 	else:
-		if not _select_value(port_choice,home):
+		if not _select_managed_development(home):
 			return
 		_refresh_development_note()
 	var bill := _spending_quote(kind)
