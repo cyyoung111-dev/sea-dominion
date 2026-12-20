@@ -1,4 +1,6 @@
 {
+  "Jacques-Yves Cousteau": {"slug":"fr-cousteau-era","reference":"https://www.academie-francaise.fr/les-immortels/jacques-yves-cousteau","credit":"Académie française 약력 기반 창작 초상. 기록 사진이 아닙니다.","archive_mode":"reference_only","civilian":false},
+  "Philippe de Gaulle": {"slug":"fr-philippe-de-gaulle-era","reference":"https://www.ordredelaliberation.fr/fr/deces-de-lamiral-philippe-de-gaulle","credit":"Ordre de la Libération 약력 기반 창작 초상. 기록 사진이 아닙니다.","archive_mode":"reference_only","civilian":false},
   "Paul Ortoli": {"slug":"fr-paul-ortoli-era","reference":"https://www.ordredelaliberation.fr/fr/compagnons/paul-ortoli","credit":"Ordre de la Libération 인물 약력 기반 창작 초상. 기록 사진이 아닙니다.","archive_mode":"reference_only","civilian":false},
   "Pierre Ponchardier": {"slug":"fr-pierre-ponchardier-era","reference":"https://www.ordredelaliberation.fr/fr/compagnons/pierre-ponchardier","credit":"Ordre de la Libération 인물 약력 기반 창작 초상. 기록 사진이 아닙니다.","archive_mode":"reference_only","civilian":false},
   "Jeffry Brock": {
