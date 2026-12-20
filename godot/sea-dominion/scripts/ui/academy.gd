@@ -3,6 +3,7 @@ extends VBoxContainer
 signal back_to_home
 signal lesson_changed
 const CampaignState = preload("res://scripts/core/campaign_state.gd")
+const FleetState = preload("res://scripts/naval/fleet_state.gd")
 const BODY_SIZE := 15
 const HEADING_SIZE := 17
 const LESSONS = preload("res://data/web_academy.json")
@@ -38,6 +39,14 @@ func _ready() -> void:
 	title.add_theme_font_size_override("font_size",HEADING_SIZE)
 	title.add_theme_color_override("font_color",Color("#f3d393"))
 	progress = _text("")
+	_text("저장 없이 바로 실습")
+	var shortcuts := HFlowContainer.new()
+	add_child(shortcuts)
+	for item in [["first_turn","출항·턴 넘기기"],["practice","소나·사격"]]:
+		var kind: String = item[0]
+		var index: int = LESSONS.data["lessons"].find_custom(func(lesson): return lesson[2] == kind)
+		if index >= 0:
+			_button(shortcuts,item[1],_select_course.bind(index))
 	topics = OptionButton.new()
 	topics.custom_minimum_size.y = 42
 	topics.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
@@ -58,7 +67,7 @@ func _ready() -> void:
 	var commands := HFlowContainer.new()
 	first_turn.add_child(commands)
 	_button(commands,"첫 이동 준비",_prepare_move)
-	first_move = _button(commands,"이동 (석유 2)",_move_training_fleet)
+	first_move = _button(commands,"이동 (석유 %d톤)" % (FleetState.MOVE_OIL*100),_move_training_fleet)
 	first_next = _button(commands,"턴 종료",_advance_training)
 	_button(commands,"다시 실습",_reset_training)
 	practice = VBoxContainer.new()
