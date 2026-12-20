@@ -524,6 +524,11 @@ func _council_dispatch_review(raw: Variant) -> Dictionary:
 					evidence[key] = advice[key] if key=="partner" else int(advice[key])
 			elif kind=="reserve" and _plan_int(advice.get("target"),0,100000):
 				evidence["target"] = int(advice["target"])
+				if evidence["target"]>0 and advice.get("pledged") is bool and advice["pledged"]:
+					evidence["pledged"] = true
+					for measure: String in ["settled_reserve","settled_cash"]:
+						if _plan_int(advice.get(measure),-1000000000,1000000000):
+							evidence[measure] = int(advice[measure])
 			elif kind=="resupply" and _plan_int(advice.get("actual"),1,100):
 				evidence["actual"] = int(advice["actual"])
 			elif kind in ["treaty","extend"] and advice.get("partner") is String and advice["partner"]!=side and participants.has(advice["partner"]):
@@ -557,8 +562,13 @@ func _settle_council_advice() -> void:
 				advice["outcome"] = "met" if amount==quantity else ("partial" if amount>0 else "missed")
 			"reserve":
 				advice["outcome"] = "untracked"
-				if int(trade.cash_reserve)==int(advice["target"]):
-					advice["outcome"] = "met" if economy.gold>=int(advice["target"]) else "missed"
+				var target := int(advice["target"])
+				if advice.get("pledged",false):
+					advice["settled_reserve"] = int(trade.cash_reserve)
+					advice["settled_cash"] = int(economy.gold)
+					advice["outcome"] = "met" if trade.cash_reserve>=target and economy.gold>=target else "missed"
+				elif int(trade.cash_reserve)==target:
+					advice["outcome"] = "met" if economy.gold>=target else "missed"
 
 # Score the executed agreement, not the country's general standing or other actions.
 func _settle_council_diplomacy() -> void:
@@ -623,6 +633,12 @@ func council_advice_record(person: String, role: String) -> Dictionary:
 		score = clampi(score + _council_advice_points(result),-2,2)
 	return {"last":str(archived.get("last","")) if previous.is_empty() else previous,"score":score}
 
+func has_council_reserve_commitment() -> bool:
+	for row: Dictionary in council_dispatches:
+		if int(row["turn"])==turn and row.get("review",{}).get("advice",{}).get("pledged",false):
+			return true
+	return false
+
 func record_council_dispatch(title: String, result: String, before: Dictionary, review: Dictionary = {}) -> void:
 	var after := monthly_snapshot()
 	var delta := {}
@@ -632,9 +648,16 @@ func record_council_dispatch(title: String, result: String, before: Dictionary, 
 			delta[key] = change
 	var reports := council_dispatches.filter(func(row): return row["turn"]==turn)
 	if reports.size()>=COUNCIL_DISPATCH_LIMIT:
-		council_dispatches.erase(reports[0])
+		var evicted: Dictionary = reports[0]
+		for old_report: Dictionary in reports:
+			if not old_report.get("review",{}).get("advice",{}).get("pledged",false):
+				evicted = old_report
+				break
+		council_dispatches.erase(evicted)
 	var row := {"turn":turn,"title":title,"result":result,"delta":delta}
 	var clean := _council_dispatch_review(review)
+	if has_council_reserve_commitment() and clean.has("advice"):
+		clean["advice"].erase("pledged")
 	if not clean.is_empty():
 		row["review"] = clean
 	council_dispatches.append(row)

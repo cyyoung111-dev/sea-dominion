@@ -8227,7 +8227,7 @@ func _render_advice() -> void:
 		_label(stakes,"이동은 별도로 결정하며 보류 안건은 이번 회의에 남습니다.")
 	if not objections.is_empty():
 		_label(stakes,"토론에서 이견을 낸 참모: "+", ".join(objections))
-	if playtest_session and role=="finance" and proposal.has("reserve"):
+	if role=="finance" and proposal.has("reserve") and (playtest_session or _can_normal_reserve_pledge(proposal)):
 		_render_reserve_pledge_option(stakes,int(proposal["reserve"]))
 	if role=="diplomacy" and playtest_session:
 		_label(stakes,"집행을 선택하면 상부에 먼저 보고합니다. 재가 전에는 명령을 실행하지 않습니다.")
@@ -8386,28 +8386,36 @@ func _render_council_outcome_summary(parent: VBoxContainer, role: String, propos
 	else:
 		_label(parent,"이 안건의 월말 효과는 예측할 수 없습니다.").name = "CouncilOutcomeUncertain"
 
+func _can_normal_reserve_pledge(proposal: Dictionary) -> bool:
+	return int(proposal.get("reserve",0))>0 and advisor_terms.get("motion_author","finance")=="finance" and not _council_speaker("finance",proposal).is_empty()
+
 func _toggle_reserve_pledge() -> void:
-	if not playtest_session or not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=2 or advisor_terms.get("role","")!="finance":
+	if not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=2 or advisor_terms.get("role","")!="finance":
 		return
-	var target: int = int(advisor_terms["proposal"].get("reserve",0))
-	if int(advisor_terms["turn"])!=campaign.turn or not council_choices.can_pledge_reserve(campaign.turn,target):
+	var proposal: Dictionary = advisor_terms["proposal"]
+	var target := int(proposal.get("reserve",0))
+	if int(advisor_terms["turn"])!=campaign.turn or not _can_offer_reserve_pledge(target) or (not playtest_session and not _can_normal_reserve_pledge(proposal)):
 		return
 	var location := advisor_scroll.scroll_vertical
 	advisor_terms["reserve_pledge"] = not bool(advisor_terms.get("reserve_pledge",false))
 	_refresh_first_turn()
 	advisor_scroll.set_deferred("scroll_vertical",location)
 
+func _can_offer_reserve_pledge(target: int) -> bool:
+	return council_choices.can_pledge_reserve(campaign.turn,target) if playtest_session else target>0 and not campaign.has_council_reserve_commitment()
+
 func _render_reserve_pledge_option(panel: Control, target: int) -> void:
-	if not council_choices.can_pledge_reserve(campaign.turn,target):
-		if not council_choices.reserve_pledge.is_empty():
+	if not _can_offer_reserve_pledge(target):
+		if target>0:
 			_label(panel,"다음 회의에 보고할 예비금 약속이 이미 있습니다.")
 		return
 	_display_heading(_label(panel,"다음 회의에 보고할 약속"),16)
 	_label(panel,"다음 달 정산 직후, 교역 예비금 설정과 실제 남은 자금이 각각 %d백만 이상인지 확인합니다." % target)
 	var armed := bool(advisor_terms.get("reserve_pledge",false))
 	var option := _button(panel,"약속 예정 · 취소" if armed else "다음 달 예비금 %d백만을 약속" % target,_toggle_reserve_pledge)
+	option.name = "CouncilReservePledge"
 	option.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label(panel,"약속 예정 · 명령을 실제 집행해야 등록됩니다." if armed else "선택 사항입니다. 약속을 하거나 보류해도 즉시 신임은 바뀌지 않습니다.")
+	_label(panel,"약속 예정 · 명령을 실제 집행해야 등록됩니다." if armed else ("선택 사항입니다. 약속을 하거나 보류해도 즉시 신임은 바뀌지 않습니다." if playtest_session else "약속을 집행하면 월말 결과가 건의한 참모의 신임과 다음 의견에 반영됩니다. 추가 비용은 없습니다."))
 
 func _render_reserve_pledge_report() -> void:
 	var pending: Dictionary = council_choices.reserve_pledge
@@ -8524,6 +8532,14 @@ func _render_dispatch_comparison(parent: VBoxContainer, entry: Dictionary, settl
 	_label(parent,"결정 전 예상 · "+str(receipt["expected"]))
 	_label(parent,"집행 직후 실제 · "+_council_dispatch_effect(entry))
 	_render_dispatch_goal_changes(parent,entry)
+	var reserve_advice: Dictionary = receipt.get("advice",{})
+	if reserve_advice.get("pledged",false):
+		var target := int(reserve_advice["target"])
+		if settled and reserve_advice.has("settled_cash") and reserve_advice.has("settled_reserve"):
+			var status := "이행" if reserve_advice.get("outcome")=="met" else "미이행"
+			_label(parent,"예비금 약속 %s · 목표 %d / 설정 %d / 남은 자금 %d백만" % [status,target,int(reserve_advice["settled_reserve"]),int(reserve_advice["settled_cash"])])
+		else:
+			_label(parent,"예비금 약속 등록 · 월말 설정과 남은 자금 각각 %d백만 이상" % target)
 	if not settled:
 		return
 	var actual: Dictionary = campaign.council_dispatch_settlement(int(entry["turn"]))
@@ -8844,6 +8860,8 @@ func _execute_advice(authorized: bool = false) -> bool:
 				receipt["advice"] = contract
 			elif role=="finance" and p.has("reserve"):
 				receipt["advice"] = {"person":person,"kind":"reserve","target":int(p["reserve"])}
+				if entry.get("reserve_pledge",false) and _can_offer_reserve_pledge(int(p["reserve"])):
+					receipt["advice"]["pledged"] = true
 			elif role=="diplomacy" and p.get("action","") in ["treaty","extend"]:
 				receipt["advice"] = {"person":person,"kind":p["action"],"partner":foreign_partner}
 				if p["action"]=="extend":
