@@ -388,6 +388,13 @@ func _run() -> void:
 	for iberia_ship_key: String in ["esHuesca","esTeruel"]:
 		var hull: Texture2D = art.named_ship_illustration(iberia_ship_key)
 		check(hull!=null and hull.get_size()==Vector2(650,406) and art.named_ship_has_reference(iberia_ship_key) and not detail_records.has(iberia_ship_key),"Dedicated reference-only Spanish ship "+iberia_ship_key)
+	for romanian_person_key: String in ["Ioan Bălănescu","Constantin Costăchescu"]:
+		var portrait: Texture2D = art.portrait(romanian_person_key,false,0,"","ro",false)
+		check(portrait!=null and portrait.get_size()==Vector2(500,625) and documented_people[romanian_person_key]["archive_mode"]=="reference_only" and not registered_people_photos.has(romanian_person_key),"Romanian portrait stays separate from archival photos "+romanian_person_key)
+	var marsuinul: Texture2D = art.named_ship_illustration("roMarsuinul")
+	check(marsuinul!=null and marsuinul.get_size()==Vector2(650,406) and art.named_ship_has_reference("roMarsuinul") and not detail_records.has("roMarsuinul"),"Marsuinul uses its creative ship illustration only")
+	var constanta_detail: Texture2D = art.record_detail_texture("port","콘스탄차")
+	check(constanta_detail!=null and constanta_detail.get_size()==Vector2(700,438) and harbor_base["콘스탄차"]==["constanta-historical-archive","industry",4.0],"Constanta detail leaves its old base and industry expansion intact")
 	var palma: Texture2D = art.record_detail_texture("port","팔마")
 	check(palma!=null and palma.get_size()==Vector2(700,438) and harbor_base["팔마"]==["palma-archive","commerce",2.0],"Palma detail preserves the original harbor selector")
 	var trondheim: Texture2D = art.record_detail_texture("port","트론헤임")

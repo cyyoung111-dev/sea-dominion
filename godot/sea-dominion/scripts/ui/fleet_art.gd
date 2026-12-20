@@ -234,6 +234,7 @@ const SHIP_DETAIL_ART := {
 }
 
 const RECORD_DETAIL_ART := {
+	"port:콘스탄차":{"art":GALLERY_DIR+"ro-constanta-quay-1937.portart","title":"콘스탄차 부두 · 1937년 기록 참고","source":"https://www.landesarchiv-bw.de/plink/?f=5-204344-1","caption":"Willy Pragher / Landesarchiv Baden-Württemberg, Staatsarchiv Freiburg W 134 Nr. 012173 (CC BY 4.0)의 항만 기록을 참고한 독립 창작 장면. 원본 사진 미수록, 기존 기본·개발 장면과 별도.","license_url":"https://creativecommons.org/licenses/by/4.0/"},
 	"port:팔마":{"art":GALLERY_DIR+"es-palma-detail.portart","title":"팔마 항만 · 전간기 창작 상세","source":"https://www.portsdebalears.com/sites/default/files/libros/cronica_balears_cat_v2.pdf#page=137","caption":"발레아레스 항만공사 역사 자료와 1919년 팔마 항만 풍경을 참고한 창작 삽화. 기본·확장 그림과 별도입니다."},
 	"port:툴롱":{"art":GALLERY_DIR+"toulon-bonnot-rade-detail.portart","title":"툴롱 항만 · 1870–1900년 지형 참고","source":"https://commons.wikimedia.org/wiki/File:Gezicht_op_de_haven_van_Toulon,_RP-F-F19913.jpg","caption":"Lina Bonnot / Rijksmuseum RP-F-F19913 (CC0) 지형을 참고한 창작 삽화. 전시 사진이 아니며 기존 기본·확장과 별도입니다.","license_url":"https://creativecommons.org/publicdomain/zero/1.0/"},
 	"port:발파라이소":{"art":GALLERY_DIR+"valparaiso-1930s-harbor.portart","title":"발파라이소 부두 · 1930년 무렵","source":"https://www.fotografiapatrimonial.cl/Fotografia/Detalle/18926","caption":"Einar Altschwager / Fotografía Patrimonial PFB-103 자료를 참고한 창작 삽화. 기존 기본·확장 그림과 별도입니다."},
