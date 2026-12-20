@@ -1,4 +1,16 @@
 {
+  "zaSouthern Maid": {
+    "slug": "za-southern-maid",
+    "reference": "https://ditsong.org.za/en/model-of-the-minesweeper-hmsas-southern-barrier/",
+    "credit": "남아공 디총 박물관 Southern Barrier 축척 모형과 자매함 기록을 참고한 창작 삽화 · 실물 기록 사진 아님",
+    "archive_mode": "reference_only"
+  },
+  "zaSouthern Isles": {
+    "slug": "za-southern-isles",
+    "reference": "https://ditsong.org.za/en/model-of-the-minesweeper-hmsas-southern-barrier/",
+    "credit": "남아공 디총 박물관 Southern Barrier 축척 모형과 자매함 기록을 참고한 창작 삽화 · 실물 기록 사진 아님",
+    "archive_mode": "reference_only"
+  },
   "clOrella": {
     "slug": "cl-orella-interwar",
     "reference": "https://www.armada.cl/tradicion-e-historia/unidades-historicas/o/destructor-orella-2",
