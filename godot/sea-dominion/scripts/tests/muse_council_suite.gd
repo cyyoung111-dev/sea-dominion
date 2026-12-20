@@ -155,6 +155,7 @@ func _run() -> void:
 	await _deferred_expiry_flow(ui,saver)
 	await _regular_acting_debate_and_departure(ui,saver)
 	await _integrated_management(ui,saver)
+	await _scenario_victory_integration(ui,saver)
 
 	await _battle_readiness_interface(ui,saver)
 	await _fleet_touch_scroll(ui,saver)
@@ -169,6 +170,82 @@ func _run() -> void:
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
+
+func _scenario_victory_integration(ui,saver) -> void:
+	var previous = ui.campaign
+	var peers := Game.GOALS.data.keys()
+	var headlines := {}
+	var paths := {}
+	for item: Array in [["uk",0,"operations"],["jp",2,"finance"],["us",2,"shipyard"],["pl",0,"operations"]]:
+		var nation: String = item[0]
+		var witnessed: Array = []
+		for lane: int in [0,1]:
+			var game := Game.new()
+			check(game.start(nation,int(item[1]),peers),"Scenario start "+nation)
+			ui._close_council()
+			ui.playtest_session=false
+			ui.campaign=game
+			ui._show_game()
+			ui._refresh_campaign()
+			for step: int in range(1,4):
+				root.size=Vector2i(320 if step%2 else 390,740)
+				await process_frame
+				ui._close_council()
+				ui._toggle_advisors()
+				ui._choose_advisor_category("priority")
+				await process_frame
+				var brief: Dictionary = ui._scenario_council_brief()
+				var title: String = str(brief.get("title",""))
+				if lane==0:
+					check(not title.is_empty() and not headlines.has(title),"Distinct scripted question "+nation+":"+str(step))
+					headlines[title]=true
+				var pane: Control = ui.advisor_details.find_child("ScenarioCouncilBrief",true,false)
+				check(pane!=null and ui.advisor_dialog.size.x<=ui.get_viewport_rect().size.x,"Scenario opening fits mobile viewport")
+				var roles: Array[String] = ui._scenario_choice_roles(brief.get("roles",[]),ui._staff_proposals())
+				check(roles.size()>=2,"Two live decisions plus hold "+nation+":"+str(step))
+				if roles.size()>=2 and pane!=null:
+					var gold_before: int = game.economy.gold
+					var snapshot: Dictionary = saver.snapshot(game)
+					var hold: Button = pane.find_child("ScenarioHold",true,false)
+					hold.pressed.emit()
+					check(saver.snapshot(game)==snapshot,"Holding a scenario choice spends nothing")
+					pane=ui.advisor_details.find_child("ScenarioCouncilBrief",true,false)
+					var role: String = roles[lane]
+					var decision: Button = pane.find_child("ScenarioDecision_"+role,true,false)
+					var plan: Dictionary = ui._staff_proposals()[role]
+					var before: Array = game.victory.council_progress(game)["rows"]
+					decision.pressed.emit()
+					check(ui.advisor_scene_step==2 and ui.advisor_terms["proposal"]==plan and saver.snapshot(game)==snapshot,"Exact reviewed proposal opens final confirmation without reselecting or spending")
+					check(ui.advisor_details.find_child("CouncilGoalDecisionLink",true,false)!=null,"Goal link is visible before confirmation")
+					ui.advisor_execute_button.pressed.emit()
+					var entry: Dictionary = game.council_dispatches.back() if not game.council_dispatches.is_empty() else {}
+					var review: Dictionary = entry.get("review",{})
+					check(not review.is_empty() and review.get("goal_checked",false) and int(entry["turn"])==step,"One confirmation records a real scenario command")
+					var after: Array = game.victory.council_progress(game)["rows"]
+					var actual: Array = ui._council_goal_changes(before,after)
+					check(actual==review.get("goals",[]),"Saved victory impact matches the authoritative evaluator")
+					if role=="operations":
+						check(actual.is_empty(),"Movement alone does not count as a victory gain")
+					if nation=="pl" and role=="administration":
+						check(actual.any(func(row):return row["name"]=="본토 상업" or row["name"]=="국가 발전 과제"),"Polish development contributes to actual victory goals")
+					if int(entry.get("delta",{}).get("gold",0))<0:
+						check(game.economy.gold<gold_before,"Recorded cost was actually applied")
+					var reloaded := Game.new()
+					check(saver.restore(reloaded,saver.snapshot(game)) and reloaded.council_dispatches==game.council_dispatches,"New victory receipt survives legacy-compatible save round trip")
+					witnessed.append([lane,step,role,game.economy.gold,game.owned_count()])
+				check(game.advance(),"Advance through each opening briefing")
+				ui._refresh_campaign()
+			check(ui._scenario_council_brief().is_empty(),"Opening guidance ends after turn three")
+			ui._close_council()
+		paths[nation]=witnessed
+	var other := Game.new()
+	other.start("ca",0,peers)
+	ui.campaign=other
+	check(ui._scenario_council_brief().is_empty(),"Unaffected country keeps the regular council")
+	ui.campaign=previous
+	ui._show_game()
+	ui._refresh_campaign()
+	print("SCENARIO_BRANCHES ",JSON.stringify(paths))
 
 func _integrated_management(ui,saver) -> void:
 	var previous = ui.campaign
@@ -888,7 +965,7 @@ func _ordinary_counteroffer(ui,saver) -> void:
 			check(reread.is_visible_in_tree(),"Unchanged restored quote offers the current footer")
 			if reread.is_visible_in_tree():
 				_press_council_enter(ui.advisor_dialog)
-				check(ui.advisor_scene_step==2 and saver.snapshot(game)==initial_order and ui.advisor_execute_button.text=="명령 실행","Revisit Enter opens final decision without applying an order")
+				check(ui.advisor_scene_step==2 and saver.snapshot(game)==initial_order and ui.advisor_execute_button.text=="확정하고 집행","Revisit Enter opens final decision without applying an order")
 				ui._go_back_to_council_discussion()
 				check(ui.advisor_scene_step==1 and saver.snapshot(game)==initial_order,"Returning to debate from the shortcut is free")
 				ui._choose_advisor_category("priority")
