@@ -104,6 +104,8 @@ const MEETING_ART := {
 	"trade_pier":"res://assets/painted-daylight/trade-oil-civilian-pier.webp",
 	"trade_switch":"res://assets/painted-daylight/trade-supplier-change.webp",
 	"trade_hold":"res://assets/painted-daylight/trade-suspended-berth.webp",
+	"trade_reserve":"res://assets/painted-daylight/trade-warehouse-reserve.webp",
+	"trade_competition":"res://assets/painted-daylight/trade-shared-quay.webp",
 	"reserve_review":"res://assets/painted-daylight/reserve-review-harbor.webp",
 	"reserve_cash":"res://assets/painted-daylight/reserve-review-treasury.webp",
 	"council":"res://assets/menu-daylight/staff-council-seven-v2.webp",
@@ -10323,6 +10325,17 @@ func _render_economic_council_chain(parent: VBoxContainer, selected: String) -> 
 		banner.name="OilPierOutcomeArt"
 		banner.texture=_meeting_art_texture(scene)
 		banner.custom_minimum_size.y=minf(_meeting_art_height(),76.0)
+	var latest_shortfalls := campaign.oil_council_shortfalls(latest)
+	var own_cash_stop := latest_shortfalls.any(func(x):return int(x["amount"])==0 and int(x["oil_cash"])>0)
+	var external_limit := latest_shortfalls.any(func(x):return int(x["oil_crowding"])>0 or int(x["oil_reserve"])>0)
+	if own_cash_stop or external_limit:
+		var cause_scene := "trade_reserve" if own_cash_stop else "trade_competition"
+		var cause_art := _meeting_art_banner(cause_scene,panel)
+		cause_art.name="OilReserveOutcomeArt" if own_cash_stop else "OilCompetitionOutcomeArt"
+		cause_art.texture=_meeting_art_texture(cause_scene)
+		cause_art.custom_minimum_size.y=minf(_meeting_art_height(),76.0)
+	if not latest_shortfalls.is_empty():
+		_label(panel,_oil_followup_next_line(latest_shortfalls)).name="OilCouncilNextCheck"
 	var attached:=_render_oil_competition_council(panel,selected,true)
 	if not attached:
 		var route_at: int=campaign.trade.routes.find_custom(func(r):return r["resource"]=="oil" and r["direction"]=="buy")
@@ -10344,6 +10357,18 @@ func _render_economic_council_chain(parent: VBoxContainer, selected: String) -> 
 				_label(panel,"%d턴 결정 · %s · %s" % [turn-1,partner,titles[choice["action"]]])
 		if campaign._plan_int(chain.get("bought"),0,9999) and campaign._plan_int(chain.get("paid"),0,999999):
 			_label(panel,"%d턴 월말 · 실제 석유 %s / 지급 %d백만" % [turn-1,_tonnes(chain["bought"]),chain["paid"]]).name = "EconomicCouncilSettlement_%d" % (turn-1)
+		var missing: Array[Dictionary]=campaign.oil_council_shortfalls(chain)
+		var shown_routes := missing.slice(0,3)
+		for row: Dictionary in shown_routes:
+			var route_line := "%s · %s → %s" % [_nation_name(row["partner"]),campaign.ports[int(row["origin"])]["name"],campaign.ports[int(row["destination"])]["name"]]
+			var status: String={"paused":"수입 보류","blocked":"항구·교역 조건 불충족","canal_detour":"운하 통항 제약","shortage":"공급 부족","reserve":"비축 또는 매입 한도","delivered":"일부 입고"}[row["status"]]
+			var reason := _oil_reason_text(row)
+			_label(panel,"%s · 계약 %s / 입고 %s · %s%s" % [route_line,_tonnes(row["quantity"]),_tonnes(row["amount"]),status," · "+reason if not reason.is_empty() else ""]).name="OilCouncilShortfall_%d_%d" % [turn-1,missing.find(row)]
+		var missing_count := missing.size()
+		if campaign._plan_int(chain.get("shortfall_count"),missing_count,9999):
+			missing_count = int(chain["shortfall_count"])
+		if missing_count>shown_routes.size():
+			_label(panel,"입고가 계약량에 못 미친 다른 노선 %d개" % (missing_count-shown_routes.size()))
 		var reactions: Variant=chain.get("reaction",[])
 		for reaction: Variant in (reactions if reactions is Array else []):
 			if not reaction is Dictionary or not campaign.participants.has(reaction.get("buyer")) or not campaign._plan_int(reaction.get("amount"),0,6):
@@ -10367,6 +10392,20 @@ func _render_economic_council_chain(parent: VBoxContainer, selected: String) -> 
 	if shown==0: _label(panel,"기존 승리 조건을 모두 충족했습니다.")
 	_label(panel,"월말 입고와 타국의 실제 거래를 보여줍니다. 승리 판정에는 기존 조건만 적용됩니다.")
 	return attached
+
+func _oil_followup_next_line(rows: Array[Dictionary]) -> String:
+	var options: Array[String] = []
+	if rows.any(func(row):return row["oil_cash"]>0):
+		options.append("우리 예비금과 구매 여력")
+	if rows.any(func(row):return row["oil_reserve"]>0 or row["oil_crowding"]>0 or row["status"]=="shortage"):
+		options.append("타국 주문·공급국 비축과 대체 공급처")
+	if rows.any(func(row):return row["status"] in ["blocked","canal_detour"]):
+		options.append("항구 소유권·교역 관계·운하 조건")
+	if rows.any(func(row):return row["status"]=="paused"):
+		options.append("보류 유지 또는 재개")
+	if options.is_empty():
+		options.append("계약량과 현재 비축 목표")
+	return "이번 회의에서 비교할 것 · "+" / ".join(options)
 
 func _render_foreign_council_link() -> void:
 	if playtest_session or not campaign.foreign_council_enabled():

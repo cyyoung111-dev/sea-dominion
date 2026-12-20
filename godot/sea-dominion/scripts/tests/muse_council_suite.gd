@@ -163,6 +163,7 @@ func _run() -> void:
 	await _neutral_harbor_council_paths(ui,saver)
 	await _civil_followup_paths(ui,saver)
 	await _oil_competition_paths(ui,saver)
+	_oil_shortfall_history(ui,saver)
 	await _multiturn_economic_council(ui,saver)
 	await _trade_scene_followup(ui,saver)
 
@@ -2665,3 +2666,70 @@ func _defer_and_art(ui,saver) -> void:
 		ui.archive_dialog.hide()
 	root.size=Vector2i(360,740)
 	await process_frame
+
+func _oil_shortfall_history(ui,saver) -> void:
+	var g:=Game.new()
+	check(g.start("uk",0,["uk","no","pt","nl"],"survival"),"Begin real campaign for repeatable settlement")
+	for country: String in g.ai.economies:
+		g.ai.economies[country].resources["oil"]=70
+	var home: int=g.goal["home"]
+	var port: int=g.WORLD.data["homes"]["no"]
+	g.diplomacy.change("uk","no","peace")
+	g.trade.foreign["no"]["oil"]=35
+	g.economy.resources["oil"]=10
+	g.trade.cash_reserve=850
+	check(g.trade.add_route("uk","no","oil",16,"buy",home,port,g.ports,g.diplomacy),"Create ordinary verified oil route")
+	if g.trade.routes.is_empty(): return
+	check(g.advance(),"Settle first month with actual route logic and own reserve constraint")
+	var chronicle: Dictionary=g.chronicle.back()["economic_council"]
+	var rows:=g.oil_council_shortfalls(chronicle)
+	check(rows.size()==1 and rows[0]["amount"]==0 and rows[0]["oil_cash"]>0 and rows[0]["oil_crowding"]==0 and rows[0]["partner"]=="no","Archive individual zero arrival, actual cash constraint and supplier without guessing")
+	if rows.is_empty(): return
+	var old:=Game.new()
+	check(saver.restore(old,saver.snapshot(g)) and old.oil_council_shortfalls(old.chronicle.back()["economic_council"])==rows,"Save/load preserves the settled route evidence")
+	var legacy: Dictionary=saver.snapshot(g)
+	legacy["chronicle"].back()["economic_council"].erase("shortfalls")
+	check(saver.restore(old,legacy) and old.oil_council_shortfalls(old.chronicle.back()["economic_council"]).is_empty(),"Older snapshots restore without fabricated reasons")
+	var malformed: Dictionary=chronicle.duplicate(true)
+	malformed["shortfalls"][0]["origin"]=-1
+	check(g.oil_council_shortfalls(malformed).is_empty(),"Malformed route does not render")
+	var prev=ui.campaign
+	ui.campaign=g
+	var box:=VBoxContainer.new()
+	var stable: Dictionary=saver.snapshot(g)
+	ui._render_economic_council_chain(box,"no")
+	var hint:=box.find_child("OilCouncilNextCheck",true,false) as Label
+	var details:=box.find_child("OilCouncilShortfall_1_0",true,false) as Label
+	var picture:=box.find_child("OilReserveOutcomeArt",true,false) as TextureRect
+	check(hint!=null and hint.text.contains("우리 예비금과 구매 여력"),"Meeting recommends checking the verified cause")
+	check(details!=null and details.text.contains("우리 예비금 기준") and details.text.contains("0톤"),"Monthly route evidence shown without replacing actual totals")
+	check(picture!=null and picture.texture!=null and picture.texture.resource_path.ends_with("trade-warehouse-reserve.webp") and picture.mouse_filter==Control.MOUSE_FILTER_IGNORE,"The reserve scene renders without catching touch")
+	check(saver.snapshot(g)==stable,"Reading recommendations never changes decisions, funds or routes")
+	box.free()
+	check(g.trade.toggle_route(0) and g.advance(),"Deliberately pause and settle the following month")
+	var held:=g.oil_council_shortfalls(g.chronicle.back()["economic_council"])
+	check(held.size()==1 and held[0]["status"]=="paused" and held[0]["oil_cash"]==0 and ui._oil_followup_next_line(held).contains("보류 유지 또는 재개"),"Deliberate pause differs from cash refusal")
+	box=VBoxContainer.new()
+	ui._render_economic_council_chain(box,"no")
+	check(box.find_child("OilReserveOutcomeArt",true,false)==null and box.find_child("OilCouncilShortfall_1_0",true,false)!=null and box.find_child("OilCouncilShortfall_2_0",true,false)!=null,"Archive keeps both outcomes without carrying the wrong scene forward")
+	box.free()
+	g.trade.cash_reserve=0
+	g.economy.gold=340
+	g.economy.resources["oil"]=10
+	for country: String in g.trade.foreign:
+		g.trade.foreign[country]["oil"]=17 if country=="no" else 0
+	for country: String in g.ai.economies:
+		g.ai.economies[country].resources["oil"]=0 if country=="nl" else 70
+		g.ai.economies[country].gold=340
+	g.diplomacy.change("nl","no","peace")
+	check(g.trade.toggle_route(0) and g.advance(),"Resume the exact oil route into actual outside competition")
+	var shared:=g.oil_council_shortfalls(g.chronicle.back()["economic_council"])
+	check(shared.size()==1 and shared[0]["oil_crowding"]==6 and shared[0]["oil_reserve"]==7 and shared[0]["oil_cash"]==0,"Distinguish 600 tonnes of competing orders from 700 tonnes retained by the supplier")
+	box=VBoxContainer.new()
+	ui._render_economic_council_chain(box,"no")
+	var quay:=box.find_child("OilCompetitionOutcomeArt",true,false) as TextureRect
+	check(quay!=null and quay.texture!=null and quay.texture.resource_path.ends_with("trade-shared-quay.webp") and quay.mouse_filter==Control.MOUSE_FILTER_IGNORE,"Third-party supply pressure has its own scene")
+	print("OIL_FOLLOWUP_VERIFIED ",JSON.stringify({"cash":rows,"paused":held,"shared":shared}))
+	box.free()
+	ui.campaign=prev
+
