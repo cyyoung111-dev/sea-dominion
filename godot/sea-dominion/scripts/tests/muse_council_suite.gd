@@ -161,6 +161,7 @@ func _run() -> void:
 	await _foreign_council_paths(ui,saver)
 	await _civil_foreign_country_paths(ui,saver)
 	await _neutral_harbor_council_paths(ui,saver)
+	await _civil_followup_paths(ui,saver)
 
 	await _battle_readiness_interface(ui,saver)
 	await _fleet_touch_scroll(ui,saver)
@@ -175,6 +176,112 @@ func _run() -> void:
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
+
+func _civil_followup_paths(ui,saver) -> void:
+	var previous=ui.campaign
+	var original:=Game.new()
+	check(original.start("uk",0,["uk","nl","no","de"]),"Civil follow-up campaign")
+	var prior: int=original.ports.find_custom(func(p):return p["owner"]=="no")
+	var target: int=original.ports.find_custom(func(p):return p["owner"]=="de")
+	var alternate: int=original.ports.find_custom(func(p):return p["owner"]=="nl")
+	check(prior>=0 and target>=0 and alternate>=0,"Three foreign partners have identifiable ports")
+	if prior<0 or target<0 or alternate<0: return
+	for link: Array in [["uk","no"],["uk","nl"],["nl","no"]]:
+		original.diplomacy.change(link[0],link[1],"peace")
+	var permit: Dictionary=original.government.civil_access_quote(original,prior)
+	check(original.government.confirm_civil_access(original,permit),"Original Norwegian permit")
+	original.ai.economies["no"].resources["food"]=101
+	original.ai.economies["de"].resources["food"]=100
+	original.ai.economies["nl"].resources["food"]=20
+	original.economy.resources["food"]=80
+	var applications: Dictionary=original.neutral_harbor._ai_applications(original)
+	# Two low-stock buyers are deliberately assigned the same port in this fixture.
+	for id: int in applications:
+		if original.ports[id]["owner"]=="no" and applications[id].any(func(a):return a["buyer"]=="nl"):
+			prior=id
+			break
+	if not original.government.active_civil_access(original,prior):
+		check(original.government.confirm_civil_access(original,original.government.civil_access_quote(original,prior)),"Permit at shared port")
+	check(original.neutral_harbor.request(original,original.neutral_harbor.terms(original,prior)),"Original request filed")
+	original.neutral_harbor.settle(original)
+	original.turn+=1
+	check(original.neutral_harbor.latest_failure(original),"Real food refusal opens next meeting")
+	original.diplomacy.change("uk","de","peace")
+	original.diplomacy.change("no","de","peace")
+	original.diplomacy.change("nl","de","neutral")
+	check(original.government.civil_access_quote(original,target).has("error"),"Low direct affinity blocks initial German access")
+	var original_save: Dictionary=saver.snapshot(original)
+	var held:=Game.new()
+	check(saver.restore(held,original_save) and held.neutral_harbor.hold(held,held.turn) and not held.neutral_harbor.hold(held,held.turn),"Hold is recorded exactly once")
+	check(held.neutral_harbor.pending.is_empty() and held.economy.gold==original.economy.gold and held.economy.resources["food"]==original.economy.resources["food"],"Hold neither spends nor applies")
+	held.neutral_harbor.settle(held)
+	held.turn+=1
+	var held_restored:=Game.new()
+	check(saver.restore(held_restored,saver.snapshot(held)) and held_restored.neutral_harbor.follow.get("action")=="hold","Next meeting retains reviewed hold")
+	var retry:=Game.new()
+	check(saver.restore(retry,original_save) and retry.neutral_harbor.request(retry,retry.neutral_harbor.terms(retry,prior)) and retry.neutral_harbor.follow.get("action")=="retry","Retry uses the original port and existing rules")
+	var shifted:=Game.new()
+	check(saver.restore(shifted,original_save) and shifted.government.confirm_civil_access(shifted,shifted.government.civil_access_quote(shifted,alternate)),"Alternate uses the real Dutch permit")
+	check(shifted.neutral_harbor.request(shifted,shifted.neutral_harbor.terms(shifted,alternate)) and shifted.neutral_harbor.follow.get("action")=="switch","Request is actually moved to a different country")
+	for width: int in [320,390]:
+		var g:=Game.new()
+		check(saver.restore(g,original_save),"Prior report survives before follow-up")
+		ui._close_council()
+		ui.campaign=g
+		ui.playtest_session=false
+		ui._show_game()
+		ui._refresh_campaign()
+		root.size=Vector2i(width,740)
+		await process_frame
+		ui._toggle_advisors()
+		ui._choose_advisor_category("foreign")
+		ui._choose_foreign_council_partner("de",g.turn)
+		ui._choose_foreign_civil_port("de",target,g.turn)
+		var compare: Control=ui.advisor_details.find_child("NeutralFollowChoices",true,false)
+		var button: Button=ui.advisor_details.find_child("NeutralMediation",true,false)
+		check(compare!=null and button!=null and not button.disabled,"Mobile council offers executable follow-up and brokerage")
+		if button==null or button.disabled: continue
+		if compare!=null:
+			for id: String in ["NeutralFollowRetry","NeutralFollowSwitch","NeutralFollowHold","NeutralFollowMediate"]:
+				var control: Control=compare.find_child(id,true,false)
+				check(control!=null and control.get_global_rect().end.x<=width+1,"Follow-up action fits viewport: "+id)
+		var before: Dictionary=saver.snapshot(g)
+		button.pressed.emit()
+		check(ui.civic_review!=null and saver.snapshot(g)==before,"Preview neither promises nor spends")
+		if ui.civic_review==null: continue
+		ui.civic_review.confirmed.emit()
+		await process_frame
+		var pending: Dictionary=g.neutral_harbor.mediation_pending
+		check(pending.get("mediator")=="no" and g.economy.gold==int(before["economy"]["gold"]) and not g.government.active_civil_access(g,target),"Confirmed promise neither spends nor grants instant access")
+		var resumed:=Game.new()
+		check(saver.restore(resumed,saver.snapshot(g)) and resumed.neutral_harbor.mediation_pending==pending,"Pending agreement survives without executing")
+		var cancelled:=Game.new()
+		check(saver.restore(cancelled,saver.snapshot(g)) and cancelled.neutral_harbor.cancel_mediation(cancelled,pending) and cancelled.neutral_harbor.mediation_pending.is_empty(),"Cancel removes only pending promise")
+		check(resumed.neutral_harbor.terms(resumed,prior).has("error"),"No concurrent month-end food request")
+		var g_gold: int=resumed.economy.gold
+		var food: int=resumed.economy.resources["food"]
+		var host_gold: int=resumed.trade.treasury["de"]
+		var broker_gold: int=resumed.trade.treasury["no"]
+		if width==390:
+			resumed.diplomacy.change("no","de","war")
+		resumed.neutral_harbor.settle(resumed)
+		resumed.turn+=1
+		var outcome: Dictionary=resumed.neutral_harbor.mediation_result
+		check(outcome.get("status")==("approved" if width==320 else "mediator"),"Third party relation changes actual answer")
+		check(resumed.economy.gold==g_gold-(45 if width==320 else 0) and int(resumed.economy.resources["food"])==food,"No automatic food and no fee on rejection")
+		check(int(resumed.trade.treasury["de"])==host_gold+(40 if width==320 else 0) and int(resumed.trade.treasury["no"])==broker_gold+(5 if width==320 else 0),"Exact settlement goes to host and sponsor only upon approval")
+		var last:=Game.new()
+		check(saver.restore(last,saver.snapshot(resumed)) and last.neutral_harbor.mediation_result==outcome and last.government.active_civil_access(last,target)==(width==320),"Next council preserves reply and permit, not a food receipt")
+		if width==320:
+			check(last.neutral_harbor.request(last,last.neutral_harbor.terms(last,target)),"Accepted permit enables a separate next-month application")
+	var calendar:=Game.new()
+	check(saver.restore(calendar,original_save),"Calendar copy starts at the same reply point")
+	check(calendar.neutral_harbor.request_mediation(calendar,calendar.neutral_harbor.mediation_terms(calendar,target,"no")) and calendar.advance() and calendar.neutral_harbor.mediation_result.get("status")=="approved","Normal advance processes the three-country follow-up")
+	ui._close_council()
+	ui.campaign=previous
+	ui._show_game()
+	ui._refresh_campaign()
+	await process_frame
 
 func _neutral_harbor_council_paths(ui,saver) -> void:
 	var previous=ui.campaign

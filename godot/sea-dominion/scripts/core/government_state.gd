@@ -16,6 +16,7 @@ var posting_turns: Dictionary = {}
 var education: Dictionary = {}
 var graduates: Dictionary = {}
 const CIVIL_ACCESS_FEE := 40
+const CIVIL_MEDIATION_FEE := 5
 const CIVIL_ACCESS_TURNS := 6
 const CIVIL_SUPPLY_FEE := 12
 const CIVIL_SUPPLY_FOOD := 1
@@ -168,7 +169,12 @@ func reconcile_civil_access(game) -> void:
 		if not active_civil_access(game,int(key)):
 			civil_access.erase(key)
 
-func civil_access_quote(game, id: int, supply: bool = false) -> Dictionary:
+func civil_mediator_available(game, host: String, mediator: String) -> bool:
+	return mediator != game.side and mediator != host and game.ai.economies.has(mediator) and game.trade.treasury.has(mediator) \
+		and game.diplomacy.relation(game.side,mediator) in ["peace","ally"] and civil_affinity(game,mediator)>=CIVIL_AFFINITY_MIN \
+		and game.diplomacy.relation(mediator,host) in ["peace","ally"]
+
+func civil_access_quote(game, id: int, supply: bool = false, mediator: String = "") -> Dictionary:
 	if game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or id<0 or id>=game.ports.size():
 		return {"error":"현재 민간 협정을 진행할 수 없습니다."}
 	var owner: String = game.ports[id]["owner"]
@@ -178,26 +184,33 @@ func civil_access_quote(game, id: int, supply: bool = false) -> Dictionary:
 	var affinity := civil_affinity(game,owner)
 	if (supply and not active) or (not supply and active):
 		return {"error":"유효한 협정이 필요합니다." if supply else "이미 유효한 협정입니다."}
-	if not supply and affinity<CIVIL_AFFINITY_MIN:
+	if not mediator.is_empty() and (supply or not civil_mediator_available(game,owner,mediator)):
+		return {"error":"주선국이 양쪽과 협의할 수 없습니다."}
+	if not supply and affinity<CIVIL_AFFINITY_MIN and mediator.is_empty():
 		return {"error":"우호도 %d: %d 이상이 필요합니다." % [affinity,CIVIL_AFFINITY_MIN]}
 	if supply and (civil_supply_turn==game.turn or int(game.economy.resources["food"])>=9999):
 		return {"error":"이번 턴 보급을 이미 받았거나 식량 창고가 가득 찼습니다."}
-	var fee := CIVIL_SUPPLY_FEE if supply else CIVIL_ACCESS_FEE
+	var fee := CIVIL_SUPPLY_FEE if supply else CIVIL_ACCESS_FEE+(0 if mediator.is_empty() else CIVIL_MEDIATION_FEE)
 	var reserve: int = game.trade.cash_reserve
 	if int(game.economy.gold)-fee<reserve:
 		return {"error":"설정한 예비 자금 %d백만을 남겨야 합니다." % reserve}
-	return {"port":id,"side":game.side,"owner":owner,"turn":game.turn,"fee":fee,"supply":supply,
+	var quote := {"port":id,"side":game.side,"owner":owner,"turn":game.turn,"fee":fee,"supply":supply,
 		"food":CIVIL_SUPPLY_FOOD if supply else 0,"affinity":affinity,"reserve":reserve,
 		"until":int(civil_access[str(id)]["until"]) if supply else game.turn+CIVIL_ACCESS_TURNS}
+	if not mediator.is_empty(): quote["mediator"]=mediator
+	return quote
 
 func confirm_civil_access(game, quote: Dictionary) -> bool:
 	var id := int(quote.get("port",-1))
 	var supply := bool(quote.get("supply",false))
-	var expected := civil_access_quote(game,id,supply)
+	var mediator := str(quote.get("mediator",""))
+	var expected := civil_access_quote(game,id,supply,mediator)
 	if expected.has("error") or expected!=quote:
 		return false
 	game.economy.gold -= int(expected["fee"])
-	game.trade.treasury[expected["owner"]] += int(expected["fee"])
+	game.trade.treasury[expected["owner"]] += int(expected["fee"])-(0 if mediator.is_empty() else CIVIL_MEDIATION_FEE)
+	if not mediator.is_empty():
+		game.trade.treasury[mediator] += CIVIL_MEDIATION_FEE
 	if supply:
 		civil_supply_turn = game.turn
 		game.economy.resources["food"] += CIVIL_SUPPLY_FOOD
