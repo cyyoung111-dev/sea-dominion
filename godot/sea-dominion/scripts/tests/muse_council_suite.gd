@@ -171,6 +171,7 @@ func _run() -> void:
 	await _monthly_report_touch_scroll(ui,saver)
 	await _workspace_and_foreign_input(ui,saver)
 	_council_adviser_evidence(ui,saver)
+	_ordinary_reserve_commitment(ui,saver)
 	_council_adviser_offices(ui,saver)
 	_advice_limits()
 	await _battle_board(ui)
@@ -1977,6 +1978,42 @@ func _council_adviser_evidence(ui,saver) -> void:
 		row["review"].erase("advice")
 	restored.restore_council_dispatches(report)
 	check(restored.council_advice_record(nimitz["key"],"finance")["last"]=="","Legacy reports do not make up performance")
+	ui.campaign=previous
+
+func _ordinary_reserve_commitment(ui,saver) -> void:
+	var previous = ui.campaign
+	for expected: String in ["met","missed"]:
+		var g := Game.new()
+		check(g.start("us",3,["us","jp","uk","au","cn","nl"]),"Ordinary reserve pledge fixture starts")
+		ui.campaign = g
+		var author := "Chester Nimitz"
+		var pledge := {"expected":"월말 검증","role":"finance","advice":{"person":author,"kind":"reserve","target":110,"pledged":true}}
+		g.record_council_dispatch("예비금 약속","설정 완료",g.monthly_snapshot(),pledge)
+		g.record_council_dispatch("중복 주문","같은 달",g.monthly_snapshot(),pledge)
+		check(g.council_dispatches.filter(func(row):return row.get("review",{}).get("advice",{}).get("pledged",false)).size()==1,"A second reserve order cannot duplicate the explicit promise")
+		for i in range(9):
+			g.record_council_dispatch("일반 명령 "+str(i),"확인",g.monthly_snapshot())
+		check(g.council_dispatches.size()==Game.COUNCIL_DISPATCH_LIMIT and g.has_council_reserve_commitment(),"Visible receipt limit keeps the one live promise")
+		var pending = Game.new()
+		check(saver.restore(pending,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and pending.has_council_reserve_commitment(),"Unsettled promise survives a save/reload")
+		pending.trade.cash_reserve = 120 if expected=="met" else 90
+		check(pending.advance(),"Saved pledge gets actual monthly settlement")
+		ui.campaign = pending
+		var saved: Dictionary = {}
+		for row: Dictionary in pending.last_council_dispatches():
+			if row.get("review",{}).get("advice",{}).get("pledged",false):
+				saved = row
+				break
+		var evidence: Dictionary = saved.get("review",{}).get("advice",{})
+		check(evidence.get("outcome")==expected and evidence.has("settled_reserve") and evidence.has("settled_cash"),"Actual reserve and funds yield "+expected)
+		check(pending.council_advice_record(author,"finance")["last"]==expected and pending.council_advice_record("Ernest King","finance")["last"]=="","Only the original adviser receives the promise result")
+		var panel := VBoxContainer.new()
+		ui._render_dispatch_comparison(panel,saved,true)
+		var expected_label := "예비금 약속 이행" if expected=="met" else "예비금 약속 미이행"
+		check(panel.get_children().any(func(c):return c is Label and c.text.contains(expected_label)),"Next meeting explicitly reports fulfillment")
+		panel.free()
+		var restored := Game.new()
+		check(saver.restore(restored,JSON.parse_string(JSON.stringify(saver.snapshot(pending)))) and restored.council_dispatches==pending.council_dispatches,"Settled promise evidence stays compatible on reload")
 	ui.campaign=previous
 
 func _council_adviser_offices(ui,saver) -> void:
