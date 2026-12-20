@@ -7,10 +7,16 @@ const AI_STOCK_TARGET := 160
 const AI_CASH_FLOOR := 55
 var pending: Dictionary = {}
 var report: Dictionary = {}
+var mediation_pending: Dictionary = {}
+var mediation_result: Dictionary = {}
+var follow: Dictionary = {}
 
 func reset() -> void:
 	pending.clear()
 	report.clear()
+	mediation_pending.clear()
+	mediation_result.clear()
+	follow.clear()
 
 func terms(game, port: int) -> Dictionary:
 	if port<0 or port>=game.ports.size():
@@ -21,6 +27,8 @@ func terms(game, port: int) -> Dictionary:
 	var quote: Dictionary={"port":port,"host":host,"turn":game.turn,"side":game.side,"fee":game.government.CIVIL_SUPPLY_FEE,"food":game.government.CIVIL_SUPPLY_FOOD}
 	if not game.ai.economies.has(host):
 		quote["error"]="참가 중인 평화 상대의 항구여야 합니다."
+	elif not mediation_pending.is_empty():
+		quote["error"]="먼저 이번 달 주선 요청을 취소하세요."
 	elif not pending.is_empty():
 		quote["error"]="이번 달 신청이 이미 있습니다. 항구를 바꾸려면 먼저 기존 신청을 취소하세요."
 	else:
@@ -34,13 +42,98 @@ func request(game, reviewed: Dictionary) -> bool:
 	if actual.has("error") or actual!=reviewed:
 		return false
 	pending=actual.duplicate(true)
+	if latest_failure(game):
+		follow={"month":game.turn,"action":"retry" if actual["port"]==report["port"] else "switch"}
 	return true
 
 func cancel(game, reviewed: Dictionary) -> bool:
 	if pending.is_empty() or pending!=reviewed or pending["turn"]!=game.turn or pending["side"]!=game.side:
 		return false
 	pending.clear()
+	if follow.get("month")==game.turn: follow.clear()
 	return true
+
+func latest_failure(game) -> bool:
+	return report.get("month",0)==game.turn-1 and not report.is_empty() and report.get("status")!="filled"
+
+func hold(game, month: int) -> bool:
+	if month!=game.turn or not latest_failure(game) or not pending.is_empty() or not mediation_pending.is_empty() or follow.get("month")==month:
+		return false
+	follow={"month":month,"action":"hold"}
+	return true
+
+func mediation_terms(game, port: int, mediator: String) -> Dictionary:
+	if not latest_failure(game) or not mediation_pending.is_empty() or not pending.is_empty():
+		return {"error":"지난달 미수령 건을 검토 중이고 이번 달 다른 신청이 없을 때 주선을 요청할 수 있습니다."}
+	if port<0 or port>=game.ports.size() or not game.ai.economies.has(game.ports[port]["owner"]):
+		return {"error":"주선을 요청할 항구가 없습니다."}
+	var host: String=game.ports[port]["owner"]
+	if game.government.civil_affinity(game,host)>=game.government.CIVIL_AFFINITY_MIN:
+		return {"error":"이 공급국에는 직접 기항을 요청할 수 있습니다."}
+	return game.government.civil_access_quote(game,port,false,mediator) if not mediator.is_empty() else {"error":"양국과 협의할 주선국이 없습니다."}
+
+func request_mediation(game, quote: Dictionary) -> bool:
+	var actual:=mediation_terms(game,int(quote.get("port",-1)),str(quote.get("mediator","")))
+	if actual.has("error") or actual!=quote:
+		return false
+	mediation_pending={"month":game.turn,"port":quote["port"],"host":quote["owner"],"mediator":quote["mediator"]}
+	follow={"month":game.turn,"action":"mediate"}
+	return true
+
+func cancel_mediation(game, reviewed: Dictionary) -> bool:
+	if mediation_pending.is_empty() or mediation_pending!=reviewed or int(mediation_pending["month"])!=game.turn:
+		return false
+	mediation_pending.clear()
+	if follow.get("month")==game.turn: follow.clear()
+	return true
+
+func _finish_mediation(game) -> void:
+	if mediation_pending.is_empty():
+		return
+	var row:=mediation_pending.duplicate(true)
+	mediation_pending.clear()
+	var port: int=row["port"]
+	var host: String=row["host"]
+	var mediator: String=row["mediator"]
+	var reason := ""
+	var paid := 0
+	if game.ports[port]["owner"]!=host:
+		reason="ownership"
+	elif game.diplomacy.relation(game.side,host)!="peace":
+		reason="relation"
+	elif not game.government.civil_mediator_available(game,host,mediator):
+		reason="mediator"
+	elif game.government.active_civil_access(game,port):
+		reason="already"
+	else:
+		var q: Dictionary=game.government.civil_access_quote(game,port,false,mediator)
+		if q.has("error") or not game.government.confirm_civil_access(game,q):
+			reason="cash" if game.economy.gold-game.government.CIVIL_ACCESS_FEE-game.government.CIVIL_MEDIATION_FEE<game.trade.cash_reserve else "not_granted"
+		else:
+			paid=int(q["fee"])
+			game.record_foreign_civil_case(q,0)
+	mediation_result=row
+	mediation_result["status"]="approved" if reason.is_empty() else reason
+	mediation_result["paid"]=paid
+
+static func mediation_status(status: String) -> String:
+	return {"approved":"기항 협정 체결 · 식량은 별도 신청", "ownership":"항구 소유국 변경", "relation":"공급국과 평화 관계 종료",
+		"mediator":"주선국이 양쪽과 협의할 수 없게 됨", "already":"이미 직접 기항권을 확보함", "cash":"예비금 기준 미충족", "not_granted":"기항 조건이 바뀌어 체결되지 않음"}.get(status,"")
+
+func _restore_mediation_row(game, entry: Variant, pending_row: bool) -> Dictionary:
+	if not entry is Dictionary or not game._plan_int(entry.get("port"),0,game.ports.size()-1) or not game._plan_int(entry.get("month"),game.turn if pending_row else 1,game.turn if pending_row else game.turn-1):
+		return {}
+	var host: Variant=entry.get("host")
+	var mediator: Variant=entry.get("mediator")
+	if not host is String or not mediator is String or host==mediator or not game.ai.economies.has(host) or not game.ai.economies.has(mediator):
+		return {}
+	var row: Dictionary={"month":int(entry["month"]),"port":int(entry["port"]),"host":host,"mediator":mediator}
+	if not pending_row:
+		var status := str(entry.get("status",""))
+		if mediation_status(status).is_empty(): return {}
+		row["status"]=status
+		row["paid"]=game.government.CIVIL_ACCESS_FEE+game.government.CIVIL_MEDIATION_FEE if status=="approved" else 0
+	return row
 
 func _player_blocker(game, port: int, host: String) -> String:
 	if game.ports[port]["owner"]!=host:
@@ -108,6 +201,7 @@ func _ai_applications(game) -> Dictionary:
 	return result
 
 func settle(game) -> void:
+	_finish_mediation(game)
 	var by_port := _ai_applications(game)
 	var port := -1
 	var quote := pending.duplicate(true)
@@ -167,3 +261,10 @@ func restore(game, raw: Variant) -> void:
 	if history is Dictionary and game._plan_int(history.get("month"),1,game.turn-1) and game._plan_int(history.get("port"),0,game.ports.size()-1) and game.ai.economies.has(history.get("host")) and not status_text(str(history.get("status",""))).is_empty() and game._plan_int(history.get("others"),0,game.participants.size()-2):
 		var filled: bool=history["status"]=="filled"
 		report={"month":int(history["month"]),"host":history["host"],"port":int(history["port"]),"status":history["status"],"food":game.government.CIVIL_SUPPLY_FOOD if filled else 0,"paid":game.government.CIVIL_SUPPLY_FEE if filled else 0,"others":int(history["others"])}
+
+	if pending.is_empty():
+		mediation_pending=_restore_mediation_row(game,raw.get("mediation_pending"),true)
+	mediation_result=_restore_mediation_row(game,raw.get("mediation_result"),false)
+	var decision: Variant=raw.get("follow")
+	if decision is Dictionary and game._plan_int(decision.get("month"),maxi(1,game.turn-1),game.turn) and decision.get("action") in ["hold","retry","switch","mediate"]:
+		follow={"month":int(decision["month"]),"action":decision["action"]}
