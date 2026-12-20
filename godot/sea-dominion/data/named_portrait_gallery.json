@@ -1,4 +1,25 @@
 {
+  "Horatio Nelson Lay": {
+    "slug": "horatio-nelson-lay-rcn",
+    "reference": "https://navalandmilitarymuseum.org/wp-content/uploads/2021/12/CFB-Esquimalt-Museum-Crowsnest-Volume10-Number-03-Jan-1958.pdf#page=11",
+    "credit": "Royal Canadian Navy, The Crowsnest, 1958-01 p. 9. 전후 사진의 얼굴만 참고해 전시 모습을 창작.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Robert P. Welland": {
+    "slug": "robert-p-welland-rcn",
+    "reference": "https://commons.wikimedia.org/wiki/File:The_Crowsnest,_Vol.09_No.04,_Feb_1957.pdf",
+    "credit": "Royal Canadian Navy E-39012, The Crowsnest, 1957-02 p. 11. 전후 사진의 얼굴만 참고해 전시 모습을 창작.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "호레이쇼 레이": {
+    "slug": "horatio-nelson-lay-rcn",
+    "reference": "https://navalandmilitarymuseum.org/wp-content/uploads/2021/12/CFB-Esquimalt-Museum-Crowsnest-Volume10-Number-03-Jan-1958.pdf#page=11",
+    "credit": "Royal Canadian Navy, The Crowsnest, 1958-01 p. 9. 전후 사진의 얼굴만 참고해 전시 모습을 창작.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
   "James D. Prentice": {
     "slug": "james-d-prentice-pa204284",
     "reference": "https://legionmagazine.com/the-newfoundland-escort-force/",

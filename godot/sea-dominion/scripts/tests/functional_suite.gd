@@ -344,10 +344,18 @@ func _run() -> void:
 	var bergen_detail:Texture2D=art.record_detail_texture("port","베르겐")
 	check(bergen_detail!=null and bergen_detail.get_size()==Vector2(700,438) and preload("res://data/harbor_gallery.json").data["베르겐"][0]=="bergen-archive","Bergen harbor detail coexists with the original gallery")
 	var institutional_portrait_refs := {"Henry Morgenthau Jr.":"https://home.treasury.gov/about/history/prior-secretaries/henry-morgenthau-jr-1934-1945", "Georges Cabanier":"https://www.ordredelaliberation.fr/fr/compagnons/georges-cabanier", "Georges Thierry d’Argenlieu":"https://www.ordredelaliberation.fr/fr/compagnons/georges-thierry-dargenlieu", "Jean L’Herminier":"https://museedelaresistanceenligne.org/media2772-Commandant-Lherminier", "Marcel Gensoul":"https://museedesetoiles.fr/piece/amiral-gensoul-3/", "Robert Sherbrooke":"https://www.npg.org.uk/collections/search/portrait/mw102968/Robert-Rupert-St-Vincent-Sherbrooke", "Philippe Auboyneau":"https://www.ordredelaliberation.fr/fr/collection/630f095a18d4961067e38359","Rollo Mainguy":"https://www.canada.ca/en/navy/services/history/leaders/commanders-list/edmond-rollo-mainguy.html","Victor Brodeur":"https://www.warmuseum.ca/cwm/exhibitions/navy/print_description-e.aspx%40source%3Dsearch%26section%3D4%26h_number%3D4-A-15-m%26img_file%3De-20000209-005_front.html","Frederick Getting": "https://collection.awm.gov.au/C324532", "Harold Showers": "https://www.awm.gov.au/collection/C358723","Harry DeWolf": "https://www.canada.ca/en/navy/services/history/leaders/commanders-list/harry-george-dewolf.html", "Jorge Dodsworth Martins": "https://www.marinha.mil.br/com1dn/conteudo/contra-almirante-jorge-dodsworth-martins", "Alfredo Carlos Soares Dutra": "https://repositoriodphdm.marinha.mil.br/bitstream/handle/123456789/849673/Alfredo%20Carlos%20Soares%20Dutra%20-%20AE.pdf?isAllowed=y&sequence=3", "Julio Allard Pinto": "https://arhisar.infodi.cl/items/show/10511", "Ary dos Santos Rangel": "https://hotsites.marinha.mil.br/construcao-naval/ary-rongel.html"}
+	institutional_portrait_refs["Horatio Nelson Lay"] = "https://navalandmilitarymuseum.org/wp-content/uploads/2021/12/CFB-Esquimalt-Museum-Crowsnest-Volume10-Number-03-Jan-1958.pdf#page=11"
 	institutional_portrait_refs["James D. Prentice"] = "https://legionmagazine.com/the-newfoundland-escort-force/"
 	institutional_portrait_refs["Frederick H. Sherwood"] = "https://www.canada.ca/en/navy/corporate/history-heritage/canadian-naval-heroes/fred-sherwood.html"
 	institutional_portrait_refs["Thore Horve"] = "https://snl.no/Thore_Horve"
 	var registered_people_photos: Dictionary = preload("res://data/historical_portraits.json").data
+	var canadian_lay := art.portrait("Horatio Nelson Lay",false,0,"","ca",false)
+	var canadian_welland := art.portrait("Robert P. Welland",false,0,"","ca",false)
+	for name_key: String in ["Horatio Nelson Lay","호레이쇼 레이","Robert P. Welland"]:
+		var t: Texture2D = art.portrait(name_key,false,0,"","ca",false)
+		check(t!=null and t.get_size()==Vector2(500,625) and documented_people[name_key]["archive_mode"]=="reference_only" and not registered_people_photos.has(name_key),"Canadian archive-inspired portrait without packaged photograph "+name_key)
+	check(art.documented_portrait_path("호레이쇼 레이",false)==art.documented_portrait_path("Horatio Nelson Lay",false),"English and Korean Lay map to the same dedicated portrait")
+	check(canadian_lay.get_image().get_data()!=canadian_welland.get_image().get_data(),"Canadian archive-inspired portraits display distinct faces")
 	for name_key: String in ["Frederick H. Sherwood","Elias Corneliussen","Thore Horve"]:
 		var t: Texture2D = art.portrait(name_key,false,0,"","",false)
 		check(t!=null and t.get_size()==Vector2(500,625) and documented_people[name_key]["archive_mode"]=="reference_only" and not registered_people_photos.has(name_key),"New sourced portrait without documentary photo "+name_key)
@@ -391,6 +399,10 @@ func _run() -> void:
 		var civil_dress: bool = bool(entry["civilian"])
 		var named_file: String = art.documented_portrait_path(name_key,civil_dress)
 		var named_file_hash: String = FileAccess.get_sha256(named_file)
+		if name_key == "호레이쇼 레이":
+			check(not named_file_hash.is_empty() and entry == documented_people.get("Horatio Nelson Lay",{}) and named_file == art.documented_portrait_path("Horatio Nelson Lay",false),"Lay bilingual alias uses exactly the original of the same person")
+			check(art.documented_portrait_path(name_key,true).is_empty(),"Lay alias preserves naval dress")
+			continue
 		if name_key == "클레멘트 애틀리":
 			var original: Dictionary = documented_people.get("클레먼트 애틀리",{})
 			check(not named_file_hash.is_empty() and entry == original and named_file == art.documented_portrait_path("클레먼트 애틀리",true),"Attlee spelling alias uses exactly the original of the same person")
