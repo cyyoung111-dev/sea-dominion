@@ -227,7 +227,18 @@ func restore_council_deferred_move(raw: Variant) -> void:
 		return
 	council_deferred_move = entry
 
-func record_council_dispatch(title: String, result: String, before: Dictionary) -> void:
+func _council_dispatch_review(raw: Variant) -> Dictionary:
+	if not raw is Dictionary or not raw.get("expected") is String or raw["expected"].is_empty() or raw["expected"].length()>240:
+		return {}
+	var clean := {"expected":raw["expected"].replace("\n"," ").replace("\r"," ")}
+	for key: String in ["port","origin","projected_gold","projected_oil","projected_parts"]:
+		var value: Variant = raw.get(key)
+		if (value is int or value is float) and is_finite(float(value)) and float(value)==floorf(float(value)) and absf(float(value))<=1000000000:
+			if key not in ["port","origin"] or (int(value)>=0 and int(value)<ports.size()):
+				clean[key] = int(value)
+	return clean
+
+func record_council_dispatch(title: String, result: String, before: Dictionary, review: Dictionary = {}) -> void:
 	var after := monthly_snapshot()
 	var delta := {}
 	for key: String in COUNCIL_RESOURCE_KEYS:
@@ -237,7 +248,11 @@ func record_council_dispatch(title: String, result: String, before: Dictionary) 
 	var reports := council_dispatches.filter(func(row): return row["turn"]==turn)
 	if reports.size()>=COUNCIL_DISPATCH_LIMIT:
 		council_dispatches.erase(reports[0])
-	council_dispatches.append({"turn":turn,"title":title,"result":result,"delta":delta})
+	var row := {"turn":turn,"title":title,"result":result,"delta":delta}
+	var clean := _council_dispatch_review(review)
+	if not clean.is_empty():
+		row["review"] = clean
+	council_dispatches.append(row)
 
 func last_council_dispatches() -> Array[Dictionary]:
 	return council_dispatches.filter(func(row): return row["turn"]==turn-1)
@@ -262,6 +277,9 @@ func restore_council_dispatches(raw: Variant) -> void:
 			if (value is int or value is float) and is_finite(float(value)) and absf(float(value))<=1000000000 and float(value)==floorf(float(value)) and value!=0:
 				delta[key] = int(value)
 		council_dispatches.append({"turn":int(stamp),"title":row["title"].replace("\n"," ").replace("\r"," "),"result":row["result"].replace("\n"," ").replace("\r"," "),"delta":delta})
+		var clean := _council_dispatch_review(row.get("review"))
+		if not clean.is_empty():
+			council_dispatches.back()["review"] = clean
 		counts[stamp] = int(counts.get(stamp,0))+1
 
 func owned_count() -> int:

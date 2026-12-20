@@ -154,6 +154,7 @@ func _run() -> void:
 	await _defer_and_art(ui,saver)
 	await _deferred_expiry_flow(ui,saver)
 	await _regular_acting_debate_and_departure(ui,saver)
+	await _integrated_management(ui,saver)
 
 	await _battle_readiness_interface(ui,saver)
 	await _fleet_touch_scroll(ui,saver)
@@ -168,6 +169,87 @@ func _run() -> void:
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
+
+func _integrated_management(ui,saver) -> void:
+	var previous = ui.campaign
+	var g := Game.new()
+	g.start("uk",0,Game.GOALS.data.keys())
+	ui.playtest_session=false
+	ui.campaign=g
+	ui._show_game()
+	ui._refresh_campaign()
+	var home: int = g.goal["home"]
+	check(ui._management_port_focus().has(home) and ui._management_port_focus().size()<=3,"Management starts with home and at most two other hubs")
+	var untouched: Dictionary = saver.snapshot(g)
+	var developed := false
+	for port: Dictionary in g.ports:
+		if port["owner"]==g.side and not ui._management_port_focus().has(int(port["id"])):
+			var choice: OptionButton = ui.development_region
+			choice.select(1 + (int(port["region"])+1)%5)
+			ui._refresh_development_ports(-1)
+			developed = ui._select_managed_development(int(port["id"]))
+			break
+	check(developed and saver.snapshot(g)==untouched,"Secondary port remains reachable across region filters without spending")
+	for width in [320,390]:
+		root.size=Vector2i(width,740)
+		await process_frame
+		ui._open_regular_personnel()
+		await process_frame
+		var dialog: AcceptDialog = ui.regular_personnel_dialog
+		check(is_instance_valid(dialog) and dialog.size.x<=width,"Personnel fits mobile width "+str(width))
+		if is_instance_valid(dialog):
+			var shortlist: Control = dialog.find_child("FieldShortlist",true,false)
+			check(shortlist!=null and shortlist.get_child_count()<=4 and dialog.find_child("FieldRegion",true,false)!=null,"Personnel has regional navigation and up to three candidate buttons")
+			if shortlist!=null:
+				for control in shortlist.get_children():
+					if control is Button and not control.disabled:
+						control.pressed.emit()
+						break
+			check(saver.snapshot(g)==untouched,"Selecting a candidate is not a posting")
+			dialog.confirmed.emit()
+			await process_frame
+	ui._close_council()
+	ui._toggle_advisors()
+	ui._choose_advisor_category("priority")
+	ui._open_advisor_role("operations")
+	var plan: Dictionary = ui.advisor_terms.get("proposal",{})
+	check(not plan.is_empty(),"First ordinary agenda is available")
+	if not plan.is_empty():
+		var projected := Budget.alternatives(g,"operations",plan)
+		var alternatives: Array = ui._motion_alternatives(plan)
+		for entry: Dictionary in alternatives:
+			if entry["role"]=="operations":
+				var alt: Dictionary = entry["proposal"]
+				check(alt["fleet"]==plan["fleet"] and alt["port"]!=plan["port"] and alt==ui._first_move_offer(int(alt["fleet"]),int(alt["port"])),"Alternative destination is a legal distinct review")
+		ui._proceed_advice_scene()
+		if ui.advisor_scene_step==1:
+			var hold: Button = ui.advisor_details.find_child("CouncilMotionHold",true,false)
+			if hold!=null:
+				hold.pressed.emit()
+			else:
+				ui._proceed_advice_scene()
+		check(ui.advisor_scene_step==2 and saver.snapshot(g)==untouched,"Comparison retains a separate final confirmation")
+		ui._proceed_advice_scene()
+		var record: Dictionary = g.council_dispatches.back() if not g.council_dispatches.is_empty() else {}
+		var review: Dictionary = record.get("review",{})
+		check(not review.is_empty() and review.get("port")==plan["port"] and review.get("projected_gold")==projected["cash_due"] and record["delta"]["oil"]==-g.naval.MOVE_OIL,"Same agenda retains forecast and verified immediate movement cost")
+		var next := Game.new()
+		var snapshot: Dictionary = saver.snapshot(g)
+		check(saver.restore(next,snapshot) and next.council_dispatches==g.council_dispatches,"Decision receipt round-trips in local save")
+		if not g.council_dispatches.is_empty():
+			snapshot["council_dispatches"][0].erase("review")
+			check(saver.restore(next,snapshot) and next.council_dispatches.size()==1 and not next.council_dispatches[0].has("review"),"Old receipt without forecast remains valid")
+		check(g.advance() and not g.last_council_dispatches().is_empty(),"Next meeting can join the receipt to actual settlement")
+		if not g.last_council_dispatches().is_empty():
+			var panel := VBoxContainer.new()
+			ui.add_child(panel)
+			ui._render_dispatch_comparison(panel,g.last_council_dispatches()[0],true)
+			check(panel.get_children().any(func(node):return node is Label and node.text.contains("월말 자금 · 당시 예상")),"Next meeting shows forecast and actual on the same receipt")
+			panel.queue_free()
+	ui._close_council()
+	ui.campaign=previous
+	ui._show_game()
+	ui._refresh_campaign()
 
 func _regular_acting_debate_and_departure(ui,saver) -> void:
 	var previous=ui.campaign
