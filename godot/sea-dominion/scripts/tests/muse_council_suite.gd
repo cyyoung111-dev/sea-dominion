@@ -169,6 +169,7 @@ func _run() -> void:
 	await _battle_readiness_interface(ui,saver)
 	await _fleet_touch_scroll(ui,saver)
 	await _monthly_report_touch_scroll(ui,saver)
+	await _workspace_and_foreign_input(ui,saver)
 	_council_adviser_evidence(ui,saver)
 	await _battle_board(ui)
 	var cloud := preload("res://scripts/save/cloud_dialog.gd").new()
@@ -1810,6 +1811,130 @@ func _monthly_report_touch_scroll(ui,saver) -> void:
 		check(saver.snapshot(game)==before,"Monthly report gesture issues no order "+str(width))
 	root.size=original_size
 	ui.campaign=previous
+	ui._show_game()
+	ui._refresh_campaign()
+	await process_frame
+
+func _tap_or_drag(handler: Control, at: Vector2, end: Vector2, cancel: bool, with_drag: bool=false) -> void:
+	var press := InputEventScreenTouch.new()
+	press.index=0
+	press.position=at
+	press.pressed=true
+	handler._input(press)
+	if with_drag:
+		var drag := InputEventScreenDrag.new()
+		drag.index=0
+		drag.position=end
+		drag.relative=end-at
+		handler._input(drag)
+	var release := InputEventScreenTouch.new()
+	release.index=0
+	release.position=end
+	release.pressed=false
+	release.canceled=cancel
+	handler._input(release)
+
+func _workspace_and_foreign_input(ui,saver) -> void:
+	var restore = ui.campaign
+	var original_size := root.size
+	var game := Game.new()
+	check(game.start("jp",3,["us","jp","uk","au","cn","nl"]),"Opponent-case and touch fixture starts")
+	ui.campaign=game
+	ui._show_game()
+	ui._refresh_campaign()
+	var outer: ScrollContainer=ui.get_node("Center")
+	for width: int in [320,390,430]:
+		root.size=Vector2i(width,740)
+		for page: int in [1,2]:
+			ui._open_tab(page)
+			await process_frame
+			await process_frame
+			outer.scroll_vertical=0
+			var body: Control=ui.tabs.get_tab_control(page)
+			var area: Rect2=body.get_global_rect().intersection(outer.get_global_rect())
+			var at:=Vector2(area.get_center().x,area.position.y+clampf(area.size.y*0.4,15,200))
+			var before: Dictionary=saver.snapshot(game)
+			_tap_or_drag(ui,at,at+Vector2(0,-130),false,true)
+			check(outer.scroll_vertical>0 and saver.snapshot(game)==before,"Mobile workspace drags without orders "+str([width,page]))
+	ui._open_tab(1)
+	await process_frame
+	outer.ensure_control_visible(ui.trade_quantity)
+	await process_frame
+	var spin := InputEventScreenTouch.new()
+	spin.index=1
+	spin.pressed=true
+	spin.position=ui.trade_quantity.get_global_rect().get_center()
+	check(not ui._handle_fleet_touch(spin),"Trade quantity retains native mobile input")
+	ui._return_to_chart()
+	await process_frame
+	ui._toggle_advisors()
+	ui._choose_advisor_category("foreign")
+	await process_frame
+	await process_frame
+	var inner: ScrollContainer=ui.advisor_scroll
+	var at: Vector2=inner.get_global_rect().get_center()
+	inner.scroll_vertical=0
+	_tap_or_drag(inner,at,at+Vector2(0,-120),true)
+	check(inner.scroll_vertical==0,"Cancelled council touch neither scrolls nor commits")
+	_tap_or_drag(inner,at,at+Vector2(0,-120),false,true)
+	check(inner.scroll_vertical>0,"Normal council drag still scrolls")
+	var selector: OptionButton=ui.advisor_details.find_child("ForeignCouncilPartner",true,false)
+	check(selector!=null,"Foreign partner filter remains available")
+	if selector!=null:
+		inner.ensure_control_visible(selector)
+		await process_frame
+		var select_at:=selector.get_global_rect().get_center()
+		_tap_or_drag(inner,select_at,select_at,false)
+		await process_frame
+		check(selector.get_popup().visible,"Touch opens OptionButton's real popup")
+		selector.get_popup().hide()
+		await process_frame
+	var before_navigation: Dictionary=saver.snapshot(game)
+	var peer: String=ui.foreign_council_partner
+	var saved_scroll: int=inner.scroll_vertical
+	ui._open_council_workspace("diplomacy",{"target":peer})
+	check(ui.active_game_page==2 and ui.council_resume_button.visible and ui._selected(ui.partner_choice,"")==peer and not ui.advisor_dialog.visible,"Council opens selected partner in foreign affairs")
+	ui._resume_council_workspace()
+	await process_frame
+	await process_frame
+	check(ui.advisor_dialog.visible and ui.advisor_category=="foreign" and ui.foreign_council_partner==peer and absi(inner.scroll_vertical-saved_scroll)<=2,"Returning restores foreign agenda, partner and scroll")
+	check(saver.snapshot(game)==before_navigation,"Opening screens and returning executes no commands")
+	ui._close_council()
+	ui._toggle_advisors()
+	ui._choose_advisor_category("home")
+	ui._open_advisor_role("finance",ui._finance_offer())
+	ui.advisor_scene_step=2
+	ui._refresh_first_turn()
+	await process_frame
+	check(ui.advisor_details.find_child("CouncilWorkContext",true,false)!=null,"Decision exposes related workspace")
+	var proposal: Dictionary=ui.advisor_terms["proposal"].duplicate(true)
+	ui._open_council_workspace("finance",proposal)
+	ui._resume_council_workspace()
+	await process_frame
+	check(ui.advisor_terms.get("proposal",{})==proposal and ui.advisor_scene_step==1,"Unchanged decision returns to review, not directly to execute")
+	ui._open_council_workspace("finance",proposal)
+	game.economy.gold-=1
+	ui._resume_council_workspace()
+	await process_frame
+	check(ui.advisor_terms.is_empty(),"Changed resources never restore stale ready-to-execute terms")
+	var report_game := Game.new()
+	check(report_game.start("us",3,["us","jp","uk","au","cn","nl"]),"Diplomatic follow-up fixture starts")
+	ui.campaign=report_game
+	var origin: int=int(report_game.goal["home"])
+	var dest: int=report_game.ports.find_custom(func(x):return x["owner"]=="au")
+	var relation: String=report_game.diplomacy.relation("us","au")
+	check(report_game.trade.add_route("us","au","oil",4,"buy",origin,dest,report_game.ports,report_game.diplomacy),"Adviser fixture uses an actual eligible contract")
+	report_game.record_foreign_council_action("au","oil",relation,{"origin":origin,"destination":dest,"quantity":4})
+	check(report_game.trade.toggle_route(0) and report_game.advance(),"Paused contract produces a real next-month shortfall")
+	if report_game.foreign_council_cases.get("au",{}).get("receipt",{}).get("amount",-1)==0:
+		var review: Dictionary=ui._council_diplomatic_followup("diplomacy",{"target":"au","action":"treaty"},{"skill":"economy"})
+		check(review.get("line","").contains("대체 공급처") and review.get("stance","")=="조건부","Real prior supply shortfall changes diplomatic advice")
+		check(ui._council_diplomatic_followup("diplomacy",{"target":"nl","action":"treaty"},{"skill":"economy"}).is_empty(),"Other country does not inherit an unrelated diplomatic result")
+	else:
+		check(false,"Expected a dated foreign case")
+	ui._close_council()
+	root.size=original_size
+	ui.campaign=restore
 	ui._show_game()
 	ui._refresh_campaign()
 	await process_frame

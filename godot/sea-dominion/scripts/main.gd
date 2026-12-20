@@ -116,6 +116,8 @@ var advisor_terms: Dictionary = {}
 var advisor_decision: HBoxContainer
 var advisor_result := ""
 var advisor_return_scroll := 0
+var council_workspace_return: Dictionary = {}
+var council_resume_button: Button
 var advisor_review_epoch := 0
 const COUNCIL_SKILLS := {
 	"operations":["command","maneuver"],"logistics":["logistics","command"],
@@ -636,6 +638,9 @@ func _build_campaign_controls() -> void:
 	turn_digest.add_theme_color_override("font_color",Color("#d7e7e5"))
 	resource_strip = _build_resource_strip(panel,resource_values)
 	resource_strip.hide()
+	council_resume_button = _button(panel,"← 참모회의로",_resume_council_workspace)
+	council_resume_button.name = "CouncilResumeWorkspace"
+	council_resume_button.hide()
 	var settlement := _paper(panel,Color("#203643"),true)
 	settlement_panel = settlement.get_parent()
 	settlement_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -874,6 +879,8 @@ func _new_campaign() -> void:
 	dialog.popup_centered()
 
 func _show_game() -> void:
+	council_workspace_return.clear()
+	council_resume_button.hide()
 	advisor_read_agendas.clear()
 	battle_attacker_displayed = -1
 	_unselect_option(fleet_choice)
@@ -1271,6 +1278,63 @@ func _sync_game_page() -> void:
 	tabs.visible = not chart
 	dossier_header.visible = not chart
 	finance_label.visible = active_game_page == 1
+	council_resume_button.visible = not chart and _council_workspace_is_current()
+
+func _council_workspace_is_current() -> bool:
+	return not council_workspace_return.is_empty() and int(council_workspace_return["campaign"])==campaign.get_instance_id() and int(council_workspace_return["turn"])==campaign.turn and _action_allowed()
+
+func _open_council_workspace(role: String, proposal: Dictionary) -> void:
+	if playtest_session or not advisor_dialog.visible or not advisor_details_open or not _action_allowed():
+		return
+	var page: int = {"operations":0,"logistics":0,"shipyard":1,"administration":1,"finance":1,"diplomacy":2,"intelligence":2}.get(role,-1)
+	if page<0:
+		return
+	council_workspace_return = {"campaign":campaign.get_instance_id(),"turn":campaign.turn,"category":advisor_category,
+		"scene":advisor_scene_step,"terms":advisor_terms.duplicate(true),"context":_council_repeat_terms().duplicate(true),
+		"partner":foreign_council_partner,"scroll":advisor_scroll.scroll_vertical}
+	_close_council()
+	_open_tab(page)
+	if page==2 and proposal.has("target"):
+		_select_value(partner_choice,proposal["target"])
+	elif page==0 and proposal.has("fleet"):
+		if _select_value(fleet_choice,proposal["fleet"]):
+			_fleet_details()
+	if page==1 and role=="administration" and proposal.has("port"):
+		# Changing the selected port is navigation only; no development is ordered.
+		if _select_managed_development(int(proposal["port"])):
+			_refresh_development_note()
+	elif page==1 and role=="finance" and proposal.get("action","")=="oil_route":
+		if _select_value(trade_partner,str(proposal["route"]["partner"])):
+			_trade_ports()
+
+func _resume_council_workspace() -> void:
+	if not _council_workspace_is_current():
+		council_workspace_return.clear()
+		council_resume_button.hide()
+		return
+	var previous := council_workspace_return.duplicate(true)
+	council_workspace_return.clear()
+	_set_game_page(-1)
+	_toggle_advisors()
+	if not advisor_dialog.visible:
+		return
+	advisor_category = str(previous["category"])
+	foreign_council_partner = str(previous["partner"])
+	var restored := false
+	if not previous["terms"].is_empty() and not previous["context"].is_empty():
+		advisor_terms = previous["terms"]
+		var role: String = advisor_terms["role"]
+		var plan: Dictionary = advisor_terms["proposal"]
+		restored = _staff_proposals().get(role,{})==plan and _council_repeat_terms()==previous["context"]
+		if restored:
+			# A previous final decision view is not a valid confirmation after a workspace round trip.
+			advisor_scene_step = mini(1,int(previous["scene"]))
+		else:
+			advisor_terms.clear()
+			advisor_result = "상황이 바뀌어 이전 결정은 닫았습니다. 갱신된 안건을 검토하세요."
+	_refresh_first_turn()
+	if restored or previous["terms"].is_empty():
+		advisor_scroll.set_deferred("scroll_vertical",int(previous["scroll"]))
 
 func _set_game_page(index: int) -> void:
 	_close_navigation_menu()
@@ -1717,6 +1781,14 @@ class CouncilTouchScroll extends ScrollContainer:
 			if not target.is_editing():
 				target.edit()
 
+	func _activate_review_button(target: BaseButton) -> void:
+		if target is OptionButton:
+			target.show_popup()
+			return
+		if target is CheckButton or target is CheckBox:
+			target.button_pressed = not target.button_pressed
+		target.pressed.emit()
+
 	func _input(event: InputEvent) -> void:
 		if not is_visible_in_tree() or not get_window().visible:
 			finger = -1
@@ -1750,7 +1822,7 @@ class CouncilTouchScroll extends ScrollContainer:
 				get_viewport().set_input_as_handled()
 			elif event.index == finger:
 				var release_delta: Vector2 = origin-event.position
-				if not dragged and release_delta.length() >= 7.0:
+				if not event.canceled and not dragged and release_delta.length() >= 7.0:
 					dragged = true
 					var limit := get_v_scroll_bar()
 					scroll_vertical = clampi(origin_scroll+roundi(release_delta.y),0,maxi(0,roundi(limit.max_value-limit.page)))
@@ -1761,7 +1833,7 @@ class CouncilTouchScroll extends ScrollContainer:
 				candidate = null
 				get_viewport().set_input_as_handled()
 				if not event.canceled and not dragged and is_instance_valid(target) and not target.disabled and get_global_rect().has_point(event.position) and _button_at(self,event.position) == target:
-					target.pressed.emit()
+					_activate_review_button(target)
 				elif not event.canceled and not dragged:
 					_activate_edit(editor,event.position)
 		elif event is InputEventScreenDrag and event.index == finger:
@@ -1791,7 +1863,7 @@ class CouncilTouchScroll extends ScrollContainer:
 				get_viewport().set_input_as_handled()
 				if not dragged and (origin-event.position).length()<7.0 and is_instance_valid(target) and not target.disabled and get_global_rect().has_point(event.position) and _button_at(self,event.position)==target:
 					target.grab_focus()
-					target.pressed.emit()
+					_activate_review_button(target)
 				elif not dragged and (origin-event.position).length()<7.0:
 					_activate_edit(editor,event.position)
 		elif event is InputEventMouseMotion and finger == -2:
@@ -5733,6 +5805,17 @@ func _fleet_touch_button_at(node: Control, point: Vector2) -> BaseButton:
 				return target
 	return null
 
+func _campaign_native_input_at(node: Control, point: Vector2) -> bool:
+	if not node.is_visible_in_tree() or (node.clip_contents and not node.get_global_rect().has_point(point)):
+		return false
+	# Text and numeric controls keep their native editing/stepper interaction.
+	if (node is LineEdit or node is TextEdit or node is SpinBox) and node.get_global_rect().has_point(point):
+		return true
+	for child in node.get_children():
+		if child is Control and _campaign_native_input_at(child,point):
+			return true
+	return false
+
 func _fleet_touch_pan(scroller: ScrollContainer, point: Vector2) -> void:
 	var delta: Vector2 = fleet_touch_point-point
 	fleet_touch_dragged = fleet_touch_dragged or delta.length() >= 8.0
@@ -5746,6 +5829,9 @@ func _handle_fleet_touch(event: InputEvent) -> bool:
 	# The month report shares the outer scroller with the fleet page.
 	var report_active: bool = is_instance_valid(settlement_panel) and settlement_panel.is_visible_in_tree()
 	var target_panel: Control = fleet_touch_panel if active_game_page==0 and is_instance_valid(fleet_touch_panel) and fleet_touch_panel.is_visible_in_tree() else null
+	# These pages use the same outer vertical scroll; leave the tactical board's own gestures alone.
+	if active_game_page in [1,2,4] and is_instance_valid(tabs) and tabs.is_visible_in_tree() and tabs.current_tab==active_game_page:
+		target_panel = tabs.get_tab_control(active_game_page)
 	if report_active:
 		var report_rect := settlement_panel.get_global_rect()
 		if touch_from_report or (event is InputEventScreenTouch and event.pressed and report_rect.has_point(event.position)) or (event is InputEventMouse and report_rect.has_point(event.position) and fleet_touch_index==-1):
@@ -5762,14 +5848,14 @@ func _handle_fleet_touch(event: InputEvent) -> bool:
 		var bar := scroller.get_v_scroll_bar()
 		if bar.visible and bar.get_global_rect().has_point(event.position) and fleet_touch_index==-1:
 			return false
-		return fleet_touch_owned or (event is InputEventMouseButton and area.has_point(event.position))
+		return fleet_touch_owned or (event is InputEventMouseButton and area.has_point(event.position) and not _campaign_native_input_at(target_panel,event.position))
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			if fleet_touch_index!=-1:
 				return area.has_point(event.position)
 			fleet_touch_owned = false
 			var bar := scroller.get_v_scroll_bar()
-			if not area.has_point(event.position) or (bar.visible and bar.get_global_rect().has_point(event.position)):
+			if not area.has_point(event.position) or (bar.visible and bar.get_global_rect().has_point(event.position)) or _campaign_native_input_at(target_panel,event.position):
 				return false
 			fleet_touch_owned = true
 			fleet_touch_index = event.index
@@ -5790,6 +5876,8 @@ func _handle_fleet_touch(event: InputEvent) -> bool:
 				if target is OptionButton:
 					target.show_popup()
 				else:
+					if target is CheckButton or target is CheckBox:
+						target.button_pressed = not target.button_pressed
 					target.pressed.emit()
 			return true
 	if event is InputEventScreenDrag and event.index==fleet_touch_index:
@@ -7422,13 +7510,44 @@ func _meeting_person_details(speaker: Dictionary, role_title: String, owner: Win
 	var area := get_viewport_rect().size
 	dialog.popup_centered(Vector2i(int(minf(420,area.x-26)),int(minf(435 if not bio.is_empty() else (300 if entry.is_empty() else 365),area.y-50))))
 
+func _council_diplomatic_followup(role: String, proposal: Dictionary, info: Dictionary) -> Dictionary:
+	var partner := str(proposal.get("target",""))
+	if partner.is_empty() or not campaign.participants.has(partner):
+		return {}
+	var previous: Dictionary = campaign.foreign_council_cases.get(partner,{})
+	var relation: String = campaign.diplomacy.relation(campaign.side,partner)
+	var recency: int = campaign.turn-int(previous.get("turn",-99))
+	if recency<1 or recency>3:
+		return {}
+	var changed: bool = relation!=previous.get("after","")
+	var receipt: Dictionary = previous.get("receipt",{})
+	var shortage: bool = previous.get("action","")=="oil" and not receipt.is_empty() and int(receipt.get("amount",0))<int(previous.get("quantity",0))
+	var label := _nation_name(partner)
+	var evidence := "지난 %d턴 %s 이후 현재 관계는 %s입니다." % [int(previous["turn"]),_foreign_council_title(str(previous["action"])),REL.get(relation,"미확인")]
+	if shortage:
+		evidence += " 지난 계약 %s 중 %s만 들어왔습니다." % [_tonnes(int(previous["quantity"])),_tonnes(int(receipt.get("amount",0)))]
+	if role=="intelligence":
+		var careful := _council_quality(role,info)>=72
+		var follow := "다시 확인하되 정찰만으로 상대 의도까지는 알 수 없습니다." if careful else "다음 결정을 미루기보다는 우선 새 보고를 받죠."
+		return {"stance":"찬성" if changed or shortage else "조건부","line":"“"+evidence+" "+follow+"”"}
+	var trade_minded: bool = str(info.get("skill","")) in ["economy","trade","supply"]
+	var stance := "만류" if relation not in ["ally","peace","truce"] else ("조건부" if changed or shortage else "찬성")
+	var advice := "%s와의 다음 조건을 보기 전에 대체 공급처도 검토합시다." % label if shortage and trade_minded else "협정 검토와 실제 입고는 별개입니다. 양쪽 조건을 확인하죠."
+	if relation not in ["ally","peace","truce"]:
+		advice = "이 관계에선 기존 교역 조건을 그대로 쓸 수 없습니다."
+	elif proposal.get("action")=="extend":
+		advice = "휴전 갱신으로 기한을 확보하되 상대가 받아들인 뒤에만 약속으로 계산합시다."
+	return {"stance":stance,"line":"“"+evidence+" "+advice+"”"}
+
 func _council_personal_judgment(role: String, proposal: Dictionary, speaker: Dictionary, baseline: Dictionary = {}, projection: Dictionary = {}) -> Dictionary:
-	if playtest_session or role not in ["finance","logistics"] or speaker.is_empty():
+	if playtest_session or role not in ["finance","logistics","diplomacy","intelligence"] or speaker.is_empty():
 		return {}
 	var person := str(speaker["key"])
 	var info: Dictionary = campaign.government.person_entry(person,campaign.side,campaign.current_date()[0])
 	if info.is_empty():
 		return {}
+	if role in ["diplomacy","intelligence"]:
+		return _council_diplomatic_followup(role,proposal,info)
 	var record: Dictionary = campaign.council_advice_record(person,role)
 	var skill := str(info.get("skill",""))
 	var strong := _council_quality(role,info)>=72
@@ -7902,6 +8021,10 @@ func _render_advice() -> void:
 		_render_council_outcome_summary(summary,role,proposal,baseline,projection)
 	else:
 		_label(summary,_review_consequence(role,proposal)).add_theme_color_override("font_color",Color("#ecf7f8"))
+	if not playtest_session:
+		var work := _button(summary,"관련 업무 화면 보기",_open_council_workspace.bind(role,proposal.duplicate(true)))
+		work.name = "CouncilWorkContext"
+		work.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if advisor_terms.has("compromise_from"):
 		_label(summary,"절충안 검토 중 · 예비금 %d백만" % int(proposal["reserve"]))
 	if revised:
@@ -10142,6 +10265,8 @@ func _render_foreign_council_link() -> void:
 	var labels := {"ally":"동맹","peace":"평화","truce":"휴전","war":"전쟁","neutral":"중립"}
 	var case_data: Dictionary=notes.get(partner,{})
 	_label(panel,"현재 관계 · "+str(labels.get(relation,relation)))
+	var work := _button(panel,"이 상대의 외교·정보국 보기",_open_council_workspace.bind("diplomacy",{"target":partner}))
+	work.name = "ForeignCouncilWorkContext"
 	if not case_data.is_empty():
 		_label(panel,"%d턴 집행 · %s · 당시 관계 %s → %s" % [case_data["turn"],_foreign_council_title(case_data["action"]),labels[case_data["before"]],labels[case_data["after"]]])
 		if relation!=case_data["after"]:
