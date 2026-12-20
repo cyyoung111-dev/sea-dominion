@@ -20,6 +20,7 @@ const COUNCIL_DISPATCH_LIMIT := 8
 const COUNCIL_HISTORY_MONTHS := 3
 const COUNCIL_RESOURCE_KEYS := ["gold","steel","food","oil","parts"]
 var council_dispatches: Array[Dictionary] = []
+var council_reputation: Dictionary = {}
 var council_deferred_move: Dictionary = {}
 var council_plan: Dictionary = {}
 var major_council_order: Dictionary = {}
@@ -59,6 +60,7 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	government.reset()
 	chronicle.clear()
 	council_dispatches.clear()
+	council_reputation.clear()
 	council_deferred_move.clear()
 	council_plan.clear()
 	major_council_order.clear()
@@ -105,10 +107,14 @@ func advance() -> bool:
 	_bind_foreign_council_settlement()
 	_settle_council_advice()
 	ai.advance(self)
+	_settle_council_diplomacy()
 	neutral_harbor.settle(self)
 	turn += 1
 	if not council_deferred_move.is_empty() and int(council_deferred_move["due"])<turn:
 		council_deferred_move.clear()
+	for row in council_dispatches:
+		if int(row["turn"])<turn-COUNCIL_HISTORY_MONTHS:
+			_archive_council_advice(row)
 	council_dispatches = council_dispatches.filter(func(row): return int(row["turn"])>=turn-COUNCIL_HISTORY_MONTHS)
 	government.expire_armistices(self)
 	government.reconcile_civil_access(self)
@@ -508,10 +514,10 @@ func _council_dispatch_review(raw: Variant) -> Dictionary:
 		if not rows.is_empty():
 			clean["goals"] = rows
 	var advice: Variant = raw.get("advice")
-	if advice is Dictionary and clean.get("role") in ["finance","logistics"]:
+	if advice is Dictionary and clean.get("role") in ["finance","logistics","diplomacy"]:
 		var person: Variant = advice.get("person")
 		var kind: Variant = advice.get("kind")
-		if person is String and not person.is_empty() and person.length()<=100 and kind in ["oil","reserve","resupply"]:
+		if person is String and not person.is_empty() and person.length()<=100 and kind in ["oil","reserve","resupply","treaty","extend"] and kind in {"finance":["oil","reserve"],"logistics":["resupply"],"diplomacy":["treaty","extend"]}[clean["role"]]:
 			var evidence := {"person":person,"kind":kind}
 			if kind=="oil" and advice.get("partner") is String and advice["partner"]!=side and participants.has(advice["partner"]) and _plan_int(advice.get("origin"),0,ports.size()-1) and _plan_int(advice.get("destination"),0,ports.size()-1) and _plan_int(advice.get("quantity"),1,100000):
 				for key in ["partner","origin","destination","quantity"]:
@@ -520,6 +526,11 @@ func _council_dispatch_review(raw: Variant) -> Dictionary:
 				evidence["target"] = int(advice["target"])
 			elif kind=="resupply" and _plan_int(advice.get("actual"),1,100):
 				evidence["actual"] = int(advice["actual"])
+			elif kind in ["treaty","extend"] and advice.get("partner") is String and advice["partner"]!=side and participants.has(advice["partner"]):
+				if kind=="treaty" or _plan_int(advice.get("until"),1,turn+6):
+					evidence["partner"] = advice["partner"]
+					if kind=="extend":
+						evidence["until"] = int(advice["until"])
 			if evidence.size()>2:
 				if advice.get("outcome") in ["met","partial","missed","untracked"]:
 					evidence["outcome"] = advice["outcome"]
@@ -549,9 +560,56 @@ func _settle_council_advice() -> void:
 				if int(trade.cash_reserve)==int(advice["target"]):
 					advice["outcome"] = "met" if economy.gold>=int(advice["target"]) else "missed"
 
+# Score the executed agreement, not the country's general standing or other actions.
+func _settle_council_diplomacy() -> void:
+	for dispatch in council_dispatches:
+		var advice: Dictionary = dispatch.get("review",{}).get("advice",{})
+		if dispatch["turn"]!=turn or advice.has("outcome") or advice.get("kind","") not in ["treaty","extend"]:
+			continue
+		var partner := str(advice["partner"])
+		var relation: String = diplomacy.relation(side,partner)
+		var honored: bool = government.treaties.has(partner) and relation in ["ally","peace","truce"] if advice["kind"]=="treaty" else relation=="truce" and int(government.armistices.get(partner,0))==int(advice["until"])
+		advice["outcome"] = "met" if honored else "missed"
+
+# Save compact evidence when its detailed report leaves the visible history.
+func _archive_council_advice(row: Dictionary) -> void:
+	var review: Dictionary = row.get("review",{})
+	var advice: Dictionary = review.get("advice",{})
+	var result := str(advice.get("outcome",""))
+	var person := str(advice.get("person",""))
+	var role := str(review.get("role",""))
+	if result not in ["met","partial","missed"] or government.person_entry(person,side,date_for_turn(year,start_month,int(row["turn"]))[0]).is_empty():
+		return
+	var office: Dictionary = council_reputation.get(role,{})
+	var record: Dictionary = office.get(person,{})
+	office[person] = {"last":result,"score":clampi(int(record.get("score",0))+_council_advice_points(result),-2,2)}
+	council_reputation[role] = office
+
+func restore_council_reputation(raw: Variant) -> void:
+	council_reputation.clear()
+	if not raw is Dictionary:
+		return
+	for role in ["finance","logistics","diplomacy"]:
+		var office: Variant = raw.get(role,{})
+		if not office is Dictionary or office.size()>512:
+			continue
+		for person in office:
+			var entry: Variant = office[person]
+			if not person is String or not entry is Dictionary or entry.get("last") not in ["met","partial","missed"] or not _plan_int(entry.get("score"),-2,2):
+				continue
+			if not government.ROSTER.data["people"].any(func(row): return row["en"]==person and row["side"]==side):
+				continue
+			if not council_reputation.has(role):
+				council_reputation[role] = {}
+			council_reputation[role][person] = {"last":entry["last"],"score":int(entry["score"])}
+
+func _council_advice_points(result: String) -> int:
+	return 1 if result=="met" else (-1 if result=="missed" else 0)
+
 func council_advice_record(person: String, role: String) -> Dictionary:
+	var archived: Dictionary = council_reputation.get(role,{}).get(person,{})
 	var previous := ""
-	var score := 0
+	var score := int(archived.get("score",0))
 	for i in range(council_dispatches.size()-1,-1,-1):
 		var row := council_dispatches[i]
 		var review: Dictionary = row.get("review",{})
@@ -563,8 +621,8 @@ func council_advice_record(person: String, role: String) -> Dictionary:
 			continue
 		if previous.is_empty():
 			previous = result
-		score += 1 if result=="met" else (-1 if result=="missed" else 0)
-	return {"last":previous,"score":clampi(score,-2,2)}
+		score += _council_advice_points(result)
+	return {"last":str(archived.get("last","")) if previous.is_empty() else previous,"score":clampi(score,-2,2)}
 
 func record_council_dispatch(title: String, result: String, before: Dictionary, review: Dictionary = {}) -> void:
 	var after := monthly_snapshot()
