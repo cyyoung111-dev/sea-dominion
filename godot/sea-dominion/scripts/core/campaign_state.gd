@@ -23,6 +23,7 @@ var council_deferred_move: Dictionary = {}
 var council_plan: Dictionary = {}
 var major_council_order: Dictionary = {}
 var foreign_council_cases: Dictionary = {}
+var foreign_civil_cases: Dictionary = {}
 var alternate_history: bool = false
 var battle_active: bool = false
 var battle_attacker: int = -1
@@ -59,6 +60,7 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	council_plan.clear()
 	major_council_order.clear()
 	foreign_council_cases.clear()
+	foreign_civil_cases.clear()
 	diplomacy.initialize(participants)
 	scenario.relations(diplomacy, participants, year, legacy)
 	if year == 1939:
@@ -127,8 +129,40 @@ func major_council_enabled() -> bool:
 
 # At most one completed decision per partner. Trade receipts are matched by
 # the actual executed route, not by total imports or another partner's goods.
+# The common foreign desk is independent of the seven authored opening stories.
+func foreign_council_enabled() -> bool:
+	return GOALS.data.has(side) and participants.has(side) and participants.size()>=2
+
+func record_foreign_civil_case(quote: Dictionary, actual_food: int) -> void:
+	if not foreign_council_enabled():
+		return
+	var host: String=quote["owner"]
+	if host==side or not participants.has(host):
+		return
+	var previous: Dictionary=foreign_civil_cases.get(host,{})
+	var supply: bool=quote["supply"]
+	var same: bool=int(previous.get("port",-1))==int(quote["port"]) and int(previous.get("until",-1))==int(quote["until"])
+	foreign_civil_cases[host]={"port":int(quote["port"]),"opened":int(previous.get("opened",turn)) if same else turn,"until":int(quote["until"]),
+		"last":turn,"action":"supply" if supply else "access","fee":int(quote["fee"]),"food":maxi(0,actual_food) if supply else 0}
+
+func restore_foreign_civil_cases(raw: Variant) -> void:
+	foreign_civil_cases.clear()
+	if not foreign_council_enabled() or not raw is Dictionary or raw.size()>participants.size():
+		return
+	for host: Variant in raw:
+		var entry: Variant=raw[host]
+		if not host is String or host==side or not participants.has(host) or not entry is Dictionary or not entry.get("action") in ["access","supply"]:
+			continue
+		if not _plan_int(entry.get("port"),0,ports.size()-1) or not _plan_int(entry.get("opened"),1,turn) or not _plan_int(entry.get("last"),int(entry["opened"]),turn) or not _plan_int(entry.get("until"),int(entry["last"])+1,int(entry["opened"])+government.CIVIL_ACCESS_TURNS):
+			continue
+		var supply: bool=entry["action"]=="supply"
+		if not _plan_int(entry.get("fee"),0,500) or not _plan_int(entry.get("food"),0,government.CIVIL_SUPPLY_FOOD) or (int(entry["food"])>0)!=supply:
+			continue
+		foreign_civil_cases[host]={"port":int(entry["port"]),"opened":int(entry["opened"]),"until":int(entry["until"]),"last":int(entry["last"]),
+			"action":entry["action"],"fee":int(entry["fee"]),"food":int(entry["food"])}
+
 func record_foreign_council_action(partner: String, action: String, before: String, route: Dictionary = {}) -> void:
-	if not major_council_enabled() or partner==side or not participants.has(partner):
+	if not foreign_council_enabled() or partner==side or not participants.has(partner):
 		return
 	var entry := {"turn":turn,"action":action,"before":before,"after":diplomacy.relation(side,partner)}
 	if action=="oil":
@@ -153,7 +187,7 @@ func _bind_foreign_council_settlement() -> void:
 
 func restore_foreign_council_cases(raw: Variant) -> void:
 	foreign_council_cases.clear()
-	if not major_council_enabled() or not raw is Dictionary or raw.size()>participants.size():
+	if not foreign_council_enabled() or not raw is Dictionary or raw.size()>participants.size():
 		return
 	var relations := ["ally","peace","truce","war","neutral"]
 	for partner: Variant in raw:
