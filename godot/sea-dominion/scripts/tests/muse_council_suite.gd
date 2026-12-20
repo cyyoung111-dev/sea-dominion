@@ -211,10 +211,30 @@ func _scenario_victory_integration(ui,saver) -> void:
 					check(saver.snapshot(game)==snapshot,"Holding a scenario choice spends nothing")
 					pane=ui.advisor_details.find_child("ScenarioCouncilBrief",true,false)
 					var role: String = roles[lane]
-					var decision: Button = pane.find_child("ScenarioDecision_"+role,true,false)
+					if step>1:
+						check(ui.advisor_details.find_child("OpeningDebateReunion",true,false)!=null,"Next meeting recalls an actual command and settlement")
+					if lane==1:
+						var launch: Button = pane.find_child("ScenarioDebate_"+roles[0],true,false)
+						launch.pressed.emit()
+						ui.advisor_execute_button.pressed.emit()
+						var clash: Control = ui.advisor_details.find_child("OpeningDebateExchange",true,false)
+						check(clash!=null and ui.advisor_scene_step==1,"Authored exchange precedes decision "+nation)
+						if clash!=null:
+							var question: Button = clash.find_child("OpeningDebateEvidence",true,false)
+							question.pressed.emit()
+							var answer: Control = ui.advisor_details.find_child("OpeningDebateAnswer",true,false)
+							check(answer!=null and answer.find_child("OpeningDebateAlternative_"+role,true,false)==null,"Evidence intervention is distinct from revision")
+							var request: Button = ui.advisor_details.find_child("OpeningDebateRevise",true,false)
+							request.pressed.emit()
+							var alternate: Button = ui.advisor_details.find_child("OpeningDebateAlternative_"+role,true,false)
+							check(alternate!=null and saver.snapshot(game)==snapshot,"Asking for alternatives does not issue orders")
+							if alternate!=null:
+								alternate.pressed.emit()
+					var decision: Button = pane.find_child("ScenarioDecision_"+role,true,false) if lane==0 else null
 					var plan: Dictionary = ui._staff_proposals()[role]
 					var before: Array = game.victory.council_progress(game)["rows"]
-					decision.pressed.emit()
+					if decision!=null:
+						decision.pressed.emit()
 					check(ui.advisor_scene_step==2 and ui.advisor_terms["proposal"]==plan and saver.snapshot(game)==snapshot,"Exact reviewed proposal opens final confirmation without reselecting or spending")
 					check(ui.advisor_details.find_child("CouncilGoalDecisionLink",true,false)!=null,"Goal link is visible before confirmation")
 					ui.advisor_execute_button.pressed.emit()
@@ -241,7 +261,7 @@ func _scenario_victory_integration(ui,saver) -> void:
 	var other := Game.new()
 	other.start("ca",0,peers)
 	ui.campaign=other
-	check(ui._scenario_council_brief().is_empty(),"Unaffected country keeps the regular council")
+	check(ui._scenario_council_brief().is_empty() and ui._opening_debate_script().is_empty(),"Unaffected country keeps the regular council")
 	ui.campaign=previous
 	ui._show_game()
 	ui._refresh_campaign()

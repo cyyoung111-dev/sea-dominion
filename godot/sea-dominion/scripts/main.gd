@@ -7885,7 +7885,10 @@ func _render_advice() -> void:
 			var attendee := _council_speaker(guest["role"])
 			if not attendee.is_empty():
 				replies.append({"role":guest["role"],"line":guest["line"],"stance":guest["stance"],"speaker":attendee,"caption":"이 안건에만 참석"})
-	advisor_has_debaters = revised or not replies.is_empty() or (role=="operations" and not _motion_alternatives(proposal).is_empty())
+	var opening_script := _opening_debate_script() if not revised and not direct and not advisor_terms.has("warning_move") and not advisor_terms.has("deferred_note") else []
+	if not opening_script.is_empty() and role not in _scenario_choice_roles(_scenario_council_brief().get("roles",[]),_staff_proposals()):
+		opening_script = []
+	advisor_has_debaters = not opening_script.is_empty() or revised or not replies.is_empty() or (role=="operations" and not _motion_alternatives(proposal).is_empty())
 	if advisor_scene_step==0:
 		_council_reply(role,voice,"직접 지시" if direct else "제안",speaker)
 		_label(advisor_details,"다른 담당관의 판단을 듣고 결정합니다." if advisor_has_debaters else "추가 발언은 없습니다. 집행과 보류의 차이를 확인할 수 있습니다.")
@@ -7896,6 +7899,8 @@ func _render_advice() -> void:
 			if advisor_read_agendas.size()>=24:
 				advisor_read_agendas.pop_front()
 			advisor_read_agendas.append(read_terms.duplicate(true))
+		if not opening_script.is_empty():
+			_render_opening_debate(role,proposal,baseline,projection,opening_script)
 		for reply: Dictionary in replies:
 			var officer: String = reply["role"]
 			var position := _council_reply(officer,reply["line"],reply["stance"],reply["speaker"],reply.get("caption",""))
@@ -7921,6 +7926,8 @@ func _render_advice() -> void:
 	var decision_title := _council_choice_title(role,proposal)
 	if not decision_title.is_empty():
 		_display_heading(_label(stakes,decision_title),16)
+	if advisor_terms.has("opening_debate_previous"):
+		_label(stakes,"토론에서 바꾼 안 · 이전에 검토한 %s 안은 집행하지 않습니다." % str(advisor_terms["opening_debate_previous"]))
 	if advisor_terms.has("warning_move"):
 		_label(stakes,_warning_move_origin_line(advisor_terms["warning_move"]))
 		_label(stakes,"재배치는 방어를 보장하지 않습니다. 확인하기 전에는 자원과 함대 행동을 쓰지 않습니다.")
@@ -8972,6 +8979,132 @@ func _scenario_council_brief() -> Dictionary:
 	var choice: Array = packet[campaign.turn-1]
 	return {"title":choice[0],"text":choice[1],"roles":choice[2]}
 
+# Scripted exchanges are scoped to the opening focus and never execute orders.
+func _opening_debate_script() -> Array:
+	if playtest_session or campaign.turn<1 or campaign.turn>3:
+		return []
+	var scripts := {
+		"uk:1939:9":[
+			["operations","새 거점에 함대가 필요합니다. 다만 이 안은 지금 있는 함대를 옮기는 겁니다.","logistics","그럼 이쪽 부두는 누가 맡습니까? 빈자리를 메울 배까지 계산해야 합니다.","맞습니다. 출항만으로 두 거점을 동시에 지킬 수는 없죠.","우선 본거지에 남을 전력부터 확인하십시오. 그래야 이 이동을 권할 수 있습니다."],
+			["shipyard","다음 달에 배가 필요해도 다음 달에 주문하면 늦습니다.","finance","하지만 발주금은 오늘 빠져나갑니다. 월말 운영비도 오늘 결정의 일부입니다.","인도 전엔 저도 그 배를 전력으로 세지 않겠습니다.","첫 달 지출을 버틸 수 없다면 발주부터 확정하지 마십시오."],
+			["logistics","지난달 보고를 먼저 읽죠. 같은 지시를 내려도 이제 출발점이 다릅니다.","operations","그러니 보급표만으로 결정할 수는 없죠. 함대가 필요한 곳도 달라졌을 수 있습니다.","좋습니다. 지난달 계획이 아니라 지금 위치를 기준으로 다시 보죠.","자리도 자원도 이미 바뀌었습니다. 지난달 지시를 답습할 이유는 없습니다."]],
+		"jp:1941:12":[
+			["operations","지금 쓸 수 있는 석유가 있습니다. 함대를 움직일지 먼저 정해야 합니다.","finance","오늘 쓸 수 있다는 말과 다음 달에도 쓸 수 있다는 말은 다릅니다. 계약 물량은 아직 창고에 없어요.","그럼 다음 달 들어올 석유를 당연하게 계산하지 않겠습니다.","수입안을 고르셔도 발주나 출항까지 승인되는 건 아닙니다. 월말 입고를 확인하고 다시 결정하시죠."],
+			["logistics","계약서 숫자는 잠시 덮죠. 창고에 실제로 들어온 양을 보고 싶습니다.","operations","그 숫자가 작다고 함대를 무조건 세워둘 수도 없습니다. 어느 임무부터 미룰지 정해야죠.","동의합니다. 모든 함대에 나눠 쓰자는 얘기는 거두겠습니다.","지난 정산에 들어온 물량과 이번 달 필요한 양을 나란히 놓고 정하십시오."],
+			["operations","지금의 거점에는 지금 있는 배만 보낼 수 있습니다.","shipyard","그리고 있는 배만 쓰자는 결정을 거듭하면 다음 달도 같은 얘기를 할 겁니다.","새 배를 반대하는 건 아닙니다. 오늘 쓰는 전력과 구분하자는 겁니다.","인도가 늦어도 당장 감당할 수 있는지부터 확인하시면 발주를 판단할 수 있습니다."]],
+		"us:1941:12":[
+			["shipyard","이번 발주를 미루면 인도도 늦습니다. 그 시간은 예산으로 되살릴 수 없죠.","operations","그 주문서를 들고 출항할 수는 없습니다. 이번 달에 부족한 자리는 기존 함대로 메워야 합니다.","인도일 전까지는 새 함정을 현 전력에 넣지 않겠습니다.","지금 함대를 보낼지, 나중에 받을 배를 살지부터 나누십시오. 둘 다 집행되는 건 아닙니다."],
+			["diplomacy","교역 상대를 늘리면 다음 달 선택지가 넓어집니다.","operations","그 상대가 오늘 병력을 보태주는 건 아닙니다. 협정과 동맹을 구분해야 합니다.","맞습니다. 협정만으로 전력이 늘어난다고 보고하지 않겠습니다.","당장 써야 할 자원과 협정 비용을 따로 보시죠. 어느 쪽이 이번 달의 문제인지가 중요합니다."],
+			["shipyard","발주 목록 말고 인도 기록을 보시죠. 받은 배와 기다리는 배를 섞으면 안 됩니다.","administration","그럼 남은 예산으로는 뭘 합니까? 항구에 투자할 기회도 무한하지 않습니다.","아직 받지 못한 배를 이유로 같은 지출부터 고집하지 않겠습니다.","인도와 월말 예산을 확인한 뒤 다음 투자를 정하십시오."]],
+		"pl:1939:9":[
+			["operations","옮길 수 있는 배는 남아 있습니다. 문제는 떠난 뒤 이곳에 무엇이 남느냐입니다.","administration","부두를 잃으면 다음 달 벌 돈도 줄어듭니다. 기록에는 배뿐 아니라 항구도 남겨야 합니다.","그 지적은 받아들이죠. 이동을 항구 확보로 보고하지 않겠습니다.","남겨 둘 거점과 그곳에 쓸 예산을 먼저 확인한 뒤 안을 고르십시오."],
+			["administration","남은 항구에서도 세입을 늘릴 수 있습니다. 기다리기만 하면 새 수입은 생기지 않습니다.","finance","지금 창고의 빈자리는 다음 달 세입으로 채울 수 없습니다. 개발비를 내고도 버틸 돈이 남습니까?","당장 쓸 돈이 부족하다면 저도 순서를 바꾸겠습니다.","개발의 이득과 집행 직후 잔액을 함께 보시죠. 하나만 보고 정하면 안 됩니다."],
+			["finance","이번 달을 버틴 것과 다음 달도 버틸 수 있다는 건 다른 얘기입니다.","diplomacy","그렇다고 잔고만 지켜서는 새 거래 상대가 생기지 않습니다. 어떤 비용을 감수할지 정해야 합니다.","협정이 실제로 가능한 상대라면 제 안과 같이 비교하죠.","지출 자체를 성과로 세지 말고 승리 조건에 실제로 남는 변화를 확인하십시오."]]
+	}
+	var opening: Array = scripts.get(_opening_debate_key(),[])
+	return [] if opening.is_empty() else opening[campaign.turn-1]
+
+func _opening_debate_key() -> String:
+	return "%s:%d:%d" % [campaign.side,campaign.year,campaign.start_month]
+
+func _opening_debate_intervene(choice: String, anchor: Control) -> void:
+	if not is_instance_valid(anchor) or not anchor.is_inside_tree() or not advisor_dialog.visible or advisor_scene_step!=1 or advisor_terms.is_empty() or choice not in ["evidence","revision"]:
+		return
+	var last_y := advisor_scroll.scroll_vertical
+	advisor_terms["opening_debate_choice"] = choice
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",last_y)
+	var answer := advisor_details.find_child("OpeningDebateAnswer",true,false) as Control
+	if answer!=null:
+		_scroll_to_council_priority_warning.call_deferred(answer)
+
+func _switch_opening_debate_offer(role: String, offer: Dictionary, turn: int, previous: String) -> void:
+	if not advisor_dialog.visible or advisor_scene_step!=1 or campaign.turn!=turn or advisor_terms.is_empty() or not _action_allowed() or _staff_proposals().get(role,{})!=offer:
+		return
+	_open_advisor_role(role)
+	if advisor_terms.is_empty() or advisor_terms.get("role","")!=role:
+		return
+	advisor_terms["opening_debate_previous"] = previous
+	advisor_scene_step = 2
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",0)
+
+func _render_opening_debate(role: String, offer: Dictionary, baseline: Dictionary, projection: Dictionary, scene: Array) -> void:
+	var host := _paper(advisor_details,Color("#243c49"),true)
+	host.name = "OpeningDebateExchange"
+	_display_heading(_label(host,"참모들의 이견"),16)
+	var first: String = scene[0]
+	var second: String = scene[2]
+	_dialogue_bubble(host,COUNCIL_OFFICES[first],OFFICE_ICONS[first],"“"+str(scene[1])+"”","제안",_council_speaker(first))
+	_dialogue_bubble(host,COUNCIL_OFFICES[second],OFFICE_ICONS[second],"“"+str(scene[3])+"”","반대",_council_speaker(second))
+	var openingdebateevidence := _button(host,"지휘관: 이 안의 근거를 숫자로 보여주시오",_opening_debate_intervene.bind("evidence",host))
+	openingdebateevidence.name = "OpeningDebateEvidence"
+	openingdebateevidence.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var openingdebaterevise := _button(host,"지휘관: 그 조건이라면 다른 안도 올리시오",_opening_debate_intervene.bind("revision",host))
+	openingdebaterevise.name = "OpeningDebateRevise"
+	openingdebaterevise.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var choice: String = advisor_terms.get("opening_debate_choice","")
+	if choice.is_empty():
+		return
+	var answer := _paper(host,Color("#243a3d"),true)
+	answer.name = "OpeningDebateAnswer"
+	if choice=="evidence":
+		_dialogue_bubble(answer,COUNCIL_OFFICES[first],OFFICE_ICONS[first],"“"+str(scene[4])+"”","답변",_council_speaker(first))
+		_label(answer,_review_consequence(role,offer))
+		if not projection.is_empty():
+			_label(answer,"이 안만 실행할 때, 보류 대비 다음 정산 · "+_forecast_delta(baseline,projection))
+	else:
+		_dialogue_bubble(answer,COUNCIL_OFFICES[second],OFFICE_ICONS[second],"“"+str(scene[5])+"”","수정 제안",_council_speaker(second))
+		var plans := _staff_proposals()
+		for candidate: String in _scenario_choice_roles(_scenario_council_brief()["roles"],plans):
+			if candidate==role:
+				continue
+			var plan: Dictionary = plans[candidate]
+			var previous := _council_choice_title(role,offer)
+			var button := _button(answer,"다른 결정 검토 · "+_council_choice_title(candidate,plan),_switch_opening_debate_offer.bind(candidate,plan.duplicate(true),campaign.turn,previous))
+			button.name = "OpeningDebateAlternative_"+candidate
+			button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_label(answer,"대안을 열어도 지금 안이나 대안이 자동 집행되지는 않습니다.")
+
+func _render_opening_debate_reunion() -> void:
+	if playtest_session or campaign.turn<2 or campaign.turn>4 or not _opening_debate_key() in ["uk:1939:9","jp:1941:12","us:1941:12","pl:1939:9"]:
+		return
+	var records := campaign.last_council_dispatches()
+	var settlement := campaign.last_settlement_record()
+	if records.is_empty() and settlement.is_empty():
+		return
+	var panel := _paper(advisor_details,Color("#293f48"),true)
+	panel.name = "OpeningDebateReunion"
+	_display_heading(_label(panel,"지난 결정, 다시 회의석상에"),16)
+	var current: Dictionary = settlement.get("after",{})
+	var report: Dictionary = campaign.port_month_review(settlement) if not settlement.is_empty() else {}
+	var lost: int = 0
+	for event: Dictionary in report.get("events",[]):
+		if event.get("from","")==campaign.side and event.get("to","")!=campaign.side:
+			lost += 1
+	var role := "operations"
+	var response := "“잃은 거점부터 짚겠습니다. 지난 명령 하나가 원인이라고 단정하진 않겠습니다.”" if lost>0 else "“지난달과 같은 명령부터 내리지는 맙시다. 오늘 지켜야 할 것부터 다시 확인하죠.”"
+	if current.has("oil") and campaign.side=="jp":
+		role = "logistics"
+		response = "“월말 창고에 석유가 %s 남았습니다. 계약 물량이 아니라 이 잔고를 기준으로 얘기하시죠.”" % _tonnes(int(current["oil"]))
+	if campaign.side=="us" and not settlement.is_empty():
+		var yard := campaign.yard_review()
+		var events: Array = yard["events"]
+		var delivered := events.filter(func(item):return item["state"]=="delivered").size()
+		role = "shipyard"
+		response = "“월말 실제 인도 %d척, 아직 대기 중인 발주 %d건입니다. 아직 받지 않은 배는 없는 셈 치고 이번 명령을 정하시죠.”" % [delivered,yard["pending"].size()]
+	if current.has("gold") and campaign.side=="pl":
+		role = "finance"
+		response = "“지난 정산에 남은 돈은 %d백만입니다. 다음 지출은 그 돈으로 감당해야 합니다.”" % int(current["gold"])
+	var clerk := "“지난달 회의에서 집행한 명령은 없습니다. 월말에 있었던 일은 별개로 보고하겠습니다.”"
+	if not records.is_empty():
+		var entry: Dictionary = records.back()
+		clerk = "“지난 회의에서 마지막으로 집행한 건 %s입니다. 그때 결과는 이렇습니다. %s”" % [str(entry["title"]),_council_dispatch_effect(entry)]
+	_dialogue_bubble(panel,"회의 서기","compass",clerk,"지난 회의",{})
+	_dialogue_bubble(panel,COUNCIL_OFFICES[role],OFFICE_ICONS[role],response,"월말 실제",_council_speaker(role))
+	if lost>0:
+		_label(panel,"월말 자국 항구 상실 %d건 · 위 명령의 효과로 단정할 수 없습니다." % lost)
+
 func _scenario_choice_roles(roles: Array, proposals: Dictionary) -> Array[String]:
 	var chosen: Array[String] = []
 	for role: String in roles+["operations","administration","shipyard","finance","diplomacy","logistics","intelligence"]:
@@ -9026,7 +9159,7 @@ func _render_scenario_council_brief(proposals: Dictionary) -> void:
 		var ready := _button(card,"이 안 결정 보기",_open_council_decision_direct.bind(role,offer.duplicate(true),campaign.turn,headline))
 		ready.name = "ScenarioDecision_"+role
 		ready.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		var debate := _button(card,"이 안의 참모 의견 듣기",_open_advisor_role.bind(role))
+		var debate := _button(card,"이 안 토론하기",_open_advisor_role.bind(role))
 		debate.name = "ScenarioDebate_"+role
 		debate.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_button(panel,"지금은 집행하지 않기",_hold_scenario_choices.bind(campaign.turn)).name = "ScenarioHold"
@@ -9035,6 +9168,7 @@ func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	if advisor_result.begins_with("명령 집행 완료"):
 		_render_council_latest_receipt()
 	_render_regular_council_priority(proposals)
+	_render_opening_debate_reunion()
 	_render_scenario_council_brief(proposals)
 	if campaign.turn>1:
 		_render_council_port_response(advisor_details,campaign.last_council_dispatches())
