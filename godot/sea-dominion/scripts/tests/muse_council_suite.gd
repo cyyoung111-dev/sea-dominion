@@ -160,6 +160,7 @@ func _run() -> void:
 	await _major_country_agendas(ui,saver)
 	await _foreign_council_paths(ui,saver)
 	await _civil_foreign_country_paths(ui,saver)
+	await _neutral_harbor_council_paths(ui,saver)
 
 	await _battle_readiness_interface(ui,saver)
 	await _fleet_touch_scroll(ui,saver)
@@ -174,6 +175,97 @@ func _run() -> void:
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
+
+func _neutral_harbor_council_paths(ui,saver) -> void:
+	var previous=ui.campaign
+	for player_first: bool in [false,true]:
+		var g:=Game.new()
+		check(g.start("uk",0,["uk","nl","no"]),"UK, Netherlands and Norway start normally")
+		g.ai.economies["no"].resources["food"]=101
+		g.ai.economies["nl"].resources["food"]=40
+		g.economy.resources["food"]=20 if player_first else 80
+		var ports: Dictionary=g.neutral_harbor._ai_applications(g)
+		var port: int=-1
+		for id: int in ports:
+			if g.ports[id]["owner"]=="no" and ports[id].any(func(r):return r["buyer"]=="nl"):
+				port=id
+				break
+		check(port>=0,"Dutch government independently applies to the Norwegian port")
+		if port<0:
+			continue
+		var access: Dictionary=g.government.civil_access_quote(g,port)
+		check(not access.has("error") and g.government.confirm_civil_access(g,access),"UK uses existing civil lease, not military access")
+		var before: Dictionary=saver.snapshot(g)
+		var held:=Game.new()
+		check(saver.restore(held,before),"Hold lane copies the same ship, funds, host and demand state")
+		ui._close_council()
+		ui.campaign=g
+		ui.playtest_session=false
+		ui._show_game()
+		ui._refresh_campaign()
+		root.size=Vector2i(320 if player_first else 390,740)
+		await process_frame
+		ui._toggle_advisors()
+		ui._choose_advisor_category("foreign")
+		ui._choose_foreign_council_partner("no",g.turn)
+		ui._choose_foreign_civil_port("no",port,g.turn)
+		var btn: Button=ui.advisor_details.find_child("NeutralHarborRequest",true,false)
+		check(btn!=null and not btn.disabled,"Council offers a lawful monthly request")
+		if btn==null or btn.disabled:
+			continue
+		btn.pressed.emit()
+		check(ui.civic_review!=null and saver.snapshot(g)==before,"Reading request does not change game")
+		if ui.civic_review==null:
+			continue
+		ui.civic_review.confirmed.emit()
+		await process_frame
+		check(not g.neutral_harbor.pending.is_empty() and g.economy.gold==int(before["economy"]["gold"]) and int(g.economy.resources["food"])==int(before["economy"]["resources"]["food"]),"Confirmed application has no upfront cost or food")
+		var reloaded:=Game.new()
+		check(saver.restore(reloaded,saver.snapshot(g)) and reloaded.neutral_harbor.pending==g.neutral_harbor.pending,"Pending quote round-trips without executing")
+		# Isolate the distribution phase and keep the same prior settlement stocks
+		# in both lanes. The aircraft/fleet/territory and victory evaluators are untouched.
+		var dutch_before: int=g.ai.economies["nl"].resources["food"]
+		var uk_before: int=g.economy.resources["food"]
+		var host_cash: int=g.ai.economies["no"].gold
+		var uk_cash: int=g.economy.gold
+		check(held.neutral_harbor.pending.is_empty(),"Held lane does not submit a request")
+		g.neutral_harbor.settle(g)
+		held.neutral_harbor.settle(held)
+		var r: Dictionary=g.neutral_harbor.report
+		check(int(r.get("others",-1))==1 and g.neutral_harbor.pending.is_empty(),"Actual rival demand at the same harbor is reported once")
+		check(int(held.ai.economies["nl"].resources["food"])==dutch_before+1,"Without UK, stock goes to the Netherlands")
+		check(int(g.economy.resources["food"])==uk_before+int(player_first) and int(g.ai.economies["nl"].resources["food"])==dutch_before+int(not player_first),"Priority affects two participating countries' actual food")
+		check(g.ai.economies["no"].resources["food"]==100 and g.ai.economies["no"].gold==host_cash+12 and g.economy.gold==uk_cash-(12 if player_first else 0),"Norway preserves its stock floor; only recipient pays")
+		check(r.get("status")==("filled" if player_first else "host_reserve") and int(r["food"])==int(player_first),"Public outcome reports allocation or reserve refusal")
+		g.turn+=1 # next meeting of the isolated distribution fixture
+		check(saver.restore(reloaded,saver.snapshot(g)) and reloaded.neutral_harbor.report==r,"Public outcome survives restoration")
+		ui._refresh_campaign()
+		if not ui.advisor_dialog.visible:
+			ui._toggle_advisors()
+		ui._choose_advisor_category("foreign")
+		check(ui.advisor_details.find_child("NeutralHarborActual",true,false)!=null,"Next meeting shows the real same-harbor competition result")
+		check(g.ports[port]["owner"]=="no" and g.diplomacy.relation("uk","no")=="peace","Civilian supply does not change ownership or relations")
+		if not player_first:
+			var enough := Game.new()
+			check(saver.restore(enough,before),"Twin lane for two available consignments")
+			enough.ai.economies["no"].resources["food"]=102
+			check(enough.neutral_harbor.request(enough,enough.neutral_harbor.terms(enough,port)),"Second fixture confirms identical port")
+			enough.neutral_harbor.settle(enough)
+			check(enough.neutral_harbor.report.get("status")=="filled" and enough.ai.economies["nl"].resources["food"]==dutch_before+1 and enough.ai.economies["no"].resources["food"]==100,"If both places and stock are available both countries receive supplies")
+		print("NEUTRAL_COMPETITION ",player_first," ",JSON.stringify(r))
+		ui._close_council()
+	var monthly:=Game.new()
+	monthly.start("uk",0,["uk","nl","no"])
+	var anchor: int=monthly.ports.find_custom(func(p):return p["owner"]=="no")
+	check(monthly.government.confirm_civil_access(monthly,monthly.government.civil_access_quote(monthly,anchor)),"Monthly fixture receives civilian permit")
+	var draft: Dictionary=monthly.neutral_harbor.terms(monthly,anchor)
+	check(monthly.neutral_harbor.request(monthly,draft) and monthly.neutral_harbor.cancel(monthly,draft) and monthly.neutral_harbor.request(monthly,draft),"Cancel and review can switch plans without charges")
+	check(monthly.government.negotiate(monthly,"no","war") and monthly.advance(),"Real calendar settles an invalidated application")
+	check(monthly.neutral_harbor.pending.is_empty() and monthly.neutral_harbor.report.get("status")=="relation" and int(monthly.neutral_harbor.report.get("paid",-1))==0,"War cancels civil supply without a charge")
+	print("NEUTRAL_CALENDAR ",JSON.stringify(monthly.neutral_harbor.report))
+	ui.campaign=previous
+	ui._show_game()
+	ui._refresh_campaign()
 
 func _civil_foreign_country_paths(ui,saver) -> void:
 	var previous=ui.campaign
