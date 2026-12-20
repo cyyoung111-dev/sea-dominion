@@ -102,6 +102,8 @@ const MEETING_ART := {
 	# Original illustrations: no archival photo or actual historical likeness.
 	"trade_council":"res://assets/painted-daylight/trade-council-seven.webp",
 	"trade_pier":"res://assets/painted-daylight/trade-oil-civilian-pier.webp",
+	"reserve_review":"res://assets/painted-daylight/reserve-review-harbor.webp",
+	"reserve_cash":"res://assets/painted-daylight/reserve-review-treasury.webp",
 	"council":"res://assets/menu-daylight/staff-council-seven-v2.webp",
 	"headquarters":"res://assets/menu-daylight/headquarters-report-v1.webp"
 }
@@ -10455,10 +10457,67 @@ func _jump_council_section(section: String, expected_turn: int) -> void:
 		var offset := target.get_global_rect().position.y-advisor_scroll.get_global_rect().position.y
 		advisor_scroll.scroll_vertical = maxi(0,advisor_scroll.scroll_vertical+floori(offset))
 
+# Use last month's measured cash and policy setting, not a new save field.
+func _reserve_followup_evidence() -> Dictionary:
+	if playtest_session or campaign.turn<=1:
+		return {}
+	for order: Dictionary in campaign.last_council_dispatches():
+		var advice: Dictionary = order.get("review",{}).get("advice",{})
+		if advice.get("pledged",false) and advice.get("outcome","")=="missed" and advice.has("settled_cash") and advice.has("settled_reserve"):
+			return advice
+	return {}
+
+func _render_reserve_followup(parent: VBoxContainer, proposals: Dictionary) -> void:
+	var advice := _reserve_followup_evidence()
+	if advice.is_empty():
+		return
+	var target := int(advice["target"])
+	var card := _paper(parent,Color("#263a49"),true)
+	card.name = "CouncilReserveFollowup"
+	_display_heading(_label(card,"지난달 예비금 약속 미이행 · 이번 달 대응"),16)
+	var setting_gap := maxi(0,target-int(advice["settled_reserve"]))
+	var cash_gap := maxi(0,target-int(advice["settled_cash"]))
+	var scene := "reserve_cash" if cash_gap>0 else "reserve_review"
+	var figure := _meeting_art_banner(scene,card)
+	figure.name = "CouncilReserveFollowupArt"
+	figure.texture = _meeting_art_texture(scene)
+	_label(card,"지난달 목표 %d백만 · 설정 %d / 남은 자금 %d백만" % [target,int(advice["settled_reserve"]),int(advice["settled_cash"])])
+	if setting_gap>0:
+		_label(card,"재정: “예비금 설정이 %d백만 모자랐습니다. 재설정은 할 수 있지만 현금이 늘지는 않습니다.”" % setting_gap)
+	if cash_gap>0:
+		_label(card,"군수: “실제 자금은 %d백만 모자랐습니다. 수입과 지출을 함께 비교해야 합니다.”" % cash_gap)
+	var held := BudgetPlan.forecast(campaign)
+	_label(card,"추가 집행 없이 턴을 넘길 때 · 예상 자금 %d백만 / 설정 %d백만" % [int(held["cash_due"]),int(campaign.trade.cash_reserve)])
+	for role: String in ["finance","logistics","administration"]:
+		var offer: Dictionary = proposals.get(role,{})
+		if offer.is_empty():
+			continue
+		var projection := BudgetPlan.alternatives(campaign,role,offer)
+		if projection.is_empty():
+			continue
+		var label := _council_choice_title(role,offer)
+		var projected_setting := int(offer.get("reserve",campaign.trade.cash_reserve)) if role=="finance" else int(campaign.trade.cash_reserve)
+		var projected_cash := int(projection["cash_due"])
+		var change := projected_cash-int(held["cash_due"])
+		var next_gap := maxi(0,target-mini(projected_cash,projected_setting))
+		_label(card,"%s · 지난 목표: %s" % [label,"두 기준 모두 충족 예상" if next_gap==0 else "%d백만 부족 예상" % next_gap])
+		_label(card,_review_consequence(role,offer))
+		var impact := "보류 대비 월말 자금 %+d백만" % change
+		for key: String in ["oil","parts"]:
+			var amount := int(projection["resources"][key])-int(held["resources"][key])
+			if amount!=0:
+				impact += " · "+RES[key]+" "+_tonnes(amount,true)
+		_label(card,impact)
+		var review := _button(card,"검토 · "+label,_open_council_decision_direct.bind(role,offer.duplicate(true),campaign.turn))
+		review.name = "CouncilReserveFollowup_"+role
+		review.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_label(card,"지난 약속의 결과는 바뀌지 않습니다. 위 수치는 현재 상태의 전망이며 집행한 결과가 아닙니다.")
+
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	if advisor_result.begins_with("명령 집행 완료"):
 		_render_council_latest_receipt()
 	_render_regular_council_priority(proposals)
+	_render_reserve_followup(advisor_details,proposals)
 	var shortcuts := HBoxContainer.new()
 	shortcuts.name = "CouncilQuickSections"
 	advisor_details.add_child(shortcuts)
