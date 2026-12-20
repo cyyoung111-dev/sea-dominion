@@ -159,6 +159,7 @@ func _run() -> void:
 	await _long_council_paths(ui,saver)
 	await _major_country_agendas(ui,saver)
 	await _foreign_council_paths(ui,saver)
+	await _civil_foreign_country_paths(ui,saver)
 
 	await _battle_readiness_interface(ui,saver)
 	await _fleet_touch_scroll(ui,saver)
@@ -173,6 +174,76 @@ func _run() -> void:
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
+
+func _civil_foreign_country_paths(ui,saver) -> void:
+	var previous=ui.campaign
+	for minor: String in ["pt","no","nl"]:
+		for flip: int in [0,1]:
+			var g:=Game.new()
+			var host_or_guest := "uk"
+			var side: String=minor if flip==0 else host_or_guest
+			var host: String=host_or_guest if flip==0 else minor
+			g.start(side,0,[side,host])
+			if g.diplomacy.relation(side,host)!="peace":
+				host_or_guest="us"
+				side=minor if flip==0 else host_or_guest
+				host=host_or_guest if flip==0 else minor
+				g.start(side,0,[side,host])
+			check(g.foreign_council_enabled() and g.diplomacy.relation(side,host)=="peace","Civil path starts with playable and counterpart minor "+side+":"+host)
+			ui._close_council()
+			ui.campaign=g
+			ui.playtest_session=false
+			ui._show_game()
+			ui._refresh_campaign()
+			root.size=Vector2i(320 if flip==0 else 390,740)
+			await process_frame
+			ui._toggle_advisors()
+			ui._choose_advisor_category("foreign")
+			ui._choose_foreign_council_partner(host,g.turn)
+			var starter: Dictionary=saver.snapshot(g)
+			var held:=Game.new()
+			check(saver.restore(held,starter),"Paired civil alternative starts from same state")
+			var quote: Dictionary=ui._foreign_council_choice(host,"civil_access")
+			var button: Button=ui.advisor_details.find_child("ForeignCouncil_civil_access",true,false)
+			check(button!=null and not button.disabled and quote.has("civil"),"Peaceful host offers real civilian access "+side+":"+host)
+			if button==null or button.disabled or not quote.has("civil"):
+				continue
+			button.pressed.emit()
+			check(ui.civic_review!=null and saver.snapshot(g)==starter,"Review does not buy port access")
+			if ui.civic_review==null:
+				continue
+			ui.civic_review.confirmed.emit()
+			await process_frame
+			var port: int=quote["civil"]["port"]
+			check(g.government.active_civil_access(g,port) and not held.government.active_civil_access(held,port),"Only confirmed choice grants actual access")
+			check(g.ports[port]["owner"]==host and g.diplomacy.relation(side,host)=="peace","Access does not capture port or create alliance")
+			check(g.advance() and held.advance(),"Advance both civilian choice lanes")
+			ui._refresh_campaign()
+			if not ui.advisor_dialog.visible:
+				ui._toggle_advisors()
+			ui._choose_advisor_category("foreign")
+			ui._choose_foreign_council_partner(host,g.turn)
+			var supply: Dictionary=ui._foreign_council_choice(host,"civil_supply")
+			var money: int=g.economy.gold
+			var food: int=g.economy.resources["food"]
+			check(supply.has("civil") and ui._apply_foreign_council_choice(supply),"Following month permits separately confirmed food")
+			check(g.economy.gold==money-g.government.CIVIL_SUPPLY_FEE and g.economy.resources["food"]==food+g.government.CIVIL_SUPPLY_FOOD and held.foreign_civil_cases.is_empty(),"Exact cost and food differ from hold")
+			var actual: Dictionary=g.foreign_civil_cases.get(host,{})
+			check(int(actual.get("food",0))==g.government.CIVIL_SUPPLY_FOOD and actual.get("action")=="supply","History records actual supplied food")
+			var reload:=Game.new()
+			check(saver.restore(reload,saver.snapshot(g)) and reload.foreign_civil_cases==g.foreign_civil_cases,"Civil record survives save")
+			if flip==0:
+				while g.turn<int(quote["civil"]["until"]) and g.advance():
+					pass
+				check(not g.government.active_civil_access(g,port),"Port rights expire on original engine rule")
+			else:
+				check(g.government.negotiate(g,host,"war") and not g.government.active_civil_access(g,port),"Actual relation change terminates civilian right")
+			check(not g.ports[port]["owner"]==side,"Civilian rights never add an owned port")
+			print("CIVIL_COUNTERPART ",side," ",host," ",JSON.stringify(actual))
+			ui._close_council()
+	ui.campaign=previous
+	ui._show_game()
+	ui._refresh_campaign()
 
 func _foreign_council_paths(ui,saver) -> void:
 	var previous=ui.campaign
