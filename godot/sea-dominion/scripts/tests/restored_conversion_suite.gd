@@ -99,6 +99,7 @@ func _run() -> void:
 	ui.queue_free()
 	await process_frame
 	await _tactical_entry_layout()
+	await _academy_entry_points()
 	print("RESTORED_CONVERSION_CHECKS ",checks," failures ",failed)
 	quit(1 if failed else 0)
 
@@ -257,3 +258,48 @@ func _tactical_entry_layout() -> void:
 		check(center.get_global_rect().intersects(ui.battle_result.get_global_rect()),"retreat result is brought into view "+str(dimensions))
 		ui.queue_free()
 		await process_frame
+
+
+func _academy_button(container: Node, caption: String) -> Button:
+	if container is Button and container.text.contains(caption):
+		return container
+	for child: Node in container.get_children():
+		var found := _academy_button(child,caption)
+		if found != null:
+			return found
+	return null
+
+func _academy_entry_points() -> void:
+	root.size = Vector2i(320,640)
+	var ui = Scene.instantiate()
+	root.add_child(ui)
+	await process_frame
+	var path: String = Save.new().save_path
+	var prior := FileAccess.get_sha256(path) if FileAccess.file_exists(path) else ""
+	var entry := _academy_button(ui.home_screen,"해군사관학교")
+	entry.pressed.emit()
+	await process_frame
+	var school = ui.academy
+	check(school.explanation.text.contains(ui.playtest_entry.text),"Academy instructions use the actual home button name")
+	var voyage := _academy_button(school,"출항·턴 넘기기")
+	var range_drill := _academy_button(school,"소나·사격")
+	check(voyage!=null and range_drill!=null and voyage.is_visible_in_tree() and range_drill.is_visible_in_tree(),"Both practice shortcuts are visible on first opening")
+	if voyage!=null and range_drill!=null:
+		voyage.pressed.emit()
+		await process_frame
+		check(school.first_turn.is_visible_in_tree() and school.topics.selected==school.course,"Voyage shortcut opens the matching course")
+		var oil: int = school.training.economy.resources["oil"]
+		_academy_button(school.first_turn,"첫 이동 준비").pressed.emit()
+		school.first_move.pressed.emit()
+		check(school.first_move.text.contains(ui._tonnes(oil-int(school.training.economy.resources["oil"]))) and school.training_step==2,"Training oil label matches the actual deduction")
+		school.first_next.pressed.emit()
+		range_drill.pressed.emit()
+		await process_frame
+		_academy_button(school.practice,"소나").pressed.emit()
+		school.cells[8].pressed.emit()
+		_academy_button(school.practice,"주포").pressed.emit()
+		school.cells[8].pressed.emit()
+		check(school.training.turn==2 and school.practice.is_visible_in_tree() and school.shots.get(8,false),"Both training actions remain playable")
+	check((FileAccess.get_sha256(path) if FileAccess.file_exists(path) else "")==prior,"Academy practice leaves the campaign save file untouched")
+	ui.queue_free()
+	await process_frame
