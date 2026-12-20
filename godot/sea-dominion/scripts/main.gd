@@ -2801,7 +2801,7 @@ func _review_infrastructure(id: int, kind: String, upgrade: bool) -> void:
 	_open_civic_review(str(spec[0])+(" 확장" if upgrade else ""),"자금 %d백만 · 철강 %d톤 · 부품 %d톤\n집행 후 자금 %d백만 / 예비금 %d백만\n%d턴 뒤 완공 · 이번 턴 항구 개발권 사용 · 취소 시 차감 없음" % [quote["cash"],int(quote["steel"])*100,int(quote["parts"])*100,quote["balance"],quote["reserve"],int(quote["ready"])-campaign.turn],
 		func(): return int(_selected(port_choice,-1))==id and campaign.economy.confirm_project(campaign,quote))
 
-func _open_civic_review(title: String, terms: String, apply: Callable) -> void:
+func _open_civic_review(title: String, terms: String, apply: Callable, owner: Window = null) -> void:
 	if is_instance_valid(civic_review):
 		return
 	var token = campaign
@@ -2813,7 +2813,10 @@ func _open_civic_review(title: String, terms: String, apply: Callable) -> void:
 	dialog.dialog_autowrap = true
 	dialog.get_ok_button().text = "확인하고 집행"
 	dialog.get_cancel_button().text = "취소"
-	add_child(dialog)
+	if is_instance_valid(owner):
+		owner.add_child(dialog)
+	else:
+		add_child(dialog)
 	var close := func():
 		civic_review = null
 		dialog.queue_free()
@@ -6652,7 +6655,10 @@ func _finance_offer() -> Dictionary:
 		return {}
 	return {"policy":"liquidity","reserve":reserve,"previous":int(campaign.trade.cash_reserve)}
 
+var foreign_council_partner := ""
+
 func _close_council() -> void:
+	foreign_council_partner = ""
 	warning_comparison_port = -1
 	warning_partner_port = -1
 	warning_port_page = 0
@@ -8467,6 +8473,8 @@ func _execute_advice(authorized: bool = false) -> bool:
 	var expected_now := _review_consequence(role,p)
 	var projected := {} if playtest_session else BudgetPlan.alternatives(campaign,role,p)
 	var before_goal: Array = campaign.victory.council_progress(campaign)["rows"]
+	var foreign_partner: String = str(p.get("target","")) if role=="diplomacy" else str(p.get("route",{}).get("partner",""))
+	var foreign_before: String = campaign.diplomacy.relation(campaign.side,foreign_partner) if not foreign_partner.is_empty() else ""
 	var ok := false
 	match role:
 		"operations": ok = campaign.naval.move(p["fleet"],p["port"],campaign.side,campaign.turn,campaign.ports,campaign.diplomacy,campaign.economy)
@@ -8508,6 +8516,10 @@ func _execute_advice(authorized: bool = false) -> bool:
 		campaign.record_council_dispatch(dispatch_title,dispatch_result,dispatch_before,receipt)
 		campaign.record_council_plan_command(role,p)
 		campaign.record_major_council_order(role,dispatch_title,dispatch_result,p,dispatch_before)
+		if role=="diplomacy":
+			campaign.record_foreign_council_action(foreign_partner,str(p["action"]),foreign_before)
+		elif role=="finance" and p.get("action","")=="oil_route":
+			campaign.record_foreign_council_action(foreign_partner,"oil",foreign_before,p["route"])
 	if ok and playtest_session:
 		strategy_trial.spent += points
 		if role=="finance" and p.has("reserve") and bool(entry.get("reserve_pledge",false)):
@@ -8646,6 +8658,8 @@ func _refresh_first_turn() -> void:
 		return
 	if not playtest_session and advisor_result.begins_with("명령 집행 완료"):
 		_render_council_latest_receipt()
+	if advisor_category=="foreign":
+		_render_foreign_council_link()
 	_render_scheduled_move()
 	if not playtest_session:
 		_render_last_council_dispatch()
@@ -9360,6 +9374,176 @@ func _major_council_profile(proposals: Dictionary) -> Dictionary:
 				answer = "현재 함대 보급과 지출 가능한 발주를 비교하세요."
 				roles = ["shipyard","logistics","administration"]
 	return {"title":title,"conflict":conflict,"answer":answer,"roles":roles,"warning":int(danger[0]["port"]) if not danger.is_empty() else -1}
+
+func _foreign_council_choice(partner: String, kind: String) -> Dictionary:
+	if playtest_session or not campaign.major_council_enabled() or partner==campaign.side or not campaign.participants.has(partner) or not _action_allowed():
+		return {}
+	var relation: String = campaign.diplomacy.relation(campaign.side,partner)
+	var quote := {"partner":partner,"action":kind,"relation":relation,"turn":campaign.turn}
+	match kind:
+		"treaty":
+			var reason: String = campaign.government.treaty_blocker(campaign,partner)
+			if not reason.is_empty():
+				quote["error"] = "이미 통상협정이 있습니다." if reason=="treaty_exists" else ("교전 중이거나 교역 가능한 관계가 아닙니다." if reason=="trade_relation" else "통상협정 조건이나 자금이 부족합니다.")
+			elif campaign.government.used.get("diplomacy",0)==campaign.turn:
+				quote["error"] = "이번 달 외교 명령을 이미 집행했습니다."
+			quote["cost"] = 30
+			quote["balance"] = campaign.economy.gold-30
+		"peace","extend":
+			var certified: Dictionary = campaign.government.settlement_quote(campaign,partner,kind)
+			if certified.has("error"):
+				quote["error"] = certified["error"]
+			else:
+				quote["settlement"] = certified
+				quote["cost"] = certified["cost"]
+				quote["balance"] = certified["balance"]
+		"oil":
+			if not relation in ["ally","truce","peace"]:
+				quote["error"] = "교전 또는 비협력 관계로 석유 수입로를 열 수 없습니다."
+			else:
+				var offer := BudgetPlan.oil_route(campaign,BudgetPlan.forecast(campaign),partner)
+				if offer.is_empty():
+					quote["error"] = "현재 열 수 있는 수입로가 없습니다. 기존 가동 노선, 예비금·상대 재고·항구·노선 한도를 확인하세요."
+				else:
+					quote["terms"] = offer
+		"pause","resume":
+			var tracked: Dictionary = campaign.foreign_council_cases.get(partner,{})
+			var i: int = campaign.foreign_council_route_index(partner,tracked)
+			if tracked.get("action")!="oil" or i<0:
+				return {}
+			var exact: Dictionary = campaign.trade.routes[i]
+			if bool(exact.get("paused",false))!=(kind=="resume"):
+				return {}
+			quote["route"] = exact.duplicate(true)
+			if kind=="resume" and (not relation in ["ally","peace","truce"] or campaign.ports[int(exact["origin"])]["owner"]!=campaign.side or campaign.ports[int(exact["destination"])]["owner"]!=partner):
+				quote["error"] = "현재 관계 또는 항구 소유권으로 이 노선을 재개할 수 없습니다."
+		_:
+			return {}
+	return quote
+
+func _apply_foreign_council_choice(quote: Dictionary) -> bool:
+	var partner: String = quote["partner"]
+	var kind: String = quote["action"]
+	if not advisor_dialog.visible or not advisor_details_open or advisor_category!="foreign" or foreign_council_partner!=partner:
+		return false
+	if quote.has("error") or quote!=_foreign_council_choice(partner,kind):
+		return false
+	var ok := false
+	match kind:
+		"treaty": ok = campaign.government.treaty(campaign,partner)
+		"peace","extend": ok = campaign.government.confirm_settlement(campaign,quote["settlement"])
+		"oil":
+			var route: Dictionary = quote["terms"]["route"]
+			ok = campaign.trade.add_route(campaign.side,partner,"oil",route["quantity"],"buy",route["origin"],route["destination"],campaign.ports,campaign.diplomacy)
+		"pause","resume":
+			var i: int = campaign.foreign_council_route_index(partner,campaign.foreign_council_cases[partner])
+			ok = i>=0 and campaign.trade.toggle_route(i)
+	if ok and not kind in ["pause","resume"]:
+		campaign.record_foreign_council_action(partner,kind,quote["relation"],quote.get("terms",{}).get("route",{}))
+	if ok:
+		advisor_result = _nation_name(partner)+" · "+_foreign_council_title(kind)+" 집행. 상대의 다음 월말 결과는 확정되지 않았습니다."
+		_refresh_first_turn.call_deferred()
+	return ok
+
+func _foreign_council_title(kind: String) -> String:
+	return {"treaty":"통상협정","peace":"평화 협정","extend":"휴전 갱신","oil":"석유 수입로","pause":"수입로 일시중단","resume":"수입로 재개"}.get(kind,kind)
+
+func _review_foreign_council_choice(quote: Dictionary) -> void:
+	if quote!=_foreign_council_choice(quote["partner"],quote["action"]) or quote.has("error"):
+		return
+	var title := _foreign_council_title(quote["action"])
+	var terms := _nation_name(quote["partner"])+" · "+title
+	if quote.has("cost"):
+		terms += "\n지급 %d백만 · 집행 후 자금 %d백만" % [quote["cost"],quote["balance"]]
+	if quote.has("settlement"):
+		var q: Dictionary=quote["settlement"]
+		terms += "\n상대 동의 조건 충족 · 기존 휴전 %d턴 남음" % q["remaining"]
+	elif quote["action"]=="treaty":
+		terms += "\n현행 통상협정 규칙을 적용합니다. 동맹이나 교역 노선은 자동으로 생기지 않습니다."
+	elif quote["action"]=="oil":
+		terms += "\n계약 %s · 예상 입고 %s · 100톤당 %d백만\n지금 결제하지 않으며 월말 실제 입고는 달라질 수 있습니다." % [_tonnes(quote["terms"]["route"]["quantity"]),_tonnes(quote["terms"]["delivered"]),quote["terms"]["price"]]
+	else:
+		terms += "\n다음 월말 정산부터 적용합니다. 이전 실제 정산은 바뀌지 않습니다."
+	_open_civic_review(title,terms,_apply_foreign_council_choice.bind(quote.duplicate(true)),advisor_dialog)
+
+func _foreign_route_receipt_line(case_data: Dictionary) -> String:
+	var actual: Dictionary=case_data.get("receipt",{})
+	if actual.is_empty():
+		return "계약 %s · 아직 이 노선의 실제 월말 입고 기록이 없습니다." % _tonnes(case_data["quantity"])
+	var status: String=actual["status"]
+	var reason: String={"delivered":"입고 완료","paused":"노선이 일시중단됨","reserve":"예비금 또는 비축 한도","shortage":"재고·매입 여력 부족","canal_detour":"운하 통항 제약","blocked":"거래 조건 불충족"}.get(status,"")
+	if status=="blocked":
+		reason = "상대와 교역 가능한 관계가 아니었음" if not actual["relation"] in ["ally","peace","truce"] else ("출발·도착 항구 소유권이 바뀜" if not actual["origin_ok"] or not actual["destination_ok"] else reason)
+	return "%d턴 월말 · 계약 %s / 실제 입고 %s · %s" % [actual["month"],_tonnes(case_data["quantity"]),_tonnes(actual["amount"]),reason]
+
+func _choose_foreign_council_partner(partner: String, turn: int) -> void:
+	if not advisor_dialog.visible or not advisor_details_open or advisor_category!="foreign" or campaign.turn!=turn or not campaign.participants.has(partner) or partner==campaign.side:
+		return
+	foreign_council_partner = partner
+	var y := advisor_scroll.scroll_vertical
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",y)
+
+func _render_foreign_council_link() -> void:
+	if playtest_session or not campaign.major_council_enabled():
+		return
+	var rivals: Array = campaign.participants.filter(func(n):return n!=campaign.side)
+	if rivals.is_empty():
+		return
+	var notes: Dictionary=campaign.foreign_council_cases
+	rivals.sort_custom(func(a,b):
+		var left: int=int(notes.get(a,{}).get("turn",0))
+		var right: int=int(notes.get(b,{}).get("turn",0))
+		if left!=right:
+			return left>right
+		var friendly_a: bool=campaign.diplomacy.relation(campaign.side,a) in ["ally","peace","truce"]
+		var friendly_b: bool=campaign.diplomacy.relation(campaign.side,b) in ["ally","peace","truce"]
+		return friendly_a if friendly_a!=friendly_b else str(a)<str(b))
+	if foreign_council_partner not in rivals:
+		foreign_council_partner = str(rivals[0])
+	var partner := foreign_council_partner
+	var panel := _paper(advisor_details,Color("#26444b"),true)
+	panel.name = "ForeignCouncilLink"
+	_display_heading(_label(panel,"상대국과 다음 회의"),16)
+	var peers := OptionButton.new()
+	peers.name = "ForeignCouncilPartner"
+	peers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var i := 0
+	for nation: String in rivals:
+		peers.add_item(_nation_name(nation))
+		if nation==partner:
+			peers.select(i)
+		i+=1
+	panel.add_child(peers)
+	var turn: int=campaign.turn
+	peers.item_selected.connect(func(index: int): _choose_foreign_council_partner(str(rivals[index]),turn))
+	var relation: String=campaign.diplomacy.relation(campaign.side,partner)
+	var labels := {"ally":"동맹","peace":"평화","truce":"휴전","war":"전쟁","neutral":"중립"}
+	var case_data: Dictionary=notes.get(partner,{})
+	_label(panel,"현재 관계 · "+str(labels.get(relation,relation)))
+	if not case_data.is_empty():
+		_label(panel,"%d턴 집행 · %s · 당시 관계 %s → %s" % [case_data["turn"],_foreign_council_title(case_data["action"]),labels[case_data["before"]],labels[case_data["after"]]])
+		if relation!=case_data["after"]:
+			_label(panel,"그 뒤 관계가 %s로 바뀌었습니다. 아래 선택은 현재 관계 기준입니다." % labels[relation]).name = "ForeignCouncilRelationChanged"
+		if case_data["action"]=="oil":
+			_label(panel,_foreign_route_receipt_line(case_data)).name = "ForeignCouncilReceipt"
+		if case_data["action"]=="treaty" and relation not in ["peace","ally","truce"]:
+			_label(panel,"기존 협정은 남아 있어도 현재 교역은 막혀 있습니다.").name = "ForeignCouncilTreatyBlocked"
+	var kinds: Array[String] = ["treaty","oil","pause","resume"]
+	if relation=="truce":
+		kinds.append_array(["extend","peace"])
+	for kind: String in kinds:
+		var quote := _foreign_council_choice(partner,kind)
+		if quote.is_empty():
+			continue
+		var button := _button(panel,_foreign_council_title(kind)+" 조건 보기",_review_foreign_council_choice.bind(quote.duplicate(true)))
+		button.name = "ForeignCouncil_"+kind
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.disabled = quote.has("error")
+		if quote.has("error"):
+			_label(panel,str(quote["error"]))
+	_button(panel,"이번엔 제안하지 않고 비축 유지",_council_plan_hold.bind(campaign.turn)).name = "ForeignCouncilHold"
+	_label(panel,"다른 공급처는 위에서 비교하세요. 기존 수입로가 가동 중이면 일시중단 뒤 대체 노선을 검토할 수 있습니다.")
 
 func _render_major_council(proposals: Dictionary) -> void:
 	var vector := _major_council_profile(proposals)
