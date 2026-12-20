@@ -348,6 +348,15 @@ func _run() -> void:
 	institutional_portrait_refs["James D. Prentice"] = "https://legionmagazine.com/the-newfoundland-escort-force/"
 	institutional_portrait_refs["Frederick H. Sherwood"] = "https://www.canada.ca/en/navy/corporate/history-heritage/canadian-naval-heroes/fred-sherwood.html"
 	institutional_portrait_refs["Thore Horve"] = "https://snl.no/Thore_Horve"
+	institutional_portrait_refs["Jeffry Brock"] = "https://navalandmilitarymuseum.org/wp-content/uploads/2021/10/CFB-Esquimalt-Museum-Crowsnest-Volume16-Number-11-Nov-1964.pdf#page=14"
+	institutional_portrait_refs["Guy Hallifax"] = "https://www.samilitaryhistory.org/jnl2/vol192ls.html"
+	for art_person: String in ["Jeffry Brock","Guy Hallifax"]:
+		var new_portrait: Texture2D = art.portrait(art_person,false,0,"","",false)
+		check(not art.documented_portrait_path(art_person,false).is_empty() and new_portrait!=null and new_portrait.get_size()==Vector2(500,625) and documented_people[art_person]["archive_mode"]=="reference_only","archive inspired Brock/Hallifax portrait "+art_person)
+	for art_hull: String in ["thTrad","thPhuket","thPatani","thSinsamut"]:
+		var new_hull: Texture2D = art.named_ship_illustration(art_hull)
+		check(new_hull!=null and new_hull.get_size()==Vector2(650,406) and not detail_records.has(art_hull),"Thai art is independent and does not embed a photograph "+art_hull)
+		check(art.named_ship_uses_sister_reference(art_hull)==(art_hull!="thSinsamut"),"sister-reference caption is limited to documented entries "+art_hull)
 	var registered_people_photos: Dictionary = preload("res://data/historical_portraits.json").data
 	var canadian_lay := art.portrait("Horatio Nelson Lay",false,0,"","ca",false)
 	var canadian_welland := art.portrait("Robert P. Welland",false,0,"","ca",false)
