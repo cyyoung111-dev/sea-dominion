@@ -1982,12 +1982,14 @@ func _council_adviser_evidence(ui,saver) -> void:
 
 func _ordinary_reserve_commitment(ui,saver) -> void:
 	var previous = ui.campaign
-	for expected: String in ["met","missed"]:
+	for case: String in ["met","setting_short","cash_short"]:
+		var expected := "met" if case=="met" else "missed"
+		var target := 99999 if case=="cash_short" else 110
 		var g := Game.new()
 		check(g.start("us",3,["us","jp","uk","au","cn","nl"]),"Ordinary reserve pledge fixture starts")
 		ui.campaign = g
 		var author := "Chester Nimitz"
-		var pledge := {"expected":"월말 검증","role":"finance","advice":{"person":author,"kind":"reserve","target":110,"pledged":true}}
+		var pledge := {"expected":"월말 검증","role":"finance","advice":{"person":author,"kind":"reserve","target":target,"pledged":true}}
 		g.record_council_dispatch("예비금 약속","설정 완료",g.monthly_snapshot(),pledge)
 		g.record_council_dispatch("중복 주문","같은 달",g.monthly_snapshot(),pledge)
 		check(g.council_dispatches.filter(func(row):return row.get("review",{}).get("advice",{}).get("pledged",false)).size()==1,"A second reserve order cannot duplicate the explicit promise")
@@ -1996,7 +1998,7 @@ func _ordinary_reserve_commitment(ui,saver) -> void:
 		check(g.council_dispatches.size()==Game.COUNCIL_DISPATCH_LIMIT and g.has_council_reserve_commitment(),"Visible receipt limit keeps the one live promise")
 		var pending = Game.new()
 		check(saver.restore(pending,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and pending.has_council_reserve_commitment(),"Unsettled promise survives a save/reload")
-		pending.trade.cash_reserve = 120 if expected=="met" else 90
+		pending.trade.cash_reserve = target if case!="setting_short" else 90
 		check(pending.advance(),"Saved pledge gets actual monthly settlement")
 		ui.campaign = pending
 		var saved: Dictionary = {}
@@ -2012,6 +2014,20 @@ func _ordinary_reserve_commitment(ui,saver) -> void:
 		var expected_label := "예비금 약속 이행" if expected=="met" else "예비금 약속 미이행"
 		check(panel.get_children().any(func(c):return c is Label and c.text.contains(expected_label)),"Next meeting explicitly reports fulfillment")
 		panel.free()
+		var followup := VBoxContainer.new()
+		var before_review := JSON.stringify(saver.snapshot(pending))
+		ui._render_reserve_followup(followup,ui._staff_proposals())
+		var recovery := followup.find_child("CouncilReserveFollowup",true,false)
+		check((recovery!=null)==(expected=="missed"),"Only a missed ordinary commitment has a follow-up")
+		if recovery!=null:
+			var shortage := "실제 자금은" if case=="cash_short" else "예비금 설정이"
+			check(recovery.get_children().any(func(c):return c is Label and c.text.contains(shortage)),"Follow-up explains the measured cause: "+case)
+			var art := recovery.find_child("CouncilReserveFollowupArt",true,false) as TextureRect
+			var illustration := "reserve-review-treasury.webp" if case=="cash_short" else "reserve-review-harbor.webp"
+			check(art!=null and art.texture!=null and art.texture.resource_path.ends_with(illustration) and art.mouse_filter==Control.MOUSE_FILTER_IGNORE,"Measured shortage chooses its own illustration without intercepting touch scroll")
+			check(recovery.get_children().any(func(c):return c is Label and c.text.contains("추가 집행 없이")),"Follow-up compares real decisions against holding")
+		check(before_review==JSON.stringify(saver.snapshot(pending)),"Viewing follow-up never changes the campaign")
+		followup.free()
 		var restored := Game.new()
 		check(saver.restore(restored,JSON.parse_string(JSON.stringify(saver.snapshot(pending)))) and restored.council_dispatches==pending.council_dispatches,"Settled promise evidence stays compatible on reload")
 	ui.campaign=previous
