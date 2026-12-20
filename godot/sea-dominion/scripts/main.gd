@@ -9463,7 +9463,7 @@ func _neutral_mediator(port: int) -> String:
 	if campaign.government.civil_affinity(campaign,host)>=campaign.government.CIVIL_AFFINITY_MIN:
 		return ""
 	for n: String in campaign.participants:
-		if campaign.government.civil_mediator_available(campaign,host,n):
+		if not campaign.neutral_harbor.previous_broker_blocked(campaign,port,n) and campaign.government.civil_mediator_available(campaign,host,n):
 			return n
 	return ""
 
@@ -9499,6 +9499,70 @@ func _neutral_follow_button(parent: Control, label: String, call: Callable, id: 
 	b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	return b
 
+func _review_neutral_broker_retry(port: int, broker: String, turn: int) -> void:
+	if not advisor_dialog.visible or not advisor_details_open or advisor_category!="foreign" or turn!=campaign.turn or not _action_allowed():
+		return
+	var deal: Dictionary=campaign.neutral_harbor.mediation_terms(campaign,port,broker)
+	if deal.has("error"):
+		return
+	foreign_council_partner=deal["owner"]
+	foreign_council_ports[foreign_council_partner]=port
+	_review_neutral_follow("mediate",deal,turn)
+
+func _render_neutral_reply_options(parent: VBoxContainer, answer: Dictionary, turn: int) -> void:
+	if not campaign.neutral_harbor.reply_failed(campaign) or not campaign.neutral_harbor.pending.is_empty() or not campaign.neutral_harbor.mediation_pending.is_empty():
+		return
+	var panel := _paper(parent,Color("#294651"),true)
+	panel.name="NeutralMediationFollow"
+	_display_heading(_label(panel,"주선이 무산됐습니다. 다음 수는?"),15)
+	var port: int=answer["port"]
+	var broker:=_neutral_mediator(port) if campaign.ports[port]["owner"]==answer["host"] else ""
+	var terms: Dictionary=campaign.neutral_harbor.mediation_terms(campaign,port,broker)
+	var retry:=_neutral_follow_button(panel,"다른 주선국과 재협의"+(" · "+_nation_name(broker) if not broker.is_empty() else ""),_review_neutral_broker_retry.bind(port,broker,turn),"NeutralReplyRetry")
+	retry.disabled=terms.has("error")
+	_label(panel,"재협의: 체결 시 %d백만, 식량은 별도." % int(terms["fee"]) if not retry.disabled else "재협의 불가: "+("공급국이 바뀌었습니다." if campaign.ports[port]["owner"]!=answer["host"] else str(terms["error"])))
+	var fallback := -1
+	var fallback_error := "이전 주선국에 현재 유효한 기항권이 없습니다."
+	for p: Dictionary in campaign.ports:
+		if p["owner"]!=answer["mediator"]: continue
+		var id: int=p["id"]
+		if not campaign.government.active_civil_access(campaign,id): continue
+		var q: Dictionary=campaign.neutral_harbor.terms(campaign,id)
+		if not q.has("error"):
+			fallback=id
+			break
+		fallback_error=str(q["error"])
+	var supply:=_neutral_follow_button(panel,_nation_name(answer["mediator"])+" 항구로 보급 전환"+(" · "+_port_name(fallback) if fallback>=0 else ""),_open_neutral_follow_port.bind(fallback,turn,true),"NeutralReplyFallback")
+	supply.disabled=fallback<0
+	_label(panel,"기존 기항권 사용 · 실제 수령 시 %d백만 · 다른 신청국과 같은 배분" % campaign.government.CIVIL_SUPPLY_FEE if fallback>=0 else "보급 전환 불가: "+fallback_error)
+	var hold:=_neutral_follow_button(panel,"이번 달 비축 사용 · 추가 지출 0",_review_neutral_follow.bind("hold",{},turn),"NeutralReplyHold")
+	hold.disabled=campaign.neutral_harbor.follow.get("month")==turn and campaign.neutral_harbor.follow.get("action")=="hold"
+
+func _render_neutral_three_turns(parent: VBoxContainer, turn: int) -> void:
+	var rows: Array[Dictionary]=campaign.neutral_harbor.recent_history(turn)
+	if rows.is_empty(): return
+	var panel := _paper(parent,Color("#30504f"),true)
+	panel.name="NeutralThreeTurnLedger"
+	_display_heading(_label(panel,"최근 3턴 민간 기항·보급 결산"),15)
+	var paid := 0
+	var food := 0
+	var labels := {"retry":"같은 항구 재신청","switch":"대체 공급 신청","hold":"비축 사용","mediate":"기항 주선","renegotiate":"다른 주선국과 재협의"}
+	for month: int in range(maxi(1,turn-3),turn):
+		var at:=rows.find_custom(func(row):return row["month"]==month)
+		if at<0:
+			_label(panel,"%d턴 · 기록 없음" % month)
+			continue
+		var row: Dictionary=rows[at]
+		paid+=int(row["access"])+int(row["supply"])
+		food+=int(row["food"])
+		var choice: String=labels.get(row["action"],"기항·보급 처리")
+		var result: Array[String]=[]
+		if row["broker"]!="": result.append(campaign.neutral_harbor.mediation_status(row["broker"]))
+		if row["delivery"]!="": result.append(campaign.neutral_harbor.status_text(row["delivery"]))
+		_label(panel,"%d턴 · %s%s
+실제 입고 %s · 기항 %d / 식량 %d백만" % [month,choice,(" · "+" / ".join(result)) if not result.is_empty() else "",_tonnes(row["food"]),row["access"],row["supply"]])
+	_label(panel,"3턴 합계 · 실제 입고 %s · 실제 지출 %d백만" % [_tonnes(food),paid]).name="NeutralThreeTurnTotal"
+
 func _render_neutral_council_report(parent: VBoxContainer) -> void:
 	var pending: Dictionary=campaign.neutral_harbor.pending
 	var latest: Dictionary=campaign.neutral_harbor.report
@@ -9519,6 +9583,7 @@ func _render_neutral_council_report(parent: VBoxContainer) -> void:
 		_label(reply,"%d턴 · %s → %s / %s · %s · 지급 %d백만" % [answer["month"],_nation_name(answer["mediator"]),_nation_name(answer["host"]),_port_name(answer["port"]),campaign.neutral_harbor.mediation_status(answer["status"]),answer["paid"]])
 		if answer["status"]=="approved" and campaign.government.active_civil_access(campaign,answer["port"]):
 			_neutral_follow_button(reply,"승인된 항구에서 식량 신청 보기",_open_neutral_follow_port.bind(answer["port"],turn),"NeutralMediationSupply")
+		_render_neutral_reply_options(parent,answer,turn)
 	if not mediation.is_empty():
 		var waiting := _paper(parent,Color("#30504f"),true)
 		_label(waiting,"%s 주선 → %s · 월말 회신 대기 · 아직 지급 없음" % [_nation_name(mediation["mediator"]),_port_name(mediation["port"])])
@@ -9563,6 +9628,7 @@ func _render_neutral_council_report(parent: VBoxContainer) -> void:
 		wait_card.name = "NeutralHarborPending"
 		_label(wait_card,"이번 달 접수 중 · %s %s · 차감 없음 · 입고 전망에는 미반영" % [_port_name(pending["port"]),_tonnes(pending["food"])])
 		_button(wait_card,"신청 취소 · 다른 항구 선택 가능",_review_neutral_council_request.bind(pending.duplicate(true),true)).name = "NeutralHarborCancel"
+	_render_neutral_three_turns(parent,turn)
 
 func _render_neutral_council_request(parent: VBoxContainer, port: int) -> void:
 	var quote: Dictionary=campaign.neutral_harbor.terms(campaign,port)
@@ -9630,7 +9696,7 @@ func _render_foreign_civil_council(panel: VBoxContainer, partner: String) -> voi
 			_label(detail,"%d백만 · %d턴까지 식량 보급을 별도로 신청할 수 있습니다." % [quote["cost"],quote["civil"]["until"]])
 	if active:
 		_render_neutral_council_request(detail,selected)
-	elif campaign.neutral_harbor.latest_failure(campaign):
+	elif campaign.neutral_harbor.latest_failure(campaign) or campaign.neutral_harbor.reply_failed(campaign):
 		var broker:=_neutral_mediator(selected)
 		if not broker.is_empty():
 			var deal: Dictionary=campaign.neutral_harbor.mediation_terms(campaign,selected,broker)
