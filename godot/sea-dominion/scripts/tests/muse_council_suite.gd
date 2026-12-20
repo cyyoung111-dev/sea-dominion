@@ -277,11 +277,103 @@ func _civil_followup_paths(ui,saver) -> void:
 	var calendar:=Game.new()
 	check(saver.restore(calendar,original_save),"Calendar copy starts at the same reply point")
 	check(calendar.neutral_harbor.request_mediation(calendar,calendar.neutral_harbor.mediation_terms(calendar,target,"no")) and calendar.advance() and calendar.neutral_harbor.mediation_result.get("status")=="approved","Normal advance processes the three-country follow-up")
+	await _civil_reply_paths(ui,saver,original_save,target,prior)
 	ui._close_council()
 	ui.campaign=previous
 	ui._show_game()
 	ui._refresh_campaign()
 	await process_frame
+
+func _civil_reply_paths(ui,saver,initial: Dictionary,target: int,prior: int) -> void:
+	var failed:=Game.new()
+	check(saver.restore(failed,initial),"Retry test restores original shortfall")
+	var first: Dictionary=failed.neutral_harbor.mediation_terms(failed,target,"no")
+	check(failed.neutral_harbor.request_mediation(failed,first),"Norway accepts original request for review")
+	failed.diplomacy.change("no","de","war")
+	var gold: int=failed.economy.gold
+	failed.neutral_harbor.settle(failed)
+	failed.turn+=1
+	check(failed.neutral_harbor.reply_failed(failed) and failed.neutral_harbor.mediation_result["status"]=="mediator" and failed.economy.gold==gold,"Rejection in the current meeting opens response without payment")
+	failed.diplomacy.change("no","de","peace")
+	failed.diplomacy.change("nl","de","peace")
+	check(failed.neutral_harbor.mediation_terms(failed,target,"no").has("error"),"The same broker cannot duplicate its just-failed request this month")
+	var saved: Dictionary=saver.snapshot(failed)
+	var held:=Game.new()
+	check(saver.restore(held,saved) and held.neutral_harbor.hold(held,held.turn),"Stock-only response is allowed after failed brokerage")
+	held.neutral_harbor.settle(held)
+	held.turn+=1
+	var hold_rows: Array[Dictionary]=held.neutral_harbor.recent_history(held.turn)
+	check(hold_rows.any(func(row):return row["action"]=="hold" and row["access"]==0 and row["supply"]==0 and row["food"]==0),"Ledger distinguishes hold from a delivery")
+	var fallback:=Game.new()
+	check(saver.restore(fallback,saved),"Fallback starts from the same rejection")
+	fallback.ai.economies["no"].resources["food"]=170
+	fallback.ai.economies["nl"].resources["food"]=170
+	fallback.ai.economies["de"].resources["food"]=170
+	var food_before: int=fallback.economy.resources["food"]
+	var fallback_quote: Dictionary=fallback.neutral_harbor.terms(fallback,prior)
+	check(fallback.neutral_harbor.request(fallback,fallback_quote),"Norwegian fallback uses an existing civil permit")
+	check(not fallback.neutral_harbor.request_mediation(fallback,fallback.neutral_harbor.mediation_terms(fallback,target,"nl")),"Fallback cannot be queued with a concurrent brokerage")
+	fallback.neutral_harbor.settle(fallback)
+	fallback.neutral_harbor.settle(fallback) # Rechecking the closed plan may not duplicate the accounting.
+	fallback.turn+=1
+	var fallback_rows: Array[Dictionary]=fallback.neutral_harbor.recent_history(fallback.turn)
+	check(fallback.economy.gold==gold-12 and fallback.economy.resources["food"]==food_before+1 and fallback_rows.any(func(row):return row["action"]=="switch" and row["food"]==1 and row["supply"]==12 and row["access"]==0),"Fallback settles actual stock exactly once, with no new access fee")
+	var absent:=Game.new()
+	check(saver.restore(absent,saved),"Inactive alternative fixture")
+	absent.government.civil_access.clear()
+	check(not absent.government.active_civil_access(absent,prior) and absent.neutral_harbor.terms(absent,prior).has("error"),"Former broker cannot act as a supplier without an active permit")
+	for width: int in [320,390]:
+		var g:=Game.new()
+		check(saver.restore(g,saved),"Rejected mediation and ledger survive before reopening")
+		ui._close_council()
+		ui.campaign=g
+		ui._show_game()
+		ui._refresh_campaign()
+		root.size=Vector2i(width,740)
+		await process_frame
+		ui._toggle_advisors()
+		ui._choose_advisor_category("foreign")
+		var card: Control=ui.advisor_details.find_child("NeutralMediationFollow",true,false)
+		var review: Button=ui.advisor_details.find_child("NeutralReplyRetry",true,false)
+		var substitute: Button=ui.advisor_details.find_child("NeutralReplyFallback",true,false)
+		check(card!=null and review!=null and not review.disabled and substitute!=null and not substitute.disabled and review.get_global_rect().end.x<=width+1,"Mobile council shows enabled retry and substitute without horizontal overflow")
+		if review==null or review.disabled: continue
+		var normalized: Dictionary=saver.snapshot(g)
+		review.pressed.emit()
+		check(ui.civic_review!=null and saver.snapshot(g)==normalized,"Reviewing new broker makes no financial or calendar changes")
+		if ui.civic_review==null: continue
+		ui.civic_review.confirmed.emit()
+		await process_frame
+		check(g.neutral_harbor.mediation_pending.get("mediator")=="nl" and g.neutral_harbor.follow.get("action")=="renegotiate","The reviewed retry is bound to the actual new country")
+		check(g.advance() and g.neutral_harbor.mediation_result.get("status")=="approved","Actual month-end processes the changed diplomatic triangle")
+		# Isolate the supply portion, so a later receipt can be checked separately from access.
+		for host: String in ["no","nl","de"]: g.ai.economies[host].resources["food"]=170
+		var quote: Dictionary=g.neutral_harbor.terms(g,target)
+		check(g.neutral_harbor.request(g,quote),"Granted lease can be used but does not auto-request")
+		g.neutral_harbor.settle(g)
+		g.turn+=1
+		var rows: Array[Dictionary]=g.neutral_harbor.recent_history(g.turn)
+		check(rows.size()==3 and rows[0]["broker"]=="mediator" and rows[1]["broker"]=="approved" and rows[1]["access"]==45 and rows[1]["food"]==0 and rows[2]["supply"]==12 and rows[2]["food"]==1,"Three-turn ledger reports failed original, successful renegotiation, separate food receipt")
+		var restored:=Game.new()
+		check(saver.restore(restored,saver.snapshot(g)) and restored.neutral_harbor.recent_history(g.turn)==rows,"Itemized ledger persists without replaying payments")
+		ui._close_council()
+		ui.campaign=restored
+		ui._show_game()
+		ui._refresh_campaign()
+		await process_frame
+		var pre: Dictionary=saver.snapshot(restored)
+		ui._toggle_advisors()
+		ui._choose_advisor_category("foreign")
+		var total: Label=ui.advisor_details.find_child("NeutralThreeTurnTotal",true,false)
+		check(total!=null and total.text.contains("57백만") and total.text.contains("100톤"),"3-turn totals are visible in the report")
+		check(saver.snapshot(restored)==pre,"Opening the ledger does not change the campaign")
+		g.neutral_harbor.settle(g)
+		g.turn+=1
+		check(g.neutral_harbor.recent_history(g.turn).size()==2,"Fourth settled turn expels the earliest turn")
+	var legacy_save:=saved.duplicate(true)
+	legacy_save["neutral_harbor"].erase("history")
+	var legacy:=Game.new()
+	check(saver.restore(legacy,legacy_save) and legacy.neutral_harbor.recent_history(legacy.turn).any(func(row):return row["broker"]=="mediator") and legacy.economy.gold==gold,"Existing saves retain known receipts without a charge")
 
 func _neutral_harbor_council_paths(ui,saver) -> void:
 	var previous=ui.campaign

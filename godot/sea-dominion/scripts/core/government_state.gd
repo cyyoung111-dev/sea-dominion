@@ -216,6 +216,7 @@ func confirm_civil_access(game, quote: Dictionary) -> bool:
 		game.economy.resources["food"] += CIVIL_SUPPLY_FOOD
 	else:
 		civil_access[str(id)] = {"owner":expected["owner"],"until":expected["until"]}
+	game.neutral_harbor.note_civil_payment(game.turn,supply,int(expected["fee"]),int(expected["food"]))
 	return true
 
 func restore_civil_access(game, raw: Variant) -> void:

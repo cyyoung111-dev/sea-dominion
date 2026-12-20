@@ -10,6 +10,7 @@ var report: Dictionary = {}
 var mediation_pending: Dictionary = {}
 var mediation_result: Dictionary = {}
 var follow: Dictionary = {}
+var history: Array[Dictionary] = []
 
 func reset() -> void:
 	pending.clear()
@@ -17,6 +18,7 @@ func reset() -> void:
 	mediation_pending.clear()
 	mediation_result.clear()
 	follow.clear()
+	history.clear()
 
 func terms(game, port: int) -> Dictionary:
 	if port<0 or port>=game.ports.size():
@@ -42,8 +44,8 @@ func request(game, reviewed: Dictionary) -> bool:
 	if actual.has("error") or actual!=reviewed:
 		return false
 	pending=actual.duplicate(true)
-	if latest_failure(game):
-		follow={"month":game.turn,"action":"retry" if actual["port"]==report["port"] else "switch"}
+	if reply_failed(game) or latest_failure(game):
+		follow={"month":game.turn,"action":"retry" if not reply_failed(game) and actual["port"]==report["port"] else "switch"}
 	return true
 
 func cancel(game, reviewed: Dictionary) -> bool:
@@ -56,17 +58,25 @@ func cancel(game, reviewed: Dictionary) -> bool:
 func latest_failure(game) -> bool:
 	return report.get("month",0)==game.turn-1 and not report.is_empty() and report.get("status")!="filled"
 
+func reply_failed(game) -> bool:
+	return not mediation_result.is_empty() and mediation_result.get("month")==game.turn-1 and not mediation_result.get("status") in ["approved","already"]
+
+func previous_broker_blocked(game, port: int, mediator: String) -> bool:
+	return reply_failed(game) and port>=0 and port<game.ports.size() and game.ports[port]["owner"]==mediation_result["host"] and mediator==mediation_result["mediator"]
+
 func hold(game, month: int) -> bool:
-	if month!=game.turn or not latest_failure(game) or not pending.is_empty() or not mediation_pending.is_empty() or follow.get("month")==month:
+	if month!=game.turn or not (latest_failure(game) or reply_failed(game)) or not pending.is_empty() or not mediation_pending.is_empty() or follow.get("month")==month:
 		return false
 	follow={"month":month,"action":"hold"}
 	return true
 
 func mediation_terms(game, port: int, mediator: String) -> Dictionary:
-	if not latest_failure(game) or not mediation_pending.is_empty() or not pending.is_empty():
+	if not (latest_failure(game) or reply_failed(game)) or not mediation_pending.is_empty() or not pending.is_empty():
 		return {"error":"지난달 미수령 건을 검토 중이고 이번 달 다른 신청이 없을 때 주선을 요청할 수 있습니다."}
 	if port<0 or port>=game.ports.size() or not game.ai.economies.has(game.ports[port]["owner"]):
 		return {"error":"주선을 요청할 항구가 없습니다."}
+	if previous_broker_blocked(game,port,mediator):
+		return {"error":"같은 주선국의 직전 요청은 무산됐습니다. 이번 달은 다른 주선국을 선택하세요."}
 	var host: String=game.ports[port]["owner"]
 	if game.government.civil_affinity(game,host)>=game.government.CIVIL_AFFINITY_MIN:
 		return {"error":"이 공급국에는 직접 기항을 요청할 수 있습니다."}
@@ -77,7 +87,7 @@ func request_mediation(game, quote: Dictionary) -> bool:
 	if actual.has("error") or actual!=quote:
 		return false
 	mediation_pending={"month":game.turn,"port":quote["port"],"host":quote["owner"],"mediator":quote["mediator"]}
-	follow={"month":game.turn,"action":"mediate"}
+	follow={"month":game.turn,"action":"renegotiate" if reply_failed(game) and actual["port"]==mediation_result["port"] else "mediate"}
 	return true
 
 func cancel_mediation(game, reviewed: Dictionary) -> bool:
@@ -134,6 +144,61 @@ func _restore_mediation_row(game, entry: Variant, pending_row: bool) -> Dictiona
 		row["status"]=status
 		row["paid"]=game.government.CIVIL_ACCESS_FEE+game.government.CIVIL_MEDIATION_FEE if status=="approved" else 0
 	return row
+
+func _history_row(month: int) -> Dictionary:
+	for row: Dictionary in history:
+		if row["month"]==month:
+			return row
+	var row := {"month":month,"action":"","access":0,"supply":0,"food":0,"delivery":"","broker":""}
+	history.append(row)
+	return row
+
+func note_civil_payment(month: int, supply: bool, fee: int, food: int) -> void:
+	var row := _history_row(month)
+	var field := "supply" if supply else "access"
+	row[field]+=fee
+	if supply:
+		row["food"]+=food
+		row["delivery"]="filled"
+
+func _close_history(game, did_request: bool) -> void:
+	var month: int=game.turn
+	if follow.get("month")==month:
+		_history_row(month)["action"]=follow["action"]
+	if mediation_result.get("month")==month:
+		_history_row(month)["broker"]=mediation_result["status"]
+	if did_request and report.get("month")==month:
+		var row := _history_row(month)
+		if report["status"]=="filled":
+			row["food"]+=report["food"]
+			row["supply"]+=report["paid"]
+		if int(row["food"])==0 or report["status"]=="filled":
+			row["delivery"]=report["status"]
+	history=history.filter(func(row):return int(row["month"])>=month-2)
+
+func recent_history(turn: int) -> Array[Dictionary]:
+	return history.filter(func(row):return int(row["month"])>=turn-3 and int(row["month"])<turn)
+
+func _restore_history(game, rows: Variant) -> void:
+	if not rows is Array or rows.size()>4:
+		return
+	var seen := {}
+	for raw: Variant in rows:
+		if not raw is Dictionary or not game._plan_int(raw.get("month"),maxi(1,game.turn-3),game.turn) or seen.has(int(raw["month"])):
+			continue
+		if not raw.get("action") in ["","hold","retry","switch","mediate","renegotiate"] or not game._plan_int(raw.get("access"),0,(game.government.CIVIL_ACCESS_FEE+game.government.CIVIL_MEDIATION_FEE)*game.ports.size()):
+			continue
+		var delivery: Variant=raw.get("delivery")
+		var broker: Variant=raw.get("broker")
+		if not delivery is String or (not delivery.is_empty() and status_text(delivery).is_empty()) or not broker is String or (not broker.is_empty() and mediation_status(broker).is_empty()):
+			continue
+		var filled: bool=delivery=="filled"
+		if not game._plan_int(raw.get("food"),game.government.CIVIL_SUPPLY_FOOD if filled else 0,game.government.CIVIL_SUPPLY_FOOD if filled else 0) or not game._plan_int(raw.get("supply"),game.government.CIVIL_SUPPLY_FEE if filled else 0,game.government.CIVIL_SUPPLY_FEE if filled else 0):
+			continue
+		var month: int=int(raw["month"])
+		var row := _history_row(month)
+		row.merge({"action":raw["action"],"access":int(raw["access"]),"supply":int(raw["supply"]),"food":int(raw["food"]),"delivery":delivery,"broker":broker},true)
+		seen[month]=true
 
 func _player_blocker(game, port: int, host: String) -> String:
 	if game.ports[port]["owner"]!=host:
@@ -250,6 +315,8 @@ func settle(game) -> void:
 			if own:
 				report={"month":game.turn,"host":quote["host"],"port":port_id,"status":"filled" if cause.is_empty() else cause,"food":amount if cause.is_empty() else 0,"paid":costs if cause.is_empty() else 0,"others":applicants.size()-1}
 
+	_close_history(game,not quote.is_empty())
+
 func restore(game, raw: Variant) -> void:
 	reset()
 	if not raw is Dictionary:
@@ -266,5 +333,20 @@ func restore(game, raw: Variant) -> void:
 		mediation_pending=_restore_mediation_row(game,raw.get("mediation_pending"),true)
 	mediation_result=_restore_mediation_row(game,raw.get("mediation_result"),false)
 	var decision: Variant=raw.get("follow")
-	if decision is Dictionary and game._plan_int(decision.get("month"),maxi(1,game.turn-1),game.turn) and decision.get("action") in ["hold","retry","switch","mediate"]:
+	if decision is Dictionary and game._plan_int(decision.get("month"),maxi(1,game.turn-1),game.turn) and decision.get("action") in ["hold","retry","switch","mediate","renegotiate"]:
 		follow={"month":int(decision["month"]),"action":decision["action"]}
+	if raw.has("history"):
+		_restore_history(game,raw["history"])
+	else:
+		# Older saves retain only the latest verified receipts, not a complete ledger.
+		if not mediation_result.is_empty() and int(mediation_result["month"])>=game.turn-3:
+			var month: int=mediation_result["month"]
+			note_civil_payment(month,false,int(mediation_result["paid"]),0)
+			_history_row(month)["broker"]=mediation_result["status"]
+		if not report.is_empty() and int(report["month"])>=game.turn-3:
+			var month: int=report["month"]
+			if report["status"]=="filled":
+				note_civil_payment(month,true,int(report["paid"]),int(report["food"]))
+			_history_row(month)["delivery"]=report["status"]
+		if not follow.is_empty() and int(follow["month"])<game.turn:
+			_history_row(follow["month"])["action"]=follow["action"]
