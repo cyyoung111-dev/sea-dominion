@@ -102,6 +102,8 @@ const MEETING_ART := {
 	# Original illustrations: no archival photo or actual historical likeness.
 	"trade_council":"res://assets/painted-daylight/trade-council-seven.webp",
 	"trade_pier":"res://assets/painted-daylight/trade-oil-civilian-pier.webp",
+	"trade_switch":"res://assets/painted-daylight/trade-supplier-change.webp",
+	"trade_hold":"res://assets/painted-daylight/trade-suspended-berth.webp",
 	"reserve_review":"res://assets/painted-daylight/reserve-review-harbor.webp",
 	"reserve_cash":"res://assets/painted-daylight/reserve-review-treasury.webp",
 	"council":"res://assets/menu-daylight/staff-council-seven-v2.webp",
@@ -10212,7 +10214,7 @@ func _apply_oil_council_decision(action: String, reviewed: Dictionary) -> bool:
 		campaign.trade.routes[index]=next
 		campaign.trade.last.clear()
 		foreign_council_partner=next["partner"]
-		campaign.record_economic_council_choice("alternate",next["partner"])
+		campaign.record_economic_council_choice("alternate",next["partner"],original["partner"])
 		campaign.record_foreign_council_action(next["partner"],"oil",campaign.diplomacy.relation(campaign.side,next["partner"]),next)
 		advisor_result="공급국을 변경했습니다. 지금은 결제하지 않으며 실제 입고와 지출은 월말에 정산합니다."
 	else:
@@ -10243,9 +10245,12 @@ func _render_oil_competition_council(parent: VBoxContainer, partner: String, rec
 	_display_heading(_label(panel,"다음 선택 · 세 참모 의견" if recent else "석유 수입 · 세 참모의 선택"),15)
 	var route: Dictionary=review["route"]
 	var paused: bool=route.get("paused",false)
-	var actual: Dictionary=campaign.trade.last[index] if index<campaign.trade.last.size() else {}
-	if actual.is_empty():
-		actual=campaign.foreign_council_cases.get(partner,{}).get("receipt",{})
+	var related_case: Dictionary=campaign.foreign_council_cases.get(partner,{})
+	var actual: Dictionary={}
+	if campaign.foreign_council_route_index(partner,related_case)==index:
+		actual=related_case.get("receipt",{})
+	if actual.is_empty() and index<campaign.trade.last.size():
+		actual=campaign.trade.last[index]
 	var last_why:=_oil_reason_text(actual)
 	if not actual.is_empty():
 		_label(panel,"지난 월말 실제 입고 %s · 지출 %d백만%s" % [_tonnes(int(actual.get("amount",0))),int(actual.get("price",0))*int(actual.get("amount",0)),(" · "+last_why) if not last_why.is_empty() else ""]).name="OilCouncilActual"
@@ -10297,13 +10302,26 @@ func _render_economic_council_chain(parent: VBoxContainer, selected: String) -> 
 		return false
 	var panel:=_paper(parent,Color("#30504f"),true)
 	panel.name="EconomicCouncilChain"
-	_display_heading(_label(panel,"지난 결정과 다음 승리 조건"),15)
+	_display_heading(_label(panel,"최근 3턴 · 교역 결정과 승리 조건"),15)
 	var latest: Dictionary=rounds[-1]["economic_council"]
 	var public_reactions: Variant=latest.get("reaction",[])
-	if (campaign._plan_int(latest.get("bought"),1,9999) or (public_reactions is Array and not public_reactions.is_empty())):
-		var banner:=_meeting_art_banner("trade_pier",panel)
+	var scene := "trade_pier"
+	for r: int in range(rounds.size()-1,-1,-1):
+		var choices_at: Variant = rounds[r]["economic_council"].get("choices",[])
+		if not choices_at is Array: continue
+		var found_choice := false
+		for i: int in range(choices_at.size()-1,-1,-1):
+			var choice: Variant = choices_at[i]
+			if not choice is Dictionary or not campaign.participants.has(choice.get("partner","")): continue
+			if choice.get("action","") in ["alternate","hold","keep","resume"]:
+				scene = {"alternate":"trade_switch","hold":"trade_hold"}.get(choice["action"],"trade_pier")
+				found_choice = true
+				break
+		if found_choice: break
+	if scene!="trade_pier" or campaign._plan_int(latest.get("bought"),1,9999) or (public_reactions is Array and not public_reactions.is_empty()):
+		var banner:=_meeting_art_banner(scene,panel)
 		banner.name="OilPierOutcomeArt"
-		banner.texture=_meeting_art_texture("trade_pier")
+		banner.texture=_meeting_art_texture(scene)
 		banner.custom_minimum_size.y=minf(_meeting_art_height(),76.0)
 	var attached:=_render_oil_competition_council(panel,selected,true)
 	if not attached:
@@ -10313,15 +10331,19 @@ func _render_economic_council_chain(parent: VBoxContainer, selected: String) -> 
 			_label(panel,"다른 상대국과 체결한 석유 계약 · "+_nation_name(partner))
 			attached=_render_oil_competition_council(panel,partner,true)
 	var titles := {"keep":"계약 유지","resume":"수입 재개","hold":"수입 보류","alternate":"공급국 전환","treaty":"통상협정 체결"}
-	for r: Dictionary in rounds.slice(-2):
+	for r: Dictionary in rounds.slice(-3):
 		var chain: Dictionary=r["economic_council"]
 		var turn: int=r["turn"]
 		var choices: Variant=chain.get("choices",[])
 		for choice: Variant in (choices if choices is Array else []):
 			if choice is Dictionary and campaign.participants.has(choice.get("partner")) and titles.has(choice.get("action")):
-				_label(panel,"%d턴 결정 · %s · %s" % [turn-1,_nation_name(choice["partner"]),titles[choice["action"]]])
+				var partner := _nation_name(choice["partner"])
+				var previous: Variant = choice.get("from","")
+				if choice["action"]=="alternate" and previous is String and previous not in [campaign.side,choice["partner"]] and campaign.participants.has(previous):
+					partner = _nation_name(previous)+" → "+partner
+				_label(panel,"%d턴 결정 · %s · %s" % [turn-1,partner,titles[choice["action"]]])
 		if campaign._plan_int(chain.get("bought"),0,9999) and campaign._plan_int(chain.get("paid"),0,999999):
-			_label(panel,"%d턴 월말 · 실제 석유 %s / 지급 %d백만" % [turn-1,_tonnes(chain["bought"]),chain["paid"]])
+			_label(panel,"%d턴 월말 · 실제 석유 %s / 지급 %d백만" % [turn-1,_tonnes(chain["bought"]),chain["paid"]]).name = "EconomicCouncilSettlement_%d" % (turn-1)
 		var reactions: Variant=chain.get("reaction",[])
 		for reaction: Variant in (reactions if reactions is Array else []):
 			if not reaction is Dictionary or not campaign.participants.has(reaction.get("buyer")) or not campaign._plan_int(reaction.get("amount"),0,6):

@@ -151,10 +151,12 @@ func major_council_enabled() -> bool:
 func foreign_council_enabled() -> bool:
 	return GOALS.data.has(side) and participants.has(side) and participants.size()>=2
 
-func record_economic_council_choice(action: String, partner: String) -> void:
+func record_economic_council_choice(action: String, partner: String, previous_supplier: String = "") -> void:
 	if not action in ["keep","resume","hold","alternate","treaty"] or partner==side or not participants.has(partner):
 		return
 	var note := {"turn":turn,"action":action,"partner":partner}
+	if action=="alternate" and previous_supplier not in [side,partner] and participants.has(previous_supplier):
+		note["from"] = previous_supplier
 	if economic_council_choices.has(note): return
 	economic_council_choices.append(note)
 	if economic_council_choices.size()>4: economic_council_choices.pop_front()
@@ -164,13 +166,25 @@ func restore_economic_council_choices(raw: Variant) -> void:
 	if not raw is Array or raw.size()>4: return
 	for entry: Variant in raw:
 		if entry is Dictionary and _plan_int(entry.get("turn"),turn,turn) and entry.get("action") is String and entry.get("partner") is String:
-			record_economic_council_choice(entry["action"],entry["partner"])
+			var supplier: Variant = entry.get("from","")
+			record_economic_council_choice(entry["action"],entry["partner"],supplier if supplier is String else "")
 
 func _economic_council_markets() -> Dictionary:
 	var seen := {}
 	for route: Dictionary in trade.routes:
 		if route["resource"]=="oil" and route["direction"]=="buy": seen[route["partner"]]=true
-	for note: Dictionary in economic_council_choices: seen[note["partner"]]=true
+	for note: Dictionary in economic_council_choices:
+		seen[note["partner"]]=true
+		if note.has("from"): seen[note["from"]]=true
+	# A switch affects two markets. Keep observing both for two more settlements.
+	for round: Variant in chronicle.slice(-2):
+		if not round is Dictionary or not _plan_int(round.get("turn"),maxi(1,turn-1),turn): continue
+		var result: Variant = round.get("economic_council")
+		if not result is Dictionary or not result.get("choices") is Array: continue
+		for choice: Variant in result["choices"].slice(-4):
+			if not choice is Dictionary or choice.get("action")!="alternate": continue
+			for market: Variant in [choice.get("from"),choice.get("partner")]:
+				if market is String and market!=side and participants.has(market): seen[market]=true
 	return seen
 
 func _economic_council_result(observed: Dictionary) -> Dictionary:
