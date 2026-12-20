@@ -1228,6 +1228,12 @@ func _integrated_management(ui,saver) -> void:
 		if is_instance_valid(dialog):
 			var advisory: Control = dialog.find_child("CouncilPersonnel",true,false)
 			check(advisory!=null and advisory.size.x<=width,"Finance and diplomacy appointment controls fit "+str(width)+"px")
+			for rotated in [Vector2i(740,width),Vector2i(width,740)]:
+				root.size = rotated
+				await process_frame
+				await process_frame
+				var bounds := Rect2i(Vector2i.ZERO,Vector2i(ui.get_viewport_rect().size))
+				check(dialog.visible and bounds.encloses(Rect2i(dialog.position,dialog.size)) and dialog.get_ok_button().is_visible_in_tree(),"Personnel window fits after rotation "+str(rotated))
 			var shortlist: Control = dialog.find_child("FieldShortlist",true,false)
 			check(shortlist!=null and shortlist.get_child_count()<=4 and dialog.find_child("FieldRegion",true,false)!=null,"Personnel has regional navigation and up to three candidate buttons")
 			if shortlist!=null:

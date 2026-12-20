@@ -3447,7 +3447,16 @@ func _open_regular_personnel() -> void:
 		refresh.call())
 	refresh.call()
 	_enable_setup_touch_scroll(body,false)
-	_fit_headquarters(dialog)
+	dialog.popup_centered(_personnel_window_size())
+
+func _personnel_window_size() -> Vector2i:
+	var area := get_viewport_rect().size
+	return Vector2i(int(minf(650,area.x-16)),int(minf(620,area.y-54)))
+
+func _resize_regular_personnel() -> void:
+	if is_instance_valid(regular_personnel_dialog) and regular_personnel_dialog.visible:
+		regular_personnel_dialog.size = _personnel_window_size()
+		regular_personnel_dialog.move_to_center()
 
 func _appoint(remove: bool) -> void:
 	if _action_allowed():
@@ -5047,6 +5056,8 @@ func _responsive_layout() -> void:
 		_render_setup_cards()
 	if is_instance_valid(advisor_dialog) and advisor_dialog.visible:
 		_fit_advisor_frame.call_deferred()
+	if is_instance_valid(regular_personnel_dialog) and regular_personnel_dialog.visible:
+		_resize_regular_personnel.call_deferred()
 	if is_instance_valid(battle_grid) and campaign.battle_active:
 		_paint_battle.call_deferred()
 	var touch_height: float = 44.0 if actual.x < actual.y else 40.0
