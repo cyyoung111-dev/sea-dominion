@@ -21,6 +21,7 @@ const COUNCIL_RESOURCE_KEYS := ["gold","steel","food","oil","parts"]
 var council_dispatches: Array[Dictionary] = []
 var council_deferred_move: Dictionary = {}
 var council_plan: Dictionary = {}
+var major_council_order: Dictionary = {}
 var alternate_history: bool = false
 var battle_active: bool = false
 var battle_attacker: int = -1
@@ -55,6 +56,7 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	council_dispatches.clear()
 	council_deferred_move.clear()
 	council_plan.clear()
+	major_council_order.clear()
 	diplomacy.initialize(participants)
 	scenario.relations(diplomacy, participants, year, legacy)
 	if year == 1939:
@@ -116,6 +118,39 @@ func advance() -> bool:
 
 # Optional display fields: legacy and damaged report data do not affect orders or restoration.
 # Optional council continuity. The state never awards victory progress or authorizes an order.
+# Actual orders remain authoritative; this optional note only guides later meetings.
+func major_council_enabled() -> bool:
+	return "%s:%d:%d" % [side,year,start_month] in ["uk:1939:9","jp:1941:12","de:1939:9","us:1941:12","fr:1940:6","it:1940:6","su:1941:12"]
+
+func record_major_council_order(role: String, title: String, result: String, proposal: Dictionary, prior: Dictionary) -> void:
+	if not major_council_enabled() or not role in ["operations","logistics","shipyard","administration","finance","diplomacy"]:
+		return
+	major_council_order = {"turn":turn,"role":role,"title":title.left(180),"result":result.left(240),
+		"port":int(proposal.get("port",-1)),"origin":int(proposal.get("origin",-1)),"gold":int(prior["gold"]),"oil":int(prior["oil"]),
+		"own":owned_count(),"region":int(_major_council_region_count())}
+
+func _major_council_region_count() -> int:
+	var region: int = int(goal["region"])
+	var count := 0
+	for port: Dictionary in ports:
+		if int(port["region"])==region and (port["owner"]==side or diplomacy.relation(side,port["owner"])=="ally"):
+			count += 1
+	return count
+
+func restore_major_council_order(raw: Variant) -> void:
+	major_council_order.clear()
+	if not major_council_enabled() or not raw is Dictionary or not _plan_int(raw.get("turn"),1,turn) or raw.get("role") not in ["operations","logistics","shipyard","administration","finance","diplomacy"]:
+		return
+	if not raw.get("title") is String or not raw.get("result") is String:
+		return
+	for k: String in ["port","origin","gold","oil","own","region"]:
+		var low := -1 if k in ["port","origin"] else 0
+		var high := ports.size()-1 if k in ["port","origin"] else (ports.size() if k in ["own","region"] else 100000000)
+		if not _plan_int(raw.get(k),low,high):
+			return
+	major_council_order = {"turn":int(raw["turn"]),"role":raw["role"],"title":raw["title"].left(180),"result":raw["result"].left(240),
+		"port":int(raw["port"]),"origin":int(raw["origin"]),"gold":int(raw["gold"]),"oil":int(raw["oil"]),"own":int(raw["own"]),"region":int(raw["region"])}
+
 func council_plan_kind() -> String:
 	if side=="pl" and year==1939 and start_month==9:
 		return "rebuild"
