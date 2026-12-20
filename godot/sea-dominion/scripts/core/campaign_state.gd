@@ -144,7 +144,7 @@ func foreign_council_enabled() -> bool:
 	return GOALS.data.has(side) and participants.has(side) and participants.size()>=2
 
 func record_economic_council_choice(action: String, partner: String) -> void:
-	if not action in ["keep","hold","alternate","treaty"] or partner==side or not participants.has(partner):
+	if not action in ["keep","resume","hold","alternate","treaty"] or partner==side or not participants.has(partner):
 		return
 	var note := {"turn":turn,"action":action,"partner":partner}
 	if economic_council_choices.has(note): return
