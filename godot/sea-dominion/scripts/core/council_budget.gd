@@ -263,9 +263,13 @@ static func oil_comparison(game, index: int) -> Dictionary:
 	if index<0 or index>=game.trade.routes.size():
 		return {}
 	var current: Dictionary=game.trade.routes[index]
-	if current["resource"]!="oil" or current["direction"]!="buy" or current.get("paused",false):
+	if current["resource"]!="oil" or current["direction"]!="buy":
 		return {}
-	var base := forecast(game)
+	var paused: bool=current.get("paused",false)
+	var live: Dictionary=current.duplicate(true)
+	live["paused"]=false
+	var resume_ok: bool=game.ports[current["origin"]]["owner"]==game.side and game.ports[current["destination"]]["owner"]==current["partner"] and game.diplomacy.relation(game.side,current["partner"]) in ["ally","peace","truce"]
+	var base := forecast(game,{},{"council_oil_index":index,"council_oil_route":live}) if paused else forecast(game)
 	var keep: Dictionary=base["last_trade"][index]
 	var hold := forecast(game,{},{"council_oil_index":index})
 	var choices: Array[Dictionary]=[]
@@ -275,7 +279,7 @@ static func oil_comparison(game, index: int) -> Dictionary:
 				continue
 			var destination: int=game.ports.find_custom(func(p):return p["owner"]==nation)
 			if destination<0: continue
-			var route: Dictionary=current.duplicate(true)
+			var route: Dictionary=live.duplicate(true)
 			route["partner"]=nation
 			route["destination"]=destination
 			if game.trade.routes.any(func(r):return r["partner"]==nation and r["resource"]=="oil" and r["direction"]=="buy" and int(r["origin"])==int(current["origin"]) and int(r["destination"])==destination): continue
@@ -289,7 +293,7 @@ static func oil_comparison(game, index: int) -> Dictionary:
 		var cost:int=int(actual["amount"])*int(actual.get("price",0))
 		if alt.is_empty() or int(actual["amount"])>int(alt["arrival"]) or (int(actual["amount"])==int(alt["arrival"]) and cost<int(alt["paid"])):
 			alt={"route":row["route"],"arrival":int(actual["amount"]),"paid":cost,"oil":int(trial["resources"]["oil"]),"cash":int(trial["cash_due"])}
-	return {"month":game.turn,"index":index,"route":current.duplicate(true),
+	return {"month":game.turn,"index":index,"route":current.duplicate(true),"resume_ok":resume_ok,
 		"keep":{"arrival":int(keep["amount"]),"paid":int(keep["amount"])*int(keep.get("price",0)),"oil":int(base["resources"]["oil"]),"cash":int(base["cash_due"])},
 		"hold":{"arrival":0,"paid":0,"oil":int(hold["resources"]["oil"]),"cash":int(hold["cash_due"])},"alternate":alt}
 

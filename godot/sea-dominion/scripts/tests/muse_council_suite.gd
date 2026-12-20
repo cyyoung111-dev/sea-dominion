@@ -164,6 +164,7 @@ func _run() -> void:
 	await _civil_followup_paths(ui,saver)
 	await _oil_competition_paths(ui,saver)
 	await _multiturn_economic_council(ui,saver)
+	await _trade_scene_followup(ui,saver)
 
 	await _battle_readiness_interface(ui,saver)
 	await _fleet_touch_scroll(ui,saver)
@@ -178,6 +179,82 @@ func _run() -> void:
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
+
+func _trade_scene_followup(ui,saver) -> void:
+	var seed:=Game.new()
+	check(seed.start("uk",0,["uk","no","nl","pt"]),"Start the oil result scene fixture")
+	var port: int=seed.WORLD.data["homes"]["no"]
+	seed.diplomacy.change("uk","no","peace")
+	seed.diplomacy.change("uk","pt","peace")
+	seed.diplomacy.change("nl","no","peace")
+	seed.economy.resources["oil"]=22
+	seed.trade.foreign["no"]["oil"]=17
+	seed.trade.foreign["pt"]["oil"]=16
+	seed.trade.foreign["nl"]["oil"]=10
+	seed.ai.economies["nl"].resources["oil"]=24
+	check(seed.trade.add_route("uk","no","oil",18,"buy",seed.goal["home"],port,seed.ports,seed.diplomacy),"Existing oil contract")
+	seed.record_foreign_council_action("no","oil","peace",seed.trade.routes[0])
+	check(seed.advance() and seed.trade.last[0].get("oil_crowding",0)>0,"Actual player receipt and rival order precede the follow-up")
+	var snap: Dictionary=saver.snapshot(seed)
+	var previous=ui.campaign
+	for width: int in [320,390]:
+		var g:=Game.new()
+		check(saver.restore(g,snap),"Same actual result restored for both viewports")
+		ui._close_council()
+		ui.campaign=g
+		ui.playtest_session=false
+		ui._show_game()
+		ui._refresh_campaign()
+		root.size=Vector2i(width,740)
+		await process_frame
+		ui._toggle_advisors()
+		ui._choose_advisor_category("foreign")
+		ui._choose_foreign_council_partner("no",g.turn)
+		await process_frame
+		var before: Dictionary=saver.snapshot(g)
+		var chain: Control=ui.advisor_details.find_child("EconomicCouncilChain",true,false)
+		var pier: TextureRect=ui.advisor_details.find_child("OilPierOutcomeArt",true,false)
+		var row: Control=chain.find_child("OilCompetitionCouncil",true,false) if chain!=null else null
+		check(ui.advisor_banner.texture!=null and ui.advisor_banner.texture.resource_path.ends_with("trade-council-seven.webp"),"New seven-person art opens automatically on the foreign council")
+		check(pier!=null and pier.texture!=null and pier.texture.resource_path.ends_with("trade-oil-civilian-pier.webp") and pier.custom_minimum_size.y<=76 and pier.mouse_filter==Control.MOUSE_FILTER_IGNORE,"Actual outcome automatically shows non-blocking scaled pier art")
+		check(row!=null and row.find_child("OilCouncilActual",true,false)!=null and saver.snapshot(g)==before,"Actual result and available follow-up are on one read-only card")
+		if row==null: continue
+		var keep: Button=row.find_child("OilCouncilKeepConfirm",true,false)
+		var hold: Button=row.find_child("OilCouncilHold",true,false)
+		check(keep!=null and hold!=null and hold.get_global_rect().end.x<=width+1,"Available action controls fit narrow view")
+		if hold==null: continue
+		hold.pressed.emit()
+		check(ui.civic_review!=null and saver.snapshot(g)==before,"Following result into confirmation does not execute")
+		if ui.civic_review==null: continue
+		ui.civic_review.confirmed.emit()
+		await process_frame
+		var frozen: Dictionary=saver.snapshot(g)
+		check(g.trade.routes[0]["paused"] and g.economy.gold==int(before["economy"]["gold"]),"Hold only pauses existing contract")
+		var go: Button=ui.advisor_details.find_child("OilCouncilKeepConfirm",true,false)
+		check(go!=null and not go.disabled and go.text.contains("재개"),"Paused contract offers a lawful explicit resumption")
+		if go==null: continue
+		if width==320:
+			var fresh: Dictionary=Budget.oil_comparison(g,0)
+			g.diplomacy.change("uk","no","war")
+			check(not ui._apply_oil_council_decision("keep",fresh) and g.trade.routes[0]["paused"],"Cannot resume a stale quote after war closes the route")
+			ui._choose_advisor_category("foreign")
+			ui._choose_foreign_council_partner("no",g.turn)
+			go=ui.advisor_details.find_child("OilCouncilKeepConfirm",true,false)
+			check(go!=null and go.disabled,"Unavailable resumption is disabled in the live follow-up")
+		else:
+			go.pressed.emit()
+			check(ui.civic_review!=null and saver.snapshot(g)==frozen,"Resume preview has no asset or route mutation")
+			if ui.civic_review!=null:
+				ui.civic_review.confirmed.emit()
+				await process_frame
+				check(not g.trade.routes[0]["paused"] and g.economy.gold==int(before["economy"]["gold"]) and g.economic_council_choices.any(func(note):return note["action"]=="resume"),"Only explicit legal confirmation resumes and records the action")
+		ui._choose_advisor_category("priority")
+		check(ui.advisor_banner.texture!=null and ui.advisor_banner.texture.resource_path.ends_with("staff-council-seven-v2.webp"),"General council keeps its original image")
+	ui._close_council()
+	ui.campaign=previous
+	ui._show_game()
+	ui._refresh_campaign()
+	await process_frame
 
 func _multiturn_economic_council(ui,saver) -> void:
 	var initial:=Game.new()
