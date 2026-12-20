@@ -236,6 +236,27 @@ func _council_dispatch_review(raw: Variant) -> Dictionary:
 		if (value is int or value is float) and is_finite(float(value)) and float(value)==floorf(float(value)) and absf(float(value))<=1000000000:
 			if key not in ["port","origin"] or (int(value)>=0 and int(value)<ports.size()):
 				clean[key] = int(value)
+	if raw.get("goal_checked") is bool and raw["goal_checked"]:
+		clean["goal_checked"] = true
+	var changes: Variant = raw.get("goals")
+	if changes is Array and changes.size()<=8:
+		var rows: Array[Dictionary] = []
+		var seen := {}
+		for row in changes:
+			if not row is Dictionary or not row.get("name") in ["본토 유지","자국 항구","해역 확보","경과 턴","보유 자금","본토 상업","국가 발전 과제","비교전 상태"] or seen.has(row["name"]):
+				continue
+			var numbers := {}
+			for key: String in ["before","after","target"]:
+				var v: Variant = row.get(key)
+				if (v is int or v is float) and is_finite(float(v)) and float(v)==floorf(float(v)) and absf(float(v))<=1000000000:
+					numbers[key] = int(v)
+			if numbers.size()!=3 or numbers["target"]<=0 or numbers["before"]==numbers["after"]:
+				continue
+			numbers["name"] = row["name"]
+			rows.append(numbers)
+			seen[row["name"]] = true
+		if not rows.is_empty():
+			clean["goals"] = rows
 	return clean
 
 func record_council_dispatch(title: String, result: String, before: Dictionary, review: Dictionary = {}) -> void:

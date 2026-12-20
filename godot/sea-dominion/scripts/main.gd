@@ -7978,6 +7978,54 @@ func _render_council_departure_risk(parent: VBoxContainer, proposal: Dictionary)
 	var explanation := "함대와 요새 없이 인접 교전국 항구 %d곳에 노출됩니다. 점령이 확정되는 것은 아닙니다." % enemies if exposed else ("인접 교전국 항구 %d곳. 현재 보이는 방어 상태로, 다음 턴 결과는 확정할 수 없습니다." % enemies if enemies>0 else "현재 인접 항로에 교전국 항구가 없습니다.")
 	_label(card,explanation).name = "CouncilDepartureExposureReason"
 
+func _council_goal_link(role: String, p: Dictionary) -> String:
+	var targets: Dictionary = campaign.victory.targets
+	match role:
+		"operations": return "승리 조건 · 이동만으로 보유 항구나 해역 확보가 늘지 않습니다."
+		"administration":
+			var named := PackedStringArray()
+			if int(targets.get("commerce",0))>0 and int(p.get("port",-1))==int(campaign.goal.get("home",-2)):
+				named.append("본토 상업")
+			if int(targets.get("program",0))>0:
+				named.append("국가 발전 과제")
+			if int(targets.get("gold",0))>0:
+				named.append("보유 자금(지출)")
+			if not named.is_empty():
+				return "승리 조건 관련 · "+" / ".join(named)+" · 실제 변화는 집행 뒤 확인"
+		"diplomacy":
+			if p.get("action")=="treaty" and int(targets.get("program",0))>0:
+				return "승리 조건 관련 · 실제 유효한 통상협정은 국가 발전 과제에 반영될 수 있습니다."
+			if bool(targets.get("neutral",false)):
+				return "승리 조건 관련 · 비교전 상태는 휴전·협상 명칭이 아니라 실제 교전 여부로 판단합니다."
+		"shipyard":
+			return "승리 조건 · 발주나 수리 자체는 항구 확보가 아닙니다. 지출과 전력 준비를 구분합니다."
+	return "승리 조건 · 즉시 충족을 보장하지 않습니다. 집행 뒤 실제 변화만 기록합니다."
+
+func _council_goal_changes(before: Array, after: Array) -> Array[Dictionary]:
+	var changes: Array[Dictionary] = []
+	for row: Dictionary in after:
+		for previous: Dictionary in before:
+			if previous["name"]!=row["name"] or previous["target"]!=row["target"] or previous["actual"]==row["actual"]:
+				continue
+			changes.append({"name":row["name"],"before":int(previous["actual"]),"after":int(row["actual"]),"target":int(row["target"])})
+			break
+	return changes
+
+func _render_dispatch_goal_changes(parent: VBoxContainer, entry: Dictionary) -> void:
+	var receipt: Dictionary = entry.get("review",{})
+	if not receipt.has("goals"):
+		if bool(receipt.get("goal_checked",false)):
+			_label(parent,"승리 조건 · 이 명령 직후 수치 변화 없음")
+		return
+	for row: Dictionary in receipt["goals"]:
+		var before := int(row["before"])
+		var after := int(row["after"])
+		var target := int(row["target"])
+		var mark := " · 충족" if after>=target and before<target else (" · 다시 미충족" if after<target and before>=target else "")
+		var unit: String = {"자국 항구":"곳","해역 확보":"곳","본토 상업":"단계","보유 자금":"백만","국가 발전 과제":"개"}.get(row["name"],"")
+		var line := "%s · %d → %d%s / 목표 %d%s%s" % [_goal_measure_label(row["name"]),before,after,unit,target,unit,mark]
+		_label(parent,"승리 조건 · 실제 "+line).name = "CouncilGoalReceipt_"+str(row["name"])
+
 func _render_council_outcome_summary(parent: VBoxContainer, role: String, proposal: Dictionary, baseline: Dictionary, projection: Dictionary) -> void:
 	parent.name = "CouncilOutcomeSummary"
 	_display_heading(_label(parent,"지금 실행하면"),UI_DETAIL_SIZE)
@@ -7998,6 +8046,11 @@ func _render_council_outcome_summary(parent: VBoxContainer, role: String, propos
 		"diplomacy":
 			immediate = "승인·성공 시: "+immediate if playtest_session else "성공 시: "+immediate
 	_label(parent,immediate).name = "CouncilOutcomeImmediate"
+	if not playtest_session:
+		var focus: String = str(advisor_terms.get("scenario_focus",""))
+		if not focus.is_empty():
+			_label(parent,"이번 시나리오 쟁점 · "+focus)
+		_label(parent,_council_goal_link(role,proposal)).name = "CouncilGoalDecisionLink"
 	_display_heading(_label(parent,"보류하면"),UI_DETAIL_SIZE)
 	_label(parent,hold).name = "CouncilOutcomeHold"
 	if not playtest_session and role=="operations" and not advisor_terms.has("warning_move") and not advisor_terms.has("motion_origin"):
@@ -8159,6 +8212,7 @@ func _render_dispatch_comparison(parent: VBoxContainer, entry: Dictionary, settl
 		return
 	_label(parent,"결정 전 예상 · "+str(receipt["expected"]))
 	_label(parent,"집행 직후 실제 · "+_council_dispatch_effect(entry))
+	_render_dispatch_goal_changes(parent,entry)
 	if not settled:
 		return
 	var actual: Dictionary = campaign.last_settlement_record()
@@ -8399,7 +8453,7 @@ func _execute_advice(authorized: bool = false) -> bool:
 	var dispatch_metric := 0 if playtest_session else _dispatch_metric(role,p)
 	var expected_now := _review_consequence(role,p)
 	var projected := {} if playtest_session else BudgetPlan.alternatives(campaign,role,p)
-	var before_goal: Array = campaign.victory.council_progress(campaign)["rows"] if playtest_session else []
+	var before_goal: Array = campaign.victory.council_progress(campaign)["rows"]
 	var ok := false
 	match role:
 		"operations": ok = campaign.naval.move(p["fleet"],p["port"],campaign.side,campaign.turn,campaign.ports,campaign.diplomacy,campaign.economy)
@@ -8431,7 +8485,9 @@ func _execute_advice(authorized: bool = false) -> bool:
 		if entry.has("warning_move"):
 			dispatch_title = _port_response_title("재배치",int(p["port"]))
 			dispatch_result = _port_name(int(p["origin"]))+" 출발 · "+dispatch_result
-		var receipt := {"expected":expected_now,"port":int(p.get("port",-1)),"origin":int(p.get("origin",-1))}
+		var after_goal: Array = campaign.victory.council_progress(campaign)["rows"]
+		var receipt := {"expected":expected_now,"port":int(p.get("port",-1)),"origin":int(p.get("origin",-1)),
+			"goal_checked":true,"goals":_council_goal_changes(before_goal,after_goal)}
 		if not projected.is_empty():
 			receipt["projected_gold"] = int(projected["cash_due"])
 			receipt["projected_oil"] = int(projected["resources"]["oil"])
@@ -8559,7 +8615,7 @@ func _refresh_first_turn() -> void:
 		elif advisor_scene_step==1:
 			advisor_execute_button.text = "결정 보기"
 		else:
-			advisor_execute_button.text = "실행 · %d점" % cost if playtest_session else "명령 실행"
+			advisor_execute_button.text = "실행 · %d점" % cost if playtest_session else "확정하고 집행"
 		advisor_back_button.text = "목록으로"
 		advisor_execute_button.disabled = advisor_scene_step==2 and playtest_session and cost > strategy_trial.remaining()
 		_enable_setup_touch_scroll(advisor_details,false)
@@ -8837,6 +8893,7 @@ func _render_council_latest_receipt() -> void:
 	if not receipt.is_empty():
 		_label(card,"결정 전 예상 · "+str(receipt["expected"]))
 	_label(card,_council_dispatch_effect(entry)).name = "CouncilLatestReceiptEffect"
+	_render_dispatch_goal_changes(card,entry)
 
 func _show_priority_port_comparison(id: int, turn: int) -> void:
 	if not advisor_dialog.visible or not advisor_details_open or not advisor_terms.is_empty() or advisor_category!="priority" or campaign.turn!=turn:
@@ -8885,10 +8942,100 @@ func _render_regular_council_priority(proposals: Dictionary) -> void:
 		action.custom_minimum_size.y = 44
 		action.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
+# Authored opening briefs organize actual, currently legal proposals.
+# They do not award points, assign orders or change national victory tests.
+func _scenario_council_brief() -> Dictionary:
+	if playtest_session or campaign.turn>3:
+		return {}
+	var packets: Dictionary = {
+		"uk:1939:9":[
+			["본거지를 비울 것인가","출항의 이점과 본거지에 남는 전력을 비교하세요. 항구 소유권은 출항만으로 바뀌지 않습니다.",["operations","logistics","administration"]],
+			["항구 유지비와 새 함정","첫 월말에 항구를 잃었다면 우선 경보를 보세요. 유지 중이라면 지금 쓸 예산과 나중에 도착할 함정을 비교합니다.",["shipyard","finance","operations"]],
+			["이번 달 선택을 이어갈까","지난달 실제 항구 변동과 다음 달 예산을 확인한 뒤 기존 운용을 유지하거나 바꿉니다.",["logistics","operations","diplomacy"]]],
+		"jp:1941:12":[
+			["석유를 쓸 곳은 한 곳","출항은 오늘 석유와 함대 행동을 쓰고, 수입·예비금은 이후 선택지를 남깁니다.",["finance","operations","logistics"]],
+			["입고 뒤 다시 계산","계약량 대신 월말 실제 석유를 보고, 거점을 지킬지 함대를 이동시킬지 정합니다.",["logistics","finance","operations"]],
+			["거점과 함정 중 우선순위","새 함정은 오늘 해역을 넓혀 주지 않습니다. 현재 거점과 석유 잔고를 보고 다음 달을 준비합니다.",["operations","shipyard","finance"]]],
+		"us:1941:12":[
+			["조선소의 시간표","돈을 써도 새 함정은 인도 전까지 쓸 수 없습니다. 현재 함대를 재배치하는 안과 비교합니다.",["shipyard","operations","diplomacy"]],
+			["태평양 운용과 외교","기존 함대에 쓸 자원과 외교·교역으로 확보할 여유를 비교합니다. 동맹으로 인정되는 범위는 실제 상태를 따릅니다.",["diplomacy","operations","finance"]],
+			["발주가 전력으로 바뀌는 시점","월말 보고에서 실제 인도와 보유 전력을 확인하고 추가 발주와 항구 개발을 비교합니다.",["administration","shipyard","logistics"]]],
+		"pl:1939:9":[
+			["남길 것, 지킬 것","본토 유지와 보유 항구가 먼저입니다. 한 척을 옮긴다고 항구가 늘지는 않습니다.",["operations","administration","logistics"]],
+			["남은 항구에서 재건","월말에 남은 항구와 자금을 확인하세요. 개발은 장기 과제에 도움이 될 수 있지만 당장 자금은 줄어듭니다.",["administration","finance","logistics"]],
+			["생존 다음의 자립","지속 가능한 자금과 발전 과제를 비교하세요. 협정·개발이 실제 목표를 얼마나 바꿨는지는 집행 뒤 확인합니다.",["finance","diplomacy","administration"]]]
+	}
+	var key := "%s:%d:%d" % [campaign.side,campaign.year,campaign.start_month]
+	var packet: Array = packets.get(key,[])
+	if packet.is_empty() or campaign.turn<1:
+		return {}
+	var choice: Array = packet[campaign.turn-1]
+	return {"title":choice[0],"text":choice[1],"roles":choice[2]}
+
+func _scenario_choice_roles(roles: Array, proposals: Dictionary) -> Array[String]:
+	var chosen: Array[String] = []
+	for role: String in roles+["operations","administration","shipyard","finance","diplomacy","logistics","intelligence"]:
+		if chosen.size()>=3:
+			break
+		if not chosen.has(role) and not proposals.get(role,{}).is_empty():
+			chosen.append(role)
+	return chosen
+
+func _open_council_decision_direct(role: String, proposal: Dictionary, turn: int, focus: String = "") -> void:
+	if not advisor_dialog.visible or not advisor_details_open or playtest_session or not advisor_terms.is_empty() or campaign.turn!=turn:
+		return
+	if not _action_allowed() or _staff_proposals().get(role,{})!=proposal:
+		advisor_result = "조건이 바뀌었습니다. 현재 안건을 다시 비교하세요."
+		_refresh_first_turn()
+		return
+	_open_advisor_role(role)
+	if advisor_terms.is_empty():
+		return
+	if not focus.is_empty():
+		advisor_terms["scenario_focus"] = focus
+	advisor_scene_step = 2
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",0)
+
+func _hold_scenario_choices(turn: int) -> void:
+	if playtest_session or not advisor_dialog.visible or not advisor_details_open or not advisor_terms.is_empty() or campaign.turn!=turn:
+		return
+	advisor_result = "집행하지 않고 보류했습니다. 자원·함대 행동·턴은 그대로입니다."
+	_refresh_first_turn()
+
+func _render_scenario_council_brief(proposals: Dictionary) -> void:
+	var brief := _scenario_council_brief()
+	if brief.is_empty():
+		return
+	var panel := _paper(advisor_details,Color("#293f48"),true)
+	panel.name = "ScenarioCouncilBrief"
+	var headline: String = brief["title"]
+	_display_heading(_label(panel,"첫 3턴 · %d/3 · %s" % [campaign.turn,headline]),16)
+	_label(panel,str(brief["text"]))
+	var roles := _scenario_choice_roles(brief["roles"],proposals)
+	var goal: Dictionary = campaign.victory.council_progress(campaign)
+	var unmet: Array = goal["rows"].filter(func(row):return int(row["missing"])>0 and row["name"]!="경과 턴")
+	if not unmet.is_empty():
+		_label(panel,"지금 승리 과제 · "+_regular_goal_progress_line(unmet[0]))
+	for role: String in roles:
+		var offer: Dictionary = proposals[role]
+		var card := _paper(panel,Color("#24454b"),true)
+		_display_heading(_label(card,COUNCIL_OFFICES[role]+" · "+_council_choice_title(role,offer)),14)
+		_label(card,_review_consequence(role,offer))
+		_label(card,_council_goal_link(role,offer))
+		var ready := _button(card,"이 안 결정 보기",_open_council_decision_direct.bind(role,offer.duplicate(true),campaign.turn,headline))
+		ready.name = "ScenarioDecision_"+role
+		ready.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var debate := _button(card,"이 안의 참모 의견 듣기",_open_advisor_role.bind(role))
+		debate.name = "ScenarioDebate_"+role
+		debate.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_button(panel,"지금은 집행하지 않기",_hold_scenario_choices.bind(campaign.turn)).name = "ScenarioHold"
+
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	if advisor_result.begins_with("명령 집행 완료"):
 		_render_council_latest_receipt()
 	_render_regular_council_priority(proposals)
+	_render_scenario_council_brief(proposals)
 	if campaign.turn>1:
 		_render_council_port_response(advisor_details,campaign.last_council_dispatches())
 		_render_deferred_move_expiry()
@@ -8936,6 +9083,9 @@ func _render_regular_council_comparison(proposals: Dictionary) -> void:
 		var pick := _button(card,"검토 · "+title,_open_advisor_role.bind(role))
 		pick.name = "Compare_"+role
 		pick.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var decide := _button(card,"결정 바로 보기",_open_council_decision_direct.bind(role,plan.duplicate(true),campaign.turn))
+		decide.name = "DirectDecision_"+role
+		decide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if shown==0:
 		_label(sheet,"지금 검토할 수 있는 안건이 없습니다.")
 
