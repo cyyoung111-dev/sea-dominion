@@ -443,12 +443,40 @@ func _oil_competition_paths(ui,saver) -> void:
 		ui.civic_review.confirmed.emit()
 		await process_frame
 		check(g.trade.routes.size()==1 and g.economy.gold==original.economy.gold and g.trade.routes[0]["partner"]==("pt" if width==320 else "no") and bool(g.trade.routes[0]["paused"])==(width==390),"Only the confirmed contract changes and no upfront payment")
+		var reread_before := Game.new()
+		check(saver.restore(reread_before,saver.snapshot(g)),"Oil choice can be saved before settlement")
+		if width==320:
+			check(reread_before.economic_council_choices.back().get("from")=="no" and reread_before._economic_council_markets().has("no") and reread_before._economic_council_markets().has("pt"),"Switch retains both monitored suppliers through save/load")
 		check(g.advance(),"Actual campaign reaches next meeting")
 		var party: String="pt" if width==320 else "no"
 		var record: Dictionary=g.foreign_council_cases[party].get("receipt",{})
 		check(record.get("amount")== (16 if width==320 else 0) and record.get("status")==("delivered" if width==320 else "paused"),"Next meeting uses exact route and calendar receipt")
 		var restored:=Game.new()
 		check(saver.restore(restored,saver.snapshot(g)) and restored.foreign_council_cases[party].get("receipt")==record,"Route and attributed receipt save/restore")
+		var outcome_card := VBoxContainer.new()
+		var pre_view: Dictionary =saver.snapshot(g)
+		ui._render_economic_council_chain(outcome_card,party)
+		var picture := outcome_card.find_child("OilPierOutcomeArt",true,false) as TextureRect
+		var expected_art := "trade-supplier-change.webp" if width==320 else "trade-suspended-berth.webp"
+		check(picture!=null and picture.texture!=null and picture.texture.resource_path.ends_with(expected_art) and picture.mouse_filter==Control.MOUSE_FILTER_IGNORE,"The confirmed choice has its own touch-safe scene")
+		check(saver.snapshot(g)==pre_view,"Opening the outcome report never changes campaign state")
+		outcome_card.free()
+		if width==320:
+			check(restored._economic_council_markets().has("no"),"Previous market stays in the second settlement after save/load")
+		check(g.advance(),"Run the second calendar month")
+		if width==320:
+			check(g._economic_council_markets().has("no"),"Previous market stays in the third settlement")
+		check(g.advance(),"Run the third calendar month without repeating the decision")
+		if width==320:
+			check(not g._economic_council_markets().has("no"),"Previous market does not become a permanent watch")
+		var three := VBoxContainer.new()
+		ui._render_economic_council_chain(three,party)
+		for day: int in range(1,4):
+			check(three.find_child("EconomicCouncilSettlement_%d" % day,true,false)!=null,"Three separate verified trade months are visible")
+		var three_art := three.find_child("OilPierOutcomeArt",true,false) as TextureRect
+		check(three_art!=null and three_art.texture!=null and three_art.texture.resource_path.ends_with(expected_art),"The decision scene stays visible through the third settlement")
+		three.free()
+		print("OIL_THREE_MONTH_PATH ", "switch" if width==320 else "hold", " ", JSON.stringify(g.chronicle.slice(-3).map(func(x): return x.get("economic_council",{}))))
 	var defended:=Game.new()
 	check(saver.restore(defended,before),"Load exact matched contract")
 	var contract: Dictionary = defended.trade.routes[0].duplicate()
