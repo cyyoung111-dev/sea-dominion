@@ -156,6 +156,7 @@ func _run() -> void:
 	await _regular_acting_debate_and_departure(ui,saver)
 	await _integrated_management(ui,saver)
 	await _scenario_victory_integration(ui,saver)
+	await _long_council_paths(ui,saver)
 
 	await _battle_readiness_interface(ui,saver)
 	await _fleet_touch_scroll(ui,saver)
@@ -170,6 +171,99 @@ func _run() -> void:
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
+
+func _long_council_paths(ui,saver) -> void:
+	var previous = ui.campaign
+	for country: String in ["pl","us"]:
+		var fixture := Game.new()
+		fixture.ai.difficulty = "normal" if country=="pl" else "easy"
+		var peers: Array = ["pl","us","uk"] if country=="pl" else Game.GOALS.data.keys()
+		check(fixture.start(country,0 if country=="pl" else 2,peers),"Long agenda campaign starts")
+		var variant := Game.new()
+		check(saver.restore(variant,saver.snapshot(fixture)),"Both long agenda lanes start from the same save")
+		for lane: int in [0,1]:
+			var game := fixture if lane==0 else variant
+			ui._close_council()
+			ui.playtest_session=false
+			ui.campaign=game
+			ui._show_game()
+			ui._refresh_campaign()
+			root.size=Vector2i(320 if lane==0 else 390,740)
+			await process_frame
+			ui._toggle_advisors()
+			ui._choose_advisor_category("priority")
+			var snapshot: Dictionary = saver.snapshot(game)
+			var block: Control = ui.advisor_details.find_child("LongCouncilPlan",true,false)
+			check(block!=null,"Long plan renders on narrow screen")
+			if block==null:
+				continue
+			var button: Button = block.find_child("LongCouncil_"+("administration" if country=="pl" else "shipyard") if lane==0 else "LongCouncilHold",true,false)
+			check(button!=null,"Opening offers real investment/order, or hold")
+			if button==null:
+				continue
+			button.pressed.emit()
+			check(saver.snapshot(game)==snapshot,"Opening approval or hold does not issue an order")
+			if lane==0:
+				check(ui._execute_advice(),"Explicit opening command succeeds "+country)
+			check(game.council_plan.is_empty()==(lane==1),"Only confirmed command creates a plan")
+			var checkpoint := Game.new()
+			check(saver.restore(checkpoint,saver.snapshot(game)) and checkpoint.council_plan==game.council_plan,"Long plan survives save and restore")
+			var legacy: Dictionary = saver.snapshot(game)
+			legacy.erase("council_plan")
+			check(saver.restore(checkpoint,legacy) and checkpoint.council_plan.is_empty(),"Old saves do not invent a plan")
+			if lane==1:
+				check(game.advance() and game.council_plan.is_empty(),"Holding does not create a next-turn commitment")
+				if country=="pl":
+					for month: int in range(32):
+						if not game.advance():
+							break
+					check(not game.outcome.get("win",false),"Same Polish start without the decisions fails actual victory")
+					print("LONG_POLAND_HELD ",game.turn," ",JSON.stringify(game.outcome))
+				continue
+			ui._close_council()
+			if country=="pl":
+				check(game.advance() and game.council_plan["started"]==1,"Actual settlement preserves Polish opening investment")
+				ui._refresh_campaign()
+				ui._toggle_advisors()
+				ui._choose_advisor_category("priority")
+				var second: Button = ui.advisor_details.find_child("LongCouncil_diplomacy",true,false)
+				check(second!=null,"Polish second turn offers lawful development follow-up")
+				if second!=null:
+					second.pressed.emit()
+					check(ui._execute_advice(),"Polish follow-up executes existing treaty")
+				ui._close_council()
+				for month: int in range(32):
+					if not game.advance():
+						break
+				check(game.outcome.get("win",false) and game.victory.evaluate(game).get("win",false),"Polish legal opening and follow-up reach actual, unchanged victory")
+				print("LONG_POLAND ",game.turn," ",JSON.stringify(game.outcome))
+			else:
+				var deadline: int = game.council_plan["due"]
+				var lost := Game.new()
+				check(saver.restore(lost,saver.snapshot(game)),"Independent lost-yard fixture restores pending plan")
+				lost.ports[int(lost.council_plan["port"])]["owner"]="jp"
+				check(lost.advance() and lost.council_plan.get("stage")=="lost","Loss of the yard blocks the planned commissioning")
+				check(game.council_plan["stage"]=="ordered" and ui._long_council_move_offer().is_empty(),"New fleet cannot act before actual delivery")
+				while game.turn<deadline and game.advance():
+					pass
+				check(game.council_plan["stage"]=="delivered","Actual completion event unlocks commissioned fleet")
+				check(saver.restore(checkpoint,saver.snapshot(game)) and checkpoint.council_plan==game.council_plan,"Commissioned stage round-trips")
+				ui._refresh_campaign()
+				ui._toggle_advisors()
+				ui._choose_advisor_category("priority")
+				var deployment: Button = ui.advisor_details.find_child("LongCouncilCommissionMove",true,false)
+				check(deployment!=null,"Only ordered-then-delivered lane offers the commissioned fleet")
+				if deployment!=null:
+					var current: Dictionary = saver.snapshot(game)
+					var expected: Dictionary = ui._long_council_move_offer()
+					deployment.pressed.emit()
+					check(saver.snapshot(game)==current and ui.advisor_terms["proposal"]==expected,"Commission review preserves exact valid fleet")
+					check(ui._execute_advice() and game.council_plan["stage"]=="assigned","Commissioned deployment uses normal legal movement")
+				print("LONG_US ",game.turn," ",JSON.stringify(game.council_plan))
+			ui._close_council()
+	ui.campaign=previous
+	ui._show_game()
+	ui._refresh_campaign()
 
 func _scenario_victory_integration(ui,saver) -> void:
 	var previous = ui.campaign
