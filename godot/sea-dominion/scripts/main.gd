@@ -6580,6 +6580,10 @@ func _staff_proposals() -> Dictionary:
 			if campaign.diplomacy.relation(campaign.side,side) == "war":
 				list["intelligence"] = {"target":side,"action":"recon","cost":25}
 				break
+	if not playtest_session and campaign.side=="jp" and campaign.major_council_enabled():
+		var oil_import := BudgetPlan.oil_route(campaign,BudgetPlan.forecast(campaign))
+		if not oil_import.is_empty():
+			list["finance"] = oil_import
 	if playtest_session:
 		var budget := BudgetPlan.forecast(campaign)
 		if not strategy_trial.posting(campaign,"finance").is_empty():
@@ -8503,6 +8507,7 @@ func _execute_advice(authorized: bool = false) -> bool:
 			receipt["projected_parts"] = int(projected["resources"]["parts"])
 		campaign.record_council_dispatch(dispatch_title,dispatch_result,dispatch_before,receipt)
 		campaign.record_council_plan_command(role,p)
+		campaign.record_major_council_order(role,dispatch_title,dispatch_result,p,dispatch_before)
 	if ok and playtest_session:
 		strategy_trial.spent += points
 		if role=="finance" and p.has("reserve") and bool(entry.get("reserve_pledge",false)):
@@ -9266,10 +9271,137 @@ func _render_long_council_plan(proposals: Dictionary) -> void:
 	_button(panel,"이번 달은 추가 집행 없이 유지",_council_plan_hold.bind(campaign.turn)).name = "LongCouncilHold"
 	_label(panel,"이 계획은 별도 점수를 주지 않습니다. 위 수치는 현재 승리 판정의 실제 조건입니다.")
 
+func _major_council_profile(proposals: Dictionary) -> Dictionary:
+	if playtest_session or not campaign.major_council_enabled():
+		return {}
+	var old: Dictionary = campaign.major_council_order
+	var prior_role: String = old.get("role","")
+	var exposes: bool = int(proposals.get("operations",{}).get("source_risk",0))>0
+	var danger := _council_opening_port_warnings()
+	var budget := BudgetPlan.forecast(campaign)
+	var cash_tight: bool = int(budget["cash_due"])<int(budget["reserve"])
+	var fuel_tight: bool = int(budget["resources"]["oil"])<int(budget["fleet_oil"]) or (prior_role=="operations" and int(campaign.economy.resources["oil"])<int(old["oil"]))
+	var region_now: int = campaign._major_council_region_count()
+	var coverage_loss: bool = not old.is_empty() and region_now<int(old["region"])
+	var home_lost: bool = campaign.ports[int(campaign.goal["home"])]["owner"]!=campaign.side
+	var yard := campaign.yard_review()
+	var roles: Array[String] = []
+	var title := ""
+	var conflict := ""
+	var answer := ""
+	match campaign.side:
+		"uk":
+			title = "대서양의 빈자리"
+			conflict = "작전: 필요한 항구에 배를 보내죠. / 군수: 그 배가 떠나면 출발지는 누가 맡습니까?"
+			if home_lost or coverage_loss or not danger.is_empty():
+				answer = "지금은 거점부터 다시 지켜야 합니다. 실제 항구 경보를 확인하고 보급·재배치를 검토하세요."
+				roles = ["logistics","operations","finance"]
+			else:
+				answer = "출발지 공백이 남습니다. 보급·잔류도 비교하세요." if exposes else "당장 확인된 경보가 없다면 보급을 먼저 하거나, 현재 이동안을 비교할 수 있습니다."
+				roles = ["operations","logistics","diplomacy"]
+		"jp":
+			title = "이번 출항과 다음 달 석유"
+			conflict = "작전: 지금 움직여야 합니다. / 재정: 오늘 쓴 연료를 다음 달에도 쓸 수는 없습니다."
+			if fuel_tight or cash_tight:
+				answer = "이번 전망으로는 여유가 부족합니다. 예비금·유효한 수입안·현 위치 보급을 먼저 비교하세요."
+				roles = ["finance","logistics","operations"]
+			else:
+				answer = "현재 잔고에선 출항과 예비금 중 선택할 수 있습니다. 입고가 확정된 것으로 계산하지 않습니다."
+				roles = ["operations","finance","logistics"]
+		"de":
+			title = "대서양 확장과 수리 여력"
+			conflict = "작전: 새 거점이 필요합니다. / 조선: 손상된 배를 계속 보내면 다음 달 쓸 전력이 줄어듭니다."
+			if coverage_loss or proposals.get("shipyard",{}).get("action")=="repair":
+				answer = "해역 확보가 줄었거나 수리가 필요한 함정이 있습니다. 먼저 전력을 회복하고 이동을 비교하세요."
+				roles = ["shipyard","logistics","operations"]
+			else:
+				answer = "이동만으로 자국 항구가 늘지는 않습니다. 현 함대와 다음 달 조선 일정을 구분하세요."
+				roles = ["operations","shipyard","finance"]
+		"us":
+			title = "인도된 전력과 태평양 거점"
+			conflict = "조선: 인도된 배를 세면 됩니다. / 작전: 배가 들어왔다고 해역 조건이 달성된 것은 아닙니다."
+			if campaign.council_plan.get("stage")=="delivered" or campaign.council_plan.get("stage")=="assigned":
+				answer = "실제 인도 뒤에만 아래 장기 안건의 배치를 검토할 수 있습니다. 이후에는 해역과 소유 항구가 실제로 달라지는지 확인하세요."
+				roles = ["operations","diplomacy","finance"]
+			else:
+				answer = "아직 인도되지 않은 함정은 현 전력에 넣지 않습니다. 기존 함대와 발주 일정 중 골라야 합니다."
+				roles = ["shipyard","operations","diplomacy"]
+		"fr":
+			title = "남은 항구로 함대 재건"
+			conflict = "내정: 부두와 세입부터 복구해야 합니다. / 조선: 수리와 발주를 미루면 전력 복원이 늦습니다."
+			if home_lost or coverage_loss:
+				answer = "잃은 항구는 투자 후보에서 빠집니다. 남은 거점 보급·수리부터 검토하세요."
+				roles = ["logistics","shipyard","operations"]
+			elif cash_tight or prior_role=="administration":
+				answer = "이전 개발이나 월말 비용을 반영했습니다. 다음 달 잔고가 감당할 수 있을 때만 조선을 검토하세요."
+				roles = ["finance","shipyard","operations"]
+			else:
+				answer = "수리·발주와 항구 투자 중 지금 지출할 곳을 고르세요."
+				roles = ["administration","shipyard","logistics"]
+		"it":
+			title = "지중해 유지비와 거점"
+			conflict = "작전: 해역을 넓혀야 합니다. / 내정: 지도가 넓어져도 항구를 유지할 돈이 없으면 소용없습니다."
+			if cash_tight or coverage_loss:
+				answer = "지출과 실제 거점 변동부터 확인하세요. 추가 이동 전에 예산과 보급을 비교할 수 있습니다."
+				roles = ["finance","logistics","operations"]
+			else:
+				answer = "현재 자금으로 가능한 항구 개발과 이동을 비교하세요. 항구 개발은 해역 확보로 직접 계산되지 않습니다."
+				roles = ["administration","operations","diplomacy"]
+		"su":
+			title = "연안 방위와 조선 일정"
+			conflict = "군수: 연안을 지키는 함대부터 보급합시다. / 조선: 배를 받을 때까지 걸리는 턴도 고려해야 합니다."
+			if home_lost or not danger.is_empty() or coverage_loss:
+				answer = "실제 경보와 남은 거점에 우선 대응합니다. 발주만으로 당장 방위 전력이 생기지 않습니다."
+				roles = ["logistics","operations","finance"]
+			elif not yard["pending"].is_empty():
+				answer = "건조 대기 중 %d건. 인도 전에는 새 배 대신 현재 함대의 보급·이동안을 검토하세요." % yard["pending"].size()
+				roles = ["logistics","operations","finance"]
+			else:
+				answer = "현재 함대 보급과 지출 가능한 발주를 비교하세요."
+				roles = ["shipyard","logistics","administration"]
+	return {"title":title,"conflict":conflict,"answer":answer,"roles":roles,"warning":int(danger[0]["port"]) if not danger.is_empty() else -1}
+
+func _render_major_council(proposals: Dictionary) -> void:
+	var vector := _major_council_profile(proposals)
+	if vector.is_empty():
+		return
+	var block := _paper(advisor_details,Color("#294552"),true)
+	block.name = "MajorCouncilDirection"
+	_display_heading(_label(block,vector["title"]),16)
+	var note: Dictionary = campaign.major_council_order
+	if not note.is_empty():
+		_label(block,"%d턴 실제 집행 · %s\n%s" % [note["turn"],note["title"],note["result"]])
+		if int(note["turn"])<campaign.turn:
+			_label(block,"당시 집행 전 → 현재 · 자금 %d → %d백만 / 석유 %s → %s" % [note["gold"],campaign.economy.gold,_tonnes(int(note["oil"])),_tonnes(int(campaign.economy.resources["oil"]))])
+			_label(block,"집행 이후 정산·교역·다른 명령도 반영된 수치입니다.")
+	_label(block,vector["conflict"])
+	_label(block,vector["answer"]).name = "MajorCouncilNextReason"
+	var goal: Dictionary = campaign.victory.council_progress(campaign)
+	for row: Dictionary in goal["rows"]:
+		if row["name"] in ["본토 유지","자국 항구","해역 확보","경과 턴"]:
+			_label(block,_regular_goal_progress_line(row))
+	var danger: int = vector["warning"]
+	if danger>=0 and campaign.side in ["uk","fr","su"]:
+		var warn := _button(block,"실제 항구 경보 비교 · "+_port_name(danger),_show_priority_port_comparison.bind(danger,campaign.turn))
+		warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var seen := 0
+	for role: String in vector["roles"]:
+		var order: Dictionary = proposals.get(role,{})
+		if order.is_empty():
+			continue
+		var choice := _button(block,"검토 · "+_council_choice_title(role,order),_open_advisor_role.bind(role))
+		choice.name = "MajorCouncilChoice_"+role
+		choice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		seen += 1
+	if seen==0:
+		_label(block,"지금 집행 가능한 후속 안이 없습니다. 다른 안건을 보거나 이번 달은 보류할 수 있습니다.")
+	_button(block,"이번 회의에서 추가 집행하지 않기",_council_plan_hold.bind(campaign.turn)).name = "MajorCouncilHold"
+
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	if advisor_result.begins_with("명령 집행 완료"):
 		_render_council_latest_receipt()
 	_render_regular_council_priority(proposals)
+	_render_major_council(proposals)
 	_render_long_council_plan(proposals)
 	_render_opening_debate_reunion()
 	_render_scenario_council_brief(proposals)

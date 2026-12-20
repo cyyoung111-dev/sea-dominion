@@ -157,6 +157,7 @@ func _run() -> void:
 	await _integrated_management(ui,saver)
 	await _scenario_victory_integration(ui,saver)
 	await _long_council_paths(ui,saver)
+	await _major_country_agendas(ui,saver)
 
 	await _battle_readiness_interface(ui,saver)
 	await _fleet_touch_scroll(ui,saver)
@@ -171,6 +172,77 @@ func _run() -> void:
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
+
+func _major_country_agendas(ui,saver) -> void:
+	var previous = ui.campaign
+	var peers := Game.GOALS.data.keys()
+	var titles := {}
+	for fixture: Array in [["uk",0],["jp",2],["de",0],["us",2],["fr",1],["it",1],["su",2]]:
+		var nation: String = fixture[0]
+		var game := Game.new()
+		check(game.start(nation,int(fixture[1]),peers),"Major campaign opens "+nation)
+		ui._close_council()
+		ui.playtest_session=false
+		ui.campaign=game
+		ui._show_game()
+		ui._refresh_campaign()
+		root.size=Vector2i(320 if titles.size()%2==0 else 390,740)
+		await process_frame
+		ui._toggle_advisors()
+		ui._choose_advisor_category("priority")
+		var page: Control=ui.advisor_details.find_child("MajorCouncilDirection",true,false)
+		var live: Dictionary=ui._staff_proposals()
+		var agenda: Dictionary=ui._major_council_profile(live)
+		check(page!=null and not agenda.is_empty(),"Focused major agenda is visible "+nation)
+		if page==null or agenda.is_empty():
+			continue
+		check(not titles.has(agenda["title"]),"Country has its own question "+nation)
+		titles[agenda["title"]]=true
+		var snapshot: Dictionary=saver.snapshot(game)
+		var hold: Button=page.find_child("MajorCouncilHold",true,false)
+		hold.pressed.emit()
+		check(saver.snapshot(game)==snapshot,"Holding cannot spend resources "+nation)
+		page=ui.advisor_details.find_child("MajorCouncilDirection",true,false)
+		var candidate: Button
+		for role: String in agenda["roles"]:
+			var btn: Button=page.find_child("MajorCouncilChoice_"+role,true,false)
+			check((btn!=null)==not live.get(role,{}).is_empty(),"Offers match current actions "+nation+":"+role)
+			if candidate==null and btn!=null:
+				candidate=btn
+		check(candidate!=null,"At least one actual command is available "+nation)
+		if candidate==null:
+			continue
+		candidate.pressed.emit()
+		check(saver.snapshot(game)==snapshot and game.major_council_order.is_empty(),"Debate opens without taking the order "+nation)
+		while ui.advisor_scene_step<2:
+			ui.advisor_execute_button.pressed.emit()
+		check(ui._execute_advice() and game.major_council_order.get("turn")==1,"Exact confirmation records actual command "+nation)
+		ui._close_council()
+		check(game.advance() and game.major_council_order.get("turn")==1,"First decision persists past settlement "+nation)
+		var held := Game.new()
+		check(saver.restore(held,snapshot) and held.advance() and held.major_council_order.is_empty(),"Identical start held through next month has no executed order "+nation)
+		var decision_changes: bool = held.economy.gold!=game.economy.gold or held.economy.resources!=game.economy.resources or held.naval.fleets!=game.naval.fleets or held.naval.construction!=game.naval.construction or held.trade.policy!=game.trade.policy or held.government.treaties!=game.government.treaties
+		check(decision_changes,"Independent next-month state differs after the confirmed order "+nation)
+		var saved:=Game.new()
+		check(saver.restore(saved,saver.snapshot(game)) and saved.major_council_order==game.major_council_order,"Major order reloads "+nation)
+		check(saved.victory.evaluate(saved)==game.victory.evaluate(game),"Saving doesn't alter national ending "+nation)
+		var legacy: Dictionary=saver.snapshot(game)
+		legacy.erase("major_council_order")
+		check(saver.restore(saved,legacy) and saved.major_council_order.is_empty(),"Legacy save opens without invented orders "+nation)
+		ui._refresh_campaign()
+		ui._toggle_advisors()
+		ui._choose_advisor_category("priority")
+		var new_profile: Dictionary=ui._major_council_profile(ui._staff_proposals())
+		check(new_profile.get("title")==agenda["title"] and ui.advisor_details.find_child("MajorCouncilNextReason",true,false)!=null,"Next meeting is tied to current state "+nation)
+		ui._close_council()
+		print("MAJOR_COUNCIL ",nation," ",JSON.stringify(game.major_council_order))
+	var other:=Game.new()
+	other.start("ca",0,peers)
+	ui.campaign=other
+	check(ui._major_council_profile({}).is_empty(),"Other playable countries retain normal meetings")
+	ui.campaign=previous
+	ui._show_game()
+	ui._refresh_campaign()
 
 func _long_council_paths(ui,saver) -> void:
 	var previous = ui.campaign
