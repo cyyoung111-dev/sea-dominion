@@ -10148,6 +10148,9 @@ func _jump_council_section(section: String, expected_turn: int) -> void:
 		advisor_scroll.scroll_vertical = maxi(0,advisor_scroll.scroll_vertical+floori(offset))
 
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
+	if advisor_result.begins_with("명령 집행 완료"):
+		_render_council_latest_receipt()
+	_render_regular_council_priority(proposals)
 	var shortcuts := HBoxContainer.new()
 	shortcuts.name = "CouncilQuickSections"
 	advisor_details.add_child(shortcuts)
@@ -10158,9 +10161,6 @@ func _render_regular_council_comparison(proposals: Dictionary) -> void:
 		var report_button := _button(shortcuts,"지난 결과",_jump_council_section.bind("CouncilLastDispatch",campaign.turn))
 		report_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		report_button.name = "CouncilJumpResults"
-	if advisor_result.begins_with("명령 집행 완료"):
-		_render_council_latest_receipt()
-	_render_regular_council_priority(proposals)
 	_render_major_council(proposals)
 	_render_long_council_plan(proposals)
 	_render_opening_debate_reunion()
