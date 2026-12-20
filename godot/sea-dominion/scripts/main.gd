@@ -10563,7 +10563,14 @@ func _smoke_council() -> bool:
 	if not advisor_dialog.visible or not advisor_dialog.title.contains("7개 보직") or proposals.size() != 7:
 		return false
 	_choose_advisor_category("foreign")
-	if not advisor_category_buttons["foreign"].button_pressed or advisor_details.get_child_count() > 3:
+	var foreign_panel := advisor_details.find_child("ForeignCouncilLink",true,false)
+	var expected_panel: bool = not playtest_session and campaign.foreign_council_enabled()
+	if not advisor_category_buttons["foreign"].button_pressed or (foreign_panel!=null)!=expected_panel:
+		return false
+	if foreign_panel!=null and (foreign_panel.get_parent().get_parent()!=advisor_details or foreign_panel.find_child("ForeignCivilCouncil",true,false)==null):
+		return false
+	# Keep the original limit for standard cards while checking the common foreign desk separately.
+	if advisor_details.get_child_count()-int(foreign_panel!=null)>3 or JSON.stringify(saver.snapshot(campaign))!=snapshot:
 		return false
 	for role: String in proposals:
 		if proposals[role].is_empty():
