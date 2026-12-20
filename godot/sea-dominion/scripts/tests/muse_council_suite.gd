@@ -158,6 +158,7 @@ func _run() -> void:
 	await _scenario_victory_integration(ui,saver)
 	await _long_council_paths(ui,saver)
 	await _major_country_agendas(ui,saver)
+	await _foreign_council_paths(ui,saver)
 
 	await _battle_readiness_interface(ui,saver)
 	await _fleet_touch_scroll(ui,saver)
@@ -172,6 +173,117 @@ func _run() -> void:
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
+
+func _foreign_council_paths(ui,saver) -> void:
+	var previous=ui.campaign
+	for item: Array in [["uk",0,"us","fr"],["jp",2,"pt","su"],["us",2,"au","nz"]]:
+		var nation:String=item[0]
+		var partner:String=item[2]
+		var other:String=item[3]
+		var game:=Game.new()
+		var peers: Array=Game.GOALS.data.keys()
+		if nation=="jp":
+			peers=["jp","cn","pt","su"]
+		check(game.start(nation,int(item[1]),peers),"Foreign council opening "+nation)
+		Historic.apply_resources(game)
+		if nation=="jp":
+			var port: int=game.ports.find_custom(func(p):return p["owner"]==partner)
+			check(game.trade.add_route(nation,partner,"food",1,"buy",game.goal["home"],port,game.ports,game.diplomacy) and game.trade.toggle_route(0),"Unrelated paused route comes first")
+		var snapshot: Dictionary=saver.snapshot(game)
+		var held:=Game.new()
+		check(saver.restore(held,snapshot),"Foreign paths start from same save")
+		ui._close_council()
+		ui.campaign=game
+		ui.playtest_session=false
+		ui._show_game()
+		ui._refresh_campaign()
+		root.size=Vector2i(320 if nation=="jp" else 390,740)
+		await process_frame
+		ui._toggle_advisors()
+		ui._choose_advisor_category("foreign")
+		ui._choose_foreign_council_partner(partner,game.turn)
+		var frame: Control=ui.advisor_details.find_child("ForeignCouncilLink",true,false)
+		check(frame!=null,"Foreign link appears for "+nation)
+		if frame==null:
+			continue
+		var hold: Button=frame.find_child("ForeignCouncilHold",true,false)
+		hold.pressed.emit()
+		check(saver.snapshot(game)==snapshot and game.foreign_council_cases.is_empty(),"Holding does not sign or spend")
+		var action: String="oil" if nation=="jp" else "treaty"
+		var quote: Dictionary=ui._foreign_council_choice(partner,action)
+		check(not quote.is_empty() and not quote.has("error"),"Partner has a genuinely legal offer "+nation)
+		frame=ui.advisor_details.find_child("ForeignCouncilLink",true,false)
+		var button: Button=frame.find_child("ForeignCouncil_"+action,true,false)
+		if button==null or button.disabled:
+			continue
+		button.pressed.emit()
+		check(ui.civic_review!=null and saver.snapshot(game)==snapshot,"Opening confirm dialogue doesn't take action")
+		if ui.civic_review==null:
+			continue
+		ui.civic_review.confirmed.emit()
+		await process_frame
+		check(game.foreign_council_cases.has(partner) and not held.foreign_council_cases.has(partner),"Only confirmed lane records partner")
+		check(game.advance() and held.advance(),"Actual month ends in both lanes")
+		ui._refresh_campaign()
+		if not ui.advisor_dialog.visible:
+			ui._toggle_advisors()
+		ui._choose_advisor_category("foreign")
+		ui._choose_foreign_council_partner(partner,game.turn)
+		if nation=="jp":
+			var receipt: Dictionary=game.foreign_council_cases.get(partner,{}).get("receipt",{})
+			check(not receipt.is_empty() and receipt["status"]=="delivered" and int(receipt["amount"])==int(game.trade.last[1]["amount"]) and int(receipt["amount"])>0,"Exactly the second route's oil receipt, not the paused food route")
+			check(ui.advisor_details.find_child("ForeignCouncilReceipt",true,false)!=null,"Following council shows actual oil received")
+			var prev_receipt := receipt.duplicate(true)
+			check(game.government.negotiate(game,partner,"war"),"Fixture uses legal government state change")
+			ui._refresh_campaign()
+			ui._choose_advisor_category("foreign")
+			var blocked: Dictionary=ui._foreign_council_choice(partner,"oil")
+			check(blocked.has("error") and not ui._apply_foreign_council_choice(blocked),"Wartime oil option cannot execute")
+			check(game.foreign_council_cases[partner]["receipt"]==prev_receipt,"New war does not rewrite last month's delivery")
+			check(game.advance(),"Next settlement observes wartime block")
+			check(game.foreign_council_cases[partner]["receipt"]["status"]=="blocked" and game.foreign_council_cases[partner]["receipt"]["amount"]==0,"Later actual blocked route records zero")
+		else:
+			check(partner in game.government.treaties and partner not in held.government.treaties,"Actual treaty differs from the hold lane")
+			check(game.government.negotiate(game,partner,"war"),"Confirmed relation change "+nation)
+			check(game.advance(),"Foreign action slot resets at the next meeting")
+			ui._refresh_campaign()
+			if not ui.advisor_dialog.visible:
+				ui._toggle_advisors()
+			ui._choose_advisor_category("foreign")
+			ui._choose_foreign_council_partner(partner,game.turn)
+			check(ui.advisor_details.find_child("ForeignCouncilRelationChanged",true,false)!=null and ui.advisor_details.find_child("ForeignCouncilTreatyBlocked",true,false)!=null,"Next meeting labels changed relation and treaty block")
+			ui._choose_foreign_council_partner(other,game.turn)
+			var alternate: Dictionary=ui._foreign_council_choice(other,"treaty")
+			check(not alternate.is_empty() and not alternate.has("error"),"Other partner remains a lawful alternative "+nation)
+			check(game.government.invest(game,game.goal["home"],"defense"),"Another legal order changes the quoted balance")
+			var updated: Dictionary=ui._foreign_council_choice(other,"treaty")
+			check(alternate!=updated and not ui._apply_foreign_council_choice(alternate),"Stale terms fail before spending")
+
+		if nation=="uk":
+			game.alternate_history=true
+			check(game.government.negotiate(game,"de","truce"),"Valid ceasefire fixture via existing negotiation")
+			for tick in range(3):
+				check(game.advance(),"Ceasefire nears its actual expiry")
+			ui._refresh_campaign()
+			if not ui.advisor_dialog.visible:
+				ui._toggle_advisors()
+			ui._choose_advisor_category("foreign")
+			ui._choose_foreign_council_partner("de",game.turn)
+			var refusal: Dictionary=ui._foreign_council_choice("de","peace")
+			var cash: int=game.economy.gold
+			check(str(refusal.get("error","")).contains("거절") and not ui._apply_foreign_council_choice(refusal) and game.economy.gold==cash,"Actual counterpart peace refusal preserves cash")
+			var extension: Dictionary=ui._foreign_council_choice("de","extend")
+			check(extension.has("settlement") and ui._apply_foreign_council_choice(extension) and game.economy.gold==cash-int(extension["cost"]),"Counterpart accepts real ceasefire extension and payment")
+		var restored:=Game.new()
+		check(saver.restore(restored,saver.snapshot(game)) and restored.foreign_council_cases==game.foreign_council_cases,"Counterparty and month-end result survive save")
+		var old: Dictionary=saver.snapshot(game)
+		old.erase("foreign_council_cases")
+		check(saver.restore(restored,old) and restored.foreign_council_cases.is_empty(),"Older saves don't invent a reaction")
+		print("FOREIGN_LINK ",nation," ",JSON.stringify(game.foreign_council_cases))
+		ui._close_council()
+	ui.campaign=previous
+	ui._show_game()
+	ui._refresh_campaign()
 
 func _major_country_agendas(ui,saver) -> void:
 	var previous = ui.campaign

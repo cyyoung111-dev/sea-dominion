@@ -22,6 +22,7 @@ var council_dispatches: Array[Dictionary] = []
 var council_deferred_move: Dictionary = {}
 var council_plan: Dictionary = {}
 var major_council_order: Dictionary = {}
+var foreign_council_cases: Dictionary = {}
 var alternate_history: bool = false
 var battle_active: bool = false
 var battle_attacker: int = -1
@@ -57,6 +58,7 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	council_deferred_move.clear()
 	council_plan.clear()
 	major_council_order.clear()
+	foreign_council_cases.clear()
 	diplomacy.initialize(participants)
 	scenario.relations(diplomacy, participants, year, legacy)
 	if year == 1939:
@@ -91,6 +93,7 @@ func advance() -> bool:
 	government.record_admin_month(self)
 	economy.settle(ports, side, naval.lengths(side), 1.0, true, government.administrator_income(self))
 	trade.settle(side, ports, economy, diplomacy)
+	_bind_foreign_council_settlement()
 	ai.advance(self)
 	turn += 1
 	if not council_deferred_move.is_empty() and int(council_deferred_move["due"])<turn:
@@ -121,6 +124,54 @@ func advance() -> bool:
 # Actual orders remain authoritative; this optional note only guides later meetings.
 func major_council_enabled() -> bool:
 	return "%s:%d:%d" % [side,year,start_month] in ["uk:1939:9","jp:1941:12","de:1939:9","us:1941:12","fr:1940:6","it:1940:6","su:1941:12"]
+
+# At most one completed decision per partner. Trade receipts are matched by
+# the actual executed route, not by total imports or another partner's goods.
+func record_foreign_council_action(partner: String, action: String, before: String, route: Dictionary = {}) -> void:
+	if not major_council_enabled() or partner==side or not participants.has(partner):
+		return
+	var entry := {"turn":turn,"action":action,"before":before,"after":diplomacy.relation(side,partner)}
+	if action=="oil":
+		entry["origin"] = int(route["origin"])
+		entry["destination"] = int(route["destination"])
+		entry["quantity"] = int(route["quantity"])
+	foreign_council_cases[partner] = entry
+
+func foreign_council_route_index(partner: String, entry: Dictionary) -> int:
+	return trade.routes.find_custom(func(r):return r["partner"]==partner and r["resource"]=="oil" and r["direction"]=="buy" and int(r["origin"])==int(entry.get("origin",-1)) and int(r["destination"])==int(entry.get("destination",-1)) and int(r["quantity"])==int(entry.get("quantity",-1)))
+
+func _bind_foreign_council_settlement() -> void:
+	for partner: String in foreign_council_cases:
+		var entry: Dictionary = foreign_council_cases[partner]
+		if entry.get("action")!="oil":
+			continue
+		var i := foreign_council_route_index(partner,entry)
+		if i<0 or i>=trade.last.size():
+			continue
+		var actual: Dictionary = trade.last[i]
+		entry["receipt"] = {"month":turn,"status":str(actual["status"]),"amount":int(actual["amount"]),"relation":diplomacy.relation(side,partner),"origin_ok":ports[int(entry["origin"])]["owner"]==side,"destination_ok":ports[int(entry["destination"])]["owner"]==partner}
+
+func restore_foreign_council_cases(raw: Variant) -> void:
+	foreign_council_cases.clear()
+	if not major_council_enabled() or not raw is Dictionary or raw.size()>participants.size():
+		return
+	var relations := ["ally","peace","truce","war","neutral"]
+	for partner: Variant in raw:
+		var source: Variant = raw[partner]
+		if not partner is String or partner==side or not participants.has(partner) or not source is Dictionary:
+			continue
+		if not _plan_int(source.get("turn"),1,turn) or source.get("action") not in ["treaty","oil","extend","peace"] or source.get("before") not in relations or source.get("after") not in relations:
+			continue
+		var clean := {"turn":int(source["turn"]),"action":source["action"],"before":source["before"],"after":source["after"]}
+		if source["action"]=="oil":
+			if not _plan_int(source.get("origin"),0,ports.size()-1) or not _plan_int(source.get("destination"),0,ports.size()-1) or source["origin"]==source["destination"] or not _plan_int(source.get("quantity"),1,9999):
+				continue
+			for k: String in ["origin","destination","quantity"]:
+				clean[k]=int(source[k])
+			var receipt: Variant=source.get("receipt")
+			if receipt is Dictionary and _plan_int(receipt.get("month"),int(source["turn"]),turn-1) and receipt.get("status") in ["delivered","paused","blocked","canal_detour","reserve","shortage"] and _plan_int(receipt.get("amount"),0,int(source["quantity"])) and (int(receipt["amount"])>0)==(receipt["status"]=="delivered") and receipt.get("relation") in relations and receipt.get("origin_ok") is bool and receipt.get("destination_ok") is bool:
+				clean["receipt"]={"month":int(receipt["month"]),"status":receipt["status"],"amount":int(receipt["amount"]),"relation":receipt["relation"],"origin_ok":receipt["origin_ok"],"destination_ok":receipt["destination_ok"]}
+		foreign_council_cases[partner]=clean
 
 func record_major_council_order(role: String, title: String, result: String, proposal: Dictionary, prior: Dictionary) -> void:
 	if not major_council_enabled() or not role in ["operations","logistics","shipyard","administration","finance","diplomacy"]:

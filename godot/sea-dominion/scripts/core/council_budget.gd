@@ -220,7 +220,7 @@ static func support_hint(budget: Dictionary) -> String:
 	return "현재 생산·교역 기준으로 정산됩니다. 새 명령과 전황 변화는 미반영입니다."
 
 
-static func oil_route(game, budget: Dictionary) -> Dictionary:
+static func oil_route(game, budget: Dictionary, only_partner: String = "") -> Dictionary:
 	if game.trade.routes.size() >= 4 or int(budget["fleet_oil"])<=0 or int(budget["delta"]["oil"])>=int(budget["fleet_oil"]):
 		return {}
 	for route: Dictionary in game.trade.routes:
@@ -232,7 +232,7 @@ static func oil_route(game, budget: Dictionary) -> Dictionary:
 	var need: int = maxi(1,int(budget["fleet_oil"])-int(budget["delta"]["oil"]))
 	var best: Dictionary = {}
 	for partner: String in game.participants:
-		if partner==game.side or not game.trade.foreign.has(partner) or not game.diplomacy.relation(game.side,partner) in ["ally","peace","truce"]:
+		if (not only_partner.is_empty() and partner!=only_partner) or partner==game.side or not game.trade.foreign.has(partner) or not game.diplomacy.relation(game.side,partner) in ["ally","peace","truce"]:
 			continue
 		var price: int = game.trade.quotation("oil",partner)
 		var quantity: int = mini(need,mini(int(game.trade.foreign[partner]["oil"]),maxi(0,int((int(budget["cash_due"])-int(budget["reserve"]))/float(price)))))
@@ -242,6 +242,8 @@ static func oil_route(game, budget: Dictionary) -> Dictionary:
 			if port["owner"]!=partner:
 				continue
 			var route := {"partner":partner,"origin":origin,"destination":int(port["id"]),"resource":"oil","quantity":quantity,"direction":"buy","paused":false}
+			if not game.trade.route_blocker(game.side,partner,"oil",quantity,"buy",origin,int(port["id"]),game.ports,game.diplomacy).is_empty():
+				continue
 			var adjusted := forecast(game,route)
 			var delivered: int = int(adjusted["resources"]["oil"])-int(budget["resources"]["oil"])
 			if delivered>0 and int(adjusted["cash_due"])>=int(budget["reserve"]) and (best.is_empty() or delivered>int(best["delivered"]) or (delivered==int(best["delivered"]) and price<int(best["price"]))):
