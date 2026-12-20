@@ -344,6 +344,8 @@ func _run() -> void:
 	var bergen_detail:Texture2D=art.record_detail_texture("port","베르겐")
 	check(bergen_detail!=null and bergen_detail.get_size()==Vector2(700,438) and preload("res://data/harbor_gallery.json").data["베르겐"][0]=="bergen-archive","Bergen harbor detail coexists with the original gallery")
 	var institutional_portrait_refs := {"Henry Morgenthau Jr.":"https://home.treasury.gov/about/history/prior-secretaries/henry-morgenthau-jr-1934-1945", "Georges Cabanier":"https://www.ordredelaliberation.fr/fr/compagnons/georges-cabanier", "Georges Thierry d’Argenlieu":"https://www.ordredelaliberation.fr/fr/compagnons/georges-thierry-dargenlieu", "Jean L’Herminier":"https://museedelaresistanceenligne.org/media2772-Commandant-Lherminier", "Marcel Gensoul":"https://museedesetoiles.fr/piece/amiral-gensoul-3/", "Robert Sherbrooke":"https://www.npg.org.uk/collections/search/portrait/mw102968/Robert-Rupert-St-Vincent-Sherbrooke", "Philippe Auboyneau":"https://www.ordredelaliberation.fr/fr/collection/630f095a18d4961067e38359","Rollo Mainguy":"https://www.canada.ca/en/navy/services/history/leaders/commanders-list/edmond-rollo-mainguy.html","Victor Brodeur":"https://www.warmuseum.ca/cwm/exhibitions/navy/print_description-e.aspx%40source%3Dsearch%26section%3D4%26h_number%3D4-A-15-m%26img_file%3De-20000209-005_front.html","Frederick Getting": "https://collection.awm.gov.au/C324532", "Harold Showers": "https://www.awm.gov.au/collection/C358723","Harry DeWolf": "https://www.canada.ca/en/navy/services/history/leaders/commanders-list/harry-george-dewolf.html", "Jorge Dodsworth Martins": "https://www.marinha.mil.br/com1dn/conteudo/contra-almirante-jorge-dodsworth-martins", "Alfredo Carlos Soares Dutra": "https://repositoriodphdm.marinha.mil.br/bitstream/handle/123456789/849673/Alfredo%20Carlos%20Soares%20Dutra%20-%20AE.pdf?isAllowed=y&sequence=3", "Julio Allard Pinto": "https://arhisar.infodi.cl/items/show/10511", "Ary dos Santos Rangel": "https://hotsites.marinha.mil.br/construcao-naval/ary-rongel.html"}
+	institutional_portrait_refs["Jacques-Yves Cousteau"] = "https://www.academie-francaise.fr/les-immortels/jacques-yves-cousteau"
+	institutional_portrait_refs["Philippe de Gaulle"] = "https://www.ordredelaliberation.fr/fr/deces-de-lamiral-philippe-de-gaulle"
 	institutional_portrait_refs["Paul Ortoli"] = "https://www.ordredelaliberation.fr/fr/compagnons/paul-ortoli"
 	institutional_portrait_refs["Pierre Ponchardier"] = "https://www.ordredelaliberation.fr/fr/compagnons/pierre-ponchardier"
 	institutional_portrait_refs["Horatio Nelson Lay"] = "https://navalandmilitarymuseum.org/wp-content/uploads/2021/12/CFB-Esquimalt-Museum-Crowsnest-Volume10-Number-03-Jan-1958.pdf#page=11"
@@ -379,6 +381,15 @@ func _run() -> void:
 		var t: Texture2D = art.record_detail_texture("port",port)
 		var base_slug := "tromso" if port=="트롬쇠" else "kristiansand"
 		check(t!=null and t.get_size()==Vector2(700,438) and harbor_base[port][0]==base_slug and harbor_base[port][1]=="commerce" and int(harbor_base[port][2])==2,"Optional historical harbor view keeps base/development selection "+port)
+
+	for iberia_person_key: String in ["Jacques-Yves Cousteau","Philippe de Gaulle"]:
+		var portrait: Texture2D = art.portrait(iberia_person_key,false,0,"","fr",false)
+		check(portrait!=null and portrait.get_size()==Vector2(500,625) and documented_people[iberia_person_key]["archive_mode"]=="reference_only" and not registered_people_photos.has(iberia_person_key),"Dedicated early-career creative French portrait "+iberia_person_key)
+	for iberia_ship_key: String in ["esHuesca","esTeruel"]:
+		var hull: Texture2D = art.named_ship_illustration(iberia_ship_key)
+		check(hull!=null and hull.get_size()==Vector2(650,406) and art.named_ship_has_reference(iberia_ship_key) and not detail_records.has(iberia_ship_key),"Dedicated reference-only Spanish ship "+iberia_ship_key)
+	var palma: Texture2D = art.record_detail_texture("port","팔마")
+	check(palma!=null and palma.get_size()==Vector2(700,438) and harbor_base["팔마"]==["palma-archive","commerce",2.0],"Palma detail preserves the original harbor selector")
 	var trondheim: Texture2D = art.record_detail_texture("port","트론헤임")
 	check(trondheim!=null and trondheim.get_size()==Vector2(700,438) and harbor_base["트론헤임"]==["trondheim-period-archive","port",3.0],"Trondheim detail preserves the original harbor selector")
 	check(documented_people["Thore Horve"]["license_url"]=="https://creativecommons.org/licenses/by/2.0/","Horve archive attribution retains the original license")
