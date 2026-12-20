@@ -327,6 +327,8 @@ var battle_log_close_button: Button
 var battle_log_result_button: Button
 var battle_log_campaign := 0
 var selected_unit: String = ""
+var selected_battle_target := ""
+var battle_fire_button: Button
 var selected_port: int = -1
 var tabs: TabContainer
 var quick_panel: HFlowContainer
@@ -3393,7 +3395,10 @@ func _build_battle_tab(panel: VBoxContainer) -> void:
 	battle_panel = VBoxContainer.new()
 	panel.add_child(battle_panel)
 	battle_status = _label(battle_panel)
-	emergency_repair_button = _button(battle_panel,"응급 수리 · 부품 200톤",func():
+	var orders := _row(battle_panel)
+	battle_fire_button = _button(orders,"사격 · 행동력 1",_fire_at_battle_target)
+	battle_fire_button.name = "ConfirmTacticalFire"
+	emergency_repair_button = _button(orders,"응급 수리 · 부품 200톤",func():
 		if campaign.emergency_repair(selected_unit):
 			_refresh_resource_strip(resource_values)
 			_refresh_resource_strip(council_resource_values)
@@ -3547,6 +3552,7 @@ func _apply_battle(a: int, b: int, posture: String) -> void:
 		end_turn.disabled = true
 		mobile_turn.disabled = true
 		selected_unit = ""
+		selected_battle_target = ""
 		battle_notice = ""
 		_refresh_battle_readiness()
 		_paint_battle()
@@ -3612,6 +3618,7 @@ func _battle_fleet_totals(id: int) -> Dictionary:
 	return totals
 
 func _end_phase() -> void:
+	selected_battle_target = ""
 	if campaign.battle_active:
 		var policy: Dictionary = campaign.ai.LEVELS.data[campaign.ai.difficulty]
 		campaign.tactical.end_phase(int(policy["battleAP"]))
@@ -3637,7 +3644,7 @@ func _focus_tactical_entry() -> void:
 		_paint_battle()
 		await get_tree().process_frame
 	if campaign.battle_active and battle_panel.is_visible_in_tree():
-		_align_tactical_view(battle_status)
+		_align_tactical_view(battle_board_scroll)
 
 func _align_tactical_view(control: Control) -> void:
 	if not control.is_visible_in_tree():
@@ -3667,13 +3674,25 @@ func _paint_battle() -> void:
 	battle_status.text = "라운드 %d | 행동력 %d | 선택: %s" % [campaign.tactical.round_number,campaign.tactical.points,Hull.caption(selected_unit) if not Hull.family(selected_unit).is_empty() else "없음"]
 	if campaign.tactical.units.has(selected_unit):
 		battle_status.text += " · HP %d · 사거리 %d" % [campaign.tactical.units[selected_unit]["hp"],campaign.tactical.reach(selected_unit)]
-	battle_status.text += "\n녹색 + 이동 · 붉은 타일 사격 가능 · 행동력은 함대가 공유"
+	battle_status.text += "\n녹색 +/숫자: 이동 비용 · 적 함정을 누르면 표적 정보 · 사격은 버튼으로 확정"
 	battle_status.text += "\n거리: 가로·세로 칸 수의 합. 대각선 한 칸은 거리 2입니다."
 	if not battle_notice.is_empty():
 		battle_status.text += "\n"+battle_notice
 	if not selected_unit.is_empty() and campaign.tactical.units.has(selected_unit):
 		var hp: Dictionary = campaign.tactical.units[selected_unit]
 		battle_status.text += "\n%s 내구도 %d/%d" % [Hull.caption(selected_unit),hp["hp"],hp["max_hp"]]
+	var target: Dictionary = campaign.tactical.units.get(selected_battle_target,{})
+	if target.is_empty() or target["hp"]<=0 or target["side"]==campaign.side:
+		selected_battle_target = ""
+	else:
+		battle_status.text += "\n표적: %s · 내구도 %d/%d" % [Hull.caption(selected_battle_target),target["hp"],target["max_hp"]]
+		if campaign.tactical.units.has(selected_unit):
+			var own: Dictionary = campaign.tactical.units[selected_unit]
+			battle_status.text += " · 거리 %d / 사거리 %d" % [campaign.tactical.distance(own["cell"],target["cell"]),campaign.tactical.reach(selected_unit)]
+			if not campaign.tactical.can_fire(selected_unit,selected_battle_target):
+				battle_status.text += "\n"+_tactical_fire_hint(selected_unit,selected_battle_target)
+	battle_fire_button.disabled = not campaign.tactical.can_fire(selected_unit,selected_battle_target)
+	var routes: Dictionary = campaign.tactical.reachable_paths(selected_unit)
 	var lines := PackedStringArray()
 	var last_hit := ""
 	for event: Dictionary in campaign.tactical.recent_events:
@@ -3709,9 +3728,11 @@ func _paint_battle() -> void:
 			button.add_theme_stylebox_override("hover", _cell_style("#3b6672"))
 			button.add_theme_stylebox_override("pressed", _cell_style("#354f59"))
 			button.text = "▧" if campaign.tactical.terrain.has(cell) else "·"
-			if campaign.tactical.can_move(selected_unit,cell) and occupant.is_empty():
+			if routes.has(cell) and occupant.is_empty():
 				button.add_theme_stylebox_override("normal",_cell_style("#32644f","#9cc6a1"))
-				button.text = "+"
+				var cost: int = routes[cell].size()
+				button.text = "+" if cost==1 else str(cost)
+				button.tooltip_text = "이동 · 행동력 %d" % cost
 			if not occupant.is_empty():
 				var unit: Dictionary = campaign.tactical.units[occupant]
 				button.text = ""
@@ -3722,6 +3743,8 @@ func _paint_battle() -> void:
 				if campaign.tactical.can_fire(selected_unit,occupant):
 					button.add_theme_stylebox_override("normal",_cell_style("#7a4637","#f4aa81"))
 				button.modulate = Color("#f3cb76") if unit["side"] == campaign.side else Color("#fa8b81")
+				if occupant == selected_battle_target:
+					button.add_theme_stylebox_override("normal",_cell_style("#663955","#f5bdd8"))
 				if occupant == selected_unit:
 					button.modulate = Color.WHITE
 					button.add_theme_stylebox_override("normal",_cell_style("#596c7c","#f5efc5"))
@@ -3762,17 +3785,27 @@ func _cell_style(background: String = "#244959", border: String = "#6b8380") -> 
 func _battle_cell(cell: Vector2i, occupant: String) -> void:
 	if not campaign.battle_active:
 		return
-	if not occupant.is_empty() and campaign.tactical.units[occupant]["side"] == campaign.side:
-		selected_unit = occupant
+	if not occupant.is_empty() and campaign.tactical.units.has(occupant):
+		if campaign.tactical.units[occupant]["side"] == campaign.side:
+			selected_unit = occupant
+			selected_battle_target = ""
+		else:
+			selected_battle_target = occupant
+			$Center.ensure_control_visible.call_deferred(battle_fire_button)
 		battle_notice = ""
 	elif campaign.tactical.units.has(selected_unit):
-		if occupant.is_empty():
-			battle_notice = "함정 이동" if campaign.tactical.move_unit(selected_unit,cell) else "이동 불가: 행동력·거리·장애물 확인"
-		else:
-			battle_notice = "공격 완료" if campaign.tactical.fire(selected_unit,occupant) else _tactical_fire_hint(selected_unit,occupant)
+		var cost: int = campaign.tactical.move_to_tile(selected_unit,cell)
+		battle_notice = "함정 이동 · 행동력 %d 사용" % cost if cost>0 else "이동 불가: 남은 행동력으로 도달할 수 없습니다."
 		action_feedback.text = battle_notice
 	else:
 		battle_notice = "먼저 움직일 아군 함정을 선택하세요."
+	_paint_battle()
+
+func _fire_at_battle_target() -> void:
+	if not campaign.battle_active:
+		return
+	battle_notice = "공격 완료" if campaign.tactical.fire(selected_unit,selected_battle_target) else _tactical_fire_hint(selected_unit,selected_battle_target)
+	action_feedback.text = battle_notice
 	_paint_battle()
 
 func _tactical_fire_hint(source: String, target: String) -> String:

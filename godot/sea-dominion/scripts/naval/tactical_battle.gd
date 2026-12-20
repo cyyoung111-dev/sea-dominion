@@ -76,6 +76,45 @@ func move_unit(key: String, destination: Vector2i) -> bool:
 	_remember({"type":"move","actor":key,"cell":destination})
 	return true
 
+# The game board uses the existing one-point cardinal step. Search once per
+# board paint; occupied cells and terrain are never traversed.
+func reachable_paths(key: String) -> Dictionary:
+	var mover: Dictionary = units.get(key,{})
+	if mover.is_empty() or mover["side"]!=active_side or mover["hp"]<=0 or points<=0:
+		return {}
+	var blocked := {}
+	for u: Dictionary in units.values():
+		if u["hp"]>0:
+			blocked[u["cell"]] = true
+	for cell: Vector2i in terrain:
+		blocked[cell] = true
+	var start: Vector2i = mover["cell"]
+	var queue: Array[Vector2i] = [start]
+	var paths := {start: []}
+	var i := 0
+	while i<queue.size():
+		var here: Vector2i = queue[i]
+		i += 1
+		var route: Array = paths[here]
+		if route.size()>=points:
+			continue
+		for direction: Vector2i in [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP]:
+			var next := here+direction
+			if next.x<0 or next.y<0 or next.x>=width or next.y>=height or blocked.has(next) or paths.has(next):
+				continue
+			paths[next] = route+[next]
+			queue.append(next)
+	paths.erase(start)
+	return paths
+
+func move_to_tile(key: String, destination: Vector2i) -> int:
+	var route: Array = reachable_paths(key).get(destination,[])
+	# Inputs cannot interleave between these synchronous board steps.
+	for step: Vector2i in route:
+		if not move_unit(key,step):
+			return 0
+	return route.size()
+
 func reach(key: String) -> int:
 	if not units.has(key):
 		return 0

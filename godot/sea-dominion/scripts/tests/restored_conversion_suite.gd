@@ -251,6 +251,29 @@ func _tactical_entry_layout() -> void:
 			break
 		await process_frame
 		check(not ui.selected_unit.is_empty() and state.tactical.points==points and state.tactical.round_number==round_number and ui.battle_grid.get_child(0).size.x==edge,"selecting a ship neither resizes the board nor spends action points "+str(dimensions))
+		var ally: String = ui.selected_unit
+		var opponent := ""
+		for unit: String in state.tactical.units:
+			if state.tactical.units[unit]["side"]!=state.side:
+				opponent = unit
+				break
+		state.tactical.units[ally]["cell"] = Vector2i(0,8)
+		state.tactical.units[opponent]["cell"] = Vector2i(3,8)
+		state.tactical.terrain = [Vector2i(2,7)]
+		state.tactical.points = 3
+		ui._paint_battle()
+		var blocked: Button = ui.battle_grid.get_child(7*12+2)
+		var destination: Button = ui.battle_grid.get_child(8*12+2)
+		check(destination.text=="2" and blocked.text=="▧","Board marks an exact-cost destination and omits terrain "+str(dimensions))
+		destination.pressed.emit()
+		check(state.tactical.points==1 and state.tactical.units[ally]["cell"]==Vector2i(2,8),"One tap spends exactly one point per existing grid step "+str(dimensions))
+		var hp: int = state.tactical.units[opponent]["hp"]
+		var enemy_tile: Button = ui.battle_grid.get_child(8*12+3)
+		enemy_tile.pressed.emit()
+		check(state.tactical.points==1 and state.tactical.units[opponent]["hp"]==hp and ui.battle_status.text.contains("표적:") and ui.battle_status.text.contains("거리 1"),"Inspecting enemy discloses range without firing "+str(dimensions))
+		check(not ui.battle_fire_button.disabled,"Explicit fire is available after valid inspection "+str(dimensions))
+		ui.battle_fire_button.pressed.emit()
+		check(state.tactical.points==0 and state.tactical.units[opponent]["hp"]<hp,"Only the explicit shot consumes its point "+str(dimensions))
 		ui._complete_tactical_battle(true)
 		for i in range(4):
 			await process_frame
