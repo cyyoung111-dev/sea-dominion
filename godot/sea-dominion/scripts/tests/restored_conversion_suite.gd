@@ -270,7 +270,12 @@ func _tactical_entry_layout() -> void:
 		var hp: int = state.tactical.units[opponent]["hp"]
 		var enemy_tile: Button = ui.battle_grid.get_child(8*12+3)
 		enemy_tile.pressed.emit()
-		check(state.tactical.points==1 and state.tactical.units[opponent]["hp"]==hp and ui.battle_status.text.contains("표적:") and ui.battle_status.text.contains("거리 1"),"Inspecting enemy discloses range without firing "+str(dimensions))
+		check(state.tactical.points==1 and state.tactical.units[opponent]["hp"]==hp and ui.battle_target_note.text.contains("표적:") and ui.battle_target_note.text.contains("거리 1"),"Inspecting enemy discloses range without firing "+str(dimensions))
+		for update_frame in range(4):
+			await process_frame
+		check(center.get_global_rect().encloses(ui.battle_target_note.get_global_rect()) and
+			center.get_global_rect().encloses(ui.battle_fire_button.get_global_rect()) and ui.battle_fire_button.size.y<=56,
+			"Target details and a compact confirmation are visible together "+str(dimensions))
 		check(not ui.battle_fire_button.disabled,"Explicit fire is available after valid inspection "+str(dimensions))
 		ui.battle_fire_button.pressed.emit()
 		check(state.tactical.points==0 and state.tactical.units[opponent]["hp"]<hp,"Only the explicit shot consumes its point "+str(dimensions))
