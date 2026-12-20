@@ -490,6 +490,9 @@ func _exercise() -> void:
 	check(ui._review_consequence("shipyard",{"action":"repair","cost":10,"hp":50,"after":70}).contains("-200톤"),"repair displays subtraction with a supported glyph")
 	ui.feedback_timer.timeout.emit()
 	check(not ui.feedback_toast.visible,"notice goes away and leaves the underlying control usable")
+	# Let the deferred focus callbacks settle before releasing the test scene.
+	for frame in range(4):
+		await process_frame
 	ui.free()
 	await process_frame
 	var revisit = Scene.instantiate()
@@ -573,5 +576,25 @@ func _exercise() -> void:
 		battle_view._paint_battle()
 	check(not g.battle_active and battle_view.battle_result.text.contains("결과 · 승리") and g.combat.reports.back()["winner"]==g.side,"confirmed tactical winner generates visible victory and keeps the existing operation record")
 	battle_view.free()
+	var compact = Scene.instantiate()
+	root.add_child(compact)
+	await process_frame
+	check(compact.campaign.start("us",3,["us","jp","uk"]),"normal compact agenda fixture starts")
+	compact.playtest_session = false
+	compact.advisor_detail_turn = compact.campaign.turn
+	compact.advisor_category = "priority"
+	compact.advisor_details_open = true
+	compact.council_victory_expanded = false
+	compact.advisor_dialog.show()
+	compact._render_victory_progress()
+	var compact_button := compact.advisor_details.find_child("CouncilVictoryCompactAgenda",true,false) as Button
+	check(compact_button!=null and compact_button.custom_minimum_size.y>=44,"closed victory card includes direct 44px agenda")
+	check(compact._compact_victory_agenda("본토 상업")["kind"]=="home" and compact._compact_victory_agenda("비교전 상태")["kind"]=="foreign" and compact._compact_victory_agenda("경과 턴").is_empty(),"fast links point to the actual council groups and omit passive turn progression")
+	if compact_button!=null:
+		var prior: Array = [compact.campaign.turn,compact.campaign.economy.gold,compact.campaign.owned_count(),compact.campaign.economy.resources["oil"]]
+		compact_button.pressed.emit()
+		check(compact.advisor_category!="priority","compact shortcut actually opens a related agenda")
+		check(prior==[compact.campaign.turn,compact.campaign.economy.gold,compact.campaign.owned_count(),compact.campaign.economy.resources["oil"]],"opening an agenda cannot execute or spend")
+	compact.free()
 	print("COUNCIL_EXPERT_UI_CHECKS ",total," failures ",fails)
 	quit(1 if fails else 0)

@@ -3676,7 +3676,7 @@ func _paint_battle() -> void:
 	battle_status.text = "라운드 %d | 행동력 %d | 선택: %s" % [campaign.tactical.round_number,campaign.tactical.points,Hull.caption(selected_unit) if not Hull.family(selected_unit).is_empty() else "없음"]
 	if campaign.tactical.units.has(selected_unit):
 		battle_status.text += " · HP %d · 사거리 %d" % [campaign.tactical.units[selected_unit]["hp"],campaign.tactical.reach(selected_unit)]
-	battle_status.text += "\n녹색 +/숫자: 이동 비용 · 적 함정을 누르면 표적 정보 · 사격은 버튼으로 확정"
+	battle_status.text += "\n행동력은 함대가 공유합니다.\n녹색 +/숫자: 이동 비용 · 적 함정을 누르면 표적 정보 · 사격은 버튼으로 확정"
 	battle_status.text += "\n거리: 가로·세로 칸 수의 합. 대각선 한 칸은 거리 2입니다."
 	if not battle_notice.is_empty():
 		battle_status.text += "\n"+battle_notice
@@ -9361,6 +9361,18 @@ func _regular_goal_progress_line(row: Dictionary) -> String:
 		return text+" · 충족"
 	return text+(" · %d턴 더 진행" % row["missing"] if label=="경과 턴" else " · %d%s 부족" % [row["missing"],unit])
 
+func _compact_victory_agenda(goal: String) -> Dictionary:
+	match goal:
+		"본토 유지":
+			return {"label":"지도에서 본토 확인","kind":"map"}
+		"자국 항구":
+			return {"label":"함대·군수 안건 검토","kind":"fleets"}
+		"해역 확보", "비교전 상태":
+			return {"label":"외교·정보 안건 검토","kind":"foreign"}
+		"본토 상업", "보유 자금", "국가 발전 과제":
+			return {"label":"내정·재정 안건 검토","kind":"home"}
+	return {}
+
 func _render_victory_progress() -> void:
 	var data: Dictionary = campaign.victory.council_progress(campaign)
 	var panel := _paper(advisor_details,Color("#263b49"),true)
@@ -9380,6 +9392,15 @@ func _render_victory_progress() -> void:
 				var actionable: Array = unmet.filter(func(row): return row["name"]!="경과 턴")
 				var first: Dictionary = unmet[0] if actionable.is_empty() else actionable[0]
 				_label(panel,_regular_goal_progress_line(first)).name = "CouncilVictorySummary"
+				var shortcut := _compact_victory_agenda(str(first["name"]))
+				if not shortcut.is_empty():
+					var kind: String = shortcut["kind"]
+					var callback: Callable = _council_home_map if kind=="map" else _choose_advisor_category.bind(kind)
+					var open_agenda := _button(panel,str(shortcut["label"]),callback)
+					open_agenda.name = "CouncilVictoryCompactAgenda"
+					open_agenda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					open_agenda.custom_minimum_size.y = 44
+
 			else:
 				_label(panel,"현재 승리 조건 충족").name = "CouncilVictorySummary"
 		return
