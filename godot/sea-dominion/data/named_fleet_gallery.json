@@ -1,4 +1,37 @@
 {
+  "thSinsamut": {
+    "slug": "th-sinsamut-1938",
+    "reference": "https://commons.wikimedia.org/wiki/File:HTMS_Sinsamut.jpg",
+    "credit": "1938년 신사무트 기록 사진의 외형을 참고한 창작 삽화.",
+    "archive_mode": "reference_only"
+  },
+  "thTrad": {
+    "slug": "th-trad-class-reference",
+    "reference": "https://commons.wikimedia.org/wiki/File:%E0%B9%80%E0%B8%A3%E0%B8%B7%E0%B8%AD%E0%B8%A3%E0%B8%9A%E0%B8%AB%E0%B8%A5%E0%B8%A7%E0%B8%87%E0%B8%8A%E0%B8%B8%E0%B8%A1%E0%B8%9E%E0%B8%A3_-_panoramio.jpg",
+    "credit": "자매함 HTMS Chumphon 전시 사진(easy4444, CC BY 3.0)의 선형을 참고한 뜨랏 창작 삽화. 해당 함정의 실물 사진 아님.",
+    "archive_mode": "reference_only",
+    "source_scope": "sister_ship",
+    "art_license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/"
+  },
+  "thPhuket": {
+    "slug": "th-phuket-class-reference",
+    "reference": "https://commons.wikimedia.org/wiki/File:%E0%B9%80%E0%B8%A3%E0%B8%B7%E0%B8%AD%E0%B8%A3%E0%B8%9A%E0%B8%AB%E0%B8%A5%E0%B8%A7%E0%B8%87%E0%B8%8A%E0%B8%B8%E0%B8%A1%E0%B8%9E%E0%B8%A3_-_panoramio.jpg",
+    "credit": "자매함 HTMS Chumphon 전시 사진(easy4444, CC BY 3.0)의 선형을 참고한 푸껫 창작 삽화. 해당 함정의 실물 사진 아님.",
+    "archive_mode": "reference_only",
+    "source_scope": "sister_ship",
+    "art_license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/"
+  },
+  "thPatani": {
+    "slug": "th-patani-class-reference",
+    "reference": "https://commons.wikimedia.org/wiki/File:%E0%B9%80%E0%B8%A3%E0%B8%B7%E0%B8%AD%E0%B8%A3%E0%B8%9A%E0%B8%AB%E0%B8%A5%E0%B8%A7%E0%B8%87%E0%B8%8A%E0%B8%B8%E0%B8%A1%E0%B8%9E%E0%B8%A3_-_panoramio.jpg",
+    "credit": "자매함 HTMS Chumphon 전시 사진(easy4444, CC BY 3.0)의 선형을 참고한 빠따니 창작 삽화. 해당 함정의 실물 사진 아님.",
+    "archive_mode": "reference_only",
+    "source_scope": "sister_ship",
+    "art_license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/"
+  },
   "zaParktown": {
     "slug": "za-parktown-trawler",
     "reference": "https://navalheritagetrust.co.za/digests/",
