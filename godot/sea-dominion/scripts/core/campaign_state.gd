@@ -103,6 +103,7 @@ func advance() -> bool:
 	var oil_market: Dictionary=trade.allocate_rival_oil(self,ports,true)
 	trade.settle(side, ports, economy, diplomacy,oil_market)
 	_bind_foreign_council_settlement()
+	_settle_council_advice()
 	ai.advance(self)
 	neutral_harbor.settle(self)
 	turn += 1
@@ -506,7 +507,64 @@ func _council_dispatch_review(raw: Variant) -> Dictionary:
 			seen[row["name"]] = true
 		if not rows.is_empty():
 			clean["goals"] = rows
+	var advice: Variant = raw.get("advice")
+	if advice is Dictionary and clean.get("role") in ["finance","logistics"]:
+		var person: Variant = advice.get("person")
+		var kind: Variant = advice.get("kind")
+		if person is String and not person.is_empty() and person.length()<=100 and kind in ["oil","reserve","resupply"]:
+			var evidence := {"person":person,"kind":kind}
+			if kind=="oil" and advice.get("partner") is String and advice["partner"]!=side and participants.has(advice["partner"]) and _plan_int(advice.get("origin"),0,ports.size()-1) and _plan_int(advice.get("destination"),0,ports.size()-1) and _plan_int(advice.get("quantity"),1,100000):
+				for key in ["partner","origin","destination","quantity"]:
+					evidence[key] = advice[key] if key=="partner" else int(advice[key])
+			elif kind=="reserve" and _plan_int(advice.get("target"),0,100000):
+				evidence["target"] = int(advice["target"])
+			elif kind=="resupply" and _plan_int(advice.get("actual"),1,100):
+				evidence["actual"] = int(advice["actual"])
+			if evidence.size()>2:
+				if advice.get("outcome") in ["met","partial","missed","untracked"]:
+					evidence["outcome"] = advice["outcome"]
+				if kind=="oil" and _plan_int(advice.get("actual"),0,int(evidence["quantity"])):
+					evidence["actual"] = int(advice["actual"])
+				clean["advice"] = evidence
 	return clean
+
+# Resolve only the contract or reserve this person recommended, never total monthly gains.
+func _settle_council_advice() -> void:
+	for dispatch: Dictionary in council_dispatches:
+		var advice: Dictionary = dispatch.get("review",{}).get("advice",{})
+		if dispatch["turn"]!=turn or advice.is_empty() or advice.has("outcome"):
+			continue
+		match str(advice["kind"]):
+			"oil":
+				var index := foreign_council_route_index(str(advice["partner"]),advice)
+				if index<0 or index>=trade.last.size():
+					advice["outcome"] = "untracked"
+					continue
+				var quantity := int(advice["quantity"])
+				var amount := clampi(int(trade.last[index].get("amount",0)),0,quantity)
+				advice["actual"] = amount
+				advice["outcome"] = "met" if amount==quantity else ("partial" if amount>0 else "missed")
+			"reserve":
+				advice["outcome"] = "untracked"
+				if int(trade.cash_reserve)==int(advice["target"]):
+					advice["outcome"] = "met" if economy.gold>=int(advice["target"]) else "missed"
+
+func council_advice_record(person: String, role: String) -> Dictionary:
+	var previous := ""
+	var score := 0
+	for i in range(council_dispatches.size()-1,-1,-1):
+		var row := council_dispatches[i]
+		var review: Dictionary = row.get("review",{})
+		var advice: Dictionary = review.get("advice",{})
+		if int(row["turn"])>=turn or review.get("role","")!=role or advice.get("person","")!=person:
+			continue
+		var result := str(advice.get("outcome",""))
+		if result not in ["met","partial","missed"]:
+			continue
+		if previous.is_empty():
+			previous = result
+		score += 1 if result=="met" else (-1 if result=="missed" else 0)
+	return {"last":previous,"score":clampi(score,-2,2)}
 
 func record_council_dispatch(title: String, result: String, before: Dictionary, review: Dictionary = {}) -> void:
 	var after := monthly_snapshot()

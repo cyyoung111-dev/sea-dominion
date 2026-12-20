@@ -5740,14 +5740,24 @@ func _fleet_touch_pan(scroller: ScrollContainer, point: Vector2) -> void:
 		var bar := scroller.get_v_scroll_bar()
 		scroller.scroll_vertical = clampi(fleet_touch_scroll+roundi(delta.y),0,maxi(0,roundi(bar.max_value-bar.page)))
 
+var touch_from_report := false
+
 func _handle_fleet_touch(event: InputEvent) -> bool:
-	if active_game_page!=0 or not is_instance_valid(fleet_touch_panel) or not fleet_touch_panel.is_visible_in_tree():
+	# The month report shares the outer scroller with the fleet page.
+	var report_active: bool = is_instance_valid(settlement_panel) and settlement_panel.is_visible_in_tree()
+	var target_panel: Control = fleet_touch_panel if active_game_page==0 and is_instance_valid(fleet_touch_panel) and fleet_touch_panel.is_visible_in_tree() else null
+	if report_active:
+		var report_rect := settlement_panel.get_global_rect()
+		if touch_from_report or (event is InputEventScreenTouch and event.pressed and report_rect.has_point(event.position)) or (event is InputEventMouse and report_rect.has_point(event.position) and fleet_touch_index==-1):
+			target_panel = settlement_panel
+	if not is_instance_valid(target_panel):
 		fleet_touch_index = -1
+		touch_from_report = false
 		fleet_touch_candidate = null
 		fleet_touch_owned = false
 		return false
 	var scroller := $Center as ScrollContainer
-	var area := fleet_touch_panel.get_global_rect().intersection(scroller.get_global_rect())
+	var area := target_panel.get_global_rect().intersection(scroller.get_global_rect())
 	if event is InputEventMouse and event.device==InputEvent.DEVICE_ID_EMULATION:
 		var bar := scroller.get_v_scroll_bar()
 		if bar.visible and bar.get_global_rect().has_point(event.position) and fleet_touch_index==-1:
@@ -5766,7 +5776,8 @@ func _handle_fleet_touch(event: InputEvent) -> bool:
 			fleet_touch_point = event.position
 			fleet_touch_scroll = scroller.scroll_vertical
 			fleet_touch_dragged = false
-			fleet_touch_candidate = _fleet_touch_button_at(fleet_touch_panel,event.position)
+			touch_from_report = target_panel==settlement_panel
+			fleet_touch_candidate = _fleet_touch_button_at(target_panel,event.position)
 			return true
 		if event.index==fleet_touch_index:
 			if not event.canceled:
@@ -5774,7 +5785,8 @@ func _handle_fleet_touch(event: InputEvent) -> bool:
 			var target := fleet_touch_candidate
 			fleet_touch_index = -1
 			fleet_touch_candidate = null
-			if not event.canceled and not fleet_touch_dragged and is_instance_valid(target) and not target.disabled and area.has_point(event.position) and _fleet_touch_button_at(fleet_touch_panel,event.position)==target:
+			touch_from_report = false
+			if not event.canceled and not fleet_touch_dragged and is_instance_valid(target) and not target.disabled and area.has_point(event.position) and _fleet_touch_button_at(target_panel,event.position)==target:
 				if target is OptionButton:
 					target.show_popup()
 				else:
@@ -7410,6 +7422,43 @@ func _meeting_person_details(speaker: Dictionary, role_title: String, owner: Win
 	var area := get_viewport_rect().size
 	dialog.popup_centered(Vector2i(int(minf(420,area.x-26)),int(minf(435 if not bio.is_empty() else (300 if entry.is_empty() else 365),area.y-50))))
 
+func _council_personal_judgment(role: String, proposal: Dictionary, speaker: Dictionary, baseline: Dictionary = {}, projection: Dictionary = {}) -> Dictionary:
+	if playtest_session or role not in ["finance","logistics"] or speaker.is_empty():
+		return {}
+	var person := str(speaker["key"])
+	var info: Dictionary = campaign.government.person_entry(person,campaign.side,campaign.current_date()[0])
+	if info.is_empty():
+		return {}
+	var record: Dictionary = campaign.council_advice_record(person,role)
+	var skill := str(info.get("skill",""))
+	var strong := _council_quality(role,info)>=72
+	var opinion := int(record["score"])
+	var line := ""
+	if role=="finance":
+		var oil: bool = proposal.get("action")=="oil_route"
+		var reserve := maxi(45,int(campaign.trade.cash_reserve))
+		var room: int = campaign.economy.gold-reserve
+		if oil:
+			var cost: int = maxi(0,int(baseline.get("cash_due",campaign.economy.gold))-int(projection.get("cash_due",campaign.economy.gold)))
+			opinion += 1 if skill in ["trade","supply","industry"] else -1
+			opinion += -2 if strong and room<cost else (1 if cost>0 and room>=cost*2 else 0)
+			line = "“계약은 물량을 보장하지 않습니다. 예비금을 빼면 %d백만이 남습니다. %s”" % [room,"지금 계약해 공급처를 확보합시다." if opinion>0 else "현금을 남기고 다음 보고에서 공급처를 다시 비교하죠."]
+		else:
+			opinion += 1 if skill not in ["trade","supply","industry"] else -1
+			opinion += 1 if room<30 else 0
+			line = "“%s”" % ("다른 투자가 늦더라도 먼저 현금을 남겨야 합니다." if opinion>0 else "예비금만 높이면 살 수 있는 물량이 줄어듭니다. 수입이나 개발 기회와 먼저 비교하죠.")
+	else:
+		var supply: int = int(proposal.get("supply",100))
+		opinion += 2 if supply<50 else (-1 if supply>=85 else 0)
+		opinion += 1 if skill in ["supply","support","logistics"] else -1
+		if strong and int(campaign.economy.resources.get("parts",0))<=3:
+			opinion -= 2
+		line = "“보급은 %d%%입니다. %s”" % [supply,"먼저 채우고 출항 여지를 남깁시다." if opinion>0 else "출항이 급하지 않다면 부품을 다른 함대나 수리에 남기죠."]
+	var memory := {"met":"지난 제안은 목표를 채웠습니다.","partial":"지난 계약은 일부만 들어왔습니다.","missed":"지난 제안은 목표에 못 미쳤습니다."}
+	if memory.has(record["last"]):
+		line += " "+str(memory[record["last"]])
+	return {"line":line,"stance":"찬성" if opinion>0 else ("만류" if opinion<0 else "조건부")}
+
 func _council_reactions(role: String, proposal: Dictionary, baseline: Dictionary, projection: Dictionary) -> Array[Dictionary]:
 	var reactions: Array[Dictionary] = []
 	var gold_left: int = campaign.economy.gold-int(proposal.get("cost",0))
@@ -7907,7 +7956,8 @@ func _render_advice() -> void:
 	if advisor_scene_step==0:
 		if not playtest_session:
 			_render_council_office_memory(role,speaker)
-		_council_reply(role,voice,"직접 지시" if direct else "제안",speaker)
+		var judgment := {} if direct or advisor_terms.get("motion_author","")=="player" else _council_personal_judgment(role,proposal,speaker,baseline,projection)
+		_council_reply(role,str(judgment.get("line",voice)),str(judgment.get("stance","직접 지시" if direct else "제안")),speaker)
 		_label(advisor_details,"다른 담당관의 판단을 듣고 결정합니다." if advisor_has_debaters else "추가 발언은 없습니다. 집행과 보류의 차이를 확인할 수 있습니다.")
 		return
 	if advisor_scene_step==1:
@@ -7958,7 +8008,7 @@ func _render_advice() -> void:
 				reason.name = "CouncilDecisionHeardReason"
 	var objections: PackedStringArray = []
 	for reply: Dictionary in replies:
-		if reply["stance"] in ["반대","신중"]:
+		if reply["stance"] in ["반대","신중","만류","조건부"]:
 			objections.append(str(reply["speaker"]["name"]))
 	if advisor_terms.get("motion_origin",{}).has("deferred_note"):
 		_label(stakes,"대안을 실제로 집행하면 지난달 보류 안건은 닫힙니다.")
@@ -7989,6 +8039,9 @@ func _render_council_office_memory(role: String, speaker: Dictionary) -> void:
 	panel.name = "CouncilOfficeMemory"
 	_display_heading(_label(panel,"%d년 %02d월 결정의 후속 보고" % date),UI_DETAIL_SIZE)
 	var line := "지난번 이 부서에서 집행한 안건은 %s입니다. 당시 실제 결과는 %s입니다." % [entry["title"],_council_dispatch_effect(entry)]
+	var advice: Dictionary = entry.get("review",{}).get("advice",{})
+	if advice.get("kind")=="oil" and advice.has("actual"):
+		line += " 월말 입고 %s / 계약 %s." % [_tonnes(int(advice["actual"])),_tonnes(int(advice["quantity"]))]
 	if not speaker.is_empty():
 		_dialogue_bubble(panel,COUNCIL_OFFICES[role],OFFICE_ICONS[role],line,"이전 집행 보고",speaker)
 	else:
@@ -8564,6 +8617,20 @@ func _execute_advice(authorized: bool = false) -> bool:
 			receipt["projected_gold"] = int(projected["cash_due"])
 			receipt["projected_oil"] = int(projected["resources"]["oil"])
 			receipt["projected_parts"] = int(projected["resources"]["parts"])
+		var author := _council_speaker(role,p)
+		if not author.is_empty() and entry.get("motion_author",role)==role:
+			var person := str(author["key"])
+			if role=="finance" and p.get("action","")=="oil_route":
+				var contract: Dictionary = p["route"].duplicate()
+				contract["person"] = person
+				contract["kind"] = "oil"
+				receipt["advice"] = contract
+			elif role=="finance" and p.has("reserve"):
+				receipt["advice"] = {"person":person,"kind":"reserve","target":int(p["reserve"])}
+			elif role=="logistics":
+				var increase := _dispatch_metric(role,p)-dispatch_metric
+				if increase>0:
+					receipt["advice"] = {"person":person,"kind":"resupply","actual":increase,"outcome":"met"}
 		campaign.record_council_dispatch(dispatch_title,dispatch_result,dispatch_before,receipt)
 		campaign.record_council_plan_command(role,p)
 		campaign.record_major_council_order(role,dispatch_title,dispatch_result,p,dispatch_before)

@@ -168,6 +168,8 @@ func _run() -> void:
 
 	await _battle_readiness_interface(ui,saver)
 	await _fleet_touch_scroll(ui,saver)
+	await _monthly_report_touch_scroll(ui,saver)
+	_council_adviser_evidence(ui,saver)
 	await _battle_board(ui)
 	var cloud := preload("res://scripts/save/cloud_dialog.gd").new()
 	check(cloud._server_save_time("2026-12-18T22:05:31.24134+00:00")=="2026-12-19 07:05:31 KST","Supabase timestamp shows KST across midnight")
@@ -444,7 +446,18 @@ func _oil_competition_paths(ui,saver) -> void:
 		var restored:=Game.new()
 		check(saver.restore(restored,saver.snapshot(g)) and restored.foreign_council_cases[party].get("receipt")==record,"Route and attributed receipt save/restore")
 	var defended:=Game.new()
-	check(saver.restore(defended,before) and defended.advance(),"Original route settles on real calendar")
+	check(saver.restore(defended,before),"Load exact matched contract")
+	var contract: Dictionary = defended.trade.routes[0].duplicate()
+	contract["kind"]="oil"
+	contract["person"]="Reporting Adviser"
+	defended.record_council_dispatch("유류 수입","발주",defended.monthly_snapshot(),{"expected":"다음 달 입고","role":"finance","advice":contract})
+	var mismatched: Dictionary = contract.duplicate()
+	mismatched["person"]="Other Adviser"
+	mismatched["quantity"]=1
+	defended.record_council_dispatch("별도 안건","미확인",defended.monthly_snapshot(),{"expected":"다음 달 입고","role":"finance","advice":mismatched})
+	check(defended.advance(),"Original route settles on real calendar")
+	check(defended.previous_office_dispatch("finance")["review"]["advice"].get("outcome")=="untracked","A different contract does not inherit another route's result")
+	check(defended.council_advice_record("Reporting Adviser","finance")["last"]=="partial" and defended.council_dispatches[0]["review"]["advice"]["actual"]==int(defended.trade.last[0]["amount"]),"Adviser history uses the actual partially fulfilled contract")
 	check(defended.trade.last[0].get("oil_crowding")==6 and defended.trade.last[0].get("oil_reserve")==8 and defended.foreign_council_cases["no"]["receipt"]["oil_crowding"]==6,"Real receipt preserves crowding and supplier reserve")
 	ui._close_council()
 	ui.campaign=previous
@@ -1770,6 +1783,66 @@ func _fleet_touch_scroll(ui,saver) -> void:
 	ui._show_game()
 	ui._refresh_campaign()
 	await process_frame
+
+func _monthly_report_touch_scroll(ui,saver) -> void:
+	var previous = ui.campaign
+	var original_size := root.size
+	var game := Game.new()
+	check(game.start("jp",3,["us","jp","uk","au","cn","nl"]) and game.advance(),"1942 Japan month report exists")
+	ui.campaign = game
+	ui._show_game()
+	ui._refresh_campaign()
+	var scroller: ScrollContainer = ui.get_node("Center")
+	var before: Dictionary = saver.snapshot(game)
+	for width: int in [320,390,430]:
+		root.size=Vector2i(width,700)
+		await process_frame
+		await process_frame
+		scroller.scroll_vertical=0
+		await process_frame
+		var visible: Rect2 = ui.settlement_panel.get_global_rect().intersection(scroller.get_global_rect())
+		check(visible.size.y>100,"Monthly report starts on screen "+str(width))
+		var origin := scroller.scroll_vertical
+		var point := Vector2(visible.get_center().x,visible.position.y+minf(170,visible.size.y*0.7))
+		_fleet_swipe(point,Vector2(0,-120))
+		await process_frame
+		check(scroller.scroll_vertical>origin,"Monthly report text drags the campaign at "+str(width))
+		check(saver.snapshot(game)==before,"Monthly report gesture issues no order "+str(width))
+	root.size=original_size
+	ui.campaign=previous
+	ui._show_game()
+	ui._refresh_campaign()
+	await process_frame
+
+func _council_adviser_evidence(ui,saver) -> void:
+	var previous = ui.campaign
+	var g := Game.new()
+	check(g.start("us",3,["us","jp","uk","au","cn","nl"]),"1942 US advice fixture")
+	ui.campaign = g
+	var cash := int(g.economy.gold)
+	var plan := {"action":"reserve","reserve":450}
+	var nimitz := {"key":"Chester Nimitz"}
+	var first: Dictionary = ui._council_personal_judgment("finance",plan,nimitz)
+	check(not first.is_empty() and int(g.economy.gold)==cash,"An opinion is not an order")
+	var other: Dictionary = ui._council_personal_judgment("finance",plan,{"key":"Ernest King"})
+	check(not other.is_empty() and first.get("stance")!=other.get("stance"),"Two named advisers give different advice in the same conditions")
+	var reserved := {"expected":"실제 목표","role":"finance","advice":{"person":nimitz["key"],"kind":"reserve","target":50000}}
+	g.trade.cash_reserve = 50000
+	g.record_council_dispatch("예비금","설정 완료",g.monthly_snapshot(),reserved)
+	check(g.advance(),"First decision reaches settlement")
+	var result: Dictionary = g.council_advice_record(nimitz["key"],"finance")
+	check(result["last"]=="missed" and result["score"]==-1,"Unmet reserve enters only the proposing adviser’s record")
+	var renewed: Dictionary = ui._council_personal_judgment("finance",plan,nimitz)
+	check(str(renewed.get("line","")).contains("목표에 못 미쳤습니다"),"Subsequent dialogue uses the resolved outcome")
+	check(g.council_advice_record("Ernest King","finance")["last"]=="","A successor does not inherit the previous holder’s record")
+	var restored = Game.new()
+	check(saver.restore(restored,saver.snapshot(g)) and restored.council_advice_record(nimitz["key"],"finance")==result,"Optional evidence survives save/restore")
+	var report: Array = g.council_dispatches.duplicate(true)
+	for row: Dictionary in report:
+		row["review"].erase("advice")
+	restored.restore_council_dispatches(report)
+	check(restored.council_advice_record(nimitz["key"],"finance")["last"]=="","Legacy reports do not make up performance")
+	ui.campaign=previous
 
 func _battle_board(ui) -> void:
 	ui._open_tab(3)
