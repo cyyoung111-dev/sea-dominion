@@ -1,4 +1,22 @@
 {
+  "clOrella": {
+    "slug": "cl-orella-interwar",
+    "reference": "https://www.armada.cl/tradicion-e-historia/unidades-historicas/o/destructor-orella-2",
+    "credit": "칠레 해군 공식 함력 · 1928년 진수 · 함급과 시대를 참고한 창작 삽화",
+    "archive_mode": "reference_only"
+  },
+  "clRiquelme": {
+    "slug": "cl-riquelme-interwar",
+    "reference": "https://www.armada.cl/tradicion-e-historia/unidades-historicas/r/destructor-riquelme",
+    "credit": "칠레 해군 공식 함력 · 1928년 진수 · 함급과 시대를 참고한 창작 삽화",
+    "archive_mode": "reference_only"
+  },
+  "clHyatt": {
+    "slug": "cl-hyatt-interwar",
+    "reference": "https://www.armada.cl/tradicion-e-historia/unidades-historicas/h/destructor-hyatt-2",
+    "credit": "칠레 해군 공식 함력 · 1929년 칠레 취역기 · 함급과 시대를 참고한 창작 삽화",
+    "archive_mode": "reference_only"
+  },
   "ptLima": {
     "slug": "lima-tagus-1933",
     "reference": "https://arquivohistorico.marinha.pt/details?detailsType=Description&ht=registo&id=33148",
