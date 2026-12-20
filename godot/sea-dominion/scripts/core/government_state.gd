@@ -3,6 +3,7 @@ var treaties: Array = []
 var civil: Array = []
 const ROSTER = preload("res://data/naval_roster.json")
 const ROLES = {"operations":"command", "logistics":"logistics", "intelligence":"intel"}
+const ADVISORY_ROLES := ["finance","diplomacy"]
 var appointments: Dictionary = {}
 var staff: Dictionary = {}
 var intelligence: Array = []
@@ -454,7 +455,7 @@ func restore_field_personnel(game, raw: Variant) -> void:
 			education = {"person":course["person"],"ready":int(ready)}
 
 func assign(game, person: String, role: String) -> bool:
-	if game.battle_active or not ROLES.has(role) or used.get("appointment",0) == game.turn:
+	if game.battle_active or not (ROLES.has(role) or role in ADVISORY_ROLES) or used.get("appointment",0) == game.turn:
 		return false
 	if person.is_empty():
 		if not appointments.has(role):

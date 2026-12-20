@@ -171,6 +171,7 @@ func _run() -> void:
 	await _monthly_report_touch_scroll(ui,saver)
 	await _workspace_and_foreign_input(ui,saver)
 	_council_adviser_evidence(ui,saver)
+	_council_adviser_offices(ui,saver)
 	await _battle_board(ui)
 	var cloud := preload("res://scripts/save/cloud_dialog.gd").new()
 	check(cloud._server_save_time("2026-12-18T22:05:31.24134+00:00")=="2026-12-19 07:05:31 KST","Supabase timestamp shows KST across midnight")
@@ -1224,6 +1225,8 @@ func _integrated_management(ui,saver) -> void:
 		var dialog: AcceptDialog = ui.regular_personnel_dialog
 		check(is_instance_valid(dialog) and dialog.size.x<=width,"Personnel fits mobile width "+str(width))
 		if is_instance_valid(dialog):
+			var advisory: Control = dialog.find_child("CouncilPersonnel",true,false)
+			check(advisory!=null and advisory.size.x<=width,"Finance and diplomacy appointment controls fit "+str(width)+"px")
 			var shortlist: Control = dialog.find_child("FieldShortlist",true,false)
 			check(shortlist!=null and shortlist.get_child_count()<=4 and dialog.find_child("FieldRegion",true,false)!=null,"Personnel has regional navigation and up to three candidate buttons")
 			if shortlist!=null:
@@ -1968,6 +1971,37 @@ func _council_adviser_evidence(ui,saver) -> void:
 	restored.restore_council_dispatches(report)
 	check(restored.council_advice_record(nimitz["key"],"finance")["last"]=="","Legacy reports do not make up performance")
 	ui.campaign=previous
+
+func _council_adviser_offices(ui,saver) -> void:
+	var old = ui.campaign
+	var g := Game.new()
+	check(g.start("us",3,["us","jp","uk","au","cn","nl"]),"Named policy campaign starts")
+	ui.campaign = g
+	var original: Dictionary = saver.snapshot(g)
+	check(saver.restore(Game.new(),original),"Legacy save with no added seats or performance history still restores")
+	check(g.government.assign(g,"Chester Nimitz","diplomacy"),"An ordinary campaign can appoint a named diplomacy adviser")
+	check(not g.government.assign(g,"Ernest King","finance"),"Advisory offices respect the central appointment limit")
+	check(g.government.bonus(g,"diplomacy")==0 and g.government.bonus(g,"finance")==0,"Adding advisory seats does not change operational bonuses")
+	var offer := {"target":"au","action":"treaty"}
+	check(ui._council_speaker("diplomacy",offer)["key"]=="Chester Nimitz","Appointed historical person appears as the speaker")
+	var cash: int = g.economy.gold
+	check(not ui._council_personal_judgment("diplomacy",offer,ui._council_speaker("diplomacy",offer)).is_empty() and g.economy.gold==cash,"First diplomatic advice is not silent and does not execute a policy")
+	check(g.government.treaty(g,"au") and g.economy.gold==cash-30,"Executed treaty still charges exactly the existing cost")
+	g.record_council_dispatch("통상협정","체결",g.monthly_snapshot(),{"expected":"합의 유지 확인","role":"diplomacy","advice":{"person":"Chester Nimitz","kind":"treaty","partner":"au"}})
+	check(g.advance() and g.council_advice_record("Chester Nimitz","diplomacy")["last"]=="met","Actual first monthly result is credited to its proposer")
+	check(g.government.assign(g,"Ernest King","diplomacy"),"A new turn permits a successor")
+	check(g.council_advice_record("Ernest King","diplomacy")["last"]=="","A successor does not inherit the original adviser's result")
+	g.record_council_dispatch("합의 점검","기존 협정 점검",g.monthly_snapshot(),{"expected":"유지 확인","role":"diplomacy","advice":{"person":"Ernest King","kind":"treaty","partner":"au"}})
+	g.government.treaties.erase("au")
+	check(g.advance() and g.council_advice_record("Ernest King","diplomacy")["last"]=="missed","A lost agreement has a negative recorded outcome")
+	check(g.government.assign(g,"Chester Nimitz","finance"),"Finance seat can be filled without giving both people one record")
+	for month in range(3):
+		check(g.advance(),"Council follow-up crosses report retention window")
+	check(g.council_reputation["diplomacy"]["Chester Nimitz"]["score"]==1 and g.council_advice_record("Ernest King","diplomacy")["score"]==-1,"Settled results persist with their own author and are not double-counted")
+	var saved: Dictionary = saver.snapshot(g)
+	var loaded := Game.new()
+	check(saver.restore(loaded,saved) and loaded.government.appointments==g.government.appointments and loaded.council_reputation==g.council_reputation,"New seats and archived reputation round-trip in the same save format")
+	ui.campaign=old
 
 func _battle_board(ui) -> void:
 	ui._open_tab(3)

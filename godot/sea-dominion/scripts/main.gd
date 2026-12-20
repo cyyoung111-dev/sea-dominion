@@ -3107,8 +3107,8 @@ func _build_government_tab(panel: VBoxContainer) -> void:
 	_button(row,"승진",_promote)
 	row = _row(personnel)
 	staff_role = _option(row,"참모 보직")
-	for role in ["operations","logistics","intelligence"]:
-		_item(staff_role,{"operations":"작전 · 교육","logistics":"군수 · 보급","intelligence":"정보 · 작전 확률"}[role],role)
+	for role in ["operations","logistics","intelligence","finance","diplomacy"]:
+		_item(staff_role,{"operations":"작전 · 교육","logistics":"군수 · 보급","intelligence":"정보 · 작전 확률","finance":"재정 · 예산 심의","diplomacy":"외교 · 협상 심의"}[role],role)
 	_button(row,"임명",_appoint.bind(false))
 	_button(row,"해임",_appoint.bind(true))
 	person_art = _art_panel(personnel,"person")
@@ -3165,6 +3165,17 @@ func _refresh_government() -> void:
 		var name: String = campaign.government.appointments.get(role,"")
 		var entry: Dictionary = campaign.government.person_entry(name,campaign.side,campaign.current_date()[0])
 		government_info.text += "\n%s: %s (+%d)" % [{"operations":"작전","logistics":"군수","intelligence":"정보"}[role],entry.get("name", "미임명·비활성"),campaign.government.bonus(campaign,role)]
+
+	if not playtest_session:
+		for role in ["finance","diplomacy"]:
+			var person: String = campaign.government.appointments.get(role,"")
+			var entry: Dictionary = campaign.government.person_entry(person,campaign.side,campaign.current_date()[0])
+			var record: Dictionary = campaign.council_advice_record(person,role)
+			var rating := _adviser_trust_label(int(record["score"])) if not str(record["last"]).is_empty() else "성과 기록 없음"
+			government_info.text += "\n%s: %s · %s" % [COUNCIL_OFFICES[role],entry.get("name","미임명"),rating]
+
+func _adviser_trust_label(score: int) -> String:
+	return "신뢰 상승" if score>0 else ("신뢰 하락" if score<0 else "신뢰 보통")
 
 func _review_incoming_civic() -> void:
 	if playtest_session or not _action_allowed() or is_instance_valid(civic_review):
@@ -3240,6 +3251,55 @@ func _education_status() -> String:
 		return "교육 대기 · 수료 %d명" % campaign.government.graduates.size()
 	return "%s 교육 중 · %d턴 남음" % [_personnel_display(course["person"]),int(course["ready"])-campaign.turn]
 
+func _add_council_personnel_controls(parent: VBoxContainer) -> void:
+	var card := _paper(parent,Color("#263a49"),true)
+	card.name = "CouncilPersonnel"
+	_display_heading(_label(card,"재정·외교 참모"),16)
+	_label(card,"건의 결과가 다음 회의의 판단에 남습니다. 발령은 무료이며 중앙 참모 발령은 턴당 1회입니다.")
+	var office := _roomy_option(card,"보직 선택")
+	var who := _roomy_option(card,"인물 선택")
+	var note := _label(card)
+	var apply := _button(card,"발령 확정",func(): pass)
+	var token = campaign
+	var stamp: int = campaign.turn
+	for role in ["finance","diplomacy"]:
+		_item(office,COUNCIL_OFFICES[role],role)
+	office.select(0)
+	var refresh := func():
+		var role := str(_selected(office,"finance"))
+		var assigned: String = campaign.government.appointments.get(role,"")
+		_clear_option(who)
+		_item(who,"공석으로 두기","")
+		var roster := []
+		for entry in ROSTER.data["people"]:
+			var key := str(entry["en"])
+			if campaign.government.person_entry(key,campaign.side,campaign.current_date()[0]).is_empty() or campaign.government._field_occupied(campaign,key):
+				continue
+			if key!=assigned and key in campaign.government.appointments.values():
+				continue
+			roster.append({"key":key,"quality":_council_quality(role,entry)})
+		roster.sort_custom(func(a,b): return a["key"]<b["key"] if a["quality"]==b["quality"] else a["quality"]>b["quality"])
+		for entry in roster:
+			_item(who,"%s · 적성 %d" % [_personnel_display(entry["key"]),entry["quality"]],entry["key"])
+		_select_value(who,assigned)
+		var locked: bool = campaign.government.used.get("appointment",0)==campaign.turn
+		apply.disabled = true
+		note.text = "이번 턴 중앙 참모 발령 완료" if locked else "현임: "+("공석" if assigned.is_empty() else _personnel_display(assigned))
+	office.item_selected.connect(func(_index):refresh.call())
+	who.item_selected.connect(func(_index):
+		var role := str(_selected(office,"finance"))
+		apply.disabled = campaign.government.used.get("appointment",0)==campaign.turn or str(_selected(who,""))==str(campaign.government.appointments.get(role,"")))
+	apply.pressed.connect(func():
+		if campaign!=token or campaign.turn!=stamp or not _action_allowed():
+			return
+		var ok: bool = campaign.government.assign(campaign,str(_selected(who,"")),str(_selected(office,"")))
+		refresh.call()
+		if ok:
+			_finish_command(true,"중앙 참모 발령")
+		else:
+			note.text = "발령 불가 · 보직과 이번 턴 발령 여부를 확인하세요.")
+	refresh.call()
+
 func _open_regular_personnel() -> void:
 	if playtest_session or not _action_allowed() or is_instance_valid(regular_personnel_dialog):
 		return
@@ -3262,6 +3322,7 @@ func _open_regular_personnel() -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
 	_meeting_scroll_buttons(frame,scroll)
+	_add_council_personnel_controls(body)
 	var posting := _paper(body,Color("#263a49"),true)
 	_display_heading(_label(posting,"보직 임명"),16)
 	_label(posting,"제독·부관은 해당 함대 안건에서 보고합니다. 항구 책임자는 월말 세입을 1백만, 교육 수료자는 2백만 늘립니다.")
@@ -7546,9 +7607,25 @@ func _council_personal_judgment(role: String, proposal: Dictionary, speaker: Dic
 	var info: Dictionary = campaign.government.person_entry(person,campaign.side,campaign.current_date()[0])
 	if info.is_empty():
 		return {}
-	if role in ["diplomacy","intelligence"]:
-		return _council_diplomatic_followup(role,proposal,info)
 	var record: Dictionary = campaign.council_advice_record(person,role)
+	if role=="intelligence":
+		return _council_diplomatic_followup(role,proposal,info)
+	if role=="diplomacy":
+		var follow := _council_diplomatic_followup(role,proposal,info)
+		var partner := str(proposal.get("target",""))
+		if not campaign.participants.has(partner) or partner==campaign.side:
+			return {}
+		var relation: String = campaign.diplomacy.relation(campaign.side,partner)
+		var experienced := _council_quality(role,info)>=72
+		var trade_first: bool = str(info.get("skill","")) in ["economy","trade","supply"]
+		var caution: bool = (experienced and relation=="truce") or int(record["score"])<0
+		var view := "조건부터 좁혀 상대의 답을 확인합시다." if caution else ("문을 열어야 다음 교역을 논의할 수 있습니다." if trade_first else "협정 하나로 관계가 바뀌진 않습니다. 요구 범위를 명시합시다.")
+		var line := str(follow.get("line","“%s와는 현재 %s 상태입니다.”" % [_nation_name(partner),REL.get(relation,"미확인")]))+" "+view
+		if record["last"]=="missed":
+			line += " 전번 약속은 월말까지 지켜지지 않았습니다."
+		elif record["last"]=="met":
+			line += " 전번 약속은 월말까지 유지됐습니다."
+		return {"line":line,"stance":"만류" if relation=="war" else ("조건부" if caution else follow.get("stance","찬성" if trade_first else "조건부"))}
 	var skill := str(info.get("skill",""))
 	var strong := _council_quality(role,info)>=72
 	var opinion := int(record["score"])
@@ -8165,6 +8242,12 @@ func _render_council_office_memory(role: String, speaker: Dictionary) -> void:
 	var advice: Dictionary = entry.get("review",{}).get("advice",{})
 	if advice.get("kind")=="oil" and advice.has("actual"):
 		line += " 월말 입고 %s / 계약 %s." % [_tonnes(int(advice["actual"])),_tonnes(int(advice["quantity"]))]
+	if advice.get("kind","") in ["treaty","extend"] and advice.has("outcome"):
+		line += " 월말 확인: %s." % ("합의 유지" if advice["outcome"]=="met" else "합의 미유지")
+	var author_key := str(advice.get("person",""))
+	if not author_key.is_empty() and author_key!=str(speaker.get("key","")):
+		var author: Dictionary = campaign.government.person_entry(author_key,campaign.side,date[0])
+		line += " 당시 건의: %s. 현임 참모 성과에는 포함되지 않습니다." % author.get("name",author_key)
 	if not speaker.is_empty():
 		_dialogue_bubble(panel,COUNCIL_OFFICES[role],OFFICE_ICONS[role],line,"이전 집행 보고",speaker)
 	else:
@@ -8750,6 +8833,10 @@ func _execute_advice(authorized: bool = false) -> bool:
 				receipt["advice"] = contract
 			elif role=="finance" and p.has("reserve"):
 				receipt["advice"] = {"person":person,"kind":"reserve","target":int(p["reserve"])}
+			elif role=="diplomacy" and p.get("action","") in ["treaty","extend"]:
+				receipt["advice"] = {"person":person,"kind":p["action"],"partner":foreign_partner}
+				if p["action"]=="extend":
+					receipt["advice"]["until"] = int(campaign.government.armistices.get(foreign_partner,0))
 			elif role=="logistics":
 				var increase := _dispatch_metric(role,p)-dispatch_metric
 				if increase>0:
