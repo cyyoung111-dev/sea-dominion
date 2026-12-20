@@ -24,6 +24,7 @@ var council_plan: Dictionary = {}
 var major_council_order: Dictionary = {}
 var foreign_council_cases: Dictionary = {}
 var foreign_civil_cases: Dictionary = {}
+var economic_council_choices: Array[Dictionary] = []
 var neutral_harbor = preload("res://scripts/core/neutral_harbor_supply.gd").new()
 var alternate_history: bool = false
 var battle_active: bool = false
@@ -62,6 +63,7 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	major_council_order.clear()
 	foreign_council_cases.clear()
 	foreign_civil_cases.clear()
+	economic_council_choices.clear()
 	neutral_harbor.reset()
 	diplomacy.initialize(participants)
 	scenario.relations(diplomacy, participants, year, legacy)
@@ -94,6 +96,7 @@ func advance() -> bool:
 	var before: Dictionary = monthly_snapshot()
 	var due := council_deferred_move.duplicate() if council_deferred_move.get("due",-1)==turn else {}
 	var watch := _port_watch()
+	var observed := _economic_council_markets()
 	government.record_admin_month(self)
 	economy.settle(ports, side, naval.lengths(side), 1.0, true, government.administrator_income(self))
 	var oil_market: Dictionary=trade.allocate_rival_oil(self,ports,true)
@@ -119,10 +122,13 @@ func advance() -> bool:
 	var own_order_events := finished.filter(func(event):return event["side"]==side)
 	if not own_order_events.is_empty():
 		record["yard_events"] = own_order_events
+	outcome = victory.evaluate(self)
+	if not observed.is_empty():
+		record["economic_council"]=_economic_council_result(observed)
+	economic_council_choices.clear()
 	chronicle.append(record)
 	if chronicle.size() > 12:
 		chronicle.pop_front()
-	outcome = victory.evaluate(self)
 	return true
 
 # Optional display fields: legacy and damaged report data do not affect orders or restoration.
@@ -136,6 +142,50 @@ func major_council_enabled() -> bool:
 # The common foreign desk is independent of the seven authored opening stories.
 func foreign_council_enabled() -> bool:
 	return GOALS.data.has(side) and participants.has(side) and participants.size()>=2
+
+func record_economic_council_choice(action: String, partner: String) -> void:
+	if not action in ["keep","hold","alternate","treaty"] or partner==side or not participants.has(partner):
+		return
+	var note := {"turn":turn,"action":action,"partner":partner}
+	if economic_council_choices.has(note): return
+	economic_council_choices.append(note)
+	if economic_council_choices.size()>4: economic_council_choices.pop_front()
+
+func restore_economic_council_choices(raw: Variant) -> void:
+	economic_council_choices.clear()
+	if not raw is Array or raw.size()>4: return
+	for entry: Variant in raw:
+		if entry is Dictionary and _plan_int(entry.get("turn"),turn,turn) and entry.get("action") is String and entry.get("partner") is String:
+			record_economic_council_choice(entry["action"],entry["partner"])
+
+func _economic_council_markets() -> Dictionary:
+	var seen := {}
+	for route: Dictionary in trade.routes:
+		if route["resource"]=="oil" and route["direction"]=="buy": seen[route["partner"]]=true
+	for note: Dictionary in economic_council_choices: seen[note["partner"]]=true
+	return seen
+
+func _economic_council_result(observed: Dictionary) -> Dictionary:
+	var reaction: Array[Dictionary]=[]
+	for report: Dictionary in trade.oil_reactions:
+		if observed.has(report["from"]) or observed.has(report["to"]):
+			reaction.append(report.duplicate(true))
+			if reaction.size()>=4: break
+	var bought: int=0
+	var paid: int=0
+	for i: int in range(mini(trade.routes.size(),trade.last.size())):
+		var r: Dictionary=trade.routes[i]
+		if r["resource"]=="oil" and r["direction"]=="buy":
+			var receipt: Dictionary=trade.last[i]
+			bought+=int(receipt.get("amount",0))
+			paid+=int(receipt.get("amount",0))*int(receipt.get("price",0))
+	# Use the existing authoritative evaluator; no strategic score is added here.
+	var remaining: Array[Dictionary]=[]
+	for row: Array in outcome["conditions"]:
+		if row[1]<row[2] and row[0]!="경과 턴":
+			remaining.append({"label":row[0],"actual":int(row[1]),"target":int(row[2])})
+	return {"choices":economic_council_choices.duplicate(true),"reaction":reaction,"bought":bought,"paid":paid,
+		"remaining":remaining,"win":outcome["win"]}
 
 func record_foreign_civil_case(quote: Dictionary, actual_food: int) -> void:
 	if not foreign_council_enabled():

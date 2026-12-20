@@ -163,6 +163,7 @@ func _run() -> void:
 	await _neutral_harbor_council_paths(ui,saver)
 	await _civil_followup_paths(ui,saver)
 	await _oil_competition_paths(ui,saver)
+	await _multiturn_economic_council(ui,saver)
 
 	await _battle_readiness_interface(ui,saver)
 	await _fleet_touch_scroll(ui,saver)
@@ -177,6 +178,113 @@ func _run() -> void:
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
+
+func _multiturn_economic_council(ui,saver) -> void:
+	var initial:=Game.new()
+	check(initial.start("nl",0,["nl","pt","no"],"survival"),"Three participants with the existing survival victory mode")
+	initial.diplomacy.change("nl","pt","peace")
+	initial.diplomacy.change("nl","no","peace")
+	initial.diplomacy.change("no","pt","peace")
+	var home: int=initial.goal["home"]
+	var port: int=initial.WORLD.data["homes"]["pt"]
+	check(initial.ports[home]["owner"]=="nl" and initial.ports[port]["owner"]=="pt","Own port and actual partner port")
+	if initial.ports[home]["owner"]!="nl" or initial.ports[port]["owner"]!="pt": return
+	check(initial.economy.develop(initial.ports[home],"commerce"),"Both paths pay for the same real home investment")
+	initial.trade.foreign["pt"]["oil"]=20
+	initial.ai.economies["no"].resources["oil"]=2
+	initial.economy.resources["oil"]=25
+	check(initial.trade.add_route("nl","pt","oil",12,"buy",home,port,initial.ports,initial.diplomacy),"Both paths start with the same oil route")
+	initial.record_foreign_council_action("pt","oil","peace",initial.trade.routes[0])
+	var before: Dictionary=saver.snapshot(initial)
+	var previous=ui.campaign
+	var paths: Array[Dictionary]=[]
+	for keep: bool in [true,false]:
+		var g:=Game.new()
+		check(saver.restore(g,before),"Same starting economy, participants and victory targets")
+		ui._close_council()
+		ui.campaign=g
+		ui.playtest_session=false
+		ui._show_game()
+		ui._refresh_campaign()
+		root.size=Vector2i(320 if keep else 390,740)
+		await process_frame
+		ui._toggle_advisors()
+		ui._choose_advisor_category("foreign")
+		ui._choose_foreign_council_partner("pt",g.turn)
+		var chosen: Button=ui.advisor_details.find_child("OilCouncilKeepConfirm" if keep else "OilCouncilHold",true,false)
+		check(chosen!=null and chosen.get_global_rect().end.x<=root.size.x+1,"Player can explicitly choose continuity or redirection on a narrow screen")
+		if chosen==null: continue
+		var unchanged: Dictionary=saver.snapshot(g)
+		chosen.pressed.emit()
+		check(ui.civic_review!=null and saver.snapshot(g)==unchanged,"Decision review is read-only until confirmation")
+		if ui.civic_review==null: continue
+		ui.civic_review.confirmed.emit()
+		await process_frame
+		if not keep:
+			var treaty: Button=ui.advisor_details.find_child("ForeignCouncil_treaty",true,false)
+			check(treaty!=null and not treaty.disabled,"Real Portuguese treaty is a lawful response")
+			if treaty==null or treaty.disabled: continue
+			treaty.pressed.emit()
+			check(ui.civic_review!=null,"Treaty has its own confirmation")
+			if ui.civic_review==null: continue
+			ui.civic_review.confirmed.emit()
+			await process_frame
+		check(g.economic_council_choices.size()==(1 if keep else 2) and bool(g.trade.routes[0]["paused"])==not keep,"Only confirmed choices enter the current council record")
+		check(g.advance(),"First actual calendar settlement")
+		var first: Dictionary=g.chronicle.back()["economic_council"]
+		check(first["bought"]==(6 if keep else 0) and first["paid"]==(36 if keep else 0) and g.trade.foreign["pt"]["oil"]==(8 if keep else 14),"The first council changes actual receipts and Portuguese export stock")
+		check(g.trade.oil_buyer_links.get("no")=="pt","Norway independently becomes an established buyer in both paths")
+		var reopen:=Game.new()
+		check(saver.restore(reopen,saver.snapshot(g)) and reopen.trade.oil_buyer_links==g.trade.oil_buyer_links,"Trade relationship survives save and restores without purchase")
+		var old_gold: int=g.economy.gold
+		check(g.advance(),"Second actual calendar settlement")
+		var second: Dictionary=g.chronicle.back()["economic_council"]
+		check(second["reaction"].any(func(row):return row["buyer"]=="no" and row["from"]=="pt" and row["to"]==("" if keep else "pt") and row["amount"]==(0 if keep else 6)),"Next month's Norwegian result diverges because Portugal has less export stock")
+		check(g.advance(),"Third actual calendar settlement")
+		ui._close_council()
+		ui._show_game()
+		ui._refresh_campaign()
+		await process_frame
+		var stable: Dictionary=saver.snapshot(g)
+		ui._toggle_advisors()
+		ui._choose_advisor_category("foreign")
+		ui._choose_foreign_council_partner("pt",g.turn)
+		check(ui.advisor_details.find_child("EconomicCouncilChain",true,false)!=null,"Next-council history and live victory progress appear")
+		check(saver.snapshot(g)==stable,"Reading the economic chain issues no order and changes no assets")
+		var missed:=0
+		var won:=0
+		for step: int in range(38):
+			if g.outcome.get("win",false):
+				won=g.turn
+				break
+			if keep and g.turn==int(g.victory.targets["turns"])+3:
+				var goals: Dictionary=g.victory.council_progress(g)
+				missed=int(goals["rows"].any(func(row):return row["name"]=="국가 발전 과제" and int(row["missing"])>0))
+				check(g.government.treaty(g,"pt"),"Late real treaty resolves the same existing condition")
+				g.record_economic_council_choice("treaty","pt")
+			if not g.advance(): break
+		paths.append({"keep":keep,"won":won,"missed":missed,"second":second["reaction"],"targets":g.victory.targets,"gold_before":old_gold})
+		check(won>0 and g.victory.evaluate(g)["win"],"Campaign actually ends under the official evaluator")
+	check(paths.size()==2 and paths[0]["targets"]==paths[1]["targets"] and paths[0]["won"]>paths[1]["won"] and paths[0]["missed"]==1,"First policy changes real victory timing while both share the exact original thresholds")
+	print("COUNCIL_NETWORK_RESULT ",JSON.stringify(paths))
+	var four:=Game.new()
+	check(four.start("nl",0,["nl","pt","no","dk"],"survival"),"Fourth participant may provide a lawful alternative")
+	for one: String in ["nl","pt","no","dk"]:
+		for other: String in ["nl","pt","no","dk"]:
+			if one!=other: four.diplomacy.change(one,other,"peace")
+	four.trade.foreign["pt"]["oil"]=20
+	four.trade.foreign["dk"]["oil"]=16
+	four.trade.foreign["no"]["oil"]=4
+	four.economy.resources["oil"]=25
+	four.ai.economies["no"].resources["oil"]=2
+	check(four.trade.add_route("nl","pt","oil",12,"buy",home,port,four.ports,four.diplomacy) and four.advance() and four.advance(),"Two real settlement passes with alternate supplier")
+	var shifted: Dictionary=four.chronicle.back()["economic_council"]
+	check(shifted["reaction"].any(func(row):return row["buyer"]=="no" and row["from"]=="pt" and row["to"]=="dk" and row["amount"]==6) and four.trade.oil_buyer_links.get("no")=="dk" and four.trade.foreign["dk"]["oil"]==10,"If Denmark is eligible, Norway actually moves its purchase and reduces Danish export stock")
+	ui._close_council()
+	ui.campaign=previous
+	ui._show_game()
+	ui._refresh_campaign()
+	await process_frame
 
 func _oil_competition_paths(ui,saver) -> void:
 	var original:=Game.new()
