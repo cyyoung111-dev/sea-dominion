@@ -340,7 +340,37 @@ func _test_regular_council_dispatch(ui) -> void:
 		check(ui.advisor_scroll.get_global_rect().end.x<=ui.get_viewport_rect().size.x and ui.advisor_scroll.horizontal_scroll_mode==ScrollContainer.SCROLL_MODE_DISABLED,"council report stays inside mobile scroll at %dpx" % width)
 		ui._close_council()
 	var restored = ui.campaign
-	check(restored.advance() and restored.last_council_dispatches().is_empty() and restored.council_dispatches.is_empty(),"after another month outdated records expire")
+	check(restored.advance() and restored.last_council_dispatches().is_empty() and restored.council_dispatches==[record],"older dispatch remains separate from last month")
+	check(restored.previous_office_dispatch("administration")==record and restored.previous_office_dispatch("finance").is_empty(),"office remembers only its actual orders")
+	var original_month: Dictionary = restored.council_dispatch_settlement(int(record["turn"]))
+	check(original_month.get("turn")==2 and original_month!=restored.last_settlement_record(),"historical review uses exact order month rather than newest settlement")
+	var history_copy = Campaign.new()
+	check(ui.saver.restore(history_copy,JSON.parse_string(JSON.stringify(ui.saver.snapshot(restored)))) and history_copy.council_dispatches==[record] and history_copy.council_dispatch_settlement(1)==original_month,"older dispatch and matched settlement survive reload")
+	ui._refresh_campaign()
+	ui._toggle_advisors()
+	await process_frame
+	await process_frame
+	var history: Button = ui.advisor_details.find_child("CouncilOlderHistoryToggle",true,false)
+	var jump: Button = ui.advisor_details.find_child("CouncilJumpResults",true,false)
+	var unchanged: Dictionary = ui.saver.snapshot(restored)
+	check(history!=null and jump!=null,"older reports and quick results navigation are available")
+	if jump!=null:
+		jump.pressed.emit()
+		await process_frame
+		check(ui.advisor_scroll.scroll_vertical>0,"quick result button navigates within the meeting")
+	if history!=null:
+		history.pressed.emit()
+		await process_frame
+		check(ui.advisor_details.find_child("CouncilOlderHistory",true,false)!=null,"older report expands")
+	check(ui.saver.snapshot(restored)==unchanged,"navigation and history are read-only")
+	ui._open_advisor_role("administration")
+	await process_frame
+	var memory: Control = ui.advisor_details.find_child("CouncilOfficeMemory",true,false)
+	check(memory!=null and _text_under(memory).contains(record["result"]),"next office proposal recalls actual prior decision")
+	check(ui.saver.snapshot(restored)==unchanged,"office dialogue does not execute another decision")
+	ui._close_council()
+	check(restored.advance() and restored.council_dispatches==[record],"third settled month is retained")
+	check(restored.advance() and restored.council_dispatches.is_empty(),"older dispatch expires at bounded history horizon")
 
 func _test_mobile_resources(ui) -> void:
 	ui.playtest_session = false
