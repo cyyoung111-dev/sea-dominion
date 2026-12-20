@@ -129,6 +129,7 @@ var advisor_dialog: AcceptDialog
 var advisor_details_open: bool = false
 var advisor_detail_turn: int = 0
 var council_dispatch_expanded := false
+var council_history_open := false
 const ILLUSTRATION_LAYOUT := {"person":Vector2(185,231.25),"ship":Vector2(480,300),"port":Vector2(530,331.25)}
 
 var active_game_page: int = -1
@@ -7904,6 +7905,8 @@ func _render_advice() -> void:
 		opening_script = []
 	advisor_has_debaters = not opening_script.is_empty() or revised or not replies.is_empty() or (role=="operations" and not _motion_alternatives(proposal).is_empty())
 	if advisor_scene_step==0:
+		if not playtest_session:
+			_render_council_office_memory(role,speaker)
 		_council_reply(role,voice,"직접 지시" if direct else "제안",speaker)
 		_label(advisor_details,"다른 담당관의 판단을 듣고 결정합니다." if advisor_has_debaters else "추가 발언은 없습니다. 집행과 보류의 차이를 확인할 수 있습니다.")
 		return
@@ -7976,6 +7979,23 @@ func _render_advice() -> void:
 			schedule.name = "RegisterDeferredCouncilMove"
 			schedule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
+
+func _render_council_office_memory(role: String, speaker: Dictionary) -> void:
+	var entry: Dictionary = campaign.previous_office_dispatch(role)
+	if entry.is_empty():
+		return
+	var date := CampaignState.date_for_turn(campaign.year,campaign.start_month,int(entry["turn"]))
+	var panel := _paper(advisor_details,Color("#263a49"),true)
+	panel.name = "CouncilOfficeMemory"
+	_display_heading(_label(panel,"%d년 %02d월 결정의 후속 보고" % date),UI_DETAIL_SIZE)
+	var line := "지난번 이 부서에서 집행한 안건은 %s입니다. 당시 실제 결과는 %s입니다." % [entry["title"],_council_dispatch_effect(entry)]
+	if not speaker.is_empty():
+		_dialogue_bubble(panel,COUNCIL_OFFICES[role],OFFICE_ICONS[role],line,"이전 집행 보고",speaker)
+	else:
+		_label(panel,line)
+	var actual: Dictionary = campaign.council_dispatch_settlement(int(entry["turn"]))
+	if not actual.is_empty():
+		_label(panel,"그 달 전체 정산 후 자금 %d백만 · 현재 자금 %d백만. 이번 판단은 현재 상황을 기준으로 합니다." % [actual["after"]["gold"],campaign.economy.gold])
 
 func _render_council_departure_risk(parent: VBoxContainer, proposal: Dictionary) -> void:
 	var origin: int = int(proposal.get("origin",-1))
@@ -8236,7 +8256,7 @@ func _render_dispatch_comparison(parent: VBoxContainer, entry: Dictionary, settl
 	_render_dispatch_goal_changes(parent,entry)
 	if not settled:
 		return
-	var actual: Dictionary = campaign.last_settlement_record()
+	var actual: Dictionary = campaign.council_dispatch_settlement(int(entry["turn"]))
 	if actual.is_empty():
 		return
 	if receipt.has("projected_gold") and actual.get("after",{}).has("gold"):
@@ -8274,16 +8294,41 @@ func _render_current_council_dispatch(parent: VBoxContainer) -> void:
 	if records.size()>3:
 		_label(panel,"이전 집행 기록 %d건은 다음 달 보고에서 확인할 수 있습니다." % (records.size()-3))
 
+func _toggle_council_history() -> void:
+	var position := advisor_scroll.scroll_vertical
+	council_history_open = not council_history_open
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",position)
+
+func _render_older_council_history(parent: VBoxContainer) -> void:
+	var records: Array = campaign.council_dispatches.filter(func(row): return int(row["turn"])<campaign.turn-1)
+	if records.is_empty():
+		return
+	var toggle := _button(parent,"이전 회의 기록 "+("접기" if council_history_open else "보기 · %d건" % records.size()),_toggle_council_history)
+	toggle.name = "CouncilOlderHistoryToggle"
+	toggle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not council_history_open:
+		return
+	var panel := _paper(parent,Color("#263a49"),true)
+	panel.name = "CouncilOlderHistory"
+	for i in range(records.size()-1,-1,-1):
+		var entry: Dictionary = records[i]
+		var date := CampaignState.date_for_turn(campaign.year,campaign.start_month,int(entry["turn"]))
+		_display_heading(_label(panel,"%d년 %02d월 · %s" % [date[0],date[1],entry["title"]]),UI_DETAIL_SIZE)
+		_render_dispatch_comparison(panel,entry,true)
+
 func _render_last_council_dispatch(include_port_results: bool = true) -> void:
 	if campaign.turn<=1:
 		return
 	var records: Array = campaign.last_council_dispatches()
 	var panel := _paper(advisor_details,Color("#263a49"),true)
+	panel.name = "CouncilLastDispatch"
 	var date: Array = CampaignState.date_for_turn(campaign.year,campaign.start_month,campaign.turn-1)
 	_display_heading(_label(panel,"%d년 %02d월 · 지난 회의 집행 보고" % date),16)
 	_render_council_settlement(panel)
 	if records.is_empty():
 		_label(panel,"지난달에 기록된 참모회의 집행 안건이 없습니다.")
+		_render_older_council_history(panel)
 		return
 	_label(panel,"집행 직후의 변화입니다. 월말 세입·유지비·교역 정산은 별도입니다.")
 	if include_port_results:
@@ -8297,6 +8342,8 @@ func _render_last_council_dispatch(include_port_results: bool = true) -> void:
 	if records.size()>3:
 		var toggle := _button(panel,"최근 3건만 보기" if council_dispatch_expanded else "집행 기록 %d건 모두 보기" % records.size(),_toggle_council_dispatch)
 		toggle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+	_render_older_council_history(panel)
 
 func _port_response_title(kind: String, id: int) -> String:
 	return "%s · %s · %s" % ["초반 대응" if campaign.turn<=3 else "항구 대응",kind,_port_name(id)]
@@ -8511,7 +8558,7 @@ func _execute_advice(authorized: bool = false) -> bool:
 			dispatch_title = _port_response_title("재배치",int(p["port"]))
 			dispatch_result = _port_name(int(p["origin"]))+" 출발 · "+dispatch_result
 		var after_goal: Array = campaign.victory.council_progress(campaign)["rows"]
-		var receipt := {"expected":expected_now,"port":int(p.get("port",-1)),"origin":int(p.get("origin",-1)),
+		var receipt := {"expected":expected_now,"role":role,"port":int(p.get("port",-1)),"origin":int(p.get("origin",-1)),
 			"goal_checked":true,"goals":_council_goal_changes(before_goal,after_goal)}
 		if not projected.is_empty():
 			receipt["projected_gold"] = int(projected["cash_due"])
@@ -8562,6 +8609,7 @@ func _refresh_first_turn() -> void:
 	if advisor_detail_turn != campaign.turn:
 		advisor_detail_turn = campaign.turn
 		council_dispatch_expanded = false
+		council_history_open = false
 		_close_council()
 	var ready: int = 0
 	var fleets: int = 0
@@ -10091,10 +10139,28 @@ func _render_major_council(proposals: Dictionary) -> void:
 		_label(block,"지금 집행 가능한 후속 안이 없습니다. 다른 안건을 보거나 이번 달은 보류할 수 있습니다.")
 	_button(block,"이번 회의에서 추가 집행하지 않기",_council_plan_hold.bind(campaign.turn)).name = "MajorCouncilHold"
 
+func _jump_council_section(section: String, expected_turn: int) -> void:
+	if not advisor_dialog.visible or not advisor_terms.is_empty() or advisor_category!="priority" or campaign.turn!=expected_turn:
+		return
+	var target := advisor_details.find_child(section,true,false) as Control
+	if target!=null:
+		var offset := target.get_global_rect().position.y-advisor_scroll.get_global_rect().position.y
+		advisor_scroll.scroll_vertical = maxi(0,advisor_scroll.scroll_vertical+floori(offset))
+
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	if advisor_result.begins_with("명령 집행 완료"):
 		_render_council_latest_receipt()
 	_render_regular_council_priority(proposals)
+	var shortcuts := HBoxContainer.new()
+	shortcuts.name = "CouncilQuickSections"
+	advisor_details.add_child(shortcuts)
+	var compare_button := _button(shortcuts,"안건 비교",_jump_council_section.bind("RegularCouncilComparison",campaign.turn))
+	compare_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	compare_button.name = "CouncilJumpCompare"
+	if campaign.turn>1:
+		var report_button := _button(shortcuts,"지난 결과",_jump_council_section.bind("CouncilLastDispatch",campaign.turn))
+		report_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		report_button.name = "CouncilJumpResults"
 	_render_major_council(proposals)
 	_render_long_council_plan(proposals)
 	_render_opening_debate_reunion()

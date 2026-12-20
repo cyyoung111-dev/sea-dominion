@@ -17,6 +17,7 @@ var victory = preload("res://scripts/core/victory_state.gd").new()
 var outcome: Dictionary = {}
 var chronicle: Array = []
 const COUNCIL_DISPATCH_LIMIT := 8
+const COUNCIL_HISTORY_MONTHS := 3
 const COUNCIL_RESOURCE_KEYS := ["gold","steel","food","oil","parts"]
 var council_dispatches: Array[Dictionary] = []
 var council_deferred_move: Dictionary = {}
@@ -107,7 +108,7 @@ func advance() -> bool:
 	turn += 1
 	if not council_deferred_move.is_empty() and int(council_deferred_move["due"])<turn:
 		council_deferred_move.clear()
-	council_dispatches = council_dispatches.filter(func(row): return int(row["turn"])>=turn-1)
+	council_dispatches = council_dispatches.filter(func(row): return int(row["turn"])>=turn-COUNCIL_HISTORY_MONTHS)
 	government.expire_armistices(self)
 	government.reconcile_civil_access(self)
 	government.finish_personnel_turn(self)
@@ -477,6 +478,8 @@ func _council_dispatch_review(raw: Variant) -> Dictionary:
 	if not raw is Dictionary or not raw.get("expected") is String or raw["expected"].is_empty() or raw["expected"].length()>240:
 		return {}
 	var clean := {"expected":raw["expected"].replace("\n"," ").replace("\r"," ")}
+	if raw.get("role") in ["operations","logistics","administration","shipyard","finance","diplomacy","intelligence"]:
+		clean["role"] = raw["role"]
 	for key: String in ["port","origin","projected_gold","projected_oil","projected_parts"]:
 		var value: Variant = raw.get(key)
 		if (value is int or value is float) and is_finite(float(value)) and float(value)==floorf(float(value)) and absf(float(value))<=1000000000:
@@ -521,20 +524,37 @@ func record_council_dispatch(title: String, result: String, before: Dictionary, 
 		row["review"] = clean
 	council_dispatches.append(row)
 
+# A dispatch belongs to the settlement immediately after its order month,
+# not to whichever settlement happens to be newest.
+func council_dispatch_settlement(order_turn: int) -> Dictionary:
+	if order_turn>=turn or order_turn<maxi(1,turn-COUNCIL_HISTORY_MONTHS):
+		return {}
+	for record: Dictionary in chronicle:
+		if int(record.get("turn",0))==order_turn+1:
+			return record
+	return {}
+
+func previous_office_dispatch(role: String) -> Dictionary:
+	for i in range(council_dispatches.size()-1,-1,-1):
+		var row := council_dispatches[i]
+		if int(row["turn"])<turn and row.get("review",{}).get("role","")==role:
+			return row
+	return {}
+
 func last_council_dispatches() -> Array[Dictionary]:
 	return council_dispatches.filter(func(row): return row["turn"]==turn-1)
 
 # The report is optional display data. A legacy or invalid report cannot affect the campaign.
 func restore_council_dispatches(raw: Variant) -> void:
 	council_dispatches.clear()
-	if not raw is Array or raw.size()>COUNCIL_DISPATCH_LIMIT*2:
+	if not raw is Array or raw.size()>COUNCIL_DISPATCH_LIMIT*(COUNCIL_HISTORY_MONTHS+1):
 		return
 	var counts: Dictionary = {}
 	for row in raw:
 		if not row is Dictionary or not row.get("title") is String or not row.get("result") is String or not row.get("delta") is Dictionary:
 			continue
 		var stamp = row.get("turn")
-		if not (stamp is int or stamp is float) or not is_finite(float(stamp)) or not (stamp==turn or (turn>1 and stamp==turn-1)):
+		if not (stamp is int or stamp is float) or not is_finite(float(stamp)) or stamp!=floorf(float(stamp)) or stamp<maxi(1,turn-COUNCIL_HISTORY_MONTHS) or stamp>turn:
 			continue
 		if row["title"].is_empty() or row["title"].length()>180 or row["result"].length()>180 or int(counts.get(stamp,0))>=COUNCIL_DISPATCH_LIMIT:
 			continue
