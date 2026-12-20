@@ -15,6 +15,8 @@ var routes: Array = []
 var foreign: Dictionary = {}
 var treasury: Dictionary = {}
 var last: Array = []
+var oil_buyer_links: Dictionary = {}
+var oil_reactions: Array[Dictionary] = []
 const OIL_EXPORT_FLOOR := 8
 const OIL_BUYER_RESERVE := 55
 const OIL_SHORTFALL := 30
@@ -26,6 +28,8 @@ func initialize(nations: Array) -> void:
 	foreign.clear()
 	treasury.clear()
 	last.clear()
+	oil_buyer_links.clear()
+	oil_reactions.clear()
 	for side in nations:
 		foreign[side] = {"steel": 80, "food": 90, "oil": 60, "parts": 60}
 		treasury[side] = 340
@@ -123,6 +127,7 @@ func projection() -> Dictionary:
 # the player's routes. Only the existing export ledger holds the oil offered.
 func allocate_rival_oil(game, ports: Array, settle_rivals: bool) -> Dictionary:
 	var pools := {}
+	if settle_rivals: oil_reactions.clear()
 	var buyers: Array=game.ai.economies.keys().filter(func(n):return int(game.ai.economies[n].resources["oil"])<OIL_SHORTFALL and int(game.ai.economies[n].gold)>=OIL_BUYER_RESERVE+4)
 	if buyers.is_empty():
 		return pools
@@ -144,37 +149,61 @@ func allocate_rival_oil(game, ports: Array, settle_rivals: bool) -> Dictionary:
 		var stock: int=game.ai.economies[buyer].resources["oil"]
 		var wallet: int=game.ai.economies[buyer].gold
 		var own: Dictionary=regions.get(buyer,{})
+		var prior: String=game.trade.oil_buyer_links.get(buyer,"")
+		var need:=mini(OIL_ORDER_CAP,OIL_SHORTFALL-stock)
 		var provider := ""
 		var best := OIL_EXPORT_FLOOR
 		for supplier: String in opening:
 			if supplier==buyer or not game.diplomacy.relation(buyer,supplier) in ["ally","peace","truce"]:
 				continue
 			var available: int=opening[supplier]
-			if available<=OIL_EXPORT_FLOOR or available<best or (available==best and not provider.is_empty() and supplier>=provider):
-				continue
+			if available<=OIL_EXPORT_FLOOR: continue
 			if not own.keys().any(func(region):return regions[supplier].has(region)): continue
-			if wallet-OIL_BUYER_RESERVE<quotation("oil",supplier): continue
+			var price:int=quotation("oil",supplier)
+			if wallet-OIL_BUYER_RESERVE<price: continue
+			# A usable regular supplier is preferred over speculative switching.
+			if supplier==prior and available-OIL_EXPORT_FLOOR>=need and wallet-OIL_BUYER_RESERVE>=need*price:
+				provider=supplier
+				break
+			if available<best or (available==best and not provider.is_empty() and supplier>=provider): continue
 			provider=supplier
 			best=available
 		if not provider.is_empty():
 			if not pools.has(provider): pools[provider]={"price":quotation("oil",provider),"rivals":0,"taken":0}
 			var pool: Dictionary=pools[provider]
 			pool["rivals"]+=1
-			orders.append({"buyer":buyer,"supplier":provider,"quantity":mini(OIL_ORDER_CAP,OIL_SHORTFALL-stock)})
+			orders.append({"buyer":buyer,"supplier":provider,"previous":prior,"quantity":need})
+		elif settle_rivals and not prior.is_empty():
+			oil_reactions.append({"buyer":buyer,"from":prior,"to":"","amount":0})
 	for order: Dictionary in orders:
 		var supplier: String=order["supplier"]
 		var buyer_wallet=game.ai.economies[order["buyer"]]
 		var pool: Dictionary=pools[supplier]
 		var price: int=pool["price"]
 		var count:=mini(int(order["quantity"]),mini(maxi(0,int(foreign[supplier]["oil"])-OIL_EXPORT_FLOOR),maxi(0,floori(float(int(buyer_wallet.gold)-OIL_BUYER_RESERVE)/price))))
-		if count<=0: continue
+		if count<=0:
+			if settle_rivals and not str(order["previous"]).is_empty():
+				oil_reactions.append({"buyer":order["buyer"],"from":order["previous"],"to":"","amount":0})
+			continue
 		pool["taken"]+=count
 		foreign[supplier]["oil"]-=count
 		treasury[supplier]+=count*price
 		if settle_rivals:
 			buyer_wallet.resources["oil"]+=count
 			buyer_wallet.gold-=count*price
+			var buyer: String=order["buyer"]
+			oil_buyer_links[buyer]=supplier
+			oil_reactions.append({"buyer":buyer,"from":order["previous"],"to":supplier,"amount":count})
 	return pools
+
+func restore_oil_links(raw: Variant, participants: Array, player: String) -> void:
+	oil_buyer_links.clear()
+	oil_reactions.clear()
+	if not raw is Dictionary or raw.size()>participants.size(): return
+	for buyer: Variant in raw:
+		var supplier: Variant=raw[buyer]
+		if buyer is String and supplier is String and buyer!=supplier and buyer!=player and supplier!=player and participants.has(buyer) and participants.has(supplier):
+			oil_buyer_links[buyer]=supplier
 
 func settle(side: String, ports: Array, economy, diplomacy, oil_market: Dictionary = {}) -> void:
 	last.clear()
