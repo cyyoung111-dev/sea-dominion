@@ -610,8 +610,8 @@ func council_advice_record(person: String, role: String) -> Dictionary:
 	var archived: Dictionary = council_reputation.get(role,{}).get(person,{})
 	var previous := ""
 	var score := int(archived.get("score",0))
-	for i in range(council_dispatches.size()-1,-1,-1):
-		var row := council_dispatches[i]
+	# Apply the same bounds in execution order before and after archival.
+	for row in council_dispatches:
 		var review: Dictionary = row.get("review",{})
 		var advice: Dictionary = review.get("advice",{})
 		if int(row["turn"])>=turn or review.get("role","")!=role or advice.get("person","")!=person:
@@ -619,10 +619,9 @@ func council_advice_record(person: String, role: String) -> Dictionary:
 		var result := str(advice.get("outcome",""))
 		if result not in ["met","partial","missed"]:
 			continue
-		if previous.is_empty():
-			previous = result
-		score += _council_advice_points(result)
-	return {"last":str(archived.get("last","")) if previous.is_empty() else previous,"score":clampi(score,-2,2)}
+		previous = result
+		score = clampi(score + _council_advice_points(result),-2,2)
+	return {"last":str(archived.get("last","")) if previous.is_empty() else previous,"score":score}
 
 func record_council_dispatch(title: String, result: String, before: Dictionary, review: Dictionary = {}) -> void:
 	var after := monthly_snapshot()

@@ -172,6 +172,7 @@ func _run() -> void:
 	await _workspace_and_foreign_input(ui,saver)
 	_council_adviser_evidence(ui,saver)
 	_council_adviser_offices(ui,saver)
+	_advice_limits()
 	await _battle_board(ui)
 	var cloud := preload("res://scripts/save/cloud_dialog.gd").new()
 	check(cloud._server_save_time("2026-12-18T22:05:31.24134+00:00")=="2026-12-19 07:05:31 KST","Supabase timestamp shows KST across midnight")
@@ -2002,6 +2003,19 @@ func _council_adviser_offices(ui,saver) -> void:
 	var loaded := Game.new()
 	check(saver.restore(loaded,saved) and loaded.government.appointments==g.government.appointments and loaded.council_reputation==g.council_reputation,"New seats and archived reputation round-trip in the same save format")
 	ui.campaign=old
+
+func _advice_limits() -> void:
+	for positive in [true,false]:
+		var game := Game.new()
+		check(game.start("us",3,["us","jp","uk","au","cn","nl"]),"Reputation limit fixture")
+		for month in range(7):
+			if month<4:
+				var target := 50 if (month<3)==positive else 50000
+				game.trade.cash_reserve = target
+				game.record_council_dispatch("예비금","설정",game.monthly_snapshot(),{"expected":"목표","role":"finance","advice":{"person":"Ernest King","kind":"reserve","target":target}})
+			check(game.advance(),"Advance across reputation archive boundary")
+			if month>=3:
+				check(game.council_advice_record("Ernest King","finance")["score"]==(1 if positive else -1),"Reversal applies immediately and does not drift as reports expire")
 
 func _battle_board(ui) -> void:
 	ui._open_tab(3)
