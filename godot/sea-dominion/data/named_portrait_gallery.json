@@ -1991,5 +1991,19 @@
     "archive_mode": "reference_only",
     "art_license": "CC BY 2.0",
     "license_url": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "Ioan Bălănescu": {
+    "slug": "ro-ioan-balanescu-period",
+    "civilian": false,
+    "reference": "https://www.navy.ro/despre/comandanti/comandanti_14.php",
+    "credit": "루마니아 해군 전기와 Marina Română 2020 특별호 23쪽 인물 자료 참고 창작 초상. 원본 사진 미수록.",
+    "archive_mode": "reference_only"
+  },
+  "Constantin Costăchescu": {
+    "slug": "ro-constantin-costachescu-period",
+    "civilian": false,
+    "reference": "https://www.navy.ro/media/revista_mr/numere/rmr66.pdf#page=28",
+    "credit": "루마니아 해군 Marina Română 제66호의 인물 기록 참고. 얼굴 세부를 창작했으며 원본 사진은 수록하지 않음.",
+    "archive_mode": "reference_only"
   }
 }

@@ -1527,5 +1527,11 @@
     "reference": "https://commons.wikimedia.org/wiki/File:Lan%C3%A7amento_do_Submarino_Portugu%C3%AAs_Espadarte_(2.%C2%BA)_(1934).jpg",
     "credit": "포르투갈 해군 기록관 59402 (기록 34564 / 파일 58425), 촬영자 불명. 1934년 제2대 에스파다르트 진수 자료 참고 창작 삽화. 기록 사진 미수록.",
     "archive_mode": "reference_only"
+  },
+  "roMarsuinul": {
+    "slug": "ro-marsuinul-1944",
+    "reference": "https://commons.wikimedia.org/wiki/File:Romanian_submarine_Marsuinul.jpg",
+    "credit": "촬영자 미상 1944년 공개 사진과 루마니아 해군 함력·해군박물관 명칭 자료 참고. 독립 창작 삽화, 기록 사진 미수록.",
+    "archive_mode": "reference_only"
   }
 }
