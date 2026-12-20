@@ -7662,6 +7662,14 @@ func _render_advice() -> void:
 		var origin: Dictionary = advisor_terms["motion_origin"]
 		_label(summary,"비교할 원안: "+_advisor_title(origin["role"],origin["proposal"]).get_slice(" · ",0))
 		_label(summary,"원안 "+_review_consequence(origin["role"],origin["proposal"]))
+		if advisor_scene_step==2:
+			var original_forecast := BudgetPlan.alternatives(campaign,str(origin["role"]),origin["proposal"])
+			var compare := _paper(summary,Color("#263a49"),true)
+			compare.name = "CouncilFinalMotionComparison"
+			_display_heading(_label(compare,"결정 전 · 원안과 현재 대안"),15)
+			_label(compare,"지휘력 · 원안 %d / 대안 %d" % [_advisor_points(origin["role"],origin["proposal"]),_advisor_points(role,proposal)])
+			_label(compare,"대안의 다음 정산 · 원안 대비 "+_forecast_delta(original_forecast,projection) if not original_forecast.is_empty() and not projection.is_empty() else "다음 정산 수치는 두 안 모두 계산할 수 있을 때만 비교합니다.")
+			_label(compare,"아직 집행하지 않았습니다.")
 		_button(summary,"← 최초 이동안 토론으로",_restore_motion_origin)
 		if advisor_terms["motion_author"]=="player":
 			var note: String = advisor_terms["motion_note"]

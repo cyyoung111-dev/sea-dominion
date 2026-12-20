@@ -174,6 +174,8 @@ func _exercise() -> void:
 		check(ui.advisor_terms.get("proposal",{})==candidate and ui.advisor_scene_step==1,"return restores the original without an implicit hold")
 		ui._choose_motion_alternative(alternative,true,"")
 		ui._proceed_advice_scene()
+		var final_compare: Node = ui.advisor_details.find_child("CouncilFinalMotionComparison",true,false)
+		check(final_compare!=null and labels(final_compare).contains("원안과 현재 대안") and labels(final_compare).contains("아직 집행하지 않았습니다."),"final motion choice retains original-versus-alternative comparison without running an order")
 		ui.campaign.economy.resources["parts"]=parts-1
 		check(not ui._execute_advice() and active_fleet["supply"]==60,"resource drift rejects a reviewed counteroffer")
 		ui.campaign.economy.resources["parts"]=parts
