@@ -7089,6 +7089,14 @@ func _council_speaker(role: String, proposal: Dictionary = {}) -> Dictionary:
 		speaker["field_title"] = field_title
 	return speaker
 
+# Display-only staff coverage: this does not create a person or fill a government seat.
+func _council_review_speaker(role: String, proposal: Dictionary = {}) -> Dictionary:
+	var named := _council_speaker(role,proposal)
+	if not named.is_empty() or playtest_session or not role in ["operations","logistics","finance"]:
+		return named
+	var label := str(COUNCIL_OFFICES[role])+" 대행"
+	return {"name":label,"field_title":label,"acting":true}
+
 func _council_reply(role: String, line: String, stance: String, speaker: Dictionary, caption: String = "") -> Control:
 	return _dialogue_bubble(advisor_details,str(speaker.get("field_title",COUNCIL_OFFICES.get(role,GUEST_ROLES.get(role,role)))),OFFICE_ICONS[role],line,stance,speaker,caption)
 
@@ -7098,14 +7106,15 @@ func _dialogue_bubble(parent: Control, role_title: String, icon: String, line: S
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",8)
 	report.add_child(row)
+	var named: bool = not speaker.is_empty() and not speaker.get("acting",false)
 	var face := TextureRect.new()
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.custom_minimum_size = Vector2(48,58) if not speaker.is_empty() else Vector2(22,26)
+	face.custom_minimum_size = Vector2(48,58) if named else Vector2(22,26)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var fallback := false
-	if not speaker.is_empty():
+	if named:
 		face.texture = ART.portrait(speaker["key"],speaker["civilian"],0,str(speaker.get("office_mark","")),campaign.side,false)
 		fallback = ART.documented_portrait_path(speaker["key"],speaker["civilian"]).is_empty() and speaker["key"] != "Chester Nimitz"
 	else:
@@ -7119,13 +7128,13 @@ func _dialogue_bubble(parent: Control, role_title: String, icon: String, line: S
 	if stance == "직접 지시":
 		who = "지휘관"
 	var emphasis: Color = {"찬성":Color("#b8f4ce"),"신중":Color("#fff0b4"),"반대":Color("#ffd0bd")}.get(stance,Color("#f3e3b8"))
-	if not speaker.is_empty() and stance!="직접 지시":
+	if named and stance!="직접 지시":
 		_person_name_button(text,stance+" · "+who,speaker,role_title,emphasis)
 	else:
 		var header := _label(text,stance+" · "+who)
 		header.add_theme_font_size_override("font_size",16)
 		header.add_theme_color_override("font_color",emphasis)
-	if not speaker.is_empty():
+	if named:
 		_label(text,role_title+(" · 대체 삽화" if fallback else "")).add_theme_color_override("font_color",Color("#d2e1e7"))
 	if not caption.is_empty():
 		_label(text,caption).add_theme_color_override("font_color",Color("#eef8fb"))
@@ -7554,7 +7563,7 @@ func _council_followup(role: String, proposal: Dictionary, reply: Dictionary, ba
 func _ask_council_followup(officer: String) -> void:
 	if not advisor_dialog.visible or not advisor_details_open or advisor_scene_step!=1 or advisor_terms.is_empty():
 		return
-	if int(advisor_terms.get("turn",-1))!=campaign.turn or str(advisor_terms.get("side",""))!=campaign.side or _council_speaker(officer).is_empty():
+	if int(advisor_terms.get("turn",-1))!=campaign.turn or str(advisor_terms.get("side",""))!=campaign.side or _council_review_speaker(officer).is_empty():
 		return
 	var location := advisor_scroll.scroll_vertical
 	var opening: bool = str(advisor_terms.get("followup_officer",""))!=officer
@@ -7645,7 +7654,7 @@ func _reopen_read_council_decision(expected: Dictionary, epoch: int) -> void:
 func _render_advice() -> void:
 	var role: String = advisor_terms["role"]
 	var proposal: Dictionary = advisor_terms["proposal"]
-	var speaker := _council_speaker(role,advisor_terms.get("proposal",{}))
+	var speaker := _council_review_speaker(role,proposal)
 	var direct: bool = bool(proposal.get("direct",false))
 	var revised: bool = advisor_terms.has("motion_origin")
 	var summary := _paper(advisor_details,Color("#1b3946"),true)
@@ -7654,6 +7663,8 @@ func _render_advice() -> void:
 	heading.add_theme_color_override("font_color",Color("#fff0c4"))
 	var baseline := BudgetPlan.forecast(campaign)
 	var projection := BudgetPlan.alternatives(campaign,role,proposal)
+	if not playtest_session and role=="operations":
+		_render_council_departure_risk(summary,proposal)
 	if advisor_scene_step==2:
 		_render_council_outcome_summary(summary,role,proposal,baseline,projection)
 	else:
@@ -7696,9 +7707,9 @@ func _render_advice() -> void:
 	for reply: Dictionary in _council_reactions(role,proposal,baseline,projection):
 		if reply["role"] == role:
 			continue
-		var respondent := _council_speaker(reply["role"])
+		var respondent := _council_review_speaker(reply["role"])
 		if respondent.is_empty():
-			continue # Never invent a speaker for a vacant office.
+			continue
 		replies.append({"role":reply["role"],"line":reply["line"],"stance":reply["stance"],"speaker":respondent})
 	if playtest_session:
 		for guest: Dictionary in strategy_trial.guest_opinions(campaign,role,proposal):
@@ -7719,6 +7730,7 @@ func _render_advice() -> void:
 		for reply: Dictionary in replies:
 			var officer: String = reply["role"]
 			var position := _council_reply(officer,reply["line"],reply["stance"],reply["speaker"],reply.get("caption",""))
+			position.name = "CouncilResponse_"+officer
 			var active: bool = advisor_terms.get("followup_officer","")==officer
 			var question := _button(position,"추가 답변 접기" if active else str(reply["speaker"]["name"])+"에게 근거 다시 묻기",_ask_council_followup.bind(officer))
 			question.name = "AskCouncil_"+officer
@@ -7775,6 +7787,28 @@ func _render_advice() -> void:
 			schedule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
+func _render_council_departure_risk(parent: VBoxContainer, proposal: Dictionary) -> void:
+	var origin: int = int(proposal.get("origin",-1))
+	var moving: int = int(proposal.get("fleet",-1))
+	if origin<0 or origin>=campaign.ports.size() or moving<0:
+		return
+	var stationed := 0
+	for fleet: Dictionary in campaign.naval.fleets:
+		if int(fleet["port"])==origin and _advisor_base_fleet_ok(fleet):
+			stationed += 1
+	var remaining := maxi(0,stationed-1)
+	var enemies := _advisor_port_exposure(origin,{})
+	var fort: int = int(campaign.ports[origin].get("fort",0))
+	var exposed: bool = remaining==0 and enemies>0 and fort==0
+	var card := _paper(parent,Color("#573b36") if exposed else Color("#253e46"),true)
+	card.name = "CouncilDepartureRisk"
+	var heading := "출항 전 주의 · "+_port_name(origin) if exposed else "출항 전 · "+_port_name(origin)
+	_display_heading(_label(card,heading),UI_DETAIL_SIZE)
+	var text := "집행하면 전투 가능 아군 함대 %d개 → %d개 · 요새 %d단계" % [stationed,remaining,fort]
+	_label(card,text).name = "CouncilDepartureFleetCount"
+	var explanation := "함대와 요새 없이 인접 교전국 항구 %d곳에 노출됩니다. 점령이 확정되는 것은 아닙니다." % enemies if exposed else ("인접 교전국 항구 %d곳. 현재 보이는 방어 상태로, 다음 턴 결과는 확정할 수 없습니다." % enemies if enemies>0 else "현재 인접 항로에 교전국 항구가 없습니다.")
+	_label(card,explanation).name = "CouncilDepartureExposureReason"
+
 func _render_council_outcome_summary(parent: VBoxContainer, role: String, proposal: Dictionary, baseline: Dictionary, projection: Dictionary) -> void:
 	parent.name = "CouncilOutcomeSummary"
 	_display_heading(_label(parent,"지금 실행하면"),UI_DETAIL_SIZE)
@@ -7797,6 +7831,17 @@ func _render_council_outcome_summary(parent: VBoxContainer, role: String, propos
 	_label(parent,immediate).name = "CouncilOutcomeImmediate"
 	_display_heading(_label(parent,"보류하면"),UI_DETAIL_SIZE)
 	_label(parent,hold).name = "CouncilOutcomeHold"
+	if not playtest_session and role=="operations" and not advisor_terms.has("warning_move") and not advisor_terms.has("motion_origin"):
+		var offers := _motion_alternatives(proposal)
+		if not offers.is_empty():
+			var compare := _paper(parent,Color("#214552"),true)
+			compare.name = "CouncilDepartureAlternatives"
+			_display_heading(_label(compare,"출항 대신 할 수 있는 일"),UI_DETAIL_SIZE)
+			for offer: Dictionary in offers:
+				_label(compare,str(offer["label"])+" · "+_review_consequence(str(offer["role"]),offer["proposal"]))
+			var review := _button(compare,"대안 비교로 돌아가기",_go_back_to_council_discussion)
+			review.name = "CouncilDepartureReviewAlternatives"
+			review.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_display_heading(_label(parent,"월말 예상 · 보류 → 집행"),UI_DETAIL_SIZE)
 	if not projection.is_empty():
 		var base_stock: Dictionary = baseline["resources"]

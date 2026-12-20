@@ -153,6 +153,7 @@ func _run() -> void:
 	await _ordinary_counteroffer(ui,saver)
 	await _defer_and_art(ui,saver)
 	await _deferred_expiry_flow(ui,saver)
+	await _regular_acting_debate_and_departure(ui,saver)
 
 	await _battle_readiness_interface(ui,saver)
 	await _fleet_touch_scroll(ui,saver)
@@ -167,6 +168,59 @@ func _run() -> void:
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
+
+func _regular_acting_debate_and_departure(ui,saver) -> void:
+	var previous=ui.campaign
+	var game:=Game.new()
+	game.start("uk",0,["uk","de","us","jp"])
+	ui.playtest_session=false
+	ui.campaign=game
+	ui._show_game()
+	ui._refresh_campaign()
+	root.size=Vector2i(390,740)
+	ui._close_council()
+	ui._toggle_advisors()
+	ui._choose_advisor_category("priority")
+	await process_frame
+	var review: Button=ui.advisor_details.find_child("Compare_operations",true,false)
+	check(review!=null,"Regular UK opens first operation")
+	if review!=null:
+		var original: Dictionary=saver.snapshot(game)
+		review.pressed.emit()
+		await process_frame
+		var danger: Control=ui.advisor_details.find_child("CouncilDepartureRisk",true,false)
+		var reason: Label=ui.advisor_details.find_child("CouncilDepartureExposureReason",true,false)
+		var count: Label=ui.advisor_details.find_child("CouncilDepartureFleetCount",true,false)
+		check(danger!=null and reason!=null and count!=null and reason.text.contains("점령이 확정되는 것은 아닙니다") and count.text.contains("1개 → 0개"),"Portsmouth departure shows exposure with accurate count before choosing")
+		ui.advisor_execute_button.pressed.emit()
+		await process_frame
+		for staff: String in ["logistics","finance"]:
+			var card: Control=ui.advisor_details.find_child("CouncilResponse_"+staff,true,false)
+			var ask: Button=ui.advisor_details.find_child("AskCouncil_"+staff,true,false)
+			check(card!=null and ask!=null and ask.text.contains("대행"),"Acting staff offers real review without filling a seat: "+staff)
+			if ask!=null:
+				ask.pressed.emit()
+				await process_frame
+				check(ui.advisor_details.find_child("CouncilFollowupAnswer",true,false)!=null,"Acting staff answers a follow-up: "+staff)
+		ui.advisor_execute_button.pressed.emit()
+		await process_frame
+		var risk_at_commit: Control=ui.advisor_details.find_child("CouncilDepartureRisk",true,false)
+		var immediate: Label=ui.advisor_details.find_child("CouncilOutcomeImmediate",true,false)
+		var alternative: Button=ui.advisor_details.find_child("CouncilDepartureReviewAlternatives",true,false)
+		check(ui.advisor_scene_step==2 and risk_at_commit!=null and immediate!=null and risk_at_commit.get_index()<immediate.get_index(),"The decision shows exposure before resource costs")
+		check(alternative!=null and ui.advisor_details.find_child("CouncilOutcomeHold",true,false)!=null,"Hold and alternative review available in final decision")
+		if alternative!=null:
+			alternative.pressed.emit()
+			await process_frame
+			check(ui.advisor_scene_step==1,"Alternative button is review-only")
+		check(saver.snapshot(game)==original and game.government.appointments.is_empty(),"Acting debate, follow-up and comparison do not change appointments or saves")
+		game.government.appointments["logistics"]="Max Horton"
+		var real: Dictionary=ui._council_review_speaker("logistics")
+		check(real.get("key")=="Max Horton" and not real.get("acting",false),"Active named appointee replaces the acting staff")
+	ui._close_council()
+	ui.campaign=previous
+	ui._show_game()
+	ui._refresh_campaign()
 
 func _council_quiet_and_supply(ui,saver) -> void:
 	var original=ui.campaign
