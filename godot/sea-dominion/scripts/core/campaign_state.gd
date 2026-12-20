@@ -20,6 +20,7 @@ const COUNCIL_DISPATCH_LIMIT := 8
 const COUNCIL_RESOURCE_KEYS := ["gold","steel","food","oil","parts"]
 var council_dispatches: Array[Dictionary] = []
 var council_deferred_move: Dictionary = {}
+var council_plan: Dictionary = {}
 var alternate_history: bool = false
 var battle_active: bool = false
 var battle_attacker: int = -1
@@ -53,6 +54,7 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	chronicle.clear()
 	council_dispatches.clear()
 	council_deferred_move.clear()
+	council_plan.clear()
 	diplomacy.initialize(participants)
 	scenario.relations(diplomacy, participants, year, legacy)
 	if year == 1939:
@@ -102,6 +104,7 @@ func advance() -> bool:
 	var record := {"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep,"port_report":_port_turn_report(watch)}
 	if not due.is_empty():
 		record["deferred_move_expiry"] = {"origin":due["origin"],"port":due["port"]}
+	_record_council_plan_yard_events(finished)
 	var own_order_events := finished.filter(func(event):return event["side"]==side)
 	if not own_order_events.is_empty():
 		record["yard_events"] = own_order_events
@@ -112,6 +115,70 @@ func advance() -> bool:
 	return true
 
 # Optional display fields: legacy and damaged report data do not affect orders or restoration.
+# Optional council continuity. The state never awards victory progress or authorizes an order.
+func council_plan_kind() -> String:
+	if side=="pl" and year==1939 and start_month==9:
+		return "rebuild"
+	if side=="us" and year==1941 and start_month==12:
+		return "commission"
+	return ""
+
+func record_council_plan_command(role: String, proposal: Dictionary) -> void:
+	var kind := council_plan_kind()
+	if kind=="rebuild" and role=="administration" and int(proposal.get("port",-1))==int(goal["home"]):
+		if council_plan.is_empty():
+			council_plan = {"kind":kind,"started":turn,"port":int(goal["home"]),"last":turn}
+		council_plan["last"] = turn
+	elif kind=="commission" and role=="shipyard" and proposal.get("action","")=="build":
+		if not council_plan.is_empty() and council_plan.get("stage") in ["ordered","delivered"]:
+			return
+		for order: Dictionary in naval.construction:
+			if order["key"]==proposal.get("ship") and order["side"]==side:
+				council_plan = {"kind":kind,"started":turn,"port":int(order["port"]),"ship":str(order["key"]),"due":int(order["ready"]),"stage":"ordered"}
+				return
+	elif kind=="commission" and role=="operations" and council_plan.get("stage")=="delivered":
+		var fleet: Dictionary = naval.find_fleet(int(proposal.get("fleet",-1)))
+		if fleet.get("side","")==side and str(council_plan["ship"]) in fleet.get("ships",[]):
+			council_plan["stage"] = "assigned"
+			council_plan["assigned"] = turn
+
+func _record_council_plan_yard_events(events: Array) -> void:
+	if council_plan.get("stage")!="ordered":
+		return
+	for event: Dictionary in events:
+		if event["side"]==side and event["key"]==council_plan["ship"] and int(event["port"])==int(council_plan["port"]):
+			council_plan["stage"] = "delivered" if event["state"]=="delivered" else "lost"
+			return
+
+func _plan_int(value: Variant, low: int, high: int) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and floorf(float(value))==float(value) and value>=low and value<=high
+
+func restore_council_plan(raw: Variant) -> void:
+	council_plan.clear()
+	var kind := council_plan_kind()
+	if not raw is Dictionary or kind.is_empty() or raw.get("kind")!=kind or not _plan_int(raw.get("started"),1,turn) or not _plan_int(raw.get("port"),0,ports.size()-1):
+		return
+	var born := int(raw["started"])
+	var port := int(raw["port"])
+	if kind=="rebuild":
+		if port==int(goal["home"]) and _plan_int(raw.get("last"),born,turn):
+			council_plan = {"kind":kind,"started":born,"port":port,"last":int(raw["last"])}
+		return
+	var key: Variant = raw.get("ship")
+	var phase: Variant = raw.get("stage")
+	if not key is String or Hull.spec(key).get("side")!=side or phase not in ["ordered","delivered","assigned","lost"] or not _plan_int(raw.get("due"),born+1,born+15):
+		return
+	var due := int(raw["due"])
+	if phase=="ordered" and not naval.construction.any(func(order): return order["key"]==key and order["side"]==side and int(order["port"])==port and int(order["ready"])==due):
+		return
+	if phase in ["delivered","assigned"] and turn<due:
+		return
+	if phase=="assigned" and not _plan_int(raw.get("assigned"),due,turn):
+		return
+	council_plan = {"kind":kind,"started":born,"port":port,"ship":key,"due":due,"stage":phase}
+	if phase=="assigned":
+		council_plan["assigned"] = int(raw["assigned"])
+
 func last_settlement_record() -> Dictionary:
 	if chronicle.is_empty() or int(chronicle.back().get("turn",0))!=turn:
 		return {}

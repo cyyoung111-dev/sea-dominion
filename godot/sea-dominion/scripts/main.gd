@@ -8410,6 +8410,8 @@ func _execute_advice(authorized: bool = false) -> bool:
 		current = _directive_move_offer()
 	if playtest_session and role == "finance" and p.get("action","") != "oil_route":
 		current = _finance_offer()
+	if entry.get("commission_move",false):
+		current = _long_council_move_offer() if role=="operations" else {}
 	var rechecked := false
 	if entry.has("deferred_note"):
 		rechecked = role=="operations" and _matches_reopened_deferred_motion(entry)
@@ -8500,6 +8502,7 @@ func _execute_advice(authorized: bool = false) -> bool:
 			receipt["projected_oil"] = int(projected["resources"]["oil"])
 			receipt["projected_parts"] = int(projected["resources"]["parts"])
 		campaign.record_council_dispatch(dispatch_title,dispatch_result,dispatch_before,receipt)
+		campaign.record_council_plan_command(role,p)
 	if ok and playtest_session:
 		strategy_trial.spent += points
 		if role=="finance" and p.has("reserve") and bool(entry.get("reserve_pledge",false)):
@@ -9164,10 +9167,110 @@ func _render_scenario_council_brief(proposals: Dictionary) -> void:
 		debate.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_button(panel,"지금은 집행하지 않기",_hold_scenario_choices.bind(campaign.turn)).name = "ScenarioHold"
 
+func _long_council_move_offer() -> Dictionary:
+	if playtest_session or campaign.council_plan_kind()!="commission" or campaign.council_plan.get("stage")!="delivered":
+		return {}
+	var key: String = campaign.council_plan["ship"]
+	var ship: Dictionary = campaign.naval.ships.get(key,{})
+	if ship.get("side","")!=campaign.side or int(ship.get("hp",0))<=0:
+		return {}
+	for fleet: Dictionary in campaign.naval.fleets:
+		if fleet.get("side","")==campaign.side and key in fleet["ships"]:
+			return _first_move_offer(int(fleet["id"]))
+	return {}
+
+func _open_council_plan_move(proposal: Dictionary, turn: int) -> void:
+	if not advisor_dialog.visible or not advisor_details_open or not advisor_terms.is_empty() or campaign.turn!=turn or _long_council_move_offer()!=proposal:
+		return
+	_open_advisor_role("operations",proposal,true)
+	if not advisor_terms.is_empty():
+		advisor_terms["commission_move"] = true
+		advisor_scene_step = 2
+		_refresh_first_turn()
+
+func _council_plan_hold(turn: int) -> void:
+	if not advisor_dialog.visible or not advisor_details_open or not advisor_terms.is_empty() or campaign.turn!=turn:
+		return
+	advisor_result = "장기 계획은 유지합니다. 이번 회의에서는 추가 집행하지 않았습니다."
+	_refresh_first_turn()
+
+func _render_long_council_plan(proposals: Dictionary) -> void:
+	var kind: String = campaign.council_plan_kind()
+	if playtest_session or kind.is_empty():
+		return
+	var state: Dictionary = campaign.council_plan
+	var panel := _paper(advisor_details,Color("#23434a"),true)
+	panel.name = "LongCouncilPlan"
+	_display_heading(_label(panel,"장기 안건 · "+("본토 재건" if kind=="rebuild" else "발주에서 전력으로")),16)
+	var progress: Dictionary = campaign.victory.council_progress(campaign)
+	var names := ["본토 유지","자국 항구","보유 자금","본토 상업","국가 발전 과제","경과 턴"] if kind=="rebuild" else ["자국 항구","해역 확보","경과 턴"]
+	var unmet: Dictionary = {}
+	for row: Dictionary in progress["rows"]:
+		if row["name"] in names:
+			if int(row["missing"])>0:
+				unmet[row["name"]] = true
+			_label(panel,_regular_goal_progress_line(row))
+	var options: Array[String] = []
+	if kind=="rebuild":
+		var home: int = campaign.goal["home"]
+		var owned: bool = campaign.ports[home]["owner"]==campaign.side
+		var month: Dictionary = campaign.last_settlement_record().get("after",{})
+		if not state.is_empty():
+			_label(panel,"%d턴에 시작한 본토 투자 · 마지막 집행 %d턴" % [state["started"],state["last"]])
+			if month.has("gold"):
+				_label(panel,"지난 월말 실제 자금 %d백만 · 현재 자금 %d백만" % [int(month["gold"]),campaign.economy.gold])
+		if not owned:
+			_label(panel,"“본토를 잃어 추가 개발은 못 합니다. 남은 거점과 외교부터 살피고 본토를 되찾으면 다시 투자할 수 있습니다.”")
+			options = ["logistics","diplomacy","operations"]
+		elif state.is_empty():
+			_label(panel,"“본토 상업을 먼저 키울지, 자금을 보존할지 정하시죠. 집행해야 다음 회의에 재건 계획이 남습니다.”")
+			options = ["administration","finance"]
+		else:
+			var has_money := not unmet.has("보유 자금")
+			_label(panel,"“지금은 잔고가 목표에 못 미칩니다. 지출을 늘리기 전에 월말 자금부터 모으시죠.”" if not has_money else "“자금은 기준을 넘겼습니다. 이제 아직 못 채운 발전 과제와 본토를 살핍시다.”")
+			if unmet.has("본토 상업"):
+				options.append("administration")
+			if unmet.has("국가 발전 과제"):
+				options.append("diplomacy")
+			options.append("finance")
+	else:
+		var phase: String = state.get("stage","")
+		if phase.is_empty() or phase=="lost":
+			_label(panel,"“조선소를 잃어 기존 발주는 끝났습니다. 다른 조선소의 발주안이나 현재 함대를 검토하십시오.”" if phase=="lost" else "“아직 추적 중인 발주가 없습니다. 발주를 승인해도 인도되기 전에는 새 배를 움직일 수 없습니다.”")
+			options = ["shipyard","operations"]
+		else:
+			var hull := Hull.caption(str(state["ship"]))
+			if phase=="ordered":
+				_label(panel,"%s · %d턴 발주, 인도 예정 %d턴. 아직 새 함대 명령을 내릴 수 없습니다." % [hull,state["started"],state["due"]])
+				options = ["operations","finance"]
+			elif phase=="delivered":
+				_label(panel,"%s 실제 인도 · 함대 이동은 항구 확보나 해역 승리를 바로 달성하지 않습니다." % hull)
+				var move := _long_council_move_offer()
+				if not move.is_empty():
+					var b := _button(panel,"인도 함대 배치 검토 · "+_port_name(int(move["port"])),_open_council_plan_move.bind(move.duplicate(true),campaign.turn))
+					b.name = "LongCouncilCommissionMove"
+					b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				else:
+					_label(panel,"인도 함대에 현재 집행 가능한 이동안이 없습니다. 이번 턴 행동·상태·보급과 인접 항구를 확인하세요.")
+				options = ["logistics","finance"]
+			else:
+				_label(panel,"%s 실제 배치 완료 · %d턴. 이후 승리는 실제 보유 항구와 해역 조건으로 판정합니다." % [hull,state["assigned"]])
+				options = ["operations","diplomacy","shipyard"]
+	for role: String in options:
+		var p: Dictionary = proposals.get(role,{})
+		if p.is_empty():
+			continue
+		var b := _button(panel,"검토 · "+_council_choice_title(role,p),_open_council_decision_direct.bind(role,p.duplicate(true),campaign.turn))
+		b.name = "LongCouncil_"+role
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_button(panel,"이번 달은 추가 집행 없이 유지",_council_plan_hold.bind(campaign.turn)).name = "LongCouncilHold"
+	_label(panel,"이 계획은 별도 점수를 주지 않습니다. 위 수치는 현재 승리 판정의 실제 조건입니다.")
+
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	if advisor_result.begins_with("명령 집행 완료"):
 		_render_council_latest_receipt()
 	_render_regular_council_priority(proposals)
+	_render_long_council_plan(proposals)
 	_render_opening_debate_reunion()
 	_render_scenario_council_brief(proposals)
 	if campaign.turn>1:
