@@ -1,4 +1,16 @@
 {
+  "zaParktown": {
+    "slug": "za-parktown-trawler",
+    "reference": "https://navalheritagetrust.co.za/digests/",
+    "credit": "남아공 해군유산재단 Naval Digest 3호 · 어선 개조형 참고 창작 삽화 · 실제 기록 사진 아님",
+    "archive_mode": "reference_only"
+  },
+  "noGyller": {
+    "slug": "no-gyller-early-service",
+    "reference": "https://krigsseilerregisteret.no/skip/946122",
+    "credit": "노르웨이 전시선원 기록관 946122 · 슬레이프네르급과 초기 노르웨이 운용 참고 창작 삽화 · 실제 기록 사진 아님",
+    "archive_mode": "reference_only"
+  },
   "zaSouthern Maid": {
     "slug": "za-southern-maid",
     "reference": "https://ditsong.org.za/en/model-of-the-minesweeper-hmsas-southern-barrier/",
