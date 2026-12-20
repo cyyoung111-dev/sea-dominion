@@ -7092,7 +7092,7 @@ func _council_speaker(role: String, proposal: Dictionary = {}) -> Dictionary:
 # Display-only staff coverage: this does not create a person or fill a government seat.
 func _council_review_speaker(role: String, proposal: Dictionary = {}) -> Dictionary:
 	var named := _council_speaker(role,proposal)
-	if not named.is_empty() or playtest_session or not role in ["operations","logistics","finance"]:
+	if not named.is_empty() or playtest_session or advisor_terms.get("role","")!="operations" or not role in ["operations","logistics","finance"]:
 		return named
 	var label := str(COUNCIL_OFFICES[role])+" 대행"
 	return {"name":label,"field_title":label,"acting":true}
