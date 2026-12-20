@@ -55,11 +55,18 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 		trade.policy = adjustment["policy"]
 		trade.cash_reserve = int(adjustment["reserve"])
 	trade.routes = game.trade.routes.duplicate(true)
+	var replace_at := int(adjustment.get("council_oil_index",-1))
+	if replace_at>=0 and replace_at<trade.routes.size():
+		if adjustment.has("council_oil_route"):
+			trade.routes[replace_at]=adjustment["council_oil_route"].duplicate(true)
+		else:
+			trade.routes[replace_at]["paused"]=true
 	if not added_route.is_empty():
 		trade.routes.append(added_route.duplicate(true))
 	trade.foreign = game.trade.foreign.duplicate(true)
 	trade.treasury = game.trade.treasury.duplicate(true)
-	trade.settle(game.side,ports,economy,game.diplomacy)
+	var oil_market := trade.allocate_rival_oil(game,ports,false)
+	trade.settle(game.side,ports,economy,game.diplomacy,oil_market)
 	var trade_flows: Dictionary = {}
 	for key in economy.resources:
 		trade_flows[key] = {"buy":0,"sell":0}
@@ -251,6 +258,40 @@ static func oil_route(game, budget: Dictionary, only_partner: String = "") -> Di
 			break
 	return best
 
+
+static func oil_comparison(game, index: int) -> Dictionary:
+	if index<0 or index>=game.trade.routes.size():
+		return {}
+	var current: Dictionary=game.trade.routes[index]
+	if current["resource"]!="oil" or current["direction"]!="buy" or current.get("paused",false):
+		return {}
+	var base := forecast(game)
+	var keep: Dictionary=base["last_trade"][index]
+	var hold := forecast(game,{},{"council_oil_index":index})
+	var choices: Array[Dictionary]=[]
+	if game.ports[current["origin"]]["owner"]==game.side:
+		for nation: String in game.participants:
+			if nation in [game.side,current["partner"]] or not game.trade.foreign.has(nation) or not game.diplomacy.relation(game.side,nation) in ["ally","peace","truce"]:
+				continue
+			var destination: int=game.ports.find_custom(func(p):return p["owner"]==nation)
+			if destination<0: continue
+			var route: Dictionary=current.duplicate(true)
+			route["partner"]=nation
+			route["destination"]=destination
+			if game.trade.routes.any(func(r):return r["partner"]==nation and r["resource"]=="oil" and r["direction"]=="buy" and int(r["origin"])==int(current["origin"]) and int(r["destination"])==destination): continue
+			choices.append({"route":route,"stock":game.trade.foreign[nation]["oil"]})
+	choices.sort_custom(func(a,b):return a["stock"]>b["stock"] if a["stock"]!=b["stock"] else str(a["route"]["partner"])<str(b["route"]["partner"]))
+	var alt: Dictionary={}
+	for row: Dictionary in choices.slice(0,4):
+		var trial := forecast(game,{},{"council_oil_index":index,"council_oil_route":row["route"]})
+		var actual: Dictionary=trial["last_trade"][index]
+		if int(actual["amount"])<=0: continue
+		var cost:int=int(actual["amount"])*int(actual.get("price",0))
+		if alt.is_empty() or int(actual["amount"])>int(alt["arrival"]) or (int(actual["amount"])==int(alt["arrival"]) and cost<int(alt["paid"])):
+			alt={"route":row["route"],"arrival":int(actual["amount"]),"paid":cost,"oil":int(trial["resources"]["oil"]),"cash":int(trial["cash_due"])}
+	return {"month":game.turn,"index":index,"route":current.duplicate(true),
+		"keep":{"arrival":int(keep["amount"]),"paid":int(keep["amount"])*int(keep.get("price",0)),"oil":int(base["resources"]["oil"]),"cash":int(base["cash_due"])},
+		"hold":{"arrival":0,"paid":0,"oil":int(hold["resources"]["oil"]),"cash":int(hold["cash_due"])},"alternate":alt}
 
 ## Includes only settlement of existing plans and the selected order, not the opponent's future moves.
 static func alternatives(game, role: String, proposal: Dictionary) -> Dictionary:

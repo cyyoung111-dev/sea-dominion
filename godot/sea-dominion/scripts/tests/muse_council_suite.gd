@@ -162,6 +162,7 @@ func _run() -> void:
 	await _civil_foreign_country_paths(ui,saver)
 	await _neutral_harbor_council_paths(ui,saver)
 	await _civil_followup_paths(ui,saver)
+	await _oil_competition_paths(ui,saver)
 
 	await _battle_readiness_interface(ui,saver)
 	await _fleet_touch_scroll(ui,saver)
@@ -176,6 +177,95 @@ func _run() -> void:
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
+
+func _oil_competition_paths(ui,saver) -> void:
+	var original:=Game.new()
+	check(original.start("uk",0,["uk","no","nl","pt"]),"Open a four-country trade fixture")
+	var start: int=original.goal["home"]
+	var port: int=original.WORLD.data["homes"]["no"]
+	var alternative: int=original.WORLD.data["homes"]["pt"]
+	original.diplomacy.change("uk","no","peace")
+	original.diplomacy.change("uk","pt","peace")
+	original.diplomacy.change("nl","no","peace")
+	original.diplomacy.change("nl","pt","peace")
+	original.economy.resources["oil"]=22
+	original.trade.foreign["no"]["oil"]=17
+	original.trade.foreign["pt"]["oil"]=16
+	original.trade.foreign["nl"]["oil"]=10
+	original.ai.economies["nl"].resources["oil"]=24
+	original.ai.economies["nl"].gold=340
+	check(original.trade.add_route("uk","no","oil",18,"buy",start,port,original.ports,original.diplomacy),"Open the existing legal oil route")
+	original.record_foreign_council_action("no","oil","peace",original.trade.routes[0])
+	var before: Dictionary=saver.snapshot(original)
+	var read:=Budget.oil_comparison(original,0)
+	check(read["keep"]["arrival"]==3 and read["hold"]["arrival"]==0 and read["alternate"]["route"]["destination"]==alternative and read["alternate"]["arrival"]==16 and saver.snapshot(original)==before,"Comparison is read-only and models same-cargo alternative versus no purchase")
+	for involved: bool in [true,false]:
+		var g:=Game.new()
+		check(saver.restore(g,before),"Load same producer and buyer state")
+		if not involved: g.ai.economies["nl"].resources["oil"]=40
+		var host_cash: int=g.trade.treasury["no"]
+		var buyer_cash: int=g.ai.economies["nl"].gold
+		var player_cash: int=g.economy.gold
+		var player_oil: int=g.economy.resources["oil"]
+		var market: Dictionary=g.trade.allocate_rival_oil(g,g.ports,true)
+		g.trade.settle(g.side,g.ports,g.economy,g.diplomacy,market)
+		var receipt: Dictionary=g.trade.last[0]
+		check(int(receipt["amount"])==(3 if involved else 17) and int(receipt["oil_crowding"])==(6 if involved else 0) and int(receipt["oil_reserve"])==(8 if involved else 0),"Competitor demand and producer reserve are reported separately")
+		check(int(g.trade.foreign["no"]["oil"])==(8 if involved else 0) and int(g.ai.economies["nl"].resources["oil"])==(30 if involved else 40) and g.economy.resources["oil"]==player_oil+int(receipt["amount"]),"All actual deliveries reconcile to the same export pool")
+		check(int(g.trade.treasury["no"])==host_cash+(54 if involved else 102) and g.ai.economies["nl"].gold==buyer_cash-(36 if involved else 0) and g.economy.gold==player_cash-int(receipt["amount"])*6,"Exact payments reconcile across buyer and seller")
+	var held:=Game.new()
+	check(saver.restore(held,before) and held.trade.toggle_route(0),"Pause without deleting the route")
+	var held_market: Dictionary=held.trade.allocate_rival_oil(held,held.ports,true)
+	held.trade.settle(held.side,held.ports,held.economy,held.diplomacy,held_market)
+	check(held.ai.economies["nl"].resources["oil"]==30 and held.trade.last[0]["status"]=="paused","Rival orders independently while the player holds")
+	var constrained:=Game.new()
+	check(saver.restore(constrained,before),"Load cash-constrained lane")
+	constrained.economy.gold=60
+	constrained.trade.cash_reserve=55
+	var cash_market: Dictionary=constrained.trade.allocate_rival_oil(constrained,constrained.ports,true)
+	constrained.trade.settle(constrained.side,constrained.ports,constrained.economy,constrained.diplomacy,cash_market)
+	check(constrained.trade.last[0]["amount"]==0 and constrained.trade.last[0]["oil_cash"]==3 and constrained.trade.last[0]["oil_crowding"]==0 and constrained.economy.gold==60,"Own reserve not competitor blame when it alone blocks purchase")
+	var previous=ui.campaign
+	for width: int in [320,390]:
+		var g:=Game.new()
+		check(saver.restore(g,before),"Restore prior to comparing mobile choices")
+		ui._close_council()
+		ui.campaign=g
+		ui.playtest_session=false
+		ui._show_game()
+		ui._refresh_campaign()
+		root.size=Vector2i(width,740)
+		await process_frame
+		ui._toggle_advisors()
+		ui._choose_advisor_category("foreign")
+		ui._choose_foreign_council_partner("no",g.turn)
+		var panel: Control=ui.advisor_details.find_child("OilCompetitionCouncil",true,false)
+		var shift: Button=ui.advisor_details.find_child("OilCouncilSwitch",true,false)
+		var stop: Button=ui.advisor_details.find_child("OilCouncilHold",true,false)
+		check(panel!=null and shift!=null and stop!=null and shift.get_global_rect().end.x<=width+1 and stop.get_global_rect().end.x<=width+1,"All practical oil options fit a narrow screen")
+		if shift==null or stop==null: continue
+		var stable: Dictionary=saver.snapshot(g)
+		if width==320: shift.pressed.emit()
+		else: stop.pressed.emit()
+		check(ui.civic_review!=null and saver.snapshot(g)==stable,"Opening a decision changes no routes or spending")
+		if ui.civic_review==null: continue
+		ui.civic_review.confirmed.emit()
+		await process_frame
+		check(g.trade.routes.size()==1 and g.economy.gold==original.economy.gold and g.trade.routes[0]["partner"]==("pt" if width==320 else "no") and bool(g.trade.routes[0]["paused"])==(width==390),"Only the confirmed contract changes and no upfront payment")
+		check(g.advance(),"Actual campaign reaches next meeting")
+		var party: String="pt" if width==320 else "no"
+		var record: Dictionary=g.foreign_council_cases[party].get("receipt",{})
+		check(record.get("amount")== (16 if width==320 else 0) and record.get("status")==("delivered" if width==320 else "paused"),"Next meeting uses exact route and calendar receipt")
+		var restored:=Game.new()
+		check(saver.restore(restored,saver.snapshot(g)) and restored.foreign_council_cases[party].get("receipt")==record,"Route and attributed receipt save/restore")
+	var defended:=Game.new()
+	check(saver.restore(defended,before) and defended.advance(),"Original route settles on real calendar")
+	check(defended.trade.last[0].get("oil_crowding")==6 and defended.trade.last[0].get("oil_reserve")==8 and defended.foreign_council_cases["no"]["receipt"]["oil_crowding"]==6,"Real receipt preserves crowding and supplier reserve")
+	ui._close_council()
+	ui.campaign=previous
+	ui._show_game()
+	ui._refresh_campaign()
+	await process_frame
 
 func _civil_followup_paths(ui,saver) -> void:
 	var previous=ui.campaign
