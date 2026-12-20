@@ -96,7 +96,8 @@ func advance() -> bool:
 	var watch := _port_watch()
 	government.record_admin_month(self)
 	economy.settle(ports, side, naval.lengths(side), 1.0, true, government.administrator_income(self))
-	trade.settle(side, ports, economy, diplomacy)
+	var oil_market: Dictionary=trade.allocate_rival_oil(self,ports,true)
+	trade.settle(side, ports, economy, diplomacy,oil_market)
 	_bind_foreign_council_settlement()
 	ai.advance(self)
 	neutral_harbor.settle(self)
@@ -187,6 +188,8 @@ func _bind_foreign_council_settlement() -> void:
 			continue
 		var actual: Dictionary = trade.last[i]
 		entry["receipt"] = {"month":turn,"status":str(actual["status"]),"amount":int(actual["amount"]),"relation":diplomacy.relation(side,partner),"origin_ok":ports[int(entry["origin"])]["owner"]==side,"destination_ok":ports[int(entry["destination"])]["owner"]==partner}
+		for key: String in ["price","oil_rivals","oil_crowding","oil_reserve","oil_cash"]:
+			if actual.has(key): entry["receipt"][key]=int(actual[key])
 
 func restore_foreign_council_cases(raw: Variant) -> void:
 	foreign_council_cases.clear()
@@ -208,6 +211,9 @@ func restore_foreign_council_cases(raw: Variant) -> void:
 			var receipt: Variant=source.get("receipt")
 			if receipt is Dictionary and _plan_int(receipt.get("month"),int(source["turn"]),turn-1) and receipt.get("status") in ["delivered","paused","blocked","canal_detour","reserve","shortage"] and _plan_int(receipt.get("amount"),0,int(source["quantity"])) and (int(receipt["amount"])>0)==(receipt["status"]=="delivered") and receipt.get("relation") in relations and receipt.get("origin_ok") is bool and receipt.get("destination_ok") is bool:
 				clean["receipt"]={"month":int(receipt["month"]),"status":receipt["status"],"amount":int(receipt["amount"]),"relation":receipt["relation"],"origin_ok":receipt["origin_ok"],"destination_ok":receipt["destination_ok"]}
+				for key: String in ["price","oil_rivals","oil_crowding","oil_reserve","oil_cash"]:
+					var limit: int=6 if key=="price" else (participants.size()-2 if key=="oil_rivals" else int(clean["quantity"]))
+					if _plan_int(receipt.get(key),0,limit): clean["receipt"][key]=int(receipt[key])
 		foreign_council_cases[partner]=clean
 
 func record_major_council_order(role: String, title: String, result: String, proposal: Dictionary, prior: Dictionary) -> void:
