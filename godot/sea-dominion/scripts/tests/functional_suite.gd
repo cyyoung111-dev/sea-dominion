@@ -263,12 +263,14 @@ func _run() -> void:
 		var picture: Texture2D = art.named_ship_illustration(ship_id)
 		check(picture!=null and picture.get_size()==Vector2(650,406) and art.named_ship_has_reference(ship_id),"Exact standard referenced exterior art "+ship_id)
 	var detail_deck: Texture2D = art.papanikolis_deck()
-	check(detail_deck!=null and detail_deck.get_size()==Vector2(650,406) and art.named_ship_illustration("grPapanikolis")==null,"Papanikolis deck art is distinct and detail only")
+	var papanikolis_card: Texture2D = art.named_ship_illustration("grPapanikolis")
+	check(detail_deck!=null and detail_deck.get_size()==Vector2(650,406) and papanikolis_card!=null and papanikolis_card.get_size()==Vector2(650,406) and papanikolis_card.get_image().get_data()!=detail_deck.get_image().get_data() and named_hulls["grPapanikolis"].get("art_license","")=="CC BY-SA 4.0","Papanikolis model-inspired hull is separate from the preserved deck and carries individual attribution")
 	check(ResourceLoader.exists("res://assets/enterprise-cv6.webp") and detail_records.has("usEnterprise") and not detail_records.has("grPapanikolis"),"Prior Enterprise art and documentary record remain; the new Greek drawing is not a documentary photo")
 	var aeger: Texture2D = art.named_ship_illustration("noÆger")
 	check(aeger!=null and aeger.get_size()==Vector2(650,406) and art.named_ship_has_reference("noÆger") and not detail_records.has("noÆger"),"Æger uses its own standard archive-informed artwork without republishing the photo")
 	var kount: Texture2D = art.ship_detail_texture("grKountouriotis")
-	check(kount!=null and kount.get_size()==Vector2(650,406) and art.named_ship_illustration("grKountouriotis")==null and not detail_records.has("grKountouriotis"),"Kountouriotis artwork is 650x406, detail-only, and never registered as a photograph")
+	var kount_card: Texture2D = art.named_ship_illustration("grKountouriotis")
+	check(kount!=null and kount.get_size()==Vector2(650,406) and kount_card!=null and kount_card.get_size()==Vector2(650,406) and kount_card.get_image().get_data()!=kount.get_image().get_data() and art.named_ship_uses_historical_record("grKountouriotis") and not detail_records.has("grKountouriotis"),"Kountouriotis has separate standard hull and aerial images without registering an archival photo")
 	check(art.ship_detail_entry("grKountouriotis").get("license_url","")=="https://creativecommons.org/licenses/by/4.0/" and art.ship_detail_entry("grPapanikolis").get("source","")==art.PAPANIKOLIS_DECK_SOURCE,"Detail source captions keep the matching archive and original photo license")
 	check(named_hulls["usEnterprise"]["reference"]=="https://www.archives.gov/research/military/navy-ships/aircraft-carriers.html" and named_hulls["usEnterprise"]["credit"].contains("520811") and detail_records.has("usEnterprise"),"Enterprise official catalog index corrected without replacing the documentary record")
 	var piraeus := {"name":"피레아스","commerce":3}
@@ -389,6 +391,9 @@ func _run() -> void:
 				check(ResourceLoader.exists("res://assets/portrait-daylight/%s-%s-%d.webp" % [dress,region,variant]),"new role portrait loads")
 	check(art.portrait_painting("빌헬미나",true,"nl").ends_with("civil-royal.webp"),"queen uses the role-appropriate dedicated illustration")
 	var documented_people: Dictionary = preload("res://data/named_portrait_gallery.json").data
+	for added_person: String in ["Stanisław Hryniewiecki", "Tadeusz Morgenstern-Podjazd", "Nicolae Păiș", "Tadeusz Gorazdowski", "Karol Korytowski", "Borys Karnicki", "Eugeniusz Pławski"]:
+		var added_portrait: Texture2D = art.portrait(added_person,false,0,"","",false)
+		check(not art.documented_portrait_path(added_person,false).is_empty() and added_portrait!=null and added_portrait.get_size()==Vector2(500,625) and documented_people[added_person]["archive_mode"]=="reference_only" and not preload("res://data/historical_portraits.json").data.has(added_person),"Dedicated archive-inspired portrait without embedded photograph "+added_person)
 	check(art.portrait("James D. Prentice",false,0,"","ca",false).get_size()==Vector2(500,625) and documented_people["James D. Prentice"]["archive_mode"]=="reference_only" and not preload("res://data/historical_portraits.json").data.has("James D. Prentice"),"Prentice scene portrait loads without a packaged photo")
 	check(art.named_ship_illustration("ptLima").get_size()==Vector2(650,406) and not detail_records.has("ptLima"),"Lima illustration has standard framing and no packaged photograph")
 	var bergen_detail:Texture2D=art.record_detail_texture("port","베르겐")
@@ -497,6 +502,15 @@ func _run() -> void:
 	check(documented_people.size() >= 301 and documented_people.has("Frederick Getting") and documented_people.has("André Lemonnier"),"documented portrait catalog preserves existing and newly covered subjects")
 	for name_key: String in ["조지 6세","Kingsley Wood","John Anderson","Pierre Mendès France","Henry Morgenthau Jr."]:
 		check(art.portrait(name_key,true,0,"","uk",false).get_size()==Vector2(500,625) and not art.documented_portrait_path(name_key,true).is_empty(),"standard sourced civilian portrait "+name_key)
+	institutional_portrait_refs["Tadeusz Gorazdowski"] = "https://www.foto.karta.org.pl/nasze-zbiory/kolekcje/ok_0915_instytut_polski_i_muzeum_sikorskiego,57720,zdjecie.html"
+	institutional_portrait_refs["Karol Korytowski"] = "https://kulturaparyska.com/fr/publication/download/12307#page=59"
+	institutional_portrait_refs["Borys Karnicki"] = "https://www.kombatanci.gov.pl/images/DOC/Kombatant/2013/201304.pdf#page=6"
+	institutional_portrait_refs["Eugeniusz Pławski"] = "https://www.sosw.elblag.com.pl/sosw/zolnierze_tulacze/33_PLAWSKI_Eugeniusz_komdr.pdf#page=1"
+	institutional_portrait_refs["Ioannis Toumbas"] = "https://www.searchculture.gr/aggregator/edm/ELIA/000100-22_429955"
+	institutional_portrait_refs["Eugène Lacomblé"] = "https://museummilitairetraditie.nl/thema-expositie-koninklijke-marine/"
+	institutional_portrait_refs["Edward Fegen"] = "https://vcgca.org/our-people/profile/1651/Edward-Stephen-Fogarty-FEGEN"
+	institutional_portrait_refs["William James"] = "https://www.rmg.co.uk/collections/objects/rmgc-object-266577"
+	institutional_portrait_refs["Gui Yongqing"] = "https://navy.mnd.gov.tw/AboutUs/About_Info.aspx?CID=30267&ID=30015"
 	for name_key: String in documented_people:
 		var entry: Dictionary = documented_people[name_key]
 		var civil_dress: bool = bool(entry["civilian"])

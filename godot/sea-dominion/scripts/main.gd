@@ -4816,6 +4816,7 @@ func _refresh_ship_art() -> void:
 	elif named == null and not spec.is_empty():
 		ship_art.texture = ART.ship(spec)
 	ship_art.visible = ship_art.texture != null
+	ship_art_note.tooltip_text = ""
 	var detail := ART.ship_detail_entry(key)
 	if detail.is_empty():
 		detail = ART.record_detail_entry("ship",key)
@@ -4830,6 +4831,9 @@ func _refresh_ship_art() -> void:
 			style = "역사 기록 참고 창작 삽화"
 		if named != null and ART.named_ship_uses_sister_reference(key):
 			style = "자매함 참고 창작 삽화"
+		if named != null and key == "grPapanikolis":
+			style = "그리스 전쟁박물관 모형 참고 · CC BY-SA 4.0"
+			ship_art_note.tooltip_text = "함정 전신 삽화만 CC BY-SA 4.0 · 출처: 그리스 전쟁박물관\nhttps://www.searchculture.gr/aggregator/edm/DigWAR/000181-1173/files/173"
 		ship_art_note.text = "%s · %s · %s" % [Hull.caption(key),kind,style]
 
 func _portrait_url(key: String, thumbnail: bool) -> String:

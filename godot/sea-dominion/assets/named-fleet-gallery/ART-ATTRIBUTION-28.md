@@ -1,0 +1,5 @@
+# Artwork attribution, 28-image Godot batch
+The fleet and portrait registries give each illustration's provenance. No source photograph is included in this batch.
+
+- **Papanikolis full-hull illustration** (`gr-papanikolis-period.shipart`): newly rendered in color and recomposed from artwork based on the Greek War Museum ship model, [Greek War Museum / SearchCulture](https://www.searchculture.gr/aggregator/edm/DigWAR/000181-1173/files/173). This artwork is shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). This notice applies only to that illustration. The existing separate deck detail is unchanged.
+- **Ioannis Toumbas** (`gr-ioannis-toumbas-period.personart`): newly rendered period interpretation with altered pose and palette, using [Antonios Patsavos / E.L.I.A.–MIET archive item 429955](https://www.searchculture.gr/aggregator/edm/ELIA/000100-22_429955) as a likeness reference. The reference is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The separate late-life detail remains unchanged.
