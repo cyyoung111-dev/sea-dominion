@@ -106,6 +106,8 @@ const MEETING_ART := {
 	"trade_hold":"res://assets/painted-daylight/trade-suspended-berth.webp",
 	"trade_reserve":"res://assets/painted-daylight/trade-warehouse-reserve.webp",
 	"trade_competition":"res://assets/painted-daylight/trade-shared-quay.webp",
+	"trade_contract_ledgers":"res://assets/painted-daylight/trade-contract-ledgers.webp",
+	"trade_alternate_market":"res://assets/painted-daylight/trade-alternate-market.webp",
 	"reserve_review":"res://assets/painted-daylight/reserve-review-harbor.webp",
 	"reserve_cash":"res://assets/painted-daylight/reserve-review-treasury.webp",
 	"council":"res://assets/menu-daylight/staff-council-seven-v2.webp",
@@ -10452,6 +10454,8 @@ func _foreign_material_name(resource: String) -> String:
 
 func _render_foreign_contract_followups(page: VBoxContainer, partner: String, contracts: Dictionary, budget: Dictionary) -> void:
 	var first_receipt := true
+	var settled := 0
+	var alternate_available := false
 	for resource: String in ["oil","food","steel","parts"]:
 		if not contracts.has(resource): continue
 		var contract: Dictionary=contracts[resource]
@@ -10463,6 +10467,7 @@ func _render_foreign_contract_followups(page: VBoxContainer, partner: String, co
 		if contract.has("expected"):
 			line+="\n체결 때 예상 %s · 예상 지급 %d백만" % [_tonnes(contract["expected"]),int(contract["expected"])*int(contract["expected_price"])]
 		if not actual.is_empty():
+			settled+=1
 			var amount := int(actual["amount"])
 			var price := int(actual.get("price",0))
 			if amount>0 and price>0:
@@ -10503,6 +10508,18 @@ func _render_foreign_contract_followups(page: VBoxContainer, partner: String, co
 		if not alternative.is_empty():
 			var compare:=_button(box,"%s 검토 · %s 예상" % [_nation_name(alternative),_tonnes(best)],_choose_foreign_council_partner.bind(alternative,campaign.turn))
 			compare.name="ForeignContractAlternative_"+resource
+			alternate_available=true
+	# The player reads the offers and decisions before the optional illustrations.
+	if settled>=2:
+		_foreign_followup_art(page,"trade_contract_ledgers","ForeignContractLedgerArt")
+	if alternate_available:
+		_foreign_followup_art(page,"trade_alternate_market","ForeignContractAlternateArt")
+
+func _foreign_followup_art(page: VBoxContainer, scene: String, node_name: String) -> void:
+	var banner:=_meeting_art_banner(scene,page)
+	banner.name=node_name
+	banner.texture=_meeting_art_texture(scene)
+	banner.custom_minimum_size.y=minf(_meeting_art_height(),76.0)
 
 func _render_foreign_story_chapter(panel: VBoxContainer, partner: String, relation: String, previous: Dictionary) -> void:
 	var page:=_paper(panel,Color("#32464a"),true)

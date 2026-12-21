@@ -2764,6 +2764,7 @@ func _foreign_story_resource_paths(ui,saver) -> void:
 	ui._render_foreign_story_chapter(box,"no","peace",{})
 	check(box.find_child("ForeignStoryImport_food",true,false)!=null and box.find_child("ForeignStoryImport_steel",true,false)==null,"Norway offers food only due to verified inventory")
 	check(saver.snapshot(g)==before,"A chapter and all previews are read-only")
+	check(box.find_child("ForeignContractLedgerArt",true,false)==null and box.find_child("ForeignContractAlternateArt",true,false)==null,"No story scene before verified receipts or follow-up offer")
 	box.free()
 	box=VBoxContainer.new()
 	ui._render_foreign_story_chapter(box,"pt","peace",{})
@@ -2808,6 +2809,11 @@ func _foreign_story_resource_paths(ui,saver) -> void:
 	check(outcome!=null and outcome.text.contains("식량") and outcome.text.contains("실제 입고") and outcome.text.contains("실제 지급 40백만"),"Later chapter states exact material, delivery and supplier proceeds")
 	check(box.find_child("ForeignContract_steel",true,false)!=null and box.find_child("ForeignContractAlternative_steel",true,false)!=null,"Failed steel delivery proposes an available third country")
 	check(box.find_child("ForeignContractAlternative_food",true,false)==null,"Delivered food proposes maintenance rather than a needless switch")
+	var ledgers:=box.find_child("ForeignContractLedgerArt",true,false) as TextureRect
+	var alternate_art:=box.find_child("ForeignContractAlternateArt",true,false) as TextureRect
+	check(ledgers!=null and ledgers.texture!=null and ledgers.texture.get_size()==Vector2(700,438),"Two actual settlements display the original receipt scene")
+	check(alternate_art!=null and alternate_art.texture!=null and alternate_art.texture.get_size()==Vector2(700,438),"Verified counterparty offer displays alternate port scene")
+	check(ledgers!=null and alternate_art!=null and ledgers.mouse_filter==Control.MOUSE_FILTER_IGNORE and alternate_art.mouse_filter==Control.MOUSE_FILTER_IGNORE and alternate_art.custom_minimum_size.y<=76.0,"Optional art does not capture gestures or crowd out mobile decisions")
 	var pause: Dictionary=ui._foreign_council_choice("no","pause_steel")
 	var steel_index:=g.foreign_council_route_index("no",shared.get("steel",{}))
 	var food_index:=g.foreign_council_route_index("no",shared.get("food",{}))
