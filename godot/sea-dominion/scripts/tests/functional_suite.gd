@@ -272,7 +272,7 @@ func _run() -> void:
 	var piraeus_basic: Image = art.harbor(piraeus).get_image()
 	piraeus["commerce"] = 4
 	check(art.uses_archive_harbor_reference(piraeus) and art.harbor_scene(piraeus)=="piraeus-new-archive-expanded" and piraeus_basic.get_size()==Vector2i(700,438) and FileAccess.file_exists("res://assets/harbor-gallery/piraeus-new-archive.portart"),"Piraeus archive plate keeps the existing expanded painting and preserves the original basic asset")
-	var reused_backgrounds := {"나탈":"natal-recife-reuse","퍼스":"fremantle","베르겐 외항":"bergen","벨렝":"santos-reused","프레데릭스하운":"frederikshavn-reused","이스트런던":"east-london-reused","디에고수아레스":"diego-suarez-reused","이키케":"iquique-reused","난퉁":"nantong-reused","망갈리아":"mangalia-reused","송클라":"songkhla-reused","룰레오":"lulea-reused"}
+	var reused_backgrounds := {"퍼스":"fremantle","베르겐 외항":"bergen","프레데릭스하운":"frederikshavn-reused","이스트런던":"east-london-reused","이키케":"iquique-reused","난퉁":"nantong-reused","망갈리아":"mangalia-reused","송클라":"songkhla-reused","룰레오":"lulea-reused"}
 	var port_photo_records: Dictionary = preload("res://data/web_entity_archive.json").data["ports"]
 	for reuse_port_name: String in reused_backgrounds:
 		var reuse_rule: Array = gallery[reuse_port_name]
@@ -290,10 +290,22 @@ func _run() -> void:
 		check(not art.uses_repurposed_harbor_art(port_row) and art.uses_archive_harbor_reference(port_row) and plate.get_size()==Vector2i(700,438) and expanded.get_size()==plate.get_size() and expanded.get_data()!=plate.get_data(),"Dedicated historical harbor stages "+name)
 		var old_slug: String="rosyth-reused" if name=="로사이스" else "salamis-reused"
 		check(not port_photo_records.has(name) and FileAccess.file_exists("res://assets/harbor-gallery/"+old_slug+".portart") and FileAccess.file_exists("res://assets/harbor-gallery/"+old_slug+"-expanded.portart"),"Retain original scenes and do not add an unlicensed harbor photo "+name)
+	var new_harbors := {"디에고수아레스":["diego-suarez-dockyard-period","diego-suarez-reused","port",3],"나탈":["natal-potengi-period","natal-recife-reuse","port",2],"벨렝":["belem-guajara-period","santos-reused","commerce",2]}
+	for name: String in new_harbors:
+		var spec: Array=new_harbors[name]
+		var harbor: Dictionary={"name":name,spec[2]:spec[3]-1}
+		var basic: Image=art.harbor(harbor).get_image()
+		check(art.harbor_scene(harbor)==spec[0] and art.uses_archive_harbor_reference(harbor) and not art.uses_repurposed_harbor_art(harbor),"Dedicated basic harbor and original threshold "+name)
+		harbor[spec[2]]=spec[3]
+		var developed: Image=art.harbor(harbor).get_image()
+		check(art.harbor_scene(harbor)==spec[0]+"-expanded" and basic.get_size()==Vector2i(700,438) and developed.get_size()==basic.get_size() and developed.get_data()!=basic.get_data(),"Dedicated expanded harbor "+name)
+		check(not port_photo_records.has(name) and FileAccess.file_exists("res://assets/harbor-gallery/"+spec[1]+".portart") and FileAccess.file_exists("res://assets/harbor-gallery/"+spec[1]+"-expanded.portart"),"Legacy harbor stages remain, with no documentary photo "+name)
+	var da_vinci: Texture2D=art.named_ship_illustration("itDa Vinci")
+	check(da_vinci!=null and da_vinci.get_size()==Vector2(650,406) and art.named_ship_has_reference("itDa Vinci") and not detail_records.has("itDa Vinci"),"Wartime Da Vinci displays standard exterior fictional art, not a photo")
 	for id: String in ["dkRota","itTarvisio","grKatsonis"]:
 		var dedicated: Texture2D=art.named_ship_illustration(id)
 		check(dedicated!=null and dedicated.get_size()==Vector2(650,406) and not detail_records.has(id),"Dedicated hull only, not a photo "+id)
-	check(port_photo_records.has("산투스") and not port_photo_records.has("벨렝"),"Santos archive is never displayed on repurposed scenery in Belém")
+	check(port_photo_records.has("산투스") and not port_photo_records.has("벨렝"),"Santos archive is never displayed on dedicated Belém scenery")
 	for previous in ["fortaleza","funchal-period-archive","ponta-delgada-reused","natal","porto","recife","alesund-reused","bodo-reused","santos-reused","darwin-reused","belem"]:
 		check(FileAccess.file_exists("res://assets/harbor-gallery/"+previous+".portart") and FileAccess.file_exists("res://assets/harbor-gallery/"+previous+"-expanded.portart"),"previous original stages retained: "+previous)
 	var brest := {"name":"브레스트","kind":"무역항","port":3,"damage":0}
@@ -438,6 +450,14 @@ func _run() -> void:
 	institutional_portrait_refs["Friedrich Ruge"] = "https://www.bild.bundesarchiv.de/dba/en/search/?query=118604031"
 	for name: String in ["Gerald Dickens","Dudley North","Lachlan Mackintosh","Friedrich Ruge"]:
 		check(art.portrait(name,false,0,"","uk",false).get_size()==Vector2(500,625) and not preload("res://data/historical_portraits.json").data.has(name),"Dedicated portrait is not a photograph "+name)
+	institutional_portrait_refs["Silvio de Noronha"] = "https://www.arquivodamarinha.dphdm.mar.mil.br/index.php/noronha-sylvio-de"
+	check(not art.documented_portrait_path("Silvio de Noronha",false).is_empty() and art.portrait("Silvio de Noronha",false,0,"","br",false).get_size()==Vector2(500,625) and not preload("res://data/historical_portraits.json").data.has("Silvio de Noronha"),"New period portrait, no packaged photo: Silvio de Noronha")
+	institutional_portrait_refs["Carlo Cattaneo"] = "https://www.marina.difesa.it/cosa-facciamo/storia/la-nostra-storia/medaglie/Pagine/CattaneoCarlo.aspx"
+	check(not art.documented_portrait_path("Carlo Cattaneo",false).is_empty() and art.portrait("Carlo Cattaneo",false,0,"","it",false).get_size()==Vector2(500,625) and not preload("res://data/historical_portraits.json").data.has("Carlo Cattaneo"),"New period portrait, no packaged photo: Carlo Cattaneo")
+	institutional_portrait_refs["Antonio Toscano"] = "https://www.marina.difesa.it/cosa-facciamo/storia/la-nostra-storia/medaglie/Pagine/ToscanoAntonino.aspx"
+	check(not art.documented_portrait_path("Antonio Toscano",false).is_empty() and art.portrait("Antonio Toscano",false,0,"","it",false).get_size()==Vector2(500,625) and not preload("res://data/historical_portraits.json").data.has("Antonio Toscano"),"New period portrait, no packaged photo: Antonio Toscano")
+	institutional_portrait_refs["Gianfranco Gazzana Priaroggia"] = "https://www.marina.difesa.it/cosa-facciamo/storia/la-nostra-storia/medaglie/Pagine/GazzanaPriaroggia.aspx"
+	check(not art.documented_portrait_path("Gianfranco Gazzana Priaroggia",false).is_empty() and art.portrait("Gianfranco Gazzana Priaroggia",false,0,"","it",false).get_size()==Vector2(500,625) and not preload("res://data/historical_portraits.json").data.has("Gianfranco Gazzana Priaroggia"),"New period portrait, no packaged photo: Gianfranco Gazzana Priaroggia")
 	var named_people_hashes: Array[String] = []
 	check(documented_people.size() >= 301 and documented_people.has("Frederick Getting") and documented_people.has("André Lemonnier"),"documented portrait catalog preserves existing and newly covered subjects")
 	for name_key: String in ["조지 6세","Kingsley Wood","John Anderson","Pierre Mendès France","Henry Morgenthau Jr."]:

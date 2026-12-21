@@ -634,16 +634,16 @@
     "reused"
   ],
   "디에고수아레스": [
-    "diego-suarez-reused",
+    "diego-suarez-dockyard-period",
     "port",
     3,
-    "reused"
+    "archive-reference"
   ],
   "나탈": [
-    "natal-recife-reuse",
+    "natal-potengi-period",
     "port",
     2,
-    "reused"
+    "archive-reference"
   ],
   "포르탈레자": [
     "fortaleza-mucuripe-reconstruction",
@@ -651,10 +651,10 @@
     2
   ],
   "벨렝": [
-    "santos-reused",
+    "belem-guajara-period",
     "commerce",
     2,
-    "reused"
+    "archive-reference"
   ],
   "푸에르토벨그라노": [
     "puerto-belgrano",
