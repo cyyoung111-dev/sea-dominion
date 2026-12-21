@@ -272,7 +272,7 @@ func _run() -> void:
 	var piraeus_basic: Image = art.harbor(piraeus).get_image()
 	piraeus["commerce"] = 4
 	check(art.uses_archive_harbor_reference(piraeus) and art.harbor_scene(piraeus)=="piraeus-new-archive-expanded" and piraeus_basic.get_size()==Vector2i(700,438) and FileAccess.file_exists("res://assets/harbor-gallery/piraeus-new-archive.portart"),"Piraeus archive plate keeps the existing expanded painting and preserves the original basic asset")
-	var reused_backgrounds := {"나탈":"natal-recife-reuse","퍼스":"fremantle","베르겐 외항":"bergen","벨렝":"santos-reused","살라미스":"salamis-reused","프레데릭스하운":"frederikshavn-reused","이스트런던":"east-london-reused","디에고수아레스":"diego-suarez-reused","이키케":"iquique-reused","로사이스":"rosyth-reused","난퉁":"nantong-reused","망갈리아":"mangalia-reused","송클라":"songkhla-reused","룰레오":"lulea-reused"}
+	var reused_backgrounds := {"나탈":"natal-recife-reuse","퍼스":"fremantle","베르겐 외항":"bergen","벨렝":"santos-reused","프레데릭스하운":"frederikshavn-reused","이스트런던":"east-london-reused","디에고수아레스":"diego-suarez-reused","이키케":"iquique-reused","난퉁":"nantong-reused","망갈리아":"mangalia-reused","송클라":"songkhla-reused","룰레오":"lulea-reused"}
 	var port_photo_records: Dictionary = preload("res://data/web_entity_archive.json").data["ports"]
 	for reuse_port_name: String in reused_backgrounds:
 		var reuse_rule: Array = gallery[reuse_port_name]
@@ -282,6 +282,17 @@ func _run() -> void:
 		check(art.harbor_scene(reuse_sample) == reused_backgrounds[reuse_port_name]+"-expanded","reused background preserves an independent development stage "+reuse_port_name)
 	for documented_port_name: String in ["포르투","헤시피","올레순","보되","산투스","다윈","툴롱","콜롬보","웰링턴","헬싱키","마드라스","덴헬더","알제","트링코말리","리틀턴","봄베이","프리맨틀","베르겐","로테르담","스톡홀름","칭다오","리우데자네이루","피레아스","오슬로","트론헤임","시드니","케이프타운","발파라이소","푼샬","폰타델가다","도버"]:
 		check(not art.uses_repurposed_harbor_art({"name":documented_port_name}) and str(gallery[documented_port_name][0]).ends_with("-archive"),"historical art stays on the documented harbor "+documented_port_name)
+	for name: String in ["로사이스","살라미스"]:
+		var port_row: Dictionary={"name":name,"port":2}
+		var plate: Image=art.harbor(port_row).get_image()
+		port_row["port"]=3
+		var expanded: Image=art.harbor(port_row).get_image()
+		check(not art.uses_repurposed_harbor_art(port_row) and art.uses_archive_harbor_reference(port_row) and plate.get_size()==Vector2i(700,438) and expanded.get_size()==plate.get_size() and expanded.get_data()!=plate.get_data(),"Dedicated historical harbor stages "+name)
+		var old_slug: String="rosyth-reused" if name=="로사이스" else "salamis-reused"
+		check(not port_photo_records.has(name) and FileAccess.file_exists("res://assets/harbor-gallery/"+old_slug+".portart") and FileAccess.file_exists("res://assets/harbor-gallery/"+old_slug+"-expanded.portart"),"Retain original scenes and do not add an unlicensed harbor photo "+name)
+	for id: String in ["dkRota","itTarvisio","grKatsonis"]:
+		var dedicated: Texture2D=art.named_ship_illustration(id)
+		check(dedicated!=null and dedicated.get_size()==Vector2(650,406) and not detail_records.has(id),"Dedicated hull only, not a photo "+id)
 	check(port_photo_records.has("산투스") and not port_photo_records.has("벨렝"),"Santos archive is never displayed on repurposed scenery in Belém")
 	for previous in ["fortaleza","funchal-period-archive","ponta-delgada-reused","natal","porto","recife","alesund-reused","bodo-reused","santos-reused","darwin-reused","belem"]:
 		check(FileAccess.file_exists("res://assets/harbor-gallery/"+previous+".portart") and FileAccess.file_exists("res://assets/harbor-gallery/"+previous+"-expanded.portart"),"previous original stages retained: "+previous)
@@ -421,6 +432,12 @@ func _run() -> void:
 	institutional_portrait_refs["Pierre Barjot"] = "https://museedesetoiles.fr/piece/amiral-barjot-3/"
 	for name_key: String in ["Jean Abrial","Gabriel Auphan","Louis Kahn","Henri Nomy"]:
 		check(art.portrait(name_key,false,0,"","fr",false).get_size()==Vector2(500,625) and not preload("res://data/historical_portraits.json").data.has(name_key),"French museum portrait is full size with no packaged documentary photo "+name_key)
+	institutional_portrait_refs["Dudley North"] = "https://www.npg.org.uk/collections/search/portrait/mw110106/Sir-Dudley-Burton-Napier-North"
+	institutional_portrait_refs["Gerald Dickens"] = "https://www.npg.org.uk/collections/search/portrait/mw108559/Sir-Gerald-Charles-Dickens"
+	institutional_portrait_refs["Lachlan Mackintosh"] = "https://www.npg.org.uk/collections/search/portrait/mw237659/Lachlan-Donald-Mackintosh"
+	institutional_portrait_refs["Friedrich Ruge"] = "https://www.bild.bundesarchiv.de/dba/en/search/?query=118604031"
+	for name: String in ["Gerald Dickens","Dudley North","Lachlan Mackintosh","Friedrich Ruge"]:
+		check(art.portrait(name,false,0,"","uk",false).get_size()==Vector2(500,625) and not preload("res://data/historical_portraits.json").data.has(name),"Dedicated portrait is not a photograph "+name)
 	var named_people_hashes: Array[String] = []
 	check(documented_people.size() >= 301 and documented_people.has("Frederick Getting") and documented_people.has("André Lemonnier"),"documented portrait catalog preserves existing and newly covered subjects")
 	for name_key: String in ["조지 6세","Kingsley Wood","John Anderson","Pierre Mendès France","Henry Morgenthau Jr."]:
@@ -614,7 +631,7 @@ func _run() -> void:
 	check(archive["ships"]["plGarland"]["license"] == "PD-UKGov" and portraits["Malcolm Wanklyn"]["license"] == "PD-UKGov","photographs in British government collections retain archive credit")
 	check(archive["ports"]["포트엘리자베스"]["license_url"] == "https://creativecommons.org/publicdomain/zero/1.0/" and archive["ports"]["시드니"]["file"] == "Aerial view of Garden Island (4931126816).jpg","Rijksmuseum photo has CC0 attribution and Sydney keeps its earlier record")
 	check(archive["ships"]["caSnowberry"]["license"] == "PD-UKGov" and portraits["William D. Leahy"]["license"] == "PD-USGov-Military-Navy","new detail photos match their archives")
-	check(archive["ports"]["도버"]["file"] == "Admiralty Pier, Dover, England-LCCN2002696720.jpg" and not archive["ports"].has("로사이스"),"Dover keeps exact historic record while Rosyth gets a fictional rework only")
+	check(archive["ports"]["도버"]["file"] == "Admiralty Pier, Dover, England-LCCN2002696720.jpg" and not archive["ports"].has("로사이스"),"Dover keeps its historic photo while Rosyth remains illustration-only")
 	check(archive["ships"]["plPiorun"]["file"] == "ORP Piorun2.jpg" and not portraits.has("Harry DeWolf"),"existing historic hull record stays unchanged; unlicensed portrait stays reference only")
 	check(archive["ports"]["브레머하펜"]["license_url"].begins_with("https://creativecommons.org/licenses/by-sa/3.0/de/"),"Bremerhaven archive retains exact ShareAlike attribution")
 	check(archive["ports"]["콘스탄차"]["file"].begins_with("Constanţa") and not archive["ports"].has("망갈리아"),"Constanța archival photo not assigned to Mangalia reuse")
