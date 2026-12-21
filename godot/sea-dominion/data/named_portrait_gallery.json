@@ -1,4 +1,200 @@
 {
+  "Otto Kretschmer": {
+    "slug": "de-otto-kretschmer-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101II-MW-6787-27,_Otto_Kretschmer.jpg",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Ernst Lindemann": {
+    "slug": "de-ernst-lindemann-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101II-MN-1361-21A,_Schlachtschiff_Bismarck,_Kapit%C3%A4n_Ernst_Lindemann.jpg",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Hans Langsdorff": {
+    "slug": "de-hans-langsdorff-period",
+    "reference": "https://www.awm.gov.au/collection/C39416",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Hans-Georg von Friedeburg": {
+    "slug": "de-hans-georg-von-friedeburg-period",
+    "reference": "https://www.loc.gov/pictures/item/90709884/",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Erich Topp": {
+    "slug": "de-erich-topp-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101II-MW-3705-35,_Erich_Topp_auf_U-552.jpg",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Otto Ciliax": {
+    "slug": "de-otto-ciliax-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Admira%C5%82_Otto_Ciliax_podczas_inspekcji_w_Norwegii._(2-469).jpg",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Hellmuth Heye": {
+    "slug": "de-hellmuth-heye-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_183-L17874,_Heye_(crop).jpg",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Bernhard Rogge": {
+    "slug": "de-bernhard-rogge-period",
+    "reference": "https://www.usni.org/people/bernhard-rogge",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Ian McGeoch": {
+    "slug": "gb-ian-mcgeoch-period",
+    "reference": "https://www.npg.org.uk/collections/search/portrait/mw237622/Sir-Ian-Lachlan-Mackay-McGeoch",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Roman Stankiewicz": {
+    "slug": "pl-roman-stankiewicz-period",
+    "reference": "https://foto.karta.org.pl/nasze-zbiory/kolekcje/ok_0915_instytut_polski_i_muzeum_sikorskiego,57868,zdjecie.html",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "André Marquis": {
+    "slug": "fr-andre-marquis-period",
+    "reference": "https://www.servicehistorique.sga.defense.gouv.fr/ark/1029993",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Francisco Moreno Fernández": {
+    "slug": "es-francisco-moreno-fernandez-period",
+    "reference": "https://www.boe.es/buscar/doc.php?id=BOE-A-1941-9626&lang=es",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Charles Lamb": {
+    "slug": "gb-charles-lamb-period",
+    "reference": "https://www.weidenfeldandnicolson.co.uk/titles/charles-lamb/war-in-a-stringbag/9780304358410/",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Henryk Kłoczkowski": {
+    "slug": "pl-henryk-kloczkowski-period",
+    "reference": "https://muzeummw.pl/wp-content/uploads/2022/02/5_1974.pdf#page=44",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Jerzy Umecki": {
+    "slug": "pl-jerzy-umecki-period",
+    "reference": "https://www.foto.karta.org.pl/nasze-zbiory/kolekcje/ok_0915_instytut_polski_i_muzeum_sikorskiego,57874,zdjecie.html",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Pierre Gilly": {
+    "slug": "fr-pierre-gilly-period",
+    "reference": "https://www.awm.gov.au/collection/C1137765",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Zenji Abe": {
+    "slug": "jp-zenji-abe-period",
+    "reference": "https://texashistory.unt.edu/ark:/67531/metapth1687877/",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Toshio Abe": {
+    "slug": "jp-toshio-abe-period",
+    "reference": "https://cnrj.cnic.navy.mil/News/Article/3076080/the-yokosuka-built-aircraft-carrier-shinano/",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Sangad Chaloryu": {
+    "slug": "th-sangad-chaloryu-period",
+    "reference": "https://www.soc.go.th/?page_id=5925",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "James Dalgleish": {
+    "slug": "za-james-dalgleish-period",
+    "reference": "https://ditsong.org.za/en/images-of-south-african-naval-operations-during-the-second-world-war-1939-1945/",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Enea Navarrini": {
+    "slug": "it-enea-navarrini-period",
+    "reference": "https://www.quirinale.it/onorificenze/insigniti/3205",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Romeo Oliva": {
+    "slug": "it-romeo-oliva-period",
+    "reference": "https://musei.difesa.it/allegati/Uomini%20della%20Marina%201861-1946/files/basic-html/page386.html",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Athos Fraternale": {
+    "slug": "it-athos-fraternale-period",
+    "reference": "https://musei.difesa.it/allegati/Uomini%20della%20Marina%201861-1946/files/basic-html/page239.html",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Enzo Grossi": {
+    "slug": "it-enzo-grossi-period",
+    "reference": "https://coll.patrimonio.archivioluce.com/luce-web/detail/IL0010032177/13/il-comandante-enzo-grossi-e-alcuni-sommergibilisti-ascoltano-l-ufficiale-appena-salito-bordo-1.html?startPage=40",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Dimitrios Ikonomou": {
+    "slug": "gr-dimitrios-ikonomou-period",
+    "reference": "https://hellenicnavy.gr/diatelesantes-archigoi-gen/antinayarchos-dimitrios-oikonomoy-pn/",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "H. M. L. F. E. van Oostrom Soede": {
+    "slug": "nl-hans-van-oostrom-soede-period",
+    "reference": "https://www.nationaalarchief.nl/onderzoeken/archief/2.13.257/invnr/@1~1728~2390",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Vladimir Konovalov": {
+    "slug": "su-vladimir-konovalov-period",
+    "reference": "https://1418museum.ru/heroes/69987114/",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Ivan Travkin": {
+    "slug": "su-ivan-travkin-period",
+    "reference": "https://www.prlib.ru/item/457694",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
   "Vasily Platonov": {
     "slug": "su-vasily-platonov-period",
     "reference": "https://sevcbs.ru/main/wp-content/uploads/2014/12/Komanduyushhie-6-e-izd.pdf#page=16",
