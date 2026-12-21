@@ -338,6 +338,23 @@ func _multiturn_economic_council(ui,saver) -> void:
 		check(g.advance(),"Second actual calendar settlement")
 		var second: Dictionary=g.chronicle.back()["economic_council"]
 		check(second["reaction"].any(func(row):return row["buyer"]=="no" and row["from"]=="pt" and row["to"]==("" if keep else "pt") and row["amount"]==(0 if keep else 6)),"Next month's Norwegian result diverges because Portugal has less export stock")
+		var follow: Dictionary=g.headquarters_foreign_followup()
+		check(follow.get("partner")=="pt" and follow.get("month")==g.turn-1 and follow.get("reaction",{}).get("buyer")=="no" and follow.get("reaction",{}).get("amount")== (0 if keep else 6),"Upper directive follows a verified Portugal/Norway result, not predicted trade")
+		var reopened = Game.new()
+		check(saver.restore(reopened,saver.snapshot(g)) and reopened.headquarters_foreign_followup()==follow,"The same real next-turn response survives a round trip through saves")
+		ui._close_council()
+		ui._show_game()
+		ui._refresh_campaign()
+		await process_frame
+		ui._toggle_advisors()
+		ui._choose_advisor_category("priority")
+		var linked_button: Button=ui.advisor_details.find_child("HeadquartersFollowupAction",true,false)
+		check(linked_button!=null and linked_button.get_global_rect().end.x<=root.size.x+1,"Narrow upper directive exposes a direct next action")
+		if linked_button!=null:
+			var before_review: Dictionary=saver.snapshot(g)
+			linked_button.pressed.emit()
+			check(ui.advisor_category=="foreign" and ui.foreign_council_partner=="pt" and saver.snapshot(g)==before_review,"Action opens the right existing desk without executing or spending")
+
 		check(g.advance(),"Third actual calendar settlement")
 		ui._close_council()
 		ui._show_game()

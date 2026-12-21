@@ -207,6 +207,78 @@ func restore_economic_council_choices(raw: Variant) -> void:
 			var supplier: Variant = entry.get("from","")
 			record_economic_council_choice(entry["action"],entry["partner"],supplier if supplier is String else "")
 
+# The next meeting consumes the existing settlement and authenticated game
+# state. It cannot manufacture a reaction or change a victory counter.
+func headquarters_foreign_followup() -> Dictionary:
+	if turn <= 1 or not foreign_council_enabled():
+		return {}
+	var settlement := council_dispatch_settlement(turn-1)
+	if settlement.is_empty():
+		return {}
+	var seen: Dictionary = {}
+	var best: Dictionary = {}
+	for peer: String in participants:
+		if peer==side:
+			continue
+		var case_row: Dictionary = foreign_council_cases.get(peer,{})
+		if int(case_row.get("turn",0))==turn-1 and case_row.get("action") in ["peace","extend","treaty"]:
+			var relation: String = diplomacy.relation(side,peer)
+			var changed: bool = case_row["after"]!=relation
+			var points := 70 if changed else 15
+			if points>int(best.get("priority",-1)):
+				best={"priority":points,"partner":peer,"action":case_row["action"],"relation":relation,"prior_relation":case_row["after"]}
+		for material: String in ["oil","steel","food","parts"]:
+			var contract: Dictionary = foreign_council_contracts(peer).get(material,{})
+			var receipt: Dictionary = contract.get("receipt",{})
+			if int(receipt.get("month",0))!=turn-1 or foreign_council_route_index(peer,contract)<0:
+				continue
+			var gap := int(contract["quantity"])-int(receipt["amount"])
+			var points := 92 if receipt["status"] in ["blocked","canal_detour"] else (85 if gap>0 else 20)
+			seen[peer+":"+material]=true
+			if points>int(best.get("priority",-1)):
+				best={"priority":points,"partner":peer,"action":"supply","material":material,"contract":contract}
+	var oil: Dictionary = settlement.get("economic_council",{})
+	for row: Dictionary in oil_council_shortfalls(oil):
+		var peer: String = row["partner"]
+		if seen.has(peer+":oil") or 84<=int(best.get("priority",-1)):
+			continue
+		best={"priority":84,"partner":peer,"action":"supply","material":"oil","shortfall":row}
+	var steel: Array[Dictionary] = steel_meeting_followups()
+	for report: Dictionary in steel:
+		if report["month"]!=turn-1 or best.get("material")!="steel":
+			continue
+		for bid: Dictionary in report["rivals"]:
+			if bid["supplier"]==best["partner"]:
+				best["reaction"]={"buyer":bid["buyer"],"to":bid["supplier"],"amount":bid["amount"]}
+				break
+	var candidates: Variant = oil.get("reaction",[])
+	var previous_choices: Variant = oil.get("choices",[])
+	# A rival's confirmed fill matters even if our route is switched away.
+	# Only use a market the player already chose or one in the current case.
+	if candidates is Array and candidates.size()<=4:
+		for item: Variant in candidates:
+			if not item is Dictionary or item.get("buyer")==side or not participants.has(item.get("buyer")) or not _plan_int(item.get("amount"),0,6):
+				continue
+			var src: String = str(item.get("from",""))
+			var dst: String = str(item.get("to",""))
+			if (src.is_empty() and dst.is_empty()) or (not src.is_empty() and (src==side or not participants.has(src))) or (not dst.is_empty() and (dst==side or not participants.has(dst))):
+				continue
+			if best.get("material")=="oil" and best.get("partner") in [src,dst]:
+				best["reaction"]=item
+				break
+			var tied_choice := false
+			if previous_choices is Array and previous_choices.size()<=4:
+				for decision: Variant in previous_choices:
+					if decision is Dictionary and (decision.get("partner") in [src,dst] or (not str(decision.get("from","")).is_empty() and decision.get("from") in [src,dst])):
+						tied_choice=true
+						break
+			if tied_choice and int(best.get("priority",-1))<74:
+				best={"priority":74,"partner":src if not src.is_empty() else dst,"action":"market","material":"oil","reaction":item}
+				break
+	if not best.is_empty():
+		best["month"]=turn-1
+	return best.duplicate(true)
+
 func _economic_council_markets() -> Dictionary:
 	var seen := {}
 	for route: Dictionary in trade.routes:
