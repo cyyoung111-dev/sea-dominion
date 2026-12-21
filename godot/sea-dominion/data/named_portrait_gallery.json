@@ -1,4 +1,60 @@
 {
+  "Vasily Platonov": {
+    "slug": "su-vasily-platonov-period",
+    "reference": "https://sevcbs.ru/main/wp-content/uploads/2014/12/Komanduyushhie-6-e-izd.pdf#page=16",
+    "credit": "세바스토폴 도서관의 인물 기록 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Vladimir Alafuzov": {
+    "slug": "su-vladimir-alafuzov-period",
+    "reference": "https://history.milportal.ru/sovetskij-flotovodec-v-a-alafuzov/",
+    "credit": "군사사 저널과 피터호프 박물관의 인물 기록 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Stepan Kucherov": {
+    "slug": "su-stepan-kucherov-period",
+    "reference": "https://www.sounb.ru/calendar/calendar.php?ELEMENT_ID=485",
+    "credit": "사라토프 주립도서관의 인물 기록 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Yuri Panteleyev": {
+    "slug": "su-yuri-panteleyev-period",
+    "reference": "https://ke-culture.gov-murman.ru/slovnik/?ELEMENT_ID=98670",
+    "credit": "북방함대 해군박물관·콜라 백과의 인물 기록 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Nikolai Vinogradov": {
+    "slug": "su-nikolai-vinogradov-period",
+    "reference": "https://russiainphoto.ru/photos/180613/",
+    "credit": "러시아 사진 기록과 콜라 백과의 인물 기록 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Georgy Kholostyakov": {
+    "slug": "su-georgy-kholostyakov-period",
+    "reference": "https://rusmuseumvrm.ru/online_resources/art_gallery/vov/index.php?p=0&page=1&ps=60&show=name&t=828",
+    "credit": "러시아 미술관 디지털 전시의 인물 기록 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Grigory Shchedrin": {
+    "slug": "su-grigory-shchedrin-period",
+    "reference": "https://msun.ru/ru/news/id-3804",
+    "credit": "네벨스코이 해양대학 박물관의 인물 기록 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Magomet Gadzhiyev": {
+    "slug": "su-magomet-gadzhiyev-period",
+    "reference": "https://www.prlib.ru/history/619825",
+    "credit": "대통령 도서관 및 세베로모르스크 의회의 인물 기록 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
   "Otto Schniewind": {
     "slug": "de-otto-schniewind-period",
     "reference": "https://commons.wikimedia.org/wiki/File:ANMM_(German_Navy_visits_Sydney)_Pic._00024904_(7769590278)_-_cropped_version.jpg",
