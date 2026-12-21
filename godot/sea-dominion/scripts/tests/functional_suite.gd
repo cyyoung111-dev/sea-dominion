@@ -517,6 +517,14 @@ func _run() -> void:
 	institutional_portrait_refs["Gui Yongqing"] = "https://navy.mnd.gov.tw/AboutUs/About_Info.aspx?CID=30267&ID=30015"
 	institutional_portrait_refs["Epameinondas Kavvadias"] = "https://hellenicnavy.gr/diatelesantes-archigoi-gen/yponayarchos-epameinondas-kavvadias-pn/"
 	institutional_portrait_refs["Lin Zun"] = "https://www.xinhuanet.com/politics/2015-08/27/c_1116397432.htm"
+	institutional_portrait_refs["Vasily Platonov"] = "https://sevcbs.ru/main/wp-content/uploads/2014/12/Komanduyushhie-6-e-izd.pdf#page=16"
+	institutional_portrait_refs["Vladimir Alafuzov"] = "https://history.milportal.ru/sovetskij-flotovodec-v-a-alafuzov/"
+	institutional_portrait_refs["Stepan Kucherov"] = "https://www.sounb.ru/calendar/calendar.php?ELEMENT_ID=485"
+	institutional_portrait_refs["Yuri Panteleyev"] = "https://ke-culture.gov-murman.ru/slovnik/?ELEMENT_ID=98670"
+	institutional_portrait_refs["Nikolai Vinogradov"] = "https://russiainphoto.ru/photos/180613/"
+	institutional_portrait_refs["Georgy Kholostyakov"] = "https://rusmuseumvrm.ru/online_resources/art_gallery/vov/index.php?p=0&page=1&ps=60&show=name&t=828"
+	institutional_portrait_refs["Grigory Shchedrin"] = "https://msun.ru/ru/news/id-3804"
+	institutional_portrait_refs["Magomet Gadzhiyev"] = "https://www.prlib.ru/history/619825"
 	for name_key: String in documented_people:
 		var entry: Dictionary = documented_people[name_key]
 		var civil_dress: bool = bool(entry["civilian"])
