@@ -198,6 +198,64 @@ func allocate_rival_oil(game, ports: Array, settle_rivals: bool) -> Dictionary:
 			oil_reactions.append({"buyer":buyer,"from":order["previous"],"to":supplier,"amount":count})
 	return pools
 
+# A third party may buy from the same exporter only when an open player steel
+# order and that party's own shortage compete for limited, reachable stock.
+# Forecast uses cloned trade/economy state and never debits a live AI account.
+func allocate_rival_steel(game, ports: Array, economy, settle_rivals: bool) -> Array[Dictionary]:
+	var results: Array[Dictionary]=[]
+	var orders: Array=routes.filter(func(r):return r["resource"]=="steel" and r["direction"]=="buy" and not r.get("paused",false))
+	if orders.is_empty(): return results
+	var regions: Dictionary={}
+	for port: Dictionary in ports:
+		var owner: String=port["owner"]
+		if not game.ai.economies.has(owner): continue
+		if not regions.has(owner): regions[owner]={}
+		regions[owner][port["region"]]=true
+	var target: int=int(limits("steel")[0])
+	var gap: int=maxi(0,target-int(economy.resources["steel"]))
+	var available_cash: int=maxi(0,int(economy.gold)-cash_reserve-int(economy.last_upkeep)*int(POLICIES[policy]["buffer"]))
+	if gap==0 or available_cash==0: return results
+	var buyers: Array=regions.keys().filter(func(n): return n!=game.side and int(game.ai.economies[n].resources["steel"])<40)
+	buyers.sort_custom(func(a,b):
+		var x: int=game.ai.economies[a].resources["steel"]
+		var y: int=game.ai.economies[b].resources["steel"]
+		return x<y if x!=y else str(a)<str(b))
+	var visited: Dictionary={}
+	var used_buyers: Dictionary={}
+	for route: Dictionary in orders:
+		var supplier: String=route["partner"]
+		var own_port: int=route["origin"]
+		var export_port: int=route["destination"]
+		if visited.has(supplier) or not regions.has(supplier) or not foreign.has(supplier) or not _steel_trade_open(game.diplomacy,game.side,supplier) or own_port<0 or own_port>=ports.size() or export_port<0 or export_port>=ports.size() or ports[own_port]["owner"]!=game.side or ports[export_port]["owner"]!=supplier: continue
+		var before: int=foreign[supplier]["steel"]
+		if before<=0: continue
+		var price: int=quotation("steel",supplier)
+		var request: int=mini(int(civilian_transit(route,game.side,ports,game.diplomacy)["ceiling"]),mini(gap,available_cash/price))
+		if request<=0: continue
+		visited[supplier]=true
+		for buyer: String in buyers:
+			if buyer==supplier or used_buyers.has(buyer) or not _steel_trade_open(game.diplomacy,buyer,supplier): continue
+			if not regions[buyer].has(ports[export_port]["region"]): continue
+			var wallet=game.ai.economies[buyer]
+			var quantity: int=mini(8,mini(40-int(wallet.resources["steel"]),maxi(0,int(wallet.gold)-45)/price))
+			if quantity<=0 or before>=request+quantity: continue
+			var delivered: int=mini(before,quantity)
+			foreign[supplier]["steel"]-=delivered
+			treasury[supplier]+=delivered*price
+			if settle_rivals:
+				wallet.gold-=delivered*price
+				wallet.resources["steel"]+=delivered
+			results.append({"buyer":buyer,"supplier":supplier,"amount":delivered,"paid":delivered*price})
+			used_buyers[buyer]=true
+			break
+		var player_potential: int=mini(request,int(foreign[supplier]["steel"]))
+		gap-=player_potential
+		available_cash=maxi(0,available_cash-player_potential*quotation("steel",supplier))
+	return results
+
+func _steel_trade_open(diplomacy,buyer: String,supplier: String) -> bool:
+	return diplomacy.relation(buyer,supplier) in ["peace","ally","truce"]
+
 func restore_oil_links(raw: Variant, participants: Array, player: String) -> void:
 	oil_buyer_links.clear()
 	oil_reactions.clear()

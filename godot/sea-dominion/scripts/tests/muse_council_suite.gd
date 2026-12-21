@@ -165,6 +165,7 @@ func _run() -> void:
 	await _oil_competition_paths(ui,saver)
 	_oil_shortfall_history(ui,saver)
 	_foreign_story_resource_paths(ui,saver)
+	_steel_two_meetings(ui,saver)
 	await _multiturn_economic_council(ui,saver)
 	await _trade_scene_followup(ui,saver)
 
@@ -2855,3 +2856,78 @@ func _foreign_story_resource_paths(ui,saver) -> void:
 	box.free()
 	ui._close_council()
 	ui.campaign=prev
+
+func _steel_two_meetings(ui,saver) -> void:
+	var seed:=Game.new()
+	check(seed.start("uk",0,["uk","no","pt","nl"],"survival"),"Steel market campaign fixture")
+	for nation: String in ["no","pt","nl"]: seed.diplomacy.change("uk",nation,"peace")
+	seed.diplomacy.change("nl","no","peace")
+	seed.diplomacy.change("nl","pt","peace")
+	var home: int=seed.goal["home"]
+	var no_port:=seed.ports.find_custom(func(p):return p["owner"]=="no")
+	var nl_port:=seed.ports.find_custom(func(p):return p["owner"]=="nl")
+	if no_port<0 or nl_port<0:
+		check(false,"Fixture retains both suppliers and buyer ports")
+		return
+	for port in seed.ports:
+		if port["owner"]=="uk" and port["id"]!=home: port["owner"]="pt"
+	seed.ports[nl_port]["region"]=seed.ports[no_port]["region"]
+	seed.economy.resources["steel"]=0
+	seed.economy.gold=420
+	seed.trade.foreign["no"]["steel"]=18
+	seed.trade.foreign["pt"]["steel"]=60
+	seed.trade.foreign["nl"]["steel"]=0
+	seed.ai.economies["nl"].resources["steel"]=5
+	seed.ai.economies["nl"].gold=240
+	seed.ai.economies["pt"].resources["steel"]=100
+	for resource in ["steel","parts","oil","food"]:
+		check(seed.trade.add_route("uk","no",resource,20,"buy",home,no_port,seed.ports,seed.diplomacy),"Four occupied route slots "+resource)
+		if resource!="steel": seed.trade.routes.back()["paused"]=true
+	seed.record_foreign_council_action("no","supply","peace",seed.trade.routes[0],{"delivered":20,"price":3})
+	var snapshot: Dictionary=saver.snapshot(seed)
+	var baseline:=Budget.forecast(seed)
+	check(snapshot==saver.snapshot(seed),"Steel forecast leaves every live wallet and stock unchanged")
+	check(int(baseline["last_trade"][0].get("amount",0))==10,"Eight rival units compete with a twenty-unit order for eighteen units")
+	var ledger:=Game.new()
+	check(saver.restore(ledger,snapshot),"Restore exact pre-negotiation fixture")
+	var buyer_cash: int=ledger.ai.economies["nl"].gold
+	var buyer_steel: int=ledger.ai.economies["nl"].resources["steel"]
+	var supplier_cash: int=ledger.trade.treasury["no"]
+	var bids:=ledger.trade.allocate_rival_steel(ledger,ledger.ports,ledger.economy,true)
+	check(bids.size()==1 and bids[0]["buyer"]=="nl" and bids[0]["supplier"]=="no","Identify the actual third country and supplier")
+	check(not bids.is_empty() and ledger.trade.foreign["no"]["steel"]==10 and ledger.trade.treasury["no"]==supplier_cash+bids[0]["paid"] and ledger.ai.economies["nl"].gold==buyer_cash-bids[0]["paid"] and ledger.ai.economies["nl"].resources["steel"]==buyer_steel+bids[0]["amount"],"Rival purchase conserves cash and stock")
+	check(saver.restore(ledger,snapshot),"Reset from the same save before non-competition checks")
+	ledger.trade.foreign["no"]["steel"]=45
+	check(ledger.trade.allocate_rival_steel(ledger,ledger.ports,ledger.economy,true).is_empty(),"Sufficient stock for both orders triggers no artificial competition")
+	ledger.trade.foreign["no"]["steel"]=18
+	ledger.diplomacy.change("nl","no","war")
+	check(ledger.trade.allocate_rival_steel(ledger,ledger.ports,ledger.economy,true).is_empty(),"War blocks a rival order")
+	var previous=ui.campaign
+	var runs: Dictionary={}
+	for action in ["keep","switch"]:
+		var g:=Game.new()
+		check(saver.restore(g,snapshot),"Restore matching campaign for "+action)
+		var review:=Budget.material_review(g,"no","steel")
+		if action=="switch":
+			check(not review.get("switch",{}).is_empty(),"Offer reachable alternative from the occupied slot")
+			if review.get("switch",{}).is_empty(): continue
+			check(Budget.confirm_material_review(g,"switch",review),"Confirm one negotiated switch")
+		check(g.advance() and g.advance(),"Settle two future meetings in "+action)
+		var report:=g.steel_meeting_followups()
+		check(report.size()==2,"Two actual meetings, not a forecast "+action)
+		if report.size()!=2: continue
+		var restored:=Game.new()
+		check(saver.restore(restored,saver.snapshot(g)) and restored.steel_meeting_followups()==report,"Save/load preserves both actual reports "+action)
+		var cash_row: Dictionary=g.victory.council_progress(g)["rows"].filter(func(r):return r["name"]=="보유 자금")[0]
+		check(report[-1]["cash"]==cash_row["actual"] and report[-1]["cash_goal"]==cash_row["target"],"Report uses the existing victory evaluator without changing the goal")
+		ui.campaign=g
+		var page:=VBoxContainer.new()
+		ui._render_steel_meeting_followup(page,g.trade.routes[0]["partner"])
+		var panel:=page.find_child("SteelCouncilFollowup",true,false)
+		check(panel!=null,"Active country's meeting renders recent outcomes")
+		if action=="keep": check(report[0]["rivals"].size()==1 and report[0]["arrivals"][0]["amount"]==10 and report[1]["arrivals"][0]["amount"]==0,"First actual competing purchase consumes eight units; next month records exhausted stock")
+		if action=="switch": check(report[0]["rivals"].is_empty() and report[0]["arrivals"][0]["amount"]==20 and report[1]["arrivals"][0]["amount"]==20,"Plentiful alternate honors both months without invented competition")
+		runs[action]=report
+		page.free()
+	check(runs.size()==2 and runs.get("keep",[{},{}])[-1].get("cash",0)>runs.get("switch",[{},{}])[-1].get("cash",0),"More steel has a real cash tradeoff, not a free reward")
+	ui.campaign=previous

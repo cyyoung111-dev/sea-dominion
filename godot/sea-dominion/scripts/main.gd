@@ -10546,6 +10546,24 @@ func _foreign_followup_art(page: VBoxContainer, scene: String, node_name: String
 	banner.texture=_meeting_art_texture(scene)
 	banner.custom_minimum_size.y=minf(_meeting_art_height(),76.0)
 
+func _render_steel_meeting_followup(page: VBoxContainer, partner: String) -> void:
+	var rows: Array[Dictionary]=campaign.steel_meeting_followups()
+	if not rows.any(func(r):return r["arrivals"].any(func(a):return a["supplier"]==partner)):
+		return
+	var panel:=_paper(page,Color("#30504f"),true)
+	panel.name="SteelCouncilFollowup"
+	_display_heading(_label(panel,"최근 두 달 · 철강 계약과 자금"),15)
+	for row: Dictionary in rows:
+		var text: Array[String]=[]
+		for arrival: Dictionary in row["arrivals"]:
+			text.append("%s → 우리 %s · 지급 %d백만" % [_nation_name(arrival["supplier"]),_tonnes(arrival["amount"]),arrival["paid"]])
+		for bid: Dictionary in row["rivals"]:
+			text.append("%s도 %s에서 %s 매입 · 지급 %d백만" % [_nation_name(bid["buyer"]),_nation_name(bid["supplier"]),_tonnes(bid["amount"]),bid["paid"]])
+		var funds: String="월말 자금 %d백만" % row["cash"]
+		if int(row["cash_goal"])>0:
+			funds+=" · 승리 조건까지 %d백만" % maxi(0,int(row["cash_goal"])-int(row["cash"]))
+		_label(panel,"%d턴 월말\n%s\n%s" % [row["month"],"\n".join(text),funds])
+
 func _render_foreign_story_chapter(panel: VBoxContainer, partner: String, relation: String, previous: Dictionary) -> void:
 	var page:=_paper(panel,Color("#32464a"),true)
 	page.name="ForeignStoryChapter"
@@ -10559,6 +10577,7 @@ func _render_foreign_story_chapter(panel: VBoxContainer, partner: String, relati
 	var contracts: Dictionary=campaign.foreign_council_contracts(partner)
 	if not contracts.is_empty():
 		_render_foreign_contract_followups(page,partner,contracts)
+	_render_steel_meeting_followup(page,partner)
 	if previous.get("action") not in ["oil","supply"] and not previous.is_empty():
 		_label(page,"지난 장면 · %d턴 %s 집행. 현재 관계를 기준으로 조건을 다시 봅니다." % [previous["turn"],_foreign_council_title(previous["action"])])
 	if not relation in ["ally","peace","truce"]:

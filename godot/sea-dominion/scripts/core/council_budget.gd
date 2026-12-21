@@ -68,6 +68,7 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 	trade.foreign = game.trade.foreign.duplicate(true)
 	trade.treasury = game.trade.treasury.duplicate(true)
 	var oil_market := trade.allocate_rival_oil(game,ports,false)
+	trade.allocate_rival_steel(game,ports,economy,false)
 	trade.settle(game.side,ports,economy,game.diplomacy,oil_market)
 	var trade_flows: Dictionary = {}
 	for key in economy.resources:

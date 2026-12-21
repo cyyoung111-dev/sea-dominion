@@ -405,10 +405,10 @@
     "reused"
   ],
   "베르겐 외항": [
-    "bergen",
+    "bergen-outer-nordnes-period",
     "industry",
     3,
-    "reused"
+    "archive-reference"
   ],
   "리버풀": [
     "liverpool",
@@ -628,10 +628,10 @@
     2
   ],
   "이스트런던": [
-    "east-london-reused",
+    "east-london-buffalo-period",
     "port",
     2,
-    "reused"
+    "archive-reference"
   ],
   "디에고수아레스": [
     "diego-suarez-dockyard-period",
@@ -682,10 +682,10 @@
     2
   ],
   "이키케": [
-    "iquique-reused",
+    "iquique-nitrate-period",
     "commerce",
     2,
-    "reused"
+    "archive-reference"
   ],
   "폰타델가다": [
     "ponta-delgada-island-harbour-archive",
@@ -882,10 +882,10 @@
     2
   ],
   "룰레오": [
-    "lulea-reused",
+    "lulea-svarton-period",
     "industry",
     2,
-    "reused"
+    "archive-reference"
   ],
   "트리폴리": [
     "tripoli-archive",

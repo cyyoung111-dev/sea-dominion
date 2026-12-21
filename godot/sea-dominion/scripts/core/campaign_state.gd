@@ -103,6 +103,7 @@ func advance() -> bool:
 	government.record_admin_month(self)
 	economy.settle(ports, side, naval.lengths(side), 1.0, true, government.administrator_income(self))
 	var oil_market: Dictionary=trade.allocate_rival_oil(self,ports,true)
+	var steel_bids: Array[Dictionary]=trade.allocate_rival_steel(self,ports,economy,true)
 	trade.settle(side, ports, economy, diplomacy,oil_market)
 	_bind_foreign_council_settlement()
 	_settle_council_advice()
@@ -131,6 +132,9 @@ func advance() -> bool:
 	if not own_order_events.is_empty():
 		record["yard_events"] = own_order_events
 	outcome = victory.evaluate(self)
+	var steel_report:=_steel_month_report(steel_bids)
+	if not steel_report.is_empty():
+		record["steel_council"]=steel_report
 	if not observed.is_empty():
 		record["economic_council"]=_economic_council_result(observed)
 	economic_council_choices.clear()
@@ -138,6 +142,40 @@ func advance() -> bool:
 	if chronicle.size() > 12:
 		chronicle.pop_front()
 	return true
+
+func _steel_month_report(bids: Array[Dictionary]) -> Dictionary:
+	var arrivals: Array[Dictionary]=[]
+	for i in range(mini(trade.last.size(),trade.routes.size())):
+		var r: Dictionary=trade.routes[i]
+		if r["resource"]!="steel" or r["direction"]!="buy" or r.get("paused",false): continue
+		var receipt: Dictionary=trade.last[i]
+		var amount: int=receipt.get("amount",0)
+		arrivals.append({"supplier":r["partner"],"amount":amount,"paid":amount*int(receipt.get("price",0))})
+	if arrivals.is_empty(): return {}
+	var cash_goal: int=0
+	for row: Array in outcome["conditions"]:
+		if row[0]=="보유 자금": cash_goal=int(row[2])
+	return {"arrivals":arrivals,"rivals":bids,"cash":economy.gold,"cash_goal":cash_goal}
+
+# Only real monthly observations; old saves have no report and never fabricate one.
+func steel_meeting_followups() -> Array[Dictionary]:
+	var reports: Array[Dictionary]=[]
+	for round: Variant in chronicle:
+		if not round is Dictionary or not _plan_int(round.get("turn"),maxi(2,turn-1),turn): continue
+		var detail: Variant=round.get("steel_council")
+		if not detail is Dictionary or not _plan_int(detail.get("cash"),0,2147483647) or not _plan_int(detail.get("cash_goal"),0,2147483647): continue
+		var monthly: Dictionary={"month":int(round["turn"])-1,"cash":int(detail["cash"]),"cash_goal":int(detail["cash_goal"])}
+		for kind in ["arrivals","rivals"]:
+			var rows: Variant=detail.get(kind)
+			var good: Array[Dictionary]=[]
+			if rows is Array and rows.size()<=4:
+				for row: Variant in rows:
+					if not row is Dictionary or not participants.has(row.get("supplier")) or row["supplier"]==side or not _plan_int(row.get("amount"),1 if kind=="rivals" else 0,9999) or not _plan_int(row.get("paid"),0,99999): continue
+					if kind=="rivals" and (not participants.has(row.get("buyer")) or row["buyer"] in [side,row["supplier"]]): continue
+					good.append(row)
+			monthly[kind]=good
+		if not monthly["arrivals"].is_empty(): reports.append(monthly)
+	return reports.slice(-2)
 
 # Optional display fields: legacy and damaged report data do not affect orders or restoration.
 # Optional council continuity. The state never awards victory progress or authorizes an order.
