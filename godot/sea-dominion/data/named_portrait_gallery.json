@@ -1,4 +1,116 @@
 {
+  "Gino Pavesi": {
+    "slug": "it-gino-pavesi-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Ammiraglio_gino_pavesi.jpg",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Luigi Longanesi Cattani": {
+    "slug": "it-luigi-longanesi-cattani-period",
+    "reference": "https://www.cultura.trentino.it/Fotografia-Storica/BETASOM.-LONGANESI-CATTANI-E-PARONA",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Livio Piomarta": {
+    "slug": "it-livio-piomarta-period",
+    "reference": "https://www.marina.difesa.it/cosa-facciamo/storia/la-nostra-storia/medaglie/Pagine/PiomartaLivio.aspx",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Valentin Starikov": {
+    "slug": "su-valentin-starikov-period",
+    "reference": "https://1418museum.ru/heroes/58970092/",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Walter Warzecha": {
+    "slug": "de-walter-warzecha-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Rear_Admiral_Warzecha_on_the_deck_of_a_training_ship.jpg",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Admiral Hubert Schmundt": {
+    "slug": "de-hubert-schmundt-period",
+    "reference": "https://www.deutsche-biographie.de/sfz114265.html?language=en",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Theodor Burchardi": {
+    "slug": "de-theodor-burchardi-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Admiral_Rolf_Carls_and_Rear_Admiral_Theodor_Burchardi_during_a_port_inspection_on_the_Eastern_Front.jpg",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Günther Prien": {
+    "slug": "de-gunther-prien-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_183-2006-1130-500,_Kapit%C3%A4nleutnant_G%C3%BCnther_Prien.jpg",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Joachim Schepke": {
+    "slug": "de-joachim-schepke-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Joachim_Schepke_(1912%E2%80%941941).jpg",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Wolfgang Lüth": {
+    "slug": "de-wolfgang-luth-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Wolfgang_L%C3%BCth.png",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Reinhard Hardegen": {
+    "slug": "de-reinhard-hardegen-period",
+    "reference": "https://personen.niedersaechsische-bibliographie.de/person/1043090053/?beruf_1=Kommandant&search_type=extended",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Yaroslav Iosseliani": {
+    "slug": "su-yaroslav-iosseliani-period",
+    "reference": "https://search.rsl.ru/ru/record/01005803919",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Luang Sinthusongkhramchai": {
+    "slug": "th-luang-sinthusongkhramchai-period",
+    "reference": "https://ci.nii.ac.jp/ncid/BB14062696",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Luang Phrom Viraphan": {
+    "slug": "th-luang-phrom-viraphan-period",
+    "reference": "https://www.finearts.go.th/storage/contents/2020/08/file/gvWYbBigJlGV7BLuOvFMox9F6vxn6qQI5iYBw4WQ.pdf#page=81",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Pieter de Jong": {
+    "slug": "nl-pieter-de-jong-period",
+    "reference": "https://magazines.defensie.nl/defensiekrant/2015/07/portret-piet-de-jong",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Ivan Eliseev": {
+    "slug": "su-ivan-eliseev-period",
+    "reference": "https://rodina-history.ru/2024/09/28/zhizn-i-smert-vice-admirala-eliseeva.html",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
   "Otto Kretschmer": {
     "slug": "de-otto-kretschmer-period",
     "reference": "https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_101II-MW-6787-27,_Otto_Kretschmer.jpg",
