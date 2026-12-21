@@ -164,6 +164,7 @@ func _run() -> void:
 	await _civil_followup_paths(ui,saver)
 	await _oil_competition_paths(ui,saver)
 	_oil_shortfall_history(ui,saver)
+	_foreign_story_resource_paths(ui,saver)
 	await _multiturn_economic_council(ui,saver)
 	await _trade_scene_followup(ui,saver)
 
@@ -2733,3 +2734,73 @@ func _oil_shortfall_history(ui,saver) -> void:
 	box.free()
 	ui.campaign=prev
 
+
+func _foreign_story_resource_paths(ui,saver) -> void:
+	var g:=Game.new()
+	check(g.start("uk",0,["uk","no","pt"],"survival"),"Ordinary multi-country campaign")
+	g.diplomacy.change("uk","no","peace")
+	g.diplomacy.change("uk","pt","peace")
+	g.economy.resources["food"]=0
+	g.economy.resources["steel"]=0
+	g.economy.resources["parts"]=0
+	g.economy.gold=480
+	for port: Dictionary in g.ports:
+		if port["owner"]=="uk" and int(port["id"])!=int(g.goal["home"]): port["owner"]="pt"
+	g.trade.foreign["no"]["food"]=30
+	g.trade.foreign["no"]["steel"]=0
+	g.trade.foreign["no"]["parts"]=0
+	g.trade.foreign["pt"]["food"]=0
+	g.trade.foreign["pt"]["steel"]=30
+	g.trade.foreign["pt"]["parts"]=30
+	var prev=ui.campaign
+	ui.campaign=g
+	ui.playtest_session=false
+	ui.advisor_category="foreign"
+	ui.advisor_details_open=true
+	ui.foreign_council_partner="no"
+	ui.advisor_dialog.show()
+	var before: Dictionary=saver.snapshot(g)
+	var box:=VBoxContainer.new()
+	ui._render_foreign_story_chapter(box,"no","peace",{})
+	check(box.find_child("ForeignStoryImport_food",true,false)!=null and box.find_child("ForeignStoryImport_steel",true,false)==null,"Norway offers food only due to verified inventory")
+	check(saver.snapshot(g)==before,"A chapter and all previews are read-only")
+	box.free()
+	box=VBoxContainer.new()
+	ui._render_foreign_story_chapter(box,"pt","peace",{})
+	check(box.find_child("ForeignStoryImport_food",true,false)==null and box.find_child("ForeignStoryImport_steel",true,false)!=null and box.find_child("ForeignStoryImport_parts",true,false)!=null,"Portugal has different available choices")
+	box.free()
+	var choice: Dictionary=ui._foreign_council_choice("no","food_import")
+	check(not choice.has("error") and choice.get("terms",{}).get("route",{}).get("partner")=="no","Exact confirmed resource quote belongs to the open country")
+	if not choice.has("terms"):
+		ui.campaign=prev
+		return
+	g.diplomacy.change("uk","no","war")
+	box=VBoxContainer.new()
+	ui._render_foreign_story_chapter(box,"no","war",{})
+	var war_reply:=box.find_child("ForeignStoryReply",true,false) as Label
+	check(war_reply!=null and war_reply.text.contains("응하지 않겠습니다") and box.find_child("ForeignStoryImport_food",true,false)==null,"Cross-country refusal reflects actual relation without offering illegal action")
+	box.free()
+	check(not ui._apply_foreign_council_choice(choice) and g.trade.routes.is_empty(),"Stale peace offer refuses after diplomatic terms change")
+	g.diplomacy.change("uk","no","peace")
+	var starting_cash: int=g.economy.gold
+	var other_stock: int=g.trade.foreign["pt"]["food"]
+	var supplier_stock: int=g.trade.foreign["no"]["food"]
+	var supplier_cash: int=g.trade.treasury["no"]
+	check(ui._apply_foreign_council_choice(choice) and g.trade.routes.size()==1 and g.economy.gold==starting_cash,"Confirmation consumes one route but no cash until settlement")
+	check(not ui._apply_foreign_council_choice(choice) and g.trade.routes.size()==1,"Do not execute the same offer twice")
+	check(g.advance(),"Settle a real turn")
+	var case_data: Dictionary=g.foreign_council_cases.get("no",{})
+	var receipt: Dictionary=case_data.get("receipt",{})
+	var qty: int=int(receipt.get("amount",0))
+	check(case_data.get("resource")=="food" and qty>0 and qty==choice["terms"]["delivered"],"‘Next chapter’ reads exact dated food receipt")
+	check(g.trade.foreign["no"]["food"]==supplier_stock-qty and g.trade.foreign["pt"]["food"]==other_stock and g.trade.treasury["no"]==supplier_cash+qty*int(receipt.get("price",0)),"Only the affected supplier loses inventory and earns exact proceeds")
+	var restored:=Game.new()
+	check(saver.restore(restored,saver.snapshot(g)) and restored.foreign_council_cases["no"]==case_data,"Chapter consequence persists through save/load")
+	box=VBoxContainer.new()
+	ui._render_foreign_story_chapter(box,"no","peace",case_data)
+	var outcome:=box.find_child("ForeignStoryResult",true,false) as Label
+	check(outcome!=null and outcome.text.contains("식량") and outcome.text.contains("실제 입고") and outcome.text.contains("실제 지급 40백만"),"Later chapter states exact material, delivery and supplier proceeds")
+	print("FOREIGN_STORY_CASE ",JSON.stringify({"no":case_data,"pt_choices":["steel","parts"],"supplier_gain":g.trade.treasury["no"]-supplier_cash}))
+	box.free()
+	ui._close_council()
+	ui.campaign=prev
