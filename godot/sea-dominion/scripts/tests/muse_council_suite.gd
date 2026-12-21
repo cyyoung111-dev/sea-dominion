@@ -93,7 +93,19 @@ func _run() -> void:
 	await process_frame
 	var panel = ui.advisor_details.find_child("RegularCouncilComparison",true,false)
 	var top = ui.advisor_details.find_child("CouncilTurnPriority",true,false)
-	check(top!=null and top.get_parent().get_index()==0,"New ordinary council opens directly on its one priority summary")
+	var headquarters = ui.advisor_details.find_child("RegularCouncilHeadquartersBrief",true,false)
+	check(headquarters!=null and headquarters.get_parent().get_index()==0,"Saved campaign puts the upper directive before the agenda")
+	check(top!=null and top.get_parent().get_index()==1,"Regular council priority summary follows the upper directive")
+	if headquarters!=null:
+		check(headquarters.find_child("RegularCouncilHeadquartersProgress",true,false)!=null and headquarters.find_child("RegularCouncilHeadquartersAgenda",true,false)!=null,"360px upper directive has real progress and a direct agenda")
+	var first_brief: Dictionary = ui._regular_headquarters_brief()
+	check(first_brief["start"]==1 and first_brief["end"]==3,"Opening upper directive spans turns 1–3")
+	ui.campaign.turn=3
+	check(ui._regular_headquarters_brief()["row"]["name"]==first_brief["row"]["name"],"Ordinary brief holds its focus during the quarter")
+	ui.campaign.turn=4
+	var second_brief: Dictionary=ui._regular_headquarters_brief()
+	check(second_brief["start"]==4 and second_brief["end"]==6 and second_brief["row"]["name"]!=first_brief["row"]["name"],"Next quarter updates focus without new save fields")
+	ui.campaign.turn=1
 	check(ui.advisor_dialog.visible and ui.advisor_priority_button.visible and panel!=null,"Priority comparison reachable in ordinary campaign at 360px")
 	if panel!=null:
 		var operations=panel.find_child("Compare_operations",true,false)

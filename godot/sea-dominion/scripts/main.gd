@@ -10780,9 +10780,56 @@ func _render_reserve_followup(parent: VBoxContainer, proposals: Dictionary) -> v
 		review.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label(card,"지난 약속의 결과는 바뀌지 않습니다. 위 수치는 현재 상태의 전망이며 집행한 결과가 아닙니다.")
 
+# A regular campaign has a saved national victory plan, not the isolated
+# playtest's appointment penalties. Use its real measures for a quarterly
+# leadership brief without adding a second victory counter.
+func _regular_headquarters_brief() -> Dictionary:
+	var overview: Dictionary = campaign.victory.council_progress(campaign)
+	var rows: Dictionary = {}
+	for row: Dictionary in overview["rows"]:
+		rows[row["name"]] = row
+	var first_turn: int = int(campaign.turn) - ((int(campaign.turn) - 1) % 3)
+	var quarter := int((first_turn - 1) / 3.0)
+	var sequence := ["해역 확보","자국 항구","본토 유지"]
+	if campaign.goal.get("mode","national") == "survival" or (rows.has("보유 자금") and not rows.has("해역 확보")):
+		sequence = ["보유 자금","국가 발전 과제","본토 상업","본토 유지"]
+		if rows.has("비교전 상태"):
+			sequence.insert(1,"비교전 상태")
+	var focus: Array = sequence.filter(func(name): return rows.has(name))
+	var row: Dictionary = rows[focus[quarter % focus.size()]]
+	# Losing the home port is an urgent exception, not a new quarter.
+	var urgent := int(rows["본토 유지"]["missing"]) > 0
+	if urgent:
+		row = rows["본토 유지"]
+	return {"row":row,"start":first_turn,"end":first_turn+2,"urgent":urgent,"title":overview["title"]}
+
+func _render_regular_headquarters_brief() -> void:
+	var brief := _regular_headquarters_brief()
+	var row: Dictionary = brief["row"]
+	var card := _paper(advisor_details,Color("#303e42"),true)
+	card.name = "RegularCouncilHeadquartersBrief"
+	_display_heading(_label(card,"상부 지시 · %s" % ("본토 위기" if brief["urgent"] else "분기 방침")),16)
+	var date: Array = campaign.current_date()
+	var leadership := Representative.leadership(campaign.side,int(date[0])*100+int(date[1]))
+	var issuer: Array = leadership["cabinet"] if not leadership["cabinet"].is_empty() else leadership["head"]
+	var name: String = str(issuer[1]) if issuer.size()>=3 else "상부"
+	_label(card,"%s · %d~%d턴 · %s" % [name,brief["start"],brief["end"],brief["title"]])
+	var progress := _label(card,_regular_goal_progress_line(row))
+	progress.name = "RegularCouncilHeadquartersProgress"
+	var agenda := _compact_victory_agenda(row["name"])
+	if not agenda.is_empty():
+		var action: Callable = _council_home_map if agenda["kind"]=="map" else _choose_advisor_category.bind(agenda["kind"])
+		var link := _button(card,agenda["label"],action)
+		link.name = "RegularCouncilHeadquartersAgenda"
+		link.custom_minimum_size.y = 44
+		link.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_label(card,"국가 목표의 실제 진행을 보여줍니다. 이 방침 자체는 명령을 집행하거나 비용을 차감하지 않습니다.")
+
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
+	# An immediately executed order keeps its verified receipt above forecasts.
 	if advisor_result.begins_with("명령 집행 완료"):
 		_render_council_latest_receipt()
+	_render_regular_headquarters_brief()
 	_render_regular_council_priority(proposals)
 	_render_reserve_followup(advisor_details,proposals)
 	var shortcuts := HBoxContainer.new()
