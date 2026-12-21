@@ -2884,8 +2884,8 @@
       "weapon": "salvo",
       "abbr": "DD"
     },
-    "thPhraya Phiphit": {
-      "name": "Phraya Phiphit",
+    "thMaeklong": {
+      "name": "Maeklong",
       "side": "th",
       "kind": "호위함·초계함",
       "len": 2,
@@ -3617,6 +3617,10 @@
     ]
   },
   "ship_dates": {
+    "thMaeklong": [
+      1937,
+      1996
+    ],
     "usIowa": [
       1943,
       9999
