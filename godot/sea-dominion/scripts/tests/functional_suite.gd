@@ -515,6 +515,8 @@ func _run() -> void:
 	institutional_portrait_refs["Edward Fegen"] = "https://vcgca.org/our-people/profile/1651/Edward-Stephen-Fogarty-FEGEN"
 	institutional_portrait_refs["William James"] = "https://www.rmg.co.uk/collections/objects/rmgc-object-266577"
 	institutional_portrait_refs["Gui Yongqing"] = "https://navy.mnd.gov.tw/AboutUs/About_Info.aspx?CID=30267&ID=30015"
+	institutional_portrait_refs["Epameinondas Kavvadias"] = "https://hellenicnavy.gr/diatelesantes-archigoi-gen/yponayarchos-epameinondas-kavvadias-pn/"
+	institutional_portrait_refs["Lin Zun"] = "https://www.xinhuanet.com/politics/2015-08/27/c_1116397432.htm"
 	for name_key: String in documented_people:
 		var entry: Dictionary = documented_people[name_key]
 		var civil_dress: bool = bool(entry["civilian"])
