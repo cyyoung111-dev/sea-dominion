@@ -536,10 +536,10 @@
     2
   ],
   "살라미스": [
-    "salamis-reused",
+    "salamis-dockyard-period-archive",
     "port",
     3,
-    "reused"
+    "archive-reference"
   ],
   "트롬쇠": [
     "tromso",
@@ -768,10 +768,10 @@
     3
   ],
   "로사이스": [
-    "rosyth-reused",
+    "rosyth-dockyard-period-archive",
     "port",
     3,
-    "reused"
+    "archive-reference"
   ],
   "바타비아": [
     "batavia-archive",

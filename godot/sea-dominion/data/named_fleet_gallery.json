@@ -1,4 +1,7 @@
 {
+  "dkRota": {"slug":"dk-rota-period","reference":"https://navalhistory.dk/Danish/Skibene/R/Rota%281920%29.htm","credit":"해군·해양박물관 기록을 참고한 창작 외관 삽화. 원본 사진이나 제원 도해가 아닙니다.","archive_mode":"reference_only"},
+  "itTarvisio": {"slug":"it-tarvisio-period","reference":"https://www.marina.difesa.it/noi-siamo-la-marina/pilastro-operativo/mezzi/mezzi-storici/Pagine/naviglio_ausiliario/tarvisio.aspx","credit":"해군·해양박물관 기록을 참고한 창작 외관 삽화. 원본 사진이나 제원 도해가 아닙니다.","archive_mode":"reference_only"},
+  "grKatsonis": {"slug":"gr-katsonis-period","reference":"https://www.hmmuseum.gr/en-us/Activities/Publications/Printed-Publications/ArticleID/555/-1---Submarine-Y1-Lambros-Katsonis","credit":"해군·해양박물관 기록을 참고한 창작 외관 삽화. 원본 사진이나 제원 도해가 아닙니다.","archive_mode":"reference_only"},
   "esHuesca": {"slug":"es-huesca-era","reference":"https://armada.defensa.gob.es/archivo/rgm/2006/200604.pdf#page=76","credit":"스페인 해군 Revista General de Marina 기록 기반 창작 원경. 기록 사진이나 제원 도해가 아닙니다.","archive_mode":"reference_only"},
   "esTeruel": {"slug":"es-teruel-era","reference":"https://armada.defensa.gob.es/archivo/rgm/2006/200604.pdf#page=77","credit":"스페인 해군 Revista General de Marina 기록 기반 창작 원경. 기록 사진이나 제원 도해가 아닙니다.","archive_mode":"reference_only"},
   "frLot": {"slug":"fr-lot-adour-era","reference":"https://www.servicehistorique.sga.defense.gouv.fr/sites/default/files/2019-09/SHDAA_REP_5I_NO_960_1854_1954.pdf#page=14","credit":"프랑스 국방역사부 Adour급·Lot 기록 기반 창작 원경. 실물 사진이나 제원 도해가 아닙니다.","archive_mode":"reference_only"},
