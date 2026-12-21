@@ -10826,9 +10826,10 @@ func _render_regular_headquarters_brief() -> void:
 	_label(card,"국가 목표의 실제 진행을 보여줍니다. 이 방침 자체는 명령을 집행하거나 비용을 차감하지 않습니다.")
 
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
-	_render_regular_headquarters_brief()
+	# An immediately executed order keeps its verified receipt above forecasts.
 	if advisor_result.begins_with("명령 집행 완료"):
 		_render_council_latest_receipt()
+	_render_regular_headquarters_brief()
 	_render_regular_council_priority(proposals)
 	_render_reserve_followup(advisor_details,proposals)
 	var shortcuts := HBoxContainer.new()
