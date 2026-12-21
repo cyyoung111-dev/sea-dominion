@@ -55,9 +55,11 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 		trade.policy = adjustment["policy"]
 		trade.cash_reserve = int(adjustment["reserve"])
 	trade.routes = game.trade.routes.duplicate(true)
-	var replace_at := int(adjustment.get("council_oil_index",-1))
+	var replace_at := int(adjustment.get("replace_trade_index",adjustment.get("council_oil_index",-1)))
 	if replace_at>=0 and replace_at<trade.routes.size():
-		if adjustment.has("council_oil_route"):
+		if adjustment.has("replace_trade_route"):
+			trade.routes[replace_at]=adjustment["replace_trade_route"].duplicate(true)
+		elif adjustment.has("council_oil_route"):
 			trade.routes[replace_at]=adjustment["council_oil_route"].duplicate(true)
 		else:
 			trade.routes[replace_at]["paused"]=true
@@ -183,6 +185,70 @@ static func supply_offer(game, budget: Dictionary, row: Dictionary, only_partner
 			route["quantity"] = mini(request,ceili(float(amount)/0.75)) if detour else amount
 			best = {"route":route,"delivered":amount,"price":price,"turn":game.turn,"side":game.side,"reserve":int(game.trade.cash_reserve)+int(budget["upkeep"])*(1 if game.trade.policy=="liquidity" else 0)}
 	return best
+
+## Compare exactly the same occupied route slot. Other contracts retain order and priority.
+static func _material_terms(game, index: int, route: Dictionary) -> Dictionary:
+	var estimated := forecast(game,{},{"replace_trade_index":index,"replace_trade_route":route})
+	var item: Dictionary = estimated["last_trade"][index]
+	var amount := int(item.get("amount",0))
+	var price := int(item.get("price",0))
+	return {"route":route,"delivered":amount,"price":price,"paid":amount*price,"cash":estimated["cash_due"],"stock":estimated["resources"][route["resource"]]}
+
+static func material_review(game, partner: String, resource: String) -> Dictionary:
+	if not game.foreign_council_enabled() or game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or resource not in ["food","steel","parts"]:
+		return {}
+	var entry: Dictionary=game.foreign_council_contracts(partner).get(resource,{})
+	var i: int=game.foreign_council_route_index(partner,entry)
+	if i<0 or game.trade.routes[i].get("paused",false):
+		return {}
+	var route: Dictionary=game.trade.routes[i].duplicate(true)
+	var review := {"index":i,"turn":game.turn,"side":game.side,"keep":_material_terms(game,i,route),"reduce":{},"switch":{}}
+	var smaller := maxi(1,ceili(float(route["quantity"])/2.0))
+	if smaller<int(route["quantity"]) and game.trade.route_blocker(game.side,partner,resource,smaller,"buy",route["origin"],route["destination"],game.ports,game.diplomacy,i).is_empty():
+		var reduced:=route.duplicate(true)
+		reduced["quantity"]=smaller
+		var terms:=_material_terms(game,i,reduced)
+		if int(terms["delivered"])>0:
+			review["reduce"]=terms
+	if int(review["keep"]["delivered"])>=int(entry.get("expected",route["quantity"])) and int(review["keep"]["delivered"])>0 and int(entry.get("receipt",{}).get("amount",route["quantity"]))>=int(entry.get("expected",route["quantity"])):
+		return review
+	var seen := {}
+	var origin: int=int(route["origin"])
+	if game.ports[origin]["owner"]!=game.side:
+		origin=int(game.goal.get("home",-1))
+	for port: Dictionary in game.ports:
+		var nation: String=port["owner"]
+		var destination: int=int(port["id"])
+		if nation in [game.side,partner] or seen.has(nation) or not game.participants.has(nation) or not game.trade.foreign.has(nation) or int(game.trade.foreign[nation].get(resource,0))<=0:
+			continue
+		if game.trade.routes.any(func(r): return r["partner"]==nation and r["direction"]=="buy" and r["resource"]==resource):
+			continue # Do not overwrite that country's separate council record.
+		if not game.trade.route_blocker(game.side,nation,resource,route["quantity"],"buy",origin,destination,game.ports,game.diplomacy,i).is_empty():
+			continue
+		seen[nation]=true
+		var candidate:=route.duplicate(true)
+		candidate.merge({"partner":nation,"origin":origin,"destination":destination},true)
+		var terms:=_material_terms(game,i,candidate)
+		var best: Dictionary=review["switch"]
+		if int(terms["delivered"])>0 and (best.is_empty() or terms["delivered"]>best["delivered"] or (terms["delivered"]==best["delivered"] and terms["paid"]<best["paid"])):
+			review["switch"]=terms
+	return review
+
+static func confirm_material_review(game, action: String, reviewed: Dictionary) -> bool:
+	if action not in ["reduce","switch"] or reviewed.get(action,{}).is_empty():
+		return false
+	var original: Dictionary=reviewed["keep"]["route"]
+	var fresh:=material_review(game,original["partner"],original["resource"])
+	if fresh!=reviewed:
+		return false
+	var terms: Dictionary=fresh[action].duplicate(true)
+	var replacement: Dictionary=terms["route"]
+	game.trade.routes[int(fresh["index"])]=replacement
+	game.trade.last.clear()
+	terms["previous_partner"]=original["partner"]
+	terms["previous_quantity"]=original["quantity"]
+	game.record_foreign_council_action(replacement["partner"],"supply",game.diplomacy.relation(game.side,replacement["partner"]),replacement,terms)
+	return true
 
 static func confirm_supply_offer(game, quote: Dictionary) -> bool:
 	if game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or quote.is_empty():

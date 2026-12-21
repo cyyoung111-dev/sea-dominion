@@ -10452,7 +10452,28 @@ func _foreign_supply_council_terms(partner: String, resource: String, budget: Di
 func _foreign_material_name(resource: String) -> String:
 	return {"oil":"석유","food":"식량","steel":"철강","parts":"부품"}.get(resource,"물자")
 
-func _render_foreign_contract_followups(page: VBoxContainer, partner: String, contracts: Dictionary, budget: Dictionary) -> void:
+func _material_review_line(detail: Dictionary) -> String:
+	return "계약 %s · 예상 입고 %s · 예상 지급 %d백만 / 월말 자금 %d백만" % [_tonnes(detail["route"]["quantity"]),_tonnes(detail["delivered"]),detail["paid"],detail["cash"]]
+
+func _apply_material_review(action: String, reviewed: Dictionary) -> bool:
+	if playtest_session or not advisor_dialog.visible or not advisor_details_open or advisor_category!="foreign" or not _action_allowed():
+		return false
+	if not BudgetPlan.confirm_material_review(campaign,action,reviewed):
+		return false
+	foreign_council_partner=reviewed[action]["route"]["partner"]
+	advisor_result="계약을 조정했습니다. 다른 노선은 유지되며 실제 입고와 지급액은 월말에 보고됩니다."
+	_refresh_first_turn.call_deferred()
+	return true
+
+func _review_material_terms(action: String, reviewed: Dictionary) -> void:
+	var detail: Dictionary=reviewed[action]
+	var old: Dictionary=reviewed["keep"]
+	var title: String="물량 재협상" if action=="reduce" else "공급국 교체"
+	var lines := "유지 · %s · %s\n변경 · %s · %s" % [_nation_name(old["route"]["partner"]),_material_review_line(old),_nation_name(detail["route"]["partner"]),_material_review_line(detail)]
+	lines+="\n같은 노선을 사용합니다. 지금은 차감하지 않으며 실제 입고는 달라질 수 있습니다."
+	_open_civic_review(title,lines,_apply_material_review.bind(action,reviewed.duplicate(true)),advisor_dialog)
+
+func _render_foreign_contract_followups(page: VBoxContainer, partner: String, contracts: Dictionary) -> void:
 	var first_receipt := true
 	var settled := 0
 	var alternate_available := false
@@ -10464,6 +10485,12 @@ func _render_foreign_contract_followups(page: VBoxContainer, partner: String, co
 		var title := _foreign_material_name(resource)
 		var line := title+" · "+_foreign_route_receipt_line(contract)
 		var actual: Dictionary=contract.get("receipt",{})
+		if contract.has("previous_partner"):
+			var previous_partner: String=contract["previous_partner"]
+			if previous_partner!=partner:
+				line+="\n지난 결정 · %s에서 %s로 공급국 교체" % [_nation_name(previous_partner),_nation_name(partner)]
+			else:
+				line+="\n지난 결정 · 계약량 %s → %s 재협상" % [_tonnes(contract["previous_quantity"]),_tonnes(contract["quantity"])]
 		if contract.has("expected"):
 			line+="\n체결 때 예상 %s · 예상 지급 %d백만" % [_tonnes(contract["expected"]),int(contract["expected"])*int(contract["expected_price"])]
 		if not actual.is_empty():
@@ -10491,23 +10518,21 @@ func _render_foreign_contract_followups(page: VBoxContainer, partner: String, co
 				control.name="ForeignContractControl_"+resource
 				control.disabled=quote.has("error")
 				if quote.has("error"): _label(box,str(quote["error"]))
-		if actual.is_empty(): continue
-		if int(actual["amount"])>=int(contract.get("expected",contract["quantity"])) and int(actual["amount"])>0:
-			_label(box,"보급참모 · “이번 입고는 계획을 채웠습니다. 유지하면 별도 명령이 필요 없습니다.”")
-			continue
-		_label(box,"재정참모 · “다른 계약은 건드리지 말고, 차질이 난 이 물자만 다시 보죠.”")
-		var alternative := ""
-		var best := 0
-		for nation: String in campaign.participants:
-			if nation in [campaign.side,partner]: continue
-			var offer:=_foreign_supply_council_terms(nation,resource,budget)
-			var amount:=int(offer.get("delivered",0))
-			if amount>best:
-				alternative=nation
-				best=amount
-		if not alternative.is_empty():
-			var compare:=_button(box,"%s 검토 · %s 예상" % [_nation_name(alternative),_tonnes(best)],_choose_foreign_council_partner.bind(alternative,campaign.turn))
+		if index<0 or actual.is_empty(): continue
+		var reviewed:=BudgetPlan.material_review(campaign,partner,resource)
+		if reviewed.is_empty(): continue
+		_label(box,"유지 · "+_material_review_line(reviewed["keep"]))
+		if not reviewed["reduce"].is_empty():
+			_label(box,"재정참모 · “계약량을 줄이면 예상 지급액도 다시 계산해 볼 수 있습니다.”")
+			var reduce:=_button(box,"물량 재협상 · "+_tonnes(reviewed["reduce"]["route"]["quantity"]),_review_material_terms.bind("reduce",reviewed))
+			reduce.name="ForeignContractReduce_"+resource
+			reduce.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		if not reviewed["switch"].is_empty():
+			_label(box,"외교참모 · “기존 노선을 늘리지 않고 공급국만 바꿀 수 있습니다.”")
+			var alternative: Dictionary=reviewed["switch"]
+			var compare:=_button(box,"%s로 교체 검토 · %s 예상" % [_nation_name(alternative["route"]["partner"]),_tonnes(alternative["delivered"])],_review_material_terms.bind("switch",reviewed))
 			compare.name="ForeignContractAlternative_"+resource
+			compare.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 			alternate_available=true
 	# The player reads the offers and decisions before the optional illustrations.
 	if settled>=2:
@@ -10533,7 +10558,7 @@ func _render_foreign_story_chapter(panel: VBoxContainer, partner: String, relati
 	var budget:=BudgetPlan.forecast(campaign)
 	var contracts: Dictionary=campaign.foreign_council_contracts(partner)
 	if not contracts.is_empty():
-		_render_foreign_contract_followups(page,partner,contracts,budget)
+		_render_foreign_contract_followups(page,partner,contracts)
 	if previous.get("action") not in ["oil","supply"] and not previous.is_empty():
 		_label(page,"지난 장면 · %d턴 %s 집행. 현재 관계를 기준으로 조건을 다시 봅니다." % [previous["turn"],_foreign_council_title(previous["action"])])
 	if not relation in ["ally","peace","truce"]:

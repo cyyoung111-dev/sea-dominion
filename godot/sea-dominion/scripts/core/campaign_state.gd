@@ -275,6 +275,9 @@ func record_foreign_council_action(partner: String, action: String, before: Stri
 		if not terms.is_empty():
 			entry["expected"] = int(terms.get("delivered",0))
 			entry["expected_price"] = int(terms.get("price",0))
+		if terms.has("previous_partner") and terms.has("previous_quantity"):
+			entry["previous_partner"]=terms["previous_partner"]
+			entry["previous_quantity"]=terms["previous_quantity"]
 		var resource: String = entry.get("resource","oil")
 		var previous: Dictionary = contracts.get(resource,{})
 		if previous.get("receipt") is Dictionary and foreign_council_route_index(partner,previous)==foreign_council_route_index(partner,entry) and int(previous.get("turn",0))<turn:
@@ -326,6 +329,9 @@ func _clean_foreign_council_case(source: Variant) -> Dictionary:
 		if _plan_int(source.get("expected"),0,int(clean["quantity"])) and _plan_int(source.get("expected_price"),0,9999):
 			clean["expected"]=int(source["expected"])
 			clean["expected_price"]=int(source["expected_price"])
+		if source.get("previous_partner") is String and source["previous_partner"]!=side and participants.has(source["previous_partner"]) and _plan_int(source.get("previous_quantity"),1,9999):
+			clean["previous_partner"]=source["previous_partner"]
+			clean["previous_quantity"]=int(source["previous_quantity"])
 		var receipt: Variant=source.get("receipt")
 		if receipt is Dictionary and _plan_int(receipt.get("month"),int(source["turn"]),turn-1) and receipt.get("status") in ["delivered","paused","blocked","canal_detour","reserve","shortage"] and _plan_int(receipt.get("amount"),0,int(source["quantity"])) and (int(receipt["amount"])>0)==(receipt["status"]=="delivered") and receipt.get("relation") in relations and receipt.get("origin_ok") is bool and receipt.get("destination_ok") is bool:
 			clean["receipt"]={"month":int(receipt["month"]),"status":receipt["status"],"amount":int(receipt["amount"]),"relation":receipt["relation"],"origin_ok":receipt["origin_ok"],"destination_ok":receipt["destination_ok"]}
