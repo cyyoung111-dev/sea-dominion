@@ -272,14 +272,29 @@ func _run() -> void:
 	var piraeus_basic: Image = art.harbor(piraeus).get_image()
 	piraeus["commerce"] = 4
 	check(art.uses_archive_harbor_reference(piraeus) and art.harbor_scene(piraeus)=="piraeus-new-archive-expanded" and piraeus_basic.get_size()==Vector2i(700,438) and FileAccess.file_exists("res://assets/harbor-gallery/piraeus-new-archive.portart"),"Piraeus archive plate keeps the existing expanded painting and preserves the original basic asset")
-	var reused_backgrounds := {"퍼스":"fremantle","프레데릭스하운":"frederikshavn-reused","난퉁":"nantong-reused","망갈리아":"mangalia-reused","송클라":"songkhla-reused"}
+	var dedicated_harbors := {
+		"퍼스":["perth-swan-jetty-period","fremantle","port",3],
+		"프레데릭스하운":["frederikshavn-old-harbor-period","frederikshavn-reused","port",2],
+		"난퉁":["nantong-tianshenggang-period","nantong-reused","commerce",2],
+		"망갈리아":["mangalia-interwar-period","mangalia-reused","port",3],
+		"송클라":["songkhla-bo-yang-period","songkhla-reused","commerce",2],
+		"과달카날":["guadalcanal-lunga-coast-period","guadalcanal-reused","port",3],
+		"플리머스":["plymouth-sutton-harbor-period","plymouth-reused","industry",4],
+		"암본":["ambon-bay-period","espiritu-santo-reused","port",2]
+	}
 	var port_photo_records: Dictionary = preload("res://data/web_entity_archive.json").data["ports"]
-	for reuse_port_name: String in reused_backgrounds:
-		var reuse_rule: Array = gallery[reuse_port_name]
-		var reuse_sample: Dictionary = {"name":reuse_port_name,reuse_rule[1]:int(reuse_rule[2])-1}
-		check(art.uses_repurposed_harbor_art(reuse_sample) and art.harbor_scene(reuse_sample) == reused_backgrounds[reuse_port_name] and not port_photo_records.has(reuse_port_name),"background reuse stays clearly fictional and has no mismatched archive "+reuse_port_name)
-		reuse_sample[reuse_rule[1]] = reuse_rule[2]
-		check(art.harbor_scene(reuse_sample) == reused_backgrounds[reuse_port_name]+"-expanded","reused background preserves an independent development stage "+reuse_port_name)
+	var dedicated_hashes: Dictionary = {}
+	for harbor_name: String in dedicated_harbors:
+		var rule: Array = dedicated_harbors[harbor_name]
+		var sample: Dictionary = {"name":harbor_name,rule[2]:int(rule[3])-1}
+		check(not art.uses_repurposed_harbor_art(sample) and art.uses_archive_harbor_reference(sample) and not port_photo_records.has(harbor_name),"dedicated fictional art does not add an archive photo "+harbor_name)
+		for suffix: String in ["","-expanded"]:
+			sample[rule[2]] = int(rule[3]) - (1 if suffix.is_empty() else 0)
+			var path := "res://assets/harbor-gallery/%s%s.portart" % [rule[0],suffix]
+			var hash := FileAccess.get_sha256(path)
+			check(art.harbor_scene(sample) == str(rule[0])+suffix and art.harbor(sample).get_size() == Vector2(700,438) and not hash.is_empty() and not dedicated_hashes.has(hash),"distinct correctly sized art at existing development level "+harbor_name+suffix)
+			dedicated_hashes[hash] = true
+			check(FileAccess.file_exists("res://assets/harbor-gallery/%s%s.portart" % [rule[1],suffix]),"old fallback retained "+harbor_name+suffix)
 	for documented_port_name: String in ["포르투","헤시피","올레순","보되","산투스","다윈","툴롱","콜롬보","웰링턴","헬싱키","마드라스","덴헬더","알제","트링코말리","리틀턴","봄베이","프리맨틀","베르겐","로테르담","스톡홀름","칭다오","리우데자네이루","피레아스","오슬로","트론헤임","시드니","케이프타운","발파라이소","푼샬","폰타델가다","도버"]:
 		check(not art.uses_repurposed_harbor_art({"name":documented_port_name}) and str(gallery[documented_port_name][0]).ends_with("-archive"),"historical art stays on the documented harbor "+documented_port_name)
 	for name: String in ["로사이스","살라미스"]:
@@ -679,8 +694,6 @@ func _run() -> void:
 	check(archive["ports"].has("그디니아") and archive["ports"].has("타란토") and not archive["ports"].has("카디스"),"historical photos attach only to verified port records, not Cádiz engraving")
 	for named_port: String in ["라바울","타라와","트루크","누메아","포트모르즈비","에스피리투산토","스캐퍼플로","포츠머스"]:
 		check(archive["ports"].has(named_port) and str(archive["ports"][named_port]["license"]).begins_with("PD-"),"documented port photo source "+named_port)
-	for reused_port: String in ["과달카날","암본"]:
-		check(str(gallery[reused_port][0]).ends_with("-reused"),"reused art is not tagged as a historical photo "+reused_port)
 	check(archive["ports"]["시드니"]["license_url"] == "https://creativecommons.org/licenses/by/2.0/","Sydney archival credit and CC BY license link")
 	for person in portraits:
 		check(not str(portraits[person]["file"]).is_empty() and not str(portraits[person]["license"]).is_empty(),"portrait provenance "+person)

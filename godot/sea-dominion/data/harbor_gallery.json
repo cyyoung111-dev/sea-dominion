@@ -262,9 +262,10 @@
     2
   ],
   "과달카날": [
-    "guadalcanal-reused",
+    "guadalcanal-lunga-coast-period",
     "port",
-    3
+    3,
+    "archive-reference"
   ],
   "에스피리투산토": [
     "espiritu-santo",
@@ -272,9 +273,10 @@
     2
   ],
   "플리머스": [
-    "plymouth-reused",
+    "plymouth-sutton-harbor-period",
     "industry",
-    4
+    4,
+    "archive-reference"
   ],
   "다윈": [
     "darwin-awm-1940-archive",
@@ -307,9 +309,10 @@
     2
   ],
   "암본": [
-    "espiritu-santo-reused",
+    "ambon-bay-period",
     "port",
-    2
+    2,
+    "archive-reference"
   ],
   "그디니아": ["gdynia-interwar-archive", "port", 3, "archive-reference"],
   "타란토": [
@@ -399,10 +402,10 @@
     3
   ],
   "퍼스": [
-    "fremantle",
+    "perth-swan-jetty-period",
     "port",
     3,
-    "reused"
+    "archive-reference"
   ],
   "베르겐 외항": [
     "bergen-outer-nordnes-period",
@@ -572,10 +575,10 @@
     4
   ],
   "프레데릭스하운": [
-    "frederikshavn-reused",
+    "frederikshavn-old-harbor-period",
     "port",
     2,
-    "reused"
+    "archive-reference"
   ],
   "보되": [
     "bodo-breakwater-archive",
@@ -804,10 +807,10 @@
     2
   ],
   "난퉁": [
-    "nantong-reused",
+    "nantong-tianshenggang-period",
     "commerce",
     2,
-    "reused"
+    "archive-reference"
   ],
   "투르쿠": [
     "turku-archive",
@@ -855,16 +858,16 @@
     3
   ],
   "망갈리아": [
-    "mangalia-reused",
+    "mangalia-interwar-period",
     "port",
     3,
-    "reused"
+    "archive-reference"
   ],
   "송클라": [
-    "songkhla-reused",
+    "songkhla-bo-yang-period",
     "commerce",
     2,
-    "reused"
+    "archive-reference"
   ],
   "바사": [
     "vaasa-archive",
