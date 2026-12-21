@@ -354,6 +354,12 @@ func _multiturn_economic_council(ui,saver) -> void:
 			var before_review: Dictionary=saver.snapshot(g)
 			linked_button.pressed.emit()
 			check(ui.advisor_category=="foreign" and ui.foreign_council_partner=="pt" and saver.snapshot(g)==before_review,"Action opens the right existing desk without executing or spending")
+			check(ui.advisor_details.find_child("ForeignAgendaHandoff",true,false)!=null,"Foreign desk keeps the exact headquarters question, settlement and actual victory target")
+			var chosen_index: int=ui._followup_oil_route("pt",follow)
+			if follow.has("contract") or follow.has("shortfall"):
+				check(chosen_index>=0 and chosen_index==g.foreign_council_route_index("pt",follow.get("contract",follow.get("shortfall",{}))),"Comparison attaches to the exact reported route")
+			check(ui._followup_oil_route("no",follow)==-1,"Switching to another country does not inherit a foreign agenda")
+			check(ui._followup_oil_route("pt",follow.duplicate(true))==chosen_index,"Read-only canonical route remains stable")
 
 		check(g.advance(),"Third actual calendar settlement")
 		ui._close_council()
@@ -395,6 +401,37 @@ func _multiturn_economic_council(ui,saver) -> void:
 	check(four.trade.add_route("nl","pt","oil",12,"buy",home,port,four.ports,four.diplomacy) and four.advance() and four.advance(),"Two real settlement passes with alternate supplier")
 	var shifted: Dictionary=four.chronicle.back()["economic_council"]
 	check(shifted["reaction"].any(func(row):return row["buyer"]=="no" and row["from"]=="pt" and row["to"]=="dk" and row["amount"]==6) and four.trade.oil_buyer_links.get("no")=="dk" and four.trade.foreign["dk"]["oil"]==10,"If Denmark is eligible, Norway actually moves its purchase and reduces Danish export stock")
+	var paired:=Game.new()
+	check(paired.start("nl",0,["nl","pt","no"],"survival"),"Two-route follow-up uses the ordinary campaign")
+	paired.diplomacy.change("nl","pt","peace")
+	var second_port: int=paired.ports.find_custom(func(p):return p["name"]=="포르투" and p["owner"]=="pt")
+	check(second_port>=0 and paired.trade.add_route("nl","pt","oil",1,"buy",home,port,paired.ports,paired.diplomacy)
+		and paired.trade.add_route("nl","pt","oil",12,"buy",home,second_port,paired.ports,paired.diplomacy),"Two legitimate routes to the same country")
+	if paired.trade.routes.size()==2:
+		paired.record_foreign_council_action("pt","oil","peace",paired.trade.routes[1])
+		check(paired.advance(),"Both routes reach a real settlement")
+		ui._close_council()
+		ui.campaign=paired
+		ui._show_game()
+		ui._refresh_campaign()
+		await process_frame
+		ui._toggle_advisors()
+		ui._choose_advisor_category("priority")
+		var jump: Button=ui.advisor_details.find_child("HeadquartersFollowupAction",true,false)
+		check(jump!=null,"Exact same-country route has a next action")
+		if jump!=null:
+			jump.pressed.emit()
+			var route_label: Label=ui.advisor_details.find_child("OilCouncilExactRoute",true,false)
+			var hold_button: Button=ui.advisor_details.find_child("OilCouncilHold",true,false)
+			check(route_label!=null and route_label.text.contains("포르투") and route_label.text.contains("1,200"),"Council shows Porto at 1,200 tonnes, not the first Lisbon route")
+			if hold_button!=null:
+				var initial_review: Dictionary=saver.snapshot(paired)
+				hold_button.pressed.emit()
+				check(ui.civic_review!=null and saver.snapshot(paired)==initial_review,"Reviewing Porto changes neither route")
+				if ui.civic_review!=null:
+					ui.civic_review.confirmed.emit()
+					await process_frame
+					check(not paired.trade.routes[0]["paused"] and paired.trade.routes[1]["paused"],"Confirmed Porto hold preserves the separate Lisbon route")
 	ui._close_council()
 	ui.campaign=previous
 	ui._show_game()
