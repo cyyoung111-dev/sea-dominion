@@ -195,19 +195,42 @@ func _economic_council_result(observed: Dictionary) -> Dictionary:
 			if reaction.size()>=4: break
 	var bought: int=0
 	var paid: int=0
+	var shortfalls: Array[Dictionary]=[]
 	for i: int in range(mini(trade.routes.size(),trade.last.size())):
 		var r: Dictionary=trade.routes[i]
 		if r["resource"]=="oil" and r["direction"]=="buy":
 			var receipt: Dictionary=trade.last[i]
 			bought+=int(receipt.get("amount",0))
 			paid+=int(receipt.get("amount",0))*int(receipt.get("price",0))
+			if int(receipt.get("amount",0))<int(r["quantity"]):
+				var detail := {"partner":r["partner"],"origin":r["origin"],"destination":r["destination"],
+					"quantity":r["quantity"],"amount":receipt.get("amount",0),"status":receipt.get("status","")}
+				for limit: String in ["oil_crowding","oil_reserve","oil_cash"]:
+					detail[limit]=receipt.get(limit,0)
+				shortfalls.append(detail)
 	# Use the existing authoritative evaluator; no strategic score is added here.
 	var remaining: Array[Dictionary]=[]
 	for row: Array in outcome["conditions"]:
 		if row[1]<row[2] and row[0]!="경과 턴":
 			remaining.append({"label":row[0],"actual":int(row[1]),"target":int(row[2])})
 	return {"choices":economic_council_choices.duplicate(true),"reaction":reaction,"bought":bought,"paid":paid,
-		"remaining":remaining,"win":outcome["win"]}
+		"remaining":remaining,"win":outcome["win"],"shortfalls":shortfalls.slice(0,8),"shortfall_count":shortfalls.size()}
+
+func oil_council_shortfalls(result: Dictionary) -> Array[Dictionary]:
+	var list: Variant = result.get("shortfalls")
+	var verified: Array[Dictionary] = []
+	if not list is Array or list.size()>8: return verified
+	for raw: Variant in list:
+		if not raw is Dictionary or not participants.has(raw.get("partner")) or raw.get("partner")==side: continue
+		if not raw.get("status") in ["delivered","paused","blocked","canal_detour","reserve","shortage"]: continue
+		if not _plan_int(raw.get("origin"),0,ports.size()-1) or not _plan_int(raw.get("destination"),0,ports.size()-1): continue
+		if not _plan_int(raw.get("quantity"),1,9999) or not _plan_int(raw.get("amount"),0,int(raw["quantity"])-1): continue
+		var row: Dictionary=raw.duplicate()
+		for factor: String in ["oil_crowding","oil_reserve","oil_cash"]:
+			if not _plan_int(raw.get(factor),0,int(raw["quantity"])):
+				row[factor]=0
+		verified.append(row)
+	return verified
 
 func record_foreign_civil_case(quote: Dictionary, actual_food: int) -> void:
 	if not foreign_council_enabled():
