@@ -138,7 +138,7 @@ static func resource_supply(game, budget: Dictionary) -> Array[Dictionary]:
 			"direction":"buy" if buy>0 else "sell","floor":floor_stock,"target":target})
 	return rows
 
-static func supply_offer(game, budget: Dictionary, row: Dictionary) -> Dictionary:
+static func supply_offer(game, budget: Dictionary, row: Dictionary, only_partner: String = "") -> Dictionary:
 	var request := int(row["request"])
 	if request<=0 or game.trade.routes.size()>=4:
 		return {}
@@ -153,7 +153,7 @@ static func supply_offer(game, budget: Dictionary, row: Dictionary) -> Dictionar
 				origins.push_front(id)
 			else:
 				origins.append(id)
-		elif game.trade.foreign.has(owner) and game.diplomacy.relation(game.side,owner) in ["ally","peace","truce"]:
+		elif (only_partner.is_empty() or owner==only_partner) and game.trade.foreign.has(owner) and game.diplomacy.relation(game.side,owner) in ["ally","peace","truce"]:
 			if not destinations.has(owner):
 				destinations[owner] = []
 			destinations[owner].append(id)
