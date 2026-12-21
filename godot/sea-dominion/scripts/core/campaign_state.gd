@@ -260,9 +260,10 @@ func restore_foreign_civil_cases(raw: Variant) -> void:
 		foreign_civil_cases[host]={"port":int(entry["port"]),"opened":int(entry["opened"]),"until":int(entry["until"]),"last":int(entry["last"]),
 			"action":entry["action"],"fee":int(entry["fee"]),"food":int(entry["food"])}
 
-func record_foreign_council_action(partner: String, action: String, before: String, route: Dictionary = {}) -> void:
+func record_foreign_council_action(partner: String, action: String, before: String, route: Dictionary = {}, terms: Dictionary = {}) -> void:
 	if not foreign_council_enabled() or partner==side or not participants.has(partner):
 		return
+	var contracts := foreign_council_contracts(partner).duplicate(true)
 	var entry := {"turn":turn,"action":action,"before":before,"after":diplomacy.relation(side,partner)}
 	if action in ["oil","supply"]:
 		if action=="supply":
@@ -271,50 +272,84 @@ func record_foreign_council_action(partner: String, action: String, before: Stri
 		entry["origin"] = int(route["origin"])
 		entry["destination"] = int(route["destination"])
 		entry["quantity"] = int(route["quantity"])
+		if not terms.is_empty():
+			entry["expected"] = int(terms.get("delivered",0))
+			entry["expected_price"] = int(terms.get("price",0))
+		var resource: String = entry.get("resource","oil")
+		var previous: Dictionary = contracts.get(resource,{})
+		if previous.get("receipt") is Dictionary and foreign_council_route_index(partner,previous)==foreign_council_route_index(partner,entry) and int(previous.get("turn",0))<turn:
+			entry = previous.duplicate(true)
+		contracts[resource]=entry.duplicate(true)
+	if not contracts.is_empty(): entry["contracts"]=contracts
 	foreign_council_cases[partner] = entry
+
+func foreign_council_contracts(partner: String) -> Dictionary:
+	var previous: Dictionary = foreign_council_cases.get(partner,{})
+	if previous.get("contracts") is Dictionary: return previous["contracts"]
+	if previous.get("action") in ["oil","supply"]: return {previous.get("resource","oil"):previous}
+	return {}
 
 func foreign_council_route_index(partner: String, entry: Dictionary) -> int:
 	return trade.routes.find_custom(func(r):return r["partner"]==partner and r["resource"]==entry.get("resource","oil") and r["direction"]=="buy" and int(r["origin"])==int(entry.get("origin",-1)) and int(r["destination"])==int(entry.get("destination",-1)) and int(r["quantity"])==int(entry.get("quantity",-1)))
 
+func _bind_foreign_council_contract(partner: String, entry: Dictionary) -> void:
+	var i := foreign_council_route_index(partner,entry)
+	if i<0 or i>=trade.last.size(): return
+	var actual: Dictionary = trade.last[i]
+	entry["receipt"] = {"month":turn,"status":str(actual["status"]),"amount":int(actual["amount"]),"relation":diplomacy.relation(side,partner),"origin_ok":ports[int(entry["origin"])]["owner"]==side,"destination_ok":ports[int(entry["destination"])]["owner"]==partner}
+	for key: String in ["price","oil_rivals","oil_crowding","oil_reserve","oil_cash"]:
+		if actual.has(key): entry["receipt"][key]=int(actual[key])
+
 func _bind_foreign_council_settlement() -> void:
 	for partner: String in foreign_council_cases:
 		var entry: Dictionary = foreign_council_cases[partner]
-		if entry.get("action") not in ["oil","supply"]:
-			continue
-		var i := foreign_council_route_index(partner,entry)
-		if i<0 or i>=trade.last.size():
-			continue
-		var actual: Dictionary = trade.last[i]
-		entry["receipt"] = {"month":turn,"status":str(actual["status"]),"amount":int(actual["amount"]),"relation":diplomacy.relation(side,partner),"origin_ok":ports[int(entry["origin"])]["owner"]==side,"destination_ok":ports[int(entry["destination"])]["owner"]==partner}
-		for key: String in ["price","oil_rivals","oil_crowding","oil_reserve","oil_cash"]:
-			if actual.has(key): entry["receipt"][key]=int(actual[key])
+		if entry.get("action") in ["oil","supply"]:
+			_bind_foreign_council_contract(partner,entry)
+		if entry.get("contracts") is Dictionary:
+			for contract: Dictionary in entry["contracts"].values():
+				_bind_foreign_council_contract(partner,contract)
+
+func _clean_foreign_council_case(source: Variant) -> Dictionary:
+	if not source is Dictionary: return {}
+	var relations := ["ally","peace","truce","war","neutral"]
+	if not _plan_int(source.get("turn"),1,turn) or source.get("action") not in ["treaty","oil","supply","extend","peace"] or source.get("before") not in relations or source.get("after") not in relations:
+		return {}
+	var clean := {"turn":int(source["turn"]),"action":source["action"],"before":source["before"],"after":source["after"]}
+	if source["action"] in ["oil","supply"]:
+		if source["action"]=="supply":
+			if source.get("resource") not in ["food","steel","parts"]: return {}
+			clean["resource"]=source["resource"]
+		if not _plan_int(source.get("origin"),0,ports.size()-1) or not _plan_int(source.get("destination"),0,ports.size()-1) or source["origin"]==source["destination"] or not _plan_int(source.get("quantity"),1,9999):
+			return {}
+		for k: String in ["origin","destination","quantity"]:
+			clean[k]=int(source[k])
+		if _plan_int(source.get("expected"),0,int(clean["quantity"])) and _plan_int(source.get("expected_price"),0,9999):
+			clean["expected"]=int(source["expected"])
+			clean["expected_price"]=int(source["expected_price"])
+		var receipt: Variant=source.get("receipt")
+		if receipt is Dictionary and _plan_int(receipt.get("month"),int(source["turn"]),turn-1) and receipt.get("status") in ["delivered","paused","blocked","canal_detour","reserve","shortage"] and _plan_int(receipt.get("amount"),0,int(source["quantity"])) and (int(receipt["amount"])>0)==(receipt["status"]=="delivered") and receipt.get("relation") in relations and receipt.get("origin_ok") is bool and receipt.get("destination_ok") is bool:
+			clean["receipt"]={"month":int(receipt["month"]),"status":receipt["status"],"amount":int(receipt["amount"]),"relation":receipt["relation"],"origin_ok":receipt["origin_ok"],"destination_ok":receipt["destination_ok"]}
+			for key: String in ["price","oil_rivals","oil_crowding","oil_reserve","oil_cash"]:
+				var limit: int=9999 if key=="price" else (participants.size()-2 if key=="oil_rivals" else int(clean["quantity"]))
+				if _plan_int(receipt.get(key),0,limit): clean["receipt"][key]=int(receipt[key])
+	return clean
 
 func restore_foreign_council_cases(raw: Variant) -> void:
 	foreign_council_cases.clear()
 	if not foreign_council_enabled() or not raw is Dictionary or raw.size()>participants.size():
 		return
-	var relations := ["ally","peace","truce","war","neutral"]
 	for partner: Variant in raw:
-		var source: Variant = raw[partner]
-		if not partner is String or partner==side or not participants.has(partner) or not source is Dictionary:
-			continue
-		if not _plan_int(source.get("turn"),1,turn) or source.get("action") not in ["treaty","oil","supply","extend","peace"] or source.get("before") not in relations or source.get("after") not in relations:
-			continue
-		var clean := {"turn":int(source["turn"]),"action":source["action"],"before":source["before"],"after":source["after"]}
-		if source["action"] in ["oil","supply"]:
-			if source["action"]=="supply":
-				if source.get("resource") not in ["food","steel","parts"]: continue
-				clean["resource"]=source["resource"]
-			if not _plan_int(source.get("origin"),0,ports.size()-1) or not _plan_int(source.get("destination"),0,ports.size()-1) or source["origin"]==source["destination"] or not _plan_int(source.get("quantity"),1,9999):
-				continue
-			for k: String in ["origin","destination","quantity"]:
-				clean[k]=int(source[k])
-			var receipt: Variant=source.get("receipt")
-			if receipt is Dictionary and _plan_int(receipt.get("month"),int(source["turn"]),turn-1) and receipt.get("status") in ["delivered","paused","blocked","canal_detour","reserve","shortage"] and _plan_int(receipt.get("amount"),0,int(source["quantity"])) and (int(receipt["amount"])>0)==(receipt["status"]=="delivered") and receipt.get("relation") in relations and receipt.get("origin_ok") is bool and receipt.get("destination_ok") is bool:
-				clean["receipt"]={"month":int(receipt["month"]),"status":receipt["status"],"amount":int(receipt["amount"]),"relation":receipt["relation"],"origin_ok":receipt["origin_ok"],"destination_ok":receipt["destination_ok"]}
-				for key: String in ["price","oil_rivals","oil_crowding","oil_reserve","oil_cash"]:
-					var limit: int=9999 if key=="price" else (participants.size()-2 if key=="oil_rivals" else int(clean["quantity"]))
-					if _plan_int(receipt.get(key),0,limit): clean["receipt"][key]=int(receipt[key])
+		if not partner is String or partner==side or not participants.has(partner): continue
+		var source: Variant=raw[partner]
+		var clean := _clean_foreign_council_case(source)
+		if clean.is_empty(): continue
+		if source.get("contracts") is Dictionary:
+			var contracts := {}
+			for resource: String in ["oil","food","steel","parts"]:
+				var row := _clean_foreign_council_case(source["contracts"].get(resource))
+				if row.get("action") in ["oil","supply"] and row.get("resource","oil")==resource:
+					contracts[resource]=row
+			if not contracts.is_empty(): clean["contracts"]=contracts
 		foreign_council_cases[partner]=clean
 
 func record_major_council_order(role: String, title: String, result: String, proposal: Dictionary, prior: Dictionary) -> void:
