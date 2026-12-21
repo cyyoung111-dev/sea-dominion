@@ -10803,6 +10803,52 @@ func _regular_headquarters_brief() -> Dictionary:
 		row = rows["본토 유지"]
 	return {"row":row,"start":first_turn,"end":first_turn+2,"urgent":urgent,"title":overview["title"]}
 
+func _open_headquarters_followup(partner: String, expected_turn: int) -> void:
+	if playtest_session or campaign.turn!=expected_turn or not advisor_dialog.visible or not advisor_terms.is_empty() or advisor_category!="priority":
+		return
+	var current: Dictionary = campaign.headquarters_foreign_followup()
+	if current.get("partner","")!=partner:
+		return
+	foreign_council_partner=partner
+	_choose_advisor_category("foreign")
+
+func _render_headquarters_followup(card: VBoxContainer, follow: Dictionary) -> void:
+	if follow.is_empty():
+		return
+	var panel := _paper(card,Color("#294849"),true)
+	panel.name="HeadquartersForeignFollowup"
+	var peer: String = follow["partner"]
+	var peer_name := _nation_name(peer)
+	_display_heading(_label(panel,"%d턴 결과 → 이번 회의 · %s" % [follow["month"],peer_name]),15)
+	var contract: Dictionary=follow.get("contract",{})
+	var shortfall: Dictionary=follow.get("shortfall",{})
+	var reaction: Dictionary=follow.get("reaction",{})
+	if not contract.is_empty():
+		_label(panel,"%s · %s" % [RES[follow["material"]],_foreign_route_receipt_line(contract)])
+	elif not shortfall.is_empty():
+		_label(panel,"석유 계약 %s / 실제 입고 %s" % [_tonnes(shortfall["quantity"]),_tonnes(shortfall["amount"])])
+		var cause := _oil_reason_text(shortfall)
+		if not cause.is_empty():
+			_label(panel,"입고 차이 · "+cause)
+	elif follow["action"] in ["peace","extend","treaty"]:
+		var relations := {"ally":"동맹","peace":"평화","truce":"휴전","war":"전쟁","neutral":"중립"}
+		_label(panel,"%s 집행 후 해당국 관계 · %s → %s" % [_foreign_council_title(follow["action"]),relations[follow["prior_relation"]],relations[follow["relation"]]])
+	if not reaction.is_empty():
+		var buyer := _nation_name(reaction["buyer"])
+		var previous: String = str(reaction.get("from",""))
+		var supplier: String = str(reaction.get("to",""))
+		if supplier.is_empty():
+			_label(panel,"타국 실제 결과 · %s도 %s에서 입고 없음" % [buyer,_nation_name(previous)])
+		elif not previous.is_empty() and previous!=supplier:
+			_label(panel,"타국 실제 결과 · %s, %s → %s / %s 입고" % [buyer,_nation_name(previous),_nation_name(supplier),_tonnes(reaction["amount"])])
+		else:
+			_label(panel,"타국 실제 결과 · %s, %s에서 %s 입고" % [buyer,_nation_name(supplier),_tonnes(reaction["amount"])])
+	_label(panel,"다음 행동: 실제 입고와 타국 주문을 보고 계약 유지·보류·대체 공급 또는 현재 외교 조건을 비교하세요.")
+	var jump := _button(panel,peer_name+" 안건 바로 검토",_open_headquarters_followup.bind(peer,campaign.turn))
+	jump.name="HeadquartersFollowupAction"
+	jump.custom_minimum_size.y=44
+	jump.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+
 func _render_regular_headquarters_brief() -> void:
 	var brief := _regular_headquarters_brief()
 	var row: Dictionary = brief["row"]
@@ -10823,6 +10869,8 @@ func _render_regular_headquarters_brief() -> void:
 		link.name = "RegularCouncilHeadquartersAgenda"
 		link.custom_minimum_size.y = 44
 		link.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var follow: Dictionary=campaign.headquarters_foreign_followup()
+	_render_headquarters_followup(card,follow)
 	_label(card,"국가 목표의 실제 진행을 보여줍니다. 이 방침 자체는 명령을 집행하거나 비용을 차감하지 않습니다.")
 
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
