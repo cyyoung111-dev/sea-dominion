@@ -1,4 +1,95 @@
 {
+  "Hans-Heinrich Wurmbach": {
+    "slug": "de-hans-heinrich-wurmbach-period",
+    "reference": "https://tidsskrift.dk/magasin/article/download/66650/96067/145502#page=10",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Kurt Fricke": {
+    "slug": "de-kurt-fricke-period",
+    "reference": "https://audiovis.nac.gov.pl/obraz/1605/",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Herbert Schultze": {
+    "slug": "de-herbert-schultze-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Herbert_Schultze.jpg",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Heinrich Lehmann-Willenbrock": {
+    "slug": "de-heinrich-lehmann-willenbrock-period",
+    "reference": "https://www.bild.bundesarchiv.de/dba/en/search/?query=Bild+101II-MW-3483-05",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Fritz-Julius Lemp": {
+    "slug": "de-fritz-julius-lemp-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Fritz-Julius_Lemp_(cropped).jpg",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Werner Hartmann": {
+    "slug": "de-werner-hartmann-period",
+    "reference": "https://www.bridgemanimages.com/en/noartistknown/sea-captain-werner-hartmann-b-w-photo/black-and-white-photograph/asset/2997256",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Jürgen Oesten": {
+    "slug": "de-jurgen-oesten-period",
+    "reference": "https://www.historisches-marinearchiv.de/projekte/u_boot_kommandanten/ausgabe.php?lang=1&where_value=942",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Adalbert Schnee": {
+    "slug": "de-adalbert-schnee-period",
+    "reference": "https://www.historisches-marinearchiv.de/projekte/crewlisten/ww2/ausgabe.php?lang_cl=1&where_value=51562",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Victor Oehrn": {
+    "slug": "de-victor-oehrn-period",
+    "reference": "https://www.historisches-marinearchiv.de/projekte/u_boot_kommandanten/ausgabe.php?lang=2&where_value=940",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Klaus Scholtz": {
+    "slug": "de-klaus-scholtz-period",
+    "reference": "https://www.historisches-marinearchiv.de/projekte/u_boot_kommandanten/ausgabe.php?lang=1&where_value=1166",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Helmuth von Ruckteschell": {
+    "slug": "de-helmuth-von-ruckteschell-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Helmuth_von_Ruckteschell_(Illustrirte_Zeitung,_1918).png",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Günther Gumprich": {
+    "slug": "de-gunther-gumprich-period",
+    "reference": "https://www.historisches-marinearchiv.de/projekte/crewlisten/ww2/ausgabe.php?lang_cl=1&where_value=18335",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Aleksandr Orel": {
+    "slug": "su-aleksandr-orel-period",
+    "reference": "https://www.pravo.mgimo.ru/?q=node%2F6020",
+    "credit": "역사 인물 기록을 참고한 창작 초상입니다. 기록 사진은 포함하지 않습니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
   "Gino Pavesi": {
     "slug": "it-gino-pavesi-period",
     "reference": "https://commons.wikimedia.org/wiki/File:Ammiraglio_gino_pavesi.jpg",
