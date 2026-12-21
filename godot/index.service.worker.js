@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1797859720|3725092';
+const CACHE_VERSION = '1797860800|2882055';
 /** @type {string} */
 const CACHE_PREFIX = 'Sea Dominion — G-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
