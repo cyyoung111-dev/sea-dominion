@@ -6,6 +6,17 @@ const PATH: String = "user://sea_dominion_campaign.json"
 const WORLD = preload("res://data/world_registry.json")
 const ROSTER = preload("res://data/naval_roster.json")
 const GOALS = preload("res://data/national_goals.json")
+# Campaign-slot migration only: replacement names are not historical aliases.
+const RETIRED_PERSONNEL := {
+	"Ilya Fisanovich": "Izrail Ilyich Fisanovich",
+	"Viktor Drozd": "Valentin Petrovich Drozd",
+	"Sergei Zakharov": "Semyon Egorovich Zakharov",
+	"Kaarlo Kijanen": "Kalervo Kijanen",
+	"Antti A. K. Salminen": "Arto Kivikuru",
+	"Graham Fallowfield": "Sydney W. Hicks",
+	"Gunnar Hagberg": "Stig H:son Ericson",
+	"Hendrik van der Stad": "Henri Herman Laurens Pröpper",
+}
 var save_path: String = PATH
 
 func snapshot(game) -> Dictionary:
@@ -70,6 +81,35 @@ func read_snapshot() -> Dictionary:
 			if _valid_snapshot(data):
 				return data
 	return {}
+
+# Rewrite exact personnel identifiers in live state only. Leave reports and file bytes intact.
+static func _replace_personnel_ids(value: Variant) -> Variant:
+	if value is String:
+		if RETIRED_PERSONNEL.has(value):
+			return RETIRED_PERSONNEL[value]
+		for prefix: String in ["service/", "medal/", "focus/"]:
+			if value.begins_with(prefix) and RETIRED_PERSONNEL.has(value.trim_prefix(prefix)):
+				return prefix + RETIRED_PERSONNEL[value.trim_prefix(prefix)]
+	elif value is Array:
+		var updated: Array = []
+		for entry in value:
+			updated.append(_replace_personnel_ids(entry))
+		return updated
+	elif value is Dictionary:
+		var updated: Dictionary = {}
+		for key in value:
+			var corrected = _replace_personnel_ids(key)
+			if corrected == key or not value.has(corrected):
+				updated[corrected] = _replace_personnel_ids(value[key])
+		return updated
+	return value
+
+static func _migrate_retired_personnel(data: Dictionary) -> Dictionary:
+	var updated := data.duplicate()
+	for field: String in ["government", "council_reputation", "council_dispatches", "council_plan", "major_council_order", "foreign_council_cases", "economic_council_choices", "foreign_civil_cases"]:
+		if data.has(field):
+			updated[field] = _replace_personnel_ids(data[field])
+	return updated
 
 func _valid_snapshot(data) -> bool:
 	if not data is Dictionary or int(data.get("schema",0)) != SCHEMA:
@@ -180,7 +220,7 @@ func _valid_snapshot(data) -> bool:
 		return false
 	var appointed: Array = []
 	for role in gov.get("appointments",{}):
-		var person = gov["appointments"][role]
+		var person = _replace_personnel_ids(gov["appointments"][role])
 		if not role in ["operations","logistics","intelligence","finance","diplomacy"] or not person is String or appointed.has(person):
 			return false
 		var exists: bool = false
@@ -223,6 +263,7 @@ func _valid_economy(economy: Dictionary) -> bool:
 func restore(game, data: Dictionary) -> bool:
 	if not _valid_snapshot(data):
 		return false
+	data = _migrate_retired_personnel(data)
 	var year_index: int = game.YEARS.find(int(data["year"]))
 	var loaded_month = data.get("start_month",game.scenario.legacy_month(int(data["year"])))
 	if not (loaded_month is int or loaded_month is float) or not is_finite(float(loaded_month)) or loaded_month != int(loaded_month):

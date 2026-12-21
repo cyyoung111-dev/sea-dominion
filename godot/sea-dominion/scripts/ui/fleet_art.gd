@@ -332,6 +332,13 @@ static func documented_portrait_path(key: String, civilian: bool) -> String:
 	var path: String = NAMED_PORTRAIT_DIR + str(entry["slug"]) + ".personart"
 	return path if FileAccess.file_exists(path) else ""
 
+static func portrait_basis(key: String, civilian: bool) -> String:
+	if documented_portrait_path(key,civilian).is_empty():
+		return "역할 삽화"
+	if NAMED_PORTRAITS.data.get(key,{}).get("art_basis","") == "service_record":
+		return "복무 기록 참고 창작 초상"
+	return "실물 사진 참고 삽화"
+
 static func portrait_painting(key: String, civilian: bool, side: String = "") -> String:
 	if key == "Chester Nimitz":
 		return "res://assets/nimitz-panel.webp"

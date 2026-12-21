@@ -1,4 +1,68 @@
 {
+  "Izrail Ilyich Fisanovich": {
+    "slug": "su-izrail-fisanovich",
+    "reference": "https://holocaustmuseum.kharkov.ua/didgest-e/didgest-2014/11-2014/index.html",
+    "credit": "실존 인물의 복무 기록을 확인해 제작한 창작 초상입니다. 실물 사진이나 기록상 외모의 재현이 아닙니다.",
+    "archive_mode": "reference_only",
+    "art_basis": "service_record",
+    "civilian": false
+  },
+  "Valentin Petrovich Drozd": {
+    "slug": "su-valentin-drozd",
+    "reference": "https://ke-culture.gov-murman.ru/slovnik/?ELEMENT_ID=94268",
+    "credit": "실존 인물의 복무 기록을 확인해 제작한 창작 초상입니다. 실물 사진이나 기록상 외모의 재현이 아닙니다.",
+    "archive_mode": "reference_only",
+    "art_basis": "service_record",
+    "civilian": false
+  },
+  "Semyon Egorovich Zakharov": {
+    "slug": "su-semyon-zakharov",
+    "reference": "https://photo.rgakfd.ru/person/915492",
+    "credit": "실존 인물의 복무 기록을 확인해 제작한 창작 초상입니다. 실물 사진이나 기록상 외모의 재현이 아닙니다.",
+    "archive_mode": "reference_only",
+    "art_basis": "service_record",
+    "civilian": false
+  },
+  "Kalervo Kijanen": {
+    "slug": "fi-kalervo-kijanen",
+    "reference": "https://www.doria.fi/bitstream/handle/10024/182619/Sotamuseo_Vesikko_EN_2021_netti.pdf?sequence=1#page=10",
+    "credit": "실존 인물의 복무 기록을 확인해 제작한 창작 초상입니다. 실물 사진이나 기록상 외모의 재현이 아닙니다.",
+    "archive_mode": "reference_only",
+    "art_basis": "service_record",
+    "civilian": false
+  },
+  "Arto Kivikuru": {
+    "slug": "fi-arto-kivikuru",
+    "reference": "https://www.doria.fi/bitstream/handle/10024/130588/S%C3%A4%C3%A4m%C3%A4nen_verkkoversio_final1-1.pdf#page=55",
+    "credit": "실존 인물의 복무 기록을 확인해 제작한 창작 초상입니다. 실물 사진이나 기록상 외모의 재현이 아닙니다.",
+    "archive_mode": "reference_only",
+    "art_basis": "service_record",
+    "civilian": false
+  },
+  "Sydney W. Hicks": {
+    "slug": "nz-sydney-hicks",
+    "reference": "https://navymuseum.co.nz/explore/by-collections/oral-histories/hicks-lieutenant-commander-s-w/",
+    "credit": "실존 인물의 복무 기록을 확인해 제작한 창작 초상입니다. 실물 사진이나 기록상 외모의 재현이 아닙니다.",
+    "archive_mode": "reference_only",
+    "art_basis": "service_record",
+    "civilian": false
+  },
+  "Stig H:son Ericson": {
+    "slug": "se-stig-ericson",
+    "reference": "https://www.svensktidskrift.se/flottans-beredskapstjanst-under-tre-ar/",
+    "credit": "실존 인물의 복무 기록을 확인해 제작한 창작 초상입니다. 실물 사진이나 기록상 외모의 재현이 아닙니다.",
+    "archive_mode": "reference_only",
+    "art_basis": "service_record",
+    "civilian": false
+  },
+  "Henri Herman Laurens Pröpper": {
+    "slug": "nl-henri-propper",
+    "reference": "https://openbeelden.nl/media/43830/Nieuwe_bevelhebber_der_zeestrijdkrachten",
+    "credit": "실존 인물의 복무 기록을 확인해 제작한 창작 초상입니다. 실물 사진이나 기록상 외모의 재현이 아닙니다.",
+    "archive_mode": "reference_only",
+    "art_basis": "service_record",
+    "civilian": false
+  },
   "Fang Ying": {
     "slug": "cn-fang-ying-period",
     "reference": "https://gpost.lib.nccu.edu.tw/view_orgpos.php?orgpos1=%E6%B5%B7%E8%BB%8D%E6%A5%9A%E6%9C%89%E8%BB%8D%E8%89%A6%3B%3B%E8%89%A6%E9%95%B7",

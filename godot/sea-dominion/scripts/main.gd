@@ -5010,7 +5010,7 @@ func _refresh_person_art() -> void:
 	photo_button.visible = not life_detail.is_empty() or PORTRAITS.data.has(key)
 	person_art.texture = null if key.is_empty() else ART.portrait(key,civilian,rank,"",campaign.side)
 	var person_caption: String = "민간 복장" if civilian else "제복 · "+ART.RANK_NAMES[rank]
-	var person_basis: String = "실물 사진 참고 삽화" if not ART.documented_portrait_path(key,civilian).is_empty() else "역할 삽화"
+	var person_basis: String = ART.portrait_basis(key,civilian)
 	person_art_note.text = "" if key.is_empty() else person_caption+" · "+person_basis
 	person_art.visible = person_art.texture != null
 	var row := _representative()
@@ -7551,6 +7551,12 @@ func _meeting_person_details(speaker: Dictionary, role_title: String, owner: Win
 	heading.move_child(portrait,0)
 	if ART.documented_portrait_path(key,speaker["civilian"]).is_empty() and key!="Chester Nimitz":
 		_label(details,"대체 삽화 · 실물 초상이 아닙니다.")
+	var dedicated_record: Dictionary = ART.NAMED_PORTRAITS.data.get(key,{})
+	if dedicated_record.get("art_basis","") == "service_record":
+		_label(details,"복무 기록 참고 창작 초상 · 실물 사진이 아닙니다.")
+		var record_url := str(dedicated_record.get("reference",""))
+		if record_url.begins_with("https://"):
+			_button(details,"인물 복무 기록 · 출처",func(): OS.shell_open(record_url))
 	if not bio.is_empty():
 		var history := _paper(details,Color("#213e4a"),true)
 		_display_heading(_label(history,"어떤 인물인가"),16)
