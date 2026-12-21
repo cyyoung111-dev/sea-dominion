@@ -395,7 +395,7 @@ func _run() -> void:
 				check(ResourceLoader.exists("res://assets/portrait-daylight/%s-%s-%d.webp" % [dress,region,variant]),"new role portrait loads")
 	check(art.portrait_painting("빌헬미나",true,"nl").ends_with("civil-royal.webp"),"queen uses the role-appropriate dedicated illustration")
 	var documented_people: Dictionary = preload("res://data/named_portrait_gallery.json").data
-	for added_person: String in ["Vasily Platonov", "Vladimir Alafuzov", "Stepan Kucherov", "Yuri Panteleyev", "Nikolai Vinogradov", "Georgy Kholostyakov", "Grigory Shchedrin", "Magomet Gadzhiyev", "Otto Schniewind", "Hermann Böhm", "Wilhelm Marschall", "Alfred Saalwächter", "Bruno Brivonesi", "Mario Falangola", "Giovanni Galati", "Giuseppe Lombardi", "Epameinondas Kavvadias", "Lin Zun", "Hugh Mackenzie", "Erik af Klint", "Stanisław Hryniewiecki", "Tadeusz Morgenstern-Podjazd", "Nicolae Păiș", "Tadeusz Gorazdowski", "Karol Korytowski", "Borys Karnicki", "Eugeniusz Pławski"]:
+	for added_person: String in ["Otto Kretschmer", "Ernst Lindemann", "Hans Langsdorff", "Hans-Georg von Friedeburg", "Erich Topp", "Otto Ciliax", "Hellmuth Heye", "Bernhard Rogge", "Ian McGeoch", "Roman Stankiewicz", "André Marquis", "Francisco Moreno Fernández", "Charles Lamb", "Henryk Kłoczkowski", "Jerzy Umecki", "Pierre Gilly", "Zenji Abe", "Toshio Abe", "Sangad Chaloryu", "James Dalgleish", "Enea Navarrini", "Romeo Oliva", "Athos Fraternale", "Enzo Grossi", "Dimitrios Ikonomou", "H. M. L. F. E. van Oostrom Soede", "Vladimir Konovalov", "Ivan Travkin", "Vasily Platonov", "Vladimir Alafuzov", "Stepan Kucherov", "Yuri Panteleyev", "Nikolai Vinogradov", "Georgy Kholostyakov", "Grigory Shchedrin", "Magomet Gadzhiyev", "Otto Schniewind", "Hermann Böhm", "Wilhelm Marschall", "Alfred Saalwächter", "Bruno Brivonesi", "Mario Falangola", "Giovanni Galati", "Giuseppe Lombardi", "Epameinondas Kavvadias", "Lin Zun", "Hugh Mackenzie", "Erik af Klint", "Stanisław Hryniewiecki", "Tadeusz Morgenstern-Podjazd", "Nicolae Păiș", "Tadeusz Gorazdowski", "Karol Korytowski", "Borys Karnicki", "Eugeniusz Pławski"]:
 		var added_portrait: Texture2D = art.portrait(added_person,false,0,"","",false)
 		check(not art.documented_portrait_path(added_person,false).is_empty() and added_portrait!=null and added_portrait.get_size()==Vector2(500,625) and documented_people[added_person]["archive_mode"]=="reference_only" and not preload("res://data/historical_portraits.json").data.has(added_person),"Dedicated archive-inspired portrait without embedded photograph "+added_person)
 	check(art.portrait("James D. Prentice",false,0,"","ca",false).get_size()==Vector2(500,625) and documented_people["James D. Prentice"]["archive_mode"]=="reference_only" and not preload("res://data/historical_portraits.json").data.has("James D. Prentice"),"Prentice scene portrait loads without a packaged photo")
@@ -525,6 +525,29 @@ func _run() -> void:
 	institutional_portrait_refs["Georgy Kholostyakov"] = "https://rusmuseumvrm.ru/online_resources/art_gallery/vov/index.php?p=0&page=1&ps=60&show=name&t=828"
 	institutional_portrait_refs["Grigory Shchedrin"] = "https://msun.ru/ru/news/id-3804"
 	institutional_portrait_refs["Magomet Gadzhiyev"] = "https://www.prlib.ru/history/619825"
+	institutional_portrait_refs["Hans Langsdorff"] = "https://www.awm.gov.au/collection/C39416"
+	institutional_portrait_refs["Hans-Georg von Friedeburg"] = "https://www.loc.gov/pictures/item/90709884/"
+	institutional_portrait_refs["Bernhard Rogge"] = "https://www.usni.org/people/bernhard-rogge"
+	institutional_portrait_refs["Ian McGeoch"] = "https://www.npg.org.uk/collections/search/portrait/mw237622/Sir-Ian-Lachlan-Mackay-McGeoch"
+	institutional_portrait_refs["Roman Stankiewicz"] = "https://foto.karta.org.pl/nasze-zbiory/kolekcje/ok_0915_instytut_polski_i_muzeum_sikorskiego,57868,zdjecie.html"
+	institutional_portrait_refs["André Marquis"] = "https://www.servicehistorique.sga.defense.gouv.fr/ark/1029993"
+	institutional_portrait_refs["Francisco Moreno Fernández"] = "https://www.boe.es/buscar/doc.php?id=BOE-A-1941-9626&lang=es"
+	institutional_portrait_refs["Charles Lamb"] = "https://www.weidenfeldandnicolson.co.uk/titles/charles-lamb/war-in-a-stringbag/9780304358410/"
+	institutional_portrait_refs["Henryk Kłoczkowski"] = "https://muzeummw.pl/wp-content/uploads/2022/02/5_1974.pdf#page=44"
+	institutional_portrait_refs["Jerzy Umecki"] = "https://www.foto.karta.org.pl/nasze-zbiory/kolekcje/ok_0915_instytut_polski_i_muzeum_sikorskiego,57874,zdjecie.html"
+	institutional_portrait_refs["Pierre Gilly"] = "https://www.awm.gov.au/collection/C1137765"
+	institutional_portrait_refs["Zenji Abe"] = "https://texashistory.unt.edu/ark:/67531/metapth1687877/"
+	institutional_portrait_refs["Toshio Abe"] = "https://cnrj.cnic.navy.mil/News/Article/3076080/the-yokosuka-built-aircraft-carrier-shinano/"
+	institutional_portrait_refs["Sangad Chaloryu"] = "https://www.soc.go.th/?page_id=5925"
+	institutional_portrait_refs["James Dalgleish"] = "https://ditsong.org.za/en/images-of-south-african-naval-operations-during-the-second-world-war-1939-1945/"
+	institutional_portrait_refs["Enea Navarrini"] = "https://www.quirinale.it/onorificenze/insigniti/3205"
+	institutional_portrait_refs["Romeo Oliva"] = "https://musei.difesa.it/allegati/Uomini%20della%20Marina%201861-1946/files/basic-html/page386.html"
+	institutional_portrait_refs["Athos Fraternale"] = "https://musei.difesa.it/allegati/Uomini%20della%20Marina%201861-1946/files/basic-html/page239.html"
+	institutional_portrait_refs["Enzo Grossi"] = "https://coll.patrimonio.archivioluce.com/luce-web/detail/IL0010032177/13/il-comandante-enzo-grossi-e-alcuni-sommergibilisti-ascoltano-l-ufficiale-appena-salito-bordo-1.html?startPage=40"
+	institutional_portrait_refs["Dimitrios Ikonomou"] = "https://hellenicnavy.gr/diatelesantes-archigoi-gen/antinayarchos-dimitrios-oikonomoy-pn/"
+	institutional_portrait_refs["H. M. L. F. E. van Oostrom Soede"] = "https://www.nationaalarchief.nl/onderzoeken/archief/2.13.257/invnr/@1~1728~2390"
+	institutional_portrait_refs["Vladimir Konovalov"] = "https://1418museum.ru/heroes/69987114/"
+	institutional_portrait_refs["Ivan Travkin"] = "https://www.prlib.ru/item/457694"
 	for name_key: String in documented_people:
 		var entry: Dictionary = documented_people[name_key]
 		var civil_dress: bool = bool(entry["civilian"])
