@@ -1,0 +1,4 @@
+# 해양패권: HTMS Maeklong 별개 후보
+- 프라야 피핏(Phraya Phiphit)은 최초 공개 게임 소스에 등장하나 당시 실함으로 확인되지 않았다. [최초 공개 소스](https://github.com/cyyoung111-dev/sea-dominion/blob/a8c35ee2c9b6c9006c221df33f523cd81418f7ca/index.html), [태국 미술국의 동명 18세기 관직 기록 p.25](https://www.finearts.go.th/storage/contents/2022/06/file/xAoYGknNkejJzBHFUguN2qpcOOWFpR4MA21dkmzy.pdf#page=25). Lloyd's 1941 공개판은 상선 명부이며 실함 여부의 반증은 아님. 프라야 피핏 전용 이미지와 새 별칭을 등록하지 않는다.
+- HTMS Maeklong(เรือหลวงแม่กลอง)은 기존 후보와 다른 실존 호위·훈련함이다. [태국 해군 박물관과 계약·명명 기록](https://www.navy.mi.th/ijdo2), [1936년 당시 기록](https://www.usni.org/magazines/proceedings/1936/october/professional-notes). 창작 카드이며 기록 사진 또는 전시 장비의 정확 복원이 아니다.
+- 공개판 99eee41b의 해군 로스터를 대조했고 Maeklong 명칭의 함정은 없다. 신규 함정 키 제안 thMaeklong. 기존 thPhraya Phiphit 또는 저장 참조를 이름 변경·별칭·교체·삭제하지 않는다. 삽화 7장 등록과 매끌롱 신규 함정 편입의 범위는 구분하고, 사용자 승인 범위 내에서 CI 성공 후 운영 반영을 진행한다.

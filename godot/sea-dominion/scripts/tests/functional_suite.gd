@@ -259,9 +259,13 @@ func _run() -> void:
 		gallery_port["damage"] = 18
 		var expanded_scene := str(gallery_entry[4]) if gallery_entry.size()>4 else str(gallery_entry[0])+"-expanded"
 		_check_harbor_damage(gallery_port, advanced, expanded_scene, gallery_name)
-	for ship_id: String in ["dkHvalen","usEnterprise"]:
+	for ship_id: String in ["dkHvalen","usEnterprise","thMaeklong","suSteregushchy","zaSouthern Seas","zaProtea"]:
 		var picture: Texture2D = art.named_ship_illustration(ship_id)
 		check(picture!=null and picture.get_size()==Vector2(650,406) and art.named_ship_has_reference(ship_id),"Exact standard referenced exterior art "+ship_id)
+	var thai_roster: Dictionary = preload("res://data/naval_roster.json").data
+	var thai_expansion: Array = preload("res://data/historical_expansion.json").data["expansion_nations"]["th"]["ships"]
+	check(thai_roster["ships"]["thMaeklong"]["side"] == "th" and thai_roster["ship_dates"]["thMaeklong"][0] == 1937 and not thai_roster["ships"].has("thPhraya Phiphit"), "Maeklong is an independent Thai design; unverified old design retired")
+	check(thai_expansion.any(func(row): return row[0] == "Maeklong") and not thai_expansion.any(func(row): return row[0] == "Phraya Phiphit"),"Thai expansion roster selects only the sourced replacement")
 	var detail_deck: Texture2D = art.papanikolis_deck()
 	var papanikolis_card: Texture2D = art.named_ship_illustration("grPapanikolis")
 	check(detail_deck!=null and detail_deck.get_size()==Vector2(650,406) and papanikolis_card!=null and papanikolis_card.get_size()==Vector2(650,406) and papanikolis_card.get_image().get_data()!=detail_deck.get_image().get_data() and named_hulls["grPapanikolis"].get("art_license","")=="CC BY-SA 4.0","Papanikolis model-inspired hull is separate from the preserved deck and carries individual attribution")
@@ -391,7 +395,7 @@ func _run() -> void:
 				check(ResourceLoader.exists("res://assets/portrait-daylight/%s-%s-%d.webp" % [dress,region,variant]),"new role portrait loads")
 	check(art.portrait_painting("빌헬미나",true,"nl").ends_with("civil-royal.webp"),"queen uses the role-appropriate dedicated illustration")
 	var documented_people: Dictionary = preload("res://data/named_portrait_gallery.json").data
-	for added_person: String in ["Stanisław Hryniewiecki", "Tadeusz Morgenstern-Podjazd", "Nicolae Păiș", "Tadeusz Gorazdowski", "Karol Korytowski", "Borys Karnicki", "Eugeniusz Pławski"]:
+	for added_person: String in ["Epameinondas Kavvadias", "Lin Zun", "Hugh Mackenzie", "Erik af Klint", "Stanisław Hryniewiecki", "Tadeusz Morgenstern-Podjazd", "Nicolae Păiș", "Tadeusz Gorazdowski", "Karol Korytowski", "Borys Karnicki", "Eugeniusz Pławski"]:
 		var added_portrait: Texture2D = art.portrait(added_person,false,0,"","",false)
 		check(not art.documented_portrait_path(added_person,false).is_empty() and added_portrait!=null and added_portrait.get_size()==Vector2(500,625) and documented_people[added_person]["archive_mode"]=="reference_only" and not preload("res://data/historical_portraits.json").data.has(added_person),"Dedicated archive-inspired portrait without embedded photograph "+added_person)
 	check(art.portrait("James D. Prentice",false,0,"","ca",false).get_size()==Vector2(500,625) and documented_people["James D. Prentice"]["archive_mode"]=="reference_only" and not preload("res://data/historical_portraits.json").data.has("James D. Prentice"),"Prentice scene portrait loads without a packaged photo")

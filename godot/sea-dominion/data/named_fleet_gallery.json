@@ -1,4 +1,32 @@
 {
+  "thMaeklong": {
+    "slug": "th-maeklong-period",
+    "reference": "https://www.navy.mi.th/ijdo2",
+    "credit": "태국 해군의 매끌롱 명명·건조·보존 기록 참고. 전시 외장을 단정하지 않는 창작 삽화입니다.",
+    "archive_mode": "reference_only",
+    "source_scope": "historical_record"
+  },
+  "suSteregushchy": {
+    "slug": "su-steregushchy-period",
+    "reference": "https://www.rgakfd.ru/funds/25/steregushchiy-eskadrennyy-minonosec-krasnoznamennogo-baltiyskogo-flota-1939",
+    "credit": "러시아 기록원 함명 및 함급 기록 기반. 실함 사진이 아닌 시대풍 창작입니다.",
+    "archive_mode": "reference_only",
+    "source_scope": "historical_record"
+  },
+  "zaSouthern Seas": {
+    "slug": "za-southern-sea-period",
+    "reference": "https://www.sandefjordshistorie.no/shipping/ship/12048",
+    "credit": "동일 선박의 민간 포경 시기 측면 사진 참고. 전시 모습이 아닌 창작 삽화입니다.",
+    "archive_mode": "reference_only",
+    "source_scope": "historical_record"
+  },
+  "zaProtea": {
+    "slug": "za-protea-period",
+    "reference": "https://krigsseilerregisteret.no/skip/434759",
+    "credit": "Terje 7 선박 기록 참고. 정확한 전시 외형이 확인되지 않아 동시대 외형을 새로 그린 창작입니다.",
+    "archive_mode": "reference_only",
+    "source_scope": "historical_record"
+  },
   "suGnevny": {"slug": "su-gnevny-period", "reference": "https://guides.rusarchives.ru/funds/25/gnevnyy-eskadrennyy-minonosec-krasnoznamennogo-baltiyskogo-flota-1938", "credit": "러시아 해군 기록 기반. Project 7 단일 굴뚝 외형 참고. 시대풍 창작 외관으로, 기록 사진이나 제원 도해가 아닙니다.", "archive_mode": "reference_only", "source_scope": "historical_record"},
   "suParizhskaya Kommuna": {"slug": "su-parizhskaya-kommuna-period", "reference": "https://navalmuseum.ru/collection/special/documspetz?id=526", "credit": "러시아 해군박물관 함정 원부 참고. 시대풍 창작 외관으로, 기록 사진이나 제원 도해가 아닙니다.", "archive_mode": "reference_only", "source_scope": "historical_record"},
   "suShch-304": {"slug": "su-shch-304-period", "reference": "https://guides.rusarchives.ru/terms/25/2403/shch", "credit": "러시아 해군 기록의 개별 함명 확인, 창작 외관. 시대풍 창작 외관으로, 기록 사진이나 제원 도해가 아닙니다.", "archive_mode": "reference_only", "source_scope": "historical_record"},

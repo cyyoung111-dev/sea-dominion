@@ -1,4 +1,32 @@
 {
+  "Epameinondas Kavvadias": {
+    "slug": "gr-epameinondas-kavvadias-period",
+    "reference": "https://hellenicnavy.gr/diatelesantes-archigoi-gen/yponayarchos-epameinondas-kavvadias-pn/",
+    "credit": "그리스 해군 인물 기록과 식별 초상 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Lin Zun": {
+    "slug": "cn-lin-zun-period",
+    "reference": "https://www.xinhuanet.com/politics/2015-08/27/c_1116397432.htm",
+    "credit": "1955년 식별 초상을 참고해 전시 나이와 복장으로 새로 그렸습니다. 기록 사진이 아닙니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Hugh Mackenzie": {
+    "slug": "uk-hugh-mackenzie-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Hugh_Mackenzie.jpg",
+    "credit": "IWM A 10254(1942년)의 얼굴 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Erik af Klint": {
+    "slug": "se-erik-af-klint-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Vice-admiral-Erik-af-Klint.jpg",
+    "credit": "1901년생 스웨덴 해군 장교의 전후 얼굴 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
   "Ioannis Toumbas": {"slug": "gr-ioannis-toumbas-period", "reference": "https://www.searchculture.gr/aggregator/edm/ELIA/000100-22_429955", "credit": "ELIA–MIET 소장 파차보스 초상(CC BY 4.0), 말년 얼굴 참고; 게임 초상은 창작. 기록 사진이 아닌 창작 초상입니다.", "archive_mode": "reference_only", "civilian": false},
   "Eugène Lacomblé": {"slug": "nl-eugene-lacomble-period", "reference": "https://museummilitairetraditie.nl/thema-expositie-koninklijke-marine/", "credit": "네덜란드 군사전통박물관 인물 자료 및 앞선 초상 구도 참고. 기록 사진이 아닌 창작 초상입니다.", "archive_mode": "reference_only", "civilian": false},
   "Edward Fegen": {"slug": "uk-edward-fegen-period", "reference": "https://vcgca.org/our-people/profile/1651/Edward-Stephen-Fogarty-FEGEN", "credit": "VC·GC 협회 인물 기록 참고. 기록 사진이 아닌 창작 초상입니다.", "archive_mode": "reference_only", "civilian": false},
