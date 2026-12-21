@@ -1,4 +1,60 @@
 {
+  "Otto Schniewind": {
+    "slug": "de-otto-schniewind-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:ANMM_(German_Navy_visits_Sydney)_Pic._00024904_(7769590278)_-_cropped_version.jpg",
+    "credit": "Samuel J. Hood / Australian National Maritime Museum 00024904, 1933년 사진의 오른쪽 인물, 참고 사진 CC BY 2.0. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Hermann Böhm": {
+    "slug": "de-hermann-boehm-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Admira%C5%82_Hermann_Bohm_ogl%C4%85da_umocnienia_obronne_w_Norwegii._(2-465).jpg",
+    "credit": "Weinkauf / 폴란드 국립디지털기록원 NAC 2-465, 1943년 사진의 맨 오른쪽 인물 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Wilhelm Marschall": {
+    "slug": "de-wilhelm-marschall-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_183-2008-0812-500,_Wilhelm_Marschall.jpg",
+    "credit": "독일 연방기록원 Bild 183-2008-0812-500, 1934년 얼굴 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Alfred Saalwächter": {
+    "slug": "de-alfred-saalwaechter-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Saalw%C3%A4chter,_Alfred,_GenAdm_KrM_C_1901,_aus_07464.jpg",
+    "credit": "뮈르비크 해군학교 역사교육센터 자료(1940년, 촬영자 미상) 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Bruno Brivonesi": {
+    "slug": "it-bruno-brivonesi-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Bruno_Brivonesi.jpg",
+    "credit": "식별 사진과 이탈리아 해군지에 수록된 브루노 브리보네시 초상 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Mario Falangola": {
+    "slug": "it-mario-falangola-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Ammiraglio_Falangola.jpg",
+    "credit": "이탈리아 해군 인명 사전 및 동명이 아닌 얼굴이 확인된 사진 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Giovanni Galati": {
+    "slug": "it-giovanni-galati-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Giovanni_Galati.jpg",
+    "credit": "이탈리아 해군 인명 사전 및 동명이 아닌 얼굴이 확인된 사진 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
+  "Giuseppe Lombardi": {
+    "slug": "it-giuseppe-lombardi-period",
+    "reference": "https://commons.wikimedia.org/wiki/File:Giuseppe_Lombardi.jpg",
+    "credit": "이탈리아 해군 인명 사전 및 동명이 아닌 얼굴이 확인된 사진 참고. 기록 사진이 아닌 창작 초상입니다.",
+    "archive_mode": "reference_only",
+    "civilian": false
+  },
   "Epameinondas Kavvadias": {
     "slug": "gr-epameinondas-kavvadias-period",
     "reference": "https://hellenicnavy.gr/diatelesantes-archigoi-gen/yponayarchos-epameinondas-kavvadias-pn/",
