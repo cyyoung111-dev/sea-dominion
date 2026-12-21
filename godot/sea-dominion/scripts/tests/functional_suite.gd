@@ -200,6 +200,9 @@ func _run() -> void:
 	check(art.named_ship_illustration("fiIku-Turso").get_size() == Vector2(650,406),"Iku-Turso standard ship plate")
 	for hull_key_148: String in ["frLe Malin","nzKiwi","grAdrias","nlPiet Hein","grVasilissa Olga","roMărăști","roMărășești","seGöteborg","seStockholm","ptTejo","fiRiilahti","roNăluca","roRegina Maria","ptDouro","seDraken","seUlven","seGripen","deDithmarschen","brGreenhalgh","grSpetsai","brCabedelo","clSerrano","suOktyabrskaya Revolutsiya","seEhrensköld","brMarcílio Dias","brCarioca","brTupi"]:
 		check(art.named_ship_illustration(hull_key_148).get_size()==Vector2(650,406),"standard complete hull plate "+hull_key_148)
+	for batch_ship: String in ["deZ23","deZ24","deZ25","deU-96","deU-99"]:
+		var batch_plate: Texture2D = art.named_ship_illustration(batch_ship)
+		check(batch_plate != null and batch_plate.get_size() == Vector2(650,406) and art.named_ship_uses_historical_record(batch_ship) and not detail_records.has(batch_ship),"illustrated hull plate is 650x406 and is not an archival photo "+batch_ship)
 	check(art.named_ship_illustration("unknown") == null,"unknown hulls still use class fallback")
 	var harbor_pairs: Dictionary = {"그디니아":["gdynia-interwar-archive","port",3],"요코스카":["yokosuka","port"],"구레":["kure-irifuneyama-archive","industry",4],"지브롤터":["gibraltar","port"],"케이프타운":["cape-town-period-archive","commerce",4],"도버":["dover-period-archive","port",3],"알렉산드리아":["alexandria","port",4],"시드니":["sydney-period-archive","industry",4],"홍콩":["hong-kong-victoria-archive","commerce",3]}
 	var early_images: Array[PackedByteArray] = []
