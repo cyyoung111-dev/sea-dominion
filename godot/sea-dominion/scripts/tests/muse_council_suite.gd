@@ -2186,15 +2186,17 @@ func _council_adviser_evidence(ui,saver) -> void:
 	check(g.previous_office_dispatch("finance")["title"]=="두 번째 예비금","History view cannot modify campaign records")
 	var unchanged: Dictionary=saver.snapshot(g)
 	check(saver.restore(restored,JSON.parse_string(JSON.stringify(unchanged))) and restored.previous_office_dispatches("finance")==g.previous_office_dispatches("finance"),"Multiple reports survive save/load")
-	ui._render_council_office_memory("finance",{"key":"Chester Nimitz","name":"니미츠"})
+	ui._render_council_office_memory("finance",{"key":"Chester Nimitz","name":"니미츠","civilian":false})
 	var memory:=ui.advisor_details.find_child("CouncilOfficeMemory",true,false) as Control
 	check(memory!=null and memory.find_child("CouncilOfficeTrust",true,false)!=null and memory.find_child("CouncilOfficePreviousResults",true,false)!=null,"Current trust and older verified decisions appear together")
 	if memory!=null:
+		check(not memory.find_children("*","TextureRect",true,false).is_empty(),"Named adviser portrait renders without runtime errors")
 		memory.free()
-	ui._render_council_office_memory("finance",{"key":"Ernest King","name":"킹"})
+	ui._render_council_office_memory("finance",{"key":"Ernest King","name":"킹","civilian":false})
 	var successor:=ui.advisor_details.find_child("CouncilOfficeMemory",true,false) as Control
 	check(successor!=null and successor.find_child("CouncilOfficeTrust",true,false)==null and successor.find_child("CouncilOfficePreviousResults",true,false)!=null,"Successor sees office history without inheriting trust")
 	if successor!=null:
+		check(not successor.find_children("*","TextureRect",true,false).is_empty(),"Successor portrait renders without runtime errors")
 		successor.free()
 	check(saver.snapshot(g)==unchanged,"Reading office history and changing speaker does not spend or change trust")
 	ui.campaign=previous
