@@ -24,6 +24,8 @@ var council_dispatches: Array[Dictionary] = []
 var council_reputation: Dictionary = {}
 var council_deferred_move: Dictionary = {}
 var council_plan: Dictionary = {}
+const NationalPolicyPlan = preload("res://scripts/core/national_policy_plan.gd")
+var national_policy_plan: Dictionary = {}
 var major_council_order: Dictionary = {}
 var foreign_council_cases: Dictionary = {}
 var foreign_civil_cases: Dictionary = {}
@@ -65,6 +67,7 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	council_reputation.clear()
 	council_deferred_move.clear()
 	council_plan.clear()
+	national_policy_plan.clear()
 	major_council_order.clear()
 	foreign_council_cases.clear()
 	foreign_civil_cases.clear()
@@ -112,6 +115,7 @@ func advance() -> bool:
 	if battle_active or side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
 		return false
 	var before: Dictionary = monthly_snapshot()
+	var plan_relations: Dictionary = NationalPolicyPlan.relations(self)
 	var active_economic_policy: String = economy.policy if economy.policy_tradeoffs else ""
 	var active_policy_terms: Dictionary = economy.policy_month_terms(ports,side) if economy.policy_tradeoffs else {}
 	var goals_before: Dictionary = _council_goal_snapshot()
@@ -128,6 +132,7 @@ func advance() -> bool:
 	var oil_market: Dictionary=trade.allocate_rival_oil(self,ports,true)
 	var steel_bids: Array[Dictionary]=trade.allocate_rival_steel(self,ports,economy,true)
 	trade.settle(side, ports, economy, diplomacy,oil_market)
+	var plan_trade: Dictionary = NationalPolicyPlan.trade_receipts(self)
 	var oil_buy:int=0
 	var oil_sell:int=0
 	for i:int in range(trade.routes.size()):
@@ -193,6 +198,7 @@ func advance() -> bool:
 	if not observed.is_empty():
 		record["economic_council"]=_economic_council_result(observed)
 	economic_council_choices.clear()
+	NationalPolicyPlan.settle(self,record,plan_trade,plan_relations)
 	chronicle.append(record)
 	if chronicle.size() > 12:
 		chronicle.pop_front()

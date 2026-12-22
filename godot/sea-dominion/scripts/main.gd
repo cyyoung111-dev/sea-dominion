@@ -7492,6 +7492,8 @@ var headquarters_followups_expanded := false
 var national_story_scope := ""
 var national_story_focus := ""
 var national_story_goals_expanded := false
+var national_policy_open := false
+var national_policy_duration := 3
 var foreign_council_ports: Dictionary = {}
 
 func _close_council() -> void:
@@ -12020,6 +12022,7 @@ func _national_story_context(proposals:Dictionary) -> Dictionary:
 	var scope:=_national_story_scope()
 	if national_story_scope!=scope:
 		national_story_scope=scope;national_story_focus="";national_story_goals_expanded=false
+		national_policy_open=false;national_policy_duration=3
 	var start:int=campaign.turn-(campaign.turn-1)%3
 	var directive:Dictionary=campaign.regular_quarter_directive(int((start-1)/3.0),current)
 	var upper:String=str(directive.get("focus","본토 유지"))
@@ -12059,6 +12062,107 @@ func _national_story_context(proposals:Dictionary) -> Dictionary:
 		"home_risk":int(current["본토 유지"]["missing"])>0,
 		"roles":[] if focus=="경과 턴" else _scenario_choice_roles(roles,proposals),
 		"specialty":str(specialty[0]),"scenario":str(campaign.scenario.TITLES.get(campaign.year,"")),"change":chosen_change,"scope":scope}
+
+func _toggle_national_policy(expected_turn:int, duration:int=0) -> void:
+	if playtest_session or not advisor_dialog.visible or advisor_category!="priority" or not advisor_terms.is_empty() or expected_turn!=campaign.turn:return
+	var y:=advisor_scroll.scroll_vertical
+	if duration in [3,6]:
+		national_policy_duration=duration
+		national_policy_open=true
+	else:national_policy_open=not national_policy_open
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",y)
+
+func _review_national_policy(policy:String,duration:int,focus:String,expected_turn:int) -> void:
+	if playtest_session or not advisor_dialog.visible or advisor_category!="priority" or not advisor_terms.is_empty() or expected_turn!=campaign.turn:return
+	var q:Dictionary=campaign.NationalPolicyPlan.quote(campaign,policy,duration,focus)
+	if q.is_empty():return
+	var title: String = "%d개월 전략 · %s" % [duration,campaign.economy.POLICY_LABELS[policy]]
+	var terms: String = "국가 목표 %s · 현재 %d / 목표 %d · 계획 중간 목표 %d\n%s\n첫 월말 예상(기존 방침 대비): %s\n예비금 %d백만 · 향후 월별 실제 자금·생산·교역·관계와 진척을 재검토합니다. 자동 집행·추가 승리 점수 없음." % [focus,q["baseline"],q["goal_target"],q["milestone"],campaign.economy.POLICY_NOTES[policy],_forecast_delta(q["before"],q["after"]),q["reserve"]]
+	if not q["previous"].is_empty():terms+="\n기존 장기 계획은 교체 처리하며 실제 성과를 보존합니다."
+	_open_civic_review(title,terms,func():
+		if not advisor_dialog.visible or advisor_category!="priority" or not advisor_terms.is_empty():return false
+		if not campaign.NationalPolicyPlan.confirm(campaign,q):return false
+		advisor_result="명령 집행 완료 · "+title
+		national_policy_open=false
+		return true,advisor_dialog)
+
+func _keep_national_policy(expected_turn:int) -> void:
+	if playtest_session or not advisor_dialog.visible or advisor_category!="priority" or not advisor_terms.is_empty() or expected_turn!=campaign.turn or campaign.NationalPolicyPlan.active(campaign).is_empty():return
+	advisor_result="장기 계획 유지 · 현재 실제 정책과 자원은 변경하지 않습니다."
+	var y:=advisor_scroll.scroll_vertical
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",y)
+
+func _review_national_policy_stop(expected_turn:int) -> void:
+	if playtest_session or not advisor_dialog.visible or advisor_category!="priority" or not advisor_terms.is_empty() or expected_turn!=campaign.turn:return
+	var q:Dictionary=campaign.NationalPolicyPlan.stop_quote(campaign)
+	if q.is_empty():return
+	_open_civic_review("장기 전략 중단","기존 실제 월말 성과는 보존합니다. 이미 확정한 경제 정책은 그대로 유지되며 이후 별도로 변경할 수 있습니다. 금융·자원 자동 차감 없음.",func():
+		if not advisor_dialog.visible or advisor_category!="priority" or not advisor_terms.is_empty():return false
+		if not campaign.NationalPolicyPlan.stop(campaign,q):return false
+		advisor_result="장기 전략 중단 · 실제 정책과 과거 성과 유지"
+		return true,advisor_dialog)
+
+func _render_national_policy_plan(parent:VBoxContainer, story:Dictionary) -> void:
+	if not campaign.NationalPolicyPlan.enabled(campaign):return
+	var panel:=_paper(parent,Color("#263e40"),true)
+	panel.name="NationalPolicyPlan"
+	_display_heading(_label(panel,"장기 국가 경영 · 3·6개월"),16)
+	var p:Dictionary=campaign.national_policy_plan.get("current",{})
+	var prior:Dictionary=campaign.national_policy_plan.get("previous",{})
+	if not prior.is_empty():
+		_label(panel,"직전 계획 · %s · %s / %d개월 실제 기록" % [campaign.economy.POLICY_LABELS[prior["policy"]],{"completed":prior.get("outcome","결산"),"stopped":"중단","replaced":"변경"}.get(prior["status"],"기록"),prior["months"].size()]).name="NationalPolicyPrevious"
+	if not p.is_empty():
+		var status:String={"active":"진행 중","completed":p.get("outcome","결산"),"stopped":"중단","replaced":"변경"}.get(p["status"],"미확인")
+		var months:Array=p["months"]
+		_label(panel,"%s · %d/%d개월 · %s · %s %d → 중간 목표 %d / 승리 기준 %d" % [campaign.economy.POLICY_LABELS[p["policy"]],months.size(),p["duration"],status,p["goal"],p["baseline"],p["milestone"],p["goal_target"]]).name="NationalPolicyStatus"
+		if not months.is_empty():
+			var m:Dictionary=months.back()
+			_label(panel,"월말 실제 · 목표 %d / %d · 자금 %d / 예비금 %d백만 · 철강 %s · 식량 %s · 부품 %s" % [m["goal"],p["milestone"],m["cash"],m["reserve"],_tonnes(m["steel"]),_tonnes(m["food"]),_tonnes(m["parts"])]).name="NationalPolicyActual"
+			var actual_trade:Dictionary=m["trade"]
+			_label(panel,"실제 교역 · 수입 %s / 수출 %s · 미입고 계약 %d건 · 거래국 %d곳" % [_tonnes(actual_trade["imports"]),_tonnes(actual_trade["exports"]),actual_trade["failed"],actual_trade["partners"].size()]).name="NationalPolicyTradeActual"
+			var relations:Array=m["relations"]
+			if not relations.is_empty():
+				var changes:=PackedStringArray()
+				for event:Dictionary in relations.slice(0,3):
+					changes.append("%s %s→%s" % [_nation_name(event["peer"]),REL.get(event["before"],event["before"]),REL.get(event["after"],event["after"])])
+				_label(panel,"타국 관계 변화 · "+", ".join(changes)+(" 외 %d건" % (relations.size()-3) if relations.size()>3 else "")+" (정책 단독 효과 아님)").name="NationalPolicyRelations"
+			_label(panel,"균형 대비 직접 정책 효과 · "+_policy_effect_line(m["direct"]))
+			var speaker:=_council_speaker("finance")
+			var line:String
+			if m["policy"]!=p["policy"]:line="“지난달 실제 방침이 계획과 달랐습니다. 계속할지 목표와 방침을 다시 결정하시죠.”"
+			elif int(m["cash"])<int(m["reserve"]):line="“예비금이 부족합니다. 목표를 향하더라도 운영 여력을 먼저 회복할지 논의합시다.”"
+			elif int(m["goal"])>=int(p["milestone"]):line="“중간 목표에 도달했습니다. 남은 기간 이 상태를 유지할지 다른 과제를 검토할지 선택하십시오.”"
+			else:line="“아직 중간 목표에 미달합니다. 기존 정책의 직접 실적과 실제 거래·투자 결과를 함께 비교하십시오.”"
+			_dialogue_bubble(panel,COUNCIL_OFFICES["finance"],OFFICE_ICONS["finance"],line,"월말 결산",speaker)
+		if p["status"]=="active":
+			_label(panel,"계획 방침 · "+campaign.economy.POLICY_LABELS[p["policy"]]+" / 현재 실제 방침 · "+campaign.economy.POLICY_LABELS[campaign.economy.policy])
+			var hold:=_button(panel,"계획 유지 · 추가 집행 없음",_keep_national_policy.bind(campaign.turn))
+			hold.name="NationalPolicyKeep"
+			if p["policy"]!=campaign.economy.policy:_label(panel,"현재 정책이 계획과 다릅니다. 유지는 정책을 자동 변경하지 않습니다.")
+			var stop:=_button(panel,"계획 중단 검토",_review_national_policy_stop.bind(campaign.turn))
+			stop.name="NationalPolicyStop";stop.disabled=not campaign.NationalPolicyPlan.can_decide(campaign)
+	else:_label(panel,"선택한 승리 목표에 맞춰 장기 정책을 확정할 수 있습니다. 유지·변경은 매월 성과를 보고 결정합니다.")
+	var toggle:=_button(panel,"정책·기간 대안 비교 "+("접기" if national_policy_open else "보기"),_toggle_national_policy.bind(campaign.turn))
+	toggle.name="NationalPolicyToggle";toggle.custom_minimum_size.y=44
+	if not national_policy_open:return
+	var goal:String=str(story["focus"])
+	if goal=="경과 턴":goal="본토 유지"
+	_label(panel,"계획 대상: "+goal+" · 현재 지정된 승리 목표와 연계")
+	var terms:=HBoxContainer.new();panel.add_child(terms)
+	for duration:int in [3,6]:
+		var b:=_button(terms,"%d개월" % duration,_toggle_national_policy.bind(campaign.turn,duration))
+		b.name="NationalPolicyDuration_%d" % duration;b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		b.disabled=duration==national_policy_duration
+	for policy:String in campaign.economy.POLICY_LABELS:
+		var q:Dictionary=campaign.NationalPolicyPlan.quote(campaign,policy,national_policy_duration,goal)
+		var caption:String=campaign.economy.POLICY_LABELS[policy]+" · "+campaign.economy.POLICY_NOTES[policy]
+		if not q.is_empty():caption+="\n중간 목표 %d / %d · 첫 월말 %s" % [q["milestone"],q["goal_target"],_forecast_delta(q["before"],q["after"])]
+		else:caption+="\n현재 동일 계획 또는 이달 확정 후 변경 불가"
+		var b:=_button(panel,caption,_review_national_policy.bind(policy,national_policy_duration,goal,campaign.turn))
+		b.name="NationalPolicyChoice_"+policy;b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;b.disabled=q.is_empty()
+	_label(panel,"실제 자원과 협정의 결과만 기록합니다. 3·6개월 미래 성과를 미리 보장하지 않으며 기존 승리 판정은 그대로입니다.")
 
 func _render_national_story(proposals:Dictionary) -> void:
 	var story:=_national_story_context(proposals)
@@ -12117,6 +12221,7 @@ func _render_national_story(proposals:Dictionary) -> void:
 	elif story["focus"]=="경과 턴":
 		_button(panel,"달성 상태 유지 조건 확인",_toggle_national_story_goals).name="NationalStoryGoalLink"
 	_button(panel,"무지출 유지 · 이번 회의 보류" if story["maintenance"] else "이번 회의 보류",_hold_scenario_choices.bind(campaign.turn)).name="NationalStoryHold"
+	_render_national_policy_plan(panel,story)
 	var change:Dictionary=story["change"]
 	if not change.is_empty():_label(panel,"지난 월말 실제 %d → %d (%+d) · 같은 조건으로 다시 비교합니다." % [change["before"],change["after"],int(change["after"])-int(change["before"])]).name="NationalStoryActual"
 	var last:Dictionary=campaign.last_settlement_record()

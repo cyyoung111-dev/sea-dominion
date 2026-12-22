@@ -182,6 +182,9 @@ func _run() -> void:
 	await _quarter_headquarters_paths(ui,saver)
 	_dynamic_quarter_paths(saver)
 	await _staff_narrative_all_campaigns(ui,saver)
+	var national_policy_suite=preload("res://scripts/tests/national_policy_plan_suite.gd").new()
+	await national_policy_suite.run(ui,saver)
+	n+=national_policy_suite.n;failures+=national_policy_suite.failures
 	await _staff_rollover_and_results(ui,saver)
 	await _many_council_receipts(ui,saver)
 	await _government_personnel_paths(ui,saver)

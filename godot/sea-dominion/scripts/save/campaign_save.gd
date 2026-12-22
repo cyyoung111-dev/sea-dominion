@@ -27,6 +27,8 @@ func snapshot(game) -> Dictionary:
 		ai_economies[side] = {"gold": e.gold, "resources": e.resources, "policy": e.policy}
 		if e.oil_sector_rate>0:ai_economies[side]["oil_sector_rate"]=e.oil_sector_rate
 	var saved: Dictionary = {"schema": SCHEMA, "chronicle": game.chronicle, "council_dispatches": game.council_dispatches, "council_deferred_move": game.council_deferred_move, "council_plan": game.council_plan, "major_council_order": game.major_council_order, "foreign_council_cases": game.foreign_council_cases, "economic_council_choices":game.economic_council_choices, "foreign_civil_cases": game.foreign_civil_cases, "neutral_harbor": {"pending":game.neutral_harbor.pending,"report":game.neutral_harbor.report,"mediation_pending":game.neutral_harbor.mediation_pending,"mediation_result":game.neutral_harbor.mediation_result,"follow":game.neutral_harbor.follow,"history":game.neutral_harbor.history}, "alternate_history": game.alternate_history, "government": game.government.snapshot(), "side": game.side, "year": game.year, "start_month": game.start_month, "turn": game.turn, "participants": game.participants, "ports": game.ports, "goal": game.goal, "targets": game.victory.targets, "baseline": game.victory.baseline, "outcome": game.outcome, "economy": {"gold": game.economy.gold, "resources": game.economy.resources, "policy": game.economy.policy, "last_income": game.economy.last_income, "last_upkeep": game.economy.last_upkeep,"infrastructure":game.economy.infrastructure_snapshot(),"civil_research":game.economy.research.snapshot()}, "relations": game.diplomacy.relations, "trade": {"routes": game.trade.routes, "policy": game.trade.policy, "cash_reserve": game.trade.cash_reserve, "foreign": game.trade.foreign, "treasury": game.trade.treasury, "last": game.trade.last,"oil_buyer_links":game.trade.oil_buyer_links}, "naval": {"ships": game.naval.ships, "fleets": game.naval.fleets, "construction": game.naval.construction, "next_id": game.naval.next_id}, "difficulty": game.ai.difficulty, "ai_economies": ai_economies, "combat_reports": game.combat.reports, "ai_actions": game.ai.last_actions}.duplicate(true)
+	if not game.national_policy_plan.is_empty():
+		saved["national_policy_plan"]=game.national_policy_plan.duplicate(true)
 	if game.staff_council_enabled:
 		saved["staff_council_enabled"]=true
 		saved["ai_staff"]=game.ai.staff_snapshot()
@@ -355,6 +357,7 @@ func restore(game, data: Dictionary) -> bool:
 	game.government.restore_civil_access(game,data.get("government",{}).get("civil_access",{}))
 	game.outcome = game.victory.evaluate(game)
 	game.restore_council_plan(data.get("council_plan"))
+	game.NationalPolicyPlan.restore(game,data.get("national_policy_plan"))
 	game.restore_major_council_order(data.get("major_council_order"))
 	game.restore_foreign_council_cases(data.get("foreign_council_cases"))
 	game.restore_economic_council_choices(data.get("economic_council_choices"))
