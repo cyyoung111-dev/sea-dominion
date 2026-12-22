@@ -18,7 +18,6 @@ var tactical = preload("res://scripts/naval/tactical_battle.gd").new()
 var victory = preload("res://scripts/core/victory_state.gd").new()
 var outcome: Dictionary = {}
 var chronicle: Array = []
-const COUNCIL_DISPATCH_LIMIT := 8
 const COUNCIL_HISTORY_MONTHS := 3
 const COUNCIL_RESOURCE_KEYS := ["gold","steel","food","oil","parts"]
 var council_dispatches: Array[Dictionary] = []
@@ -1091,7 +1090,7 @@ func _council_dispatch_review(raw: Variant) -> Dictionary:
 
 # Accept only existing same-country roster identities or an explicitly vacant office.
 func _civil_review_person(person: String) -> bool:
-	return person.is_empty() or (person.length()<=100 and government.ROSTER.data["people"].any(func(row): return row["en"]==person and row["side"]==side))
+	return person.is_empty() or (person.length()<=100 and NationalStaff.known(person,side))
 
 func _civil_review_outcome(kind: String, was: int, target: int, actual: int, retained: bool) -> String:
 	if not retained:
@@ -1201,7 +1200,8 @@ func _archive_council_advice(row: Dictionary) -> void:
 	var result := str(advice.get("outcome",""))
 	var person := str(advice.get("person",""))
 	var role := str(review.get("role",""))
-	if result not in ["met","partial","missed"] or government.person_entry(person,side,date_for_turn(year,start_month,int(row["turn"]))[0]).is_empty():
+	var date := date_for_turn(year,start_month,int(row["turn"]))
+	if result not in ["met","partial","missed"] or government.person_entry(person,side,int(date[0]),int(date[1])).is_empty():
 		return
 	var office: Dictionary = council_reputation.get(role,{})
 	var record: Dictionary = office.get(person,{})
@@ -1220,7 +1220,7 @@ func restore_council_reputation(raw: Variant) -> void:
 			var entry: Variant = office[person]
 			if not person is String or not entry is Dictionary or entry.get("last") not in ["met","partial","missed"] or not _plan_int(entry.get("score"),-2,2):
 				continue
-			if not government.ROSTER.data["people"].any(func(row): return row["en"]==person and row["side"]==side):
+			if not NationalStaff.known(person,side):
 				continue
 			if not council_reputation.has(role):
 				council_reputation[role] = {}
@@ -1261,19 +1261,8 @@ func record_council_dispatch(title: String, result: String, before: Dictionary, 
 		var change: int = int(after[key])-int(before[key])
 		if change != 0:
 			delta[key] = change
-	var reports := council_dispatches.filter(func(row): return row["turn"]==turn)
-	if reports.size()>=COUNCIL_DISPATCH_LIMIT:
-		var evicted: Dictionary = reports[0]
-		for old_report: Dictionary in reports:
-			if old_report.get("review",{}).get("advice",{}).is_empty() and not old_report.get("review",{}).has("economic_policy"):
-				evicted = old_report
-				break
-		if evicted.get("review",{}).get("advice",{}).get("pledged",false) or evicted.get("review",{}).has("economic_policy"):
-			for old_report: Dictionary in reports:
-				if not old_report.get("review",{}).get("advice",{}).get("pledged",false) and not old_report.get("review",{}).has("economic_policy"):
-					evicted = old_report
-					break
-		council_dispatches.erase(evicted)
+	# The display may be compact, but unsettled orders are evidence for month-end
+	# and adviser reputation. Retain every dispatch until the existing history horizon.
 	var row := {"turn":turn,"title":title,"result":result,"delta":delta}
 	var clean := _council_dispatch_review(review)
 	if has_council_reserve_commitment() and clean.has("advice"):
@@ -1331,16 +1320,15 @@ func last_council_dispatches() -> Array[Dictionary]:
 # The report is optional display data. A legacy or invalid report cannot affect the campaign.
 func restore_council_dispatches(raw: Variant) -> void:
 	council_dispatches.clear()
-	if not raw is Array or raw.size()>COUNCIL_DISPATCH_LIMIT*(COUNCIL_HISTORY_MONTHS+1):
+	if not raw is Array:
 		return
-	var counts: Dictionary = {}
 	for row in raw:
 		if not row is Dictionary or not row.get("title") is String or not row.get("result") is String or not row.get("delta") is Dictionary:
 			continue
 		var stamp = row.get("turn")
 		if not (stamp is int or stamp is float) or not is_finite(float(stamp)) or stamp!=floorf(float(stamp)) or stamp<maxi(1,turn-COUNCIL_HISTORY_MONTHS) or stamp>turn:
 			continue
-		if row["title"].is_empty() or row["title"].length()>180 or row["result"].length()>180 or int(counts.get(stamp,0))>=COUNCIL_DISPATCH_LIMIT:
+		if row["title"].is_empty() or row["title"].length()>180 or row["result"].length()>180:
 			continue
 		var delta := {}
 		for key: String in COUNCIL_RESOURCE_KEYS:
@@ -1366,7 +1354,6 @@ func restore_council_dispatches(raw: Variant) -> void:
 					civil.erase("outcome")
 		if not clean.is_empty():
 			council_dispatches.back()["review"] = clean
-		counts[stamp] = int(counts.get(stamp,0))+1
 
 func owned_count() -> int:
 	var count := 0

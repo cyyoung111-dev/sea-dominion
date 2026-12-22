@@ -182,6 +182,7 @@ func _run() -> void:
 	_dynamic_quarter_paths(saver)
 	await _staff_narrative_all_campaigns(ui,saver)
 	await _staff_rollover_and_results(ui,saver)
+	await _many_council_receipts(ui,saver)
 	await _national_goal_focus_paths(ui,saver)
 	await _focused_goal_receipt_paths(ui,saver)
 	_steel_two_meetings(ui,saver)
@@ -2221,7 +2222,7 @@ func _ordinary_reserve_commitment(ui,saver) -> void:
 		check(g.council_dispatches.filter(func(row):return row.get("review",{}).get("advice",{}).get("pledged",false)).size()==1,"A second reserve order cannot duplicate the explicit promise")
 		for i in range(9):
 			g.record_council_dispatch("일반 명령 "+str(i),"확인",g.monthly_snapshot())
-		check(g.council_dispatches.size()==Game.COUNCIL_DISPATCH_LIMIT and g.has_council_reserve_commitment(),"Visible receipt limit keeps the one live promise")
+		check(g.council_dispatches.size()==11 and g.has_council_reserve_commitment(),"All receipts and the one live promise survive beyond the compact view")
 		var pending = Game.new()
 		check(saver.restore(pending,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and pending.has_council_reserve_commitment(),"Unsettled promise survives a save/reload")
 		pending.trade.cash_reserve = target if case!="setting_short" else 90
@@ -3704,3 +3705,77 @@ func _fleet_battle_review_and_receipt(ui,saver) -> void:
 	ui._show_game()
 	ui._refresh_campaign()
 	await process_frame
+
+
+func _many_council_receipts(ui,saver) -> void:
+	var previous=ui.campaign
+	var previous_size:=root.size
+	var g:=Game.new()
+	var peers:Array=g.scenario.ANCHORS.data[str(Game.YEARS[0])]["defaults"]["uk"]["4"].duplicate()
+	check(g.start("uk",0,peers),"Large council fixture starts")
+	Historic.apply_resources(g,true)
+	g.enable_staff_council()
+	g.economy.gold=100000
+	ui._close_council();ui.campaign=g;ui.playtest_session=false;ui._show_game();ui._refresh_campaign()
+	root.size=Vector2i(360,740);await process_frame
+	ui._toggle_advisors();ui._choose_advisor_category("priority");await process_frame
+	ui.council_civil_open=true;ui.council_civil_kind="commerce"
+	var executed:int=0
+	var expected_cost:int=0
+	var starting_cash:int=g.economy.gold
+	var first:String=""
+	for id:int in range(g.ports.size()):
+		if g.ports[id]["owner"]!="uk":continue
+		var q:Dictionary=g.government.civil_investment_quote(g,id,"commerce")
+		if q.has("error"):continue
+		var held:=Budget.forecast(g)
+		var plan:=Budget.forecast(g,{},{"role":"civil_investment","quote":q})
+		var authors:Dictionary={"person":str(ui._council_speaker("administration",{"port":id}).get("key","")),"finance":str(ui._council_speaker("finance").get("key",""))}
+		if ui._execute_council_civil(q,held,plan,g.turn,authors):
+			executed+=1;expected_cost+=int(q["cash"])
+			if executed==1:first=g.council_dispatches.back()["title"]
+		if executed==10:break
+	check(executed==10 and g.council_dispatches.size()==10 and g.council_dispatches[0]["title"]==first,"Ten confirmed investments keep the first through tenth receipts")
+	check(g.economy.gold==starting_cash-expected_cost,"Actual cash charges remain exact")
+	var before:Dictionary=saver.snapshot(g)
+	ui._refresh_first_turn();await process_frame
+	var current:Control=ui.advisor_details.find_child("CurrentCouncilDispatch",true,false)
+	var toggle:Button=current.find_child("CurrentCouncilDispatchToggle",true,false) if current!=null else null
+	check(toggle!=null and current.find_child("CurrentCouncilResult_9",true,false)==null,"Current council starts compact, exposes full history")
+	if toggle!=null:
+		toggle.pressed.emit();await process_frame
+		current=ui.advisor_details.find_child("CurrentCouncilDispatch",true,false)
+		var oldest:Label=current.find_child("CurrentCouncilResult_9",true,false) if current!=null else null
+		check(oldest!=null and oldest.text==first,"Earliest executed decision visible before advancing")
+	check(before==saver.snapshot(g),"Expanding receipts spends nothing")
+	var restored:=Game.new()
+	check(saver.restore(restored,JSON.parse_string(JSON.stringify(before))) and restored.council_dispatches==g.council_dispatches,"Ten unsettled records retain order through reload")
+	check(restored.advance() and restored.last_council_dispatches().size()==10,"All ten decisions enter the actual next-month report")
+	var evaluated:Array=restored.last_council_dispatches().filter(func(row):return row.get("review",{}).get("advice",{}).has("outcome"))
+	check(evaluated.size()==10,"All ten original advisers' investment outcomes settle")
+	if not evaluated.is_empty():
+		var old:Dictionary=evaluated[0]
+		var person:String=old["review"]["advice"]["person"]
+		check(not person.is_empty() and Game.NationalStaff.known(person,"uk"),"Historical named specialist is recognized in evidence")
+		check(not restored.council_advice_record(person,"administration")["last"].is_empty(),"Specialist retains actual performance in council")
+		var archive:=Game.new()
+		check(saver.restore(archive,saver.snapshot(restored)),"Specialist archival fixture restores")
+		for row:Dictionary in archive.last_council_dispatches():archive._archive_council_advice(row)
+		var prior:Dictionary=archive.council_reputation.duplicate(true)
+		archive.restore_council_reputation(prior)
+		check(archive.council_reputation==prior and archive.council_reputation.get("administration",{}).has(person),"Historical specialists' settled trust survives archive readback")
+
+	var settled_copy:=Game.new()
+	check(saver.restore(settled_copy,JSON.parse_string(JSON.stringify(saver.snapshot(restored)))) and settled_copy.last_council_dispatches()==restored.last_council_dispatches(),"All ten settled records survive reload")
+	ui._close_council();ui.campaign=settled_copy;ui._show_game();ui._refresh_campaign();await process_frame
+	ui._toggle_advisors();ui._choose_advisor_category("priority");await process_frame
+	var story:Control=ui.advisor_details.find_child("NationalStoryCouncil",true,false)
+	var more:Button=story.find_child("NationalStoryResultsToggle",true,false) if story!=null else null
+	check(more!=null and story.find_child("NationalStoryResult_9",true,false)!=null,"Next council includes every confirmed order")
+	if more!=null:
+		more.pressed.emit()
+		var compare:Button=story.find_child("NationalStoryResultCompare_9",true,false)
+		if compare!=null:compare.pressed.emit()
+		var detail:Control=story.find_child("NationalStoryResultDetails_9",true,false)
+		check(detail!=null and detail.visible and detail.find_child("CouncilCivilActualOutcome",true,false)!=null,"Earliest order has an actual month-end comparison")
+	ui._close_council();ui.campaign=previous;root.size=previous_size;ui._show_game();ui._refresh_campaign();await process_frame
