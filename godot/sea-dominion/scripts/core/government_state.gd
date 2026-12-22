@@ -1,5 +1,6 @@
 extends RefCounted
 var treaties: Array = []
+var treaty_turns: Dictionary = {}
 var civil: Array = []
 const ROSTER = preload("res://data/naval_roster.json")
 const ROLES = {"operations":"command", "logistics":"logistics", "intelligence":"intel"}
@@ -29,6 +30,7 @@ var civil_supply_turn: int = 0
 
 func reset() -> void:
 	treaties.clear()
+	treaty_turns.clear()
 	civil.clear()
 	staff.clear()
 	appointments.clear()
@@ -261,6 +263,7 @@ func treaty(game, partner: String) -> bool:
 		return false
 	game.economy.gold -= 30
 	treaties.append(partner)
+	treaty_turns[partner]=game.turn
 	return true
 
 # Historical availability uses the source roster's exclusive end year.
@@ -535,10 +538,19 @@ func intelligence_operation(game, partner: String, kind: String, other: String =
 	return true
 
 func snapshot() -> Dictionary:
-	return {"treaties": treaties, "civil": civil, "staff": staff, "appointments": appointments, "intelligence": intelligence, "used": used, "cabinet": cabinet, "armistices": armistices, "civil_access":{"agreements":civil_access,"last_supply":civil_supply_turn}, "personnel": {"postings":field_postings,"locks":posting_turns,"education":education,"graduates":graduates}}.duplicate(true)
+	var actual_treaty_turns:Dictionary={}
+	for peer:String in treaty_turns:
+		if treaties.has(peer):actual_treaty_turns[peer]=treaty_turns[peer]
+	return {"treaties": treaties, "treaty_turns":actual_treaty_turns, "civil": civil, "staff": staff, "appointments": appointments, "intelligence": intelligence, "used": used, "cabinet": cabinet, "armistices": armistices, "civil_access":{"agreements":civil_access,"last_supply":civil_supply_turn}, "personnel": {"postings":field_postings,"locks":posting_turns,"education":education,"graduates":graduates}}.duplicate(true)
 
 func restore(data: Dictionary) -> void:
 	treaties = data.get("treaties", []).duplicate(true)
+	treaty_turns.clear()
+	var dates:Variant=data.get("treaty_turns",{})
+	if dates is Dictionary:
+		for peer:Variant in dates:
+			var v:Variant=dates[peer]
+			if peer is String and treaties.has(peer) and (v is int or v is float) and is_finite(float(v)) and v==int(v) and int(v)>0 and int(v)<=1000000:treaty_turns[peer]=int(v)
 	# JSON numeric IDs may restore as floats. Keep the actual recorded port
 	# identities canonical so a saved civil investment still counts at victory.
 	civil = []
@@ -554,9 +566,81 @@ func restore(data: Dictionary) -> void:
 	cabinet = data.get("cabinet", {}).duplicate(true)
 	armistices = data.get("armistices", {}).duplicate(true)
 
+# Common offer for staffed regular campaigns. Existing alliances and old
+# non-staffed saves are not rewritten. No random rolls or automatic treaty.
+func alliance_quote(game,partner:String) -> Dictionary:
+	if game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or partner==game.side or not game.participants.has(partner) or not game.trade.treasury.has(partner):return {"error":"현재 협상할 상대가 아닙니다."}
+	var relation:String=game.diplomacy.relation(game.side,partner)
+	if relation not in ["peace","truce"]:return {"error":"평화 또는 휴전 관계에서만 동맹 제안을 검토합니다."}
+	if used.get("diplomacy",0)==game.turn:return {"error":"이번 달 외교 명령을 이미 집행했습니다."}
+	if int(treaty_turns.get(partner,0))==game.turn:return {"error":"새 통상협정의 성과를 다음 달에 확인한 뒤 동맹을 검토하세요."}
+	if not game.ports.any(func(p):return p["owner"]==partner):return {"error":"상대국이 현재 운영하는 항구가 없습니다."}
+	var common:Array[String]=[]
+	var shared:Array[String]=[]
+	var conflict:Array[String]=[]
+	for third:String in game.participants:
+		if third in [game.side,partner]:continue
+		var ours:String=game.diplomacy.relation(game.side,third)
+		var theirs:String=game.diplomacy.relation(partner,third)
+		if ours=="war" and theirs=="war":common.append(third)
+		if ours=="ally" and theirs=="ally":shared.append(third)
+		if (ours=="ally" and theirs=="war") or (ours=="war" and theirs=="ally"):conflict.append(third)
+	var delivered:int=0
+	for i:int in range(mini(game.trade.routes.size(),game.trade.last.size())):
+		if game.trade.routes[i].get("partner")==partner:
+			delivered+=maxi(0,int(game.trade.last[i].get("amount",0)))
+	var initial:String=Scenario.opening_relation(game.side,partner,game.year,game.trade.legacy_opening)
+	var historical:bool=not game.alternate_history
+	var treaty_live:bool=treaties.has(partner)
+	var response:int=(10 if relation=="peace" else -20)+(12 if treaty_live else 0)+(15 if delivered>0 else 0)+mini(2,common.size())*16+mini(2,shared.size())*10+(20 if initial=="ally" else (-30 if initial=="war" else 0))+clampi(int(bonus(game,"diplomacy"))*4,0,8)-mini(4,conflict.size())*25
+	var minimum:int=44 if historical else 32
+	var reason:String="accepted"
+	if not conflict.is_empty():reason="third_conflict"
+	elif historical and initial=="war":reason="historical_adversary"
+	elif historical and not treaty_live and initial!="ally":reason="treaty_required"
+	elif response<minimum:reason="insufficient_interest"
+	var accepted:bool=reason=="accepted"
+	var count:int=0
+	for port:Dictionary in game.ports:
+		if port["owner"]==partner:count+=1
+	# Larger diplomatic commitments need a larger payment; refusal costs no money.
+	var fee:int=clampi(80-floori(float(response-minimum)/2.0)+count*2,45,150)
+	var cost:int=fee if accepted else 0
+	var quote:Dictionary={"peer":partner,"turn":game.turn,"relation":relation,"initial":initial,"treaty":treaty_live,"delivered":delivered,
+		"common":common,"shared":shared,"conflict":conflict,"response":response,"minimum":minimum,"reason":reason,"accepted":accepted,
+		"fee":fee,"cost":cost,"balance":game.economy.gold-cost,"reserve":game.trade.cash_reserve}
+	if accepted and int(quote["balance"])<int(quote["reserve"]):quote["error"]="수락 조건은 충족하지만 협정비를 지불하면 예비금이 부족합니다."
+	return quote
+
+# Success means a proposal was processed; a recorded decline consumes the
+# diplomatic opportunity, never funds or fabricated relationship/goal changes.
+func confirm_alliance(game,q:Dictionary) -> bool:
+	if q.is_empty() or q.has("error") or alliance_quote(game,str(q.get("peer","")))!=q:return false
+	var peer:String=q["peer"]
+	var before:Dictionary=game.monthly_snapshot()
+	var goals:Dictionary=game._council_goal_snapshot()
+	if q["accepted"]:
+		if not game.diplomacy.change(game.side,peer,"ally"):return false
+		game.economy.gold-=int(q["cost"])
+		game.trade.treasury[peer]=int(game.trade.treasury[peer])+int(q["cost"])
+		armistices.erase(peer)
+		reconcile_civil_access(game)
+	used["diplomacy"]=game.turn
+	var actual:Dictionary=game._council_goal_snapshot()
+	var changes:Array[Dictionary]=[]
+	for name:String in actual:
+		if goals.has(name) and actual[name]["target"]==goals[name]["target"] and actual[name]["actual"]!=goals[name]["actual"]:
+			changes.append({"name":name,"before":goals[name]["actual"],"after":actual[name]["actual"],"target":actual[name]["target"]})
+	var evidence:Dictionary={"peer":peer,"accepted":q["accepted"],"reason":q["reason"],"response":q["response"],"minimum":q["minimum"],"conflict":q["conflict"].duplicate(),"cost":q["cost"]}
+	game.record_council_dispatch("동맹 제안 · "+peer,"동맹 수락 · 실제 관계 변경" if q["accepted"] else "동맹 거절 · 비용 차감 없음",before,{"role":"diplomacy","expected":"상대 수락 및 실제 목표 평가","goal_checked":true,"goals":changes,"alliance":evidence})
+	return true
+
 func negotiate(game, partner: String, relation: String) -> bool:
 	if game.battle_active or partner == game.side or not game.participants.has(partner) or used.get("diplomacy", 0) == game.turn:
 		return false
+	if relation=="ally" and game.staff_council_enabled:
+		var q:=alliance_quote(game,partner)
+		return not q.has("error") and q.get("accepted",false) and confirm_alliance(game,q)
 	var current: String = game.diplomacy.relation(game.side, partner)
 	if relation == "extend":
 		var remaining: int = int(armistices.get(partner,0)) - game.turn
