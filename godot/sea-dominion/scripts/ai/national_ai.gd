@@ -4,6 +4,9 @@ const WORLD = preload("res://data/world_registry.json")
 const ROSTER = preload("res://data/naval_roster.json")
 const ECONOMY = preload("res://scripts/economy/economy_state.gd")
 var economies: Dictionary = {}
+var background_economies: Dictionary = {}
+const GOALS=preload("res://data/national_goals.json")
+const Historic=preload("res://scripts/core/historic_opening.gd")
 var difficulty: String = "normal"
 var last_actions: Array = []
 var adjacency: Dictionary = {}
@@ -28,6 +31,7 @@ func opening_capture_cap(turn: int) -> int:
 
 func initialize(nations: Array, player: String, ports: Array) -> void:
 	economies.clear()
+	background_economies.clear()
 	staff_enabled=false
 	staff_cabinets.clear()
 	staff_results.clear()
@@ -56,14 +60,85 @@ func enable_staff(game) -> void:
 		var e=economies[side]
 		e.policy_tradeoffs=game.economy.policy_tradeoffs and e.material_storage_balance
 
+# Background countries own real abstract civilian wallets and stocks but do
+# not add fleets, combat commands, direct mandates or new player charges.
+# Only recommended-mode new campaigns opt in; old saves and manual scope stay unchanged.
+func enable_background(game) -> void:
+	if not staff_enabled or game.turn!=1:return
+	background_economies.clear()
+	for side:String in GOALS.data:
+		if game.participants.has(side):continue
+		var e=ECONOMY.new()
+		e.initialize(game.ports,side)
+		e.oil_sector_rate=Historic.sector_rate(side,game.year)
+		e.material_storage_balance=game.economy.material_storage_balance
+		e.surplus_balance=game.economy.surplus_balance
+		e.policy_tradeoffs=game.economy.policy_tradeoffs
+		var opening:Dictionary=Historic._regular_profile(side,game.year,game.start_month,game.ports,e)
+		e.gold=int(opening["gold"])
+		for resource:String in e.resources:e.resources[resource]=int(opening[resource])
+		background_economies[side]=e
+
+func _background_snapshot() -> Dictionary:
+	var out:Dictionary={}
+	for side:String in background_economies:
+		var e=background_economies[side]
+		out[side]={"gold":e.gold,"resources":e.resources.duplicate(),"policy":e.policy}
+	return out
+
+func _restore_background(game, raw:Variant) -> void:
+	background_economies.clear()
+	if not raw is Dictionary or raw.is_empty() or raw.size()!=GOALS.data.size()-game.participants.size():return
+	var next:Dictionary={}
+	for side:Variant in raw:
+		if not side is String or not GOALS.data.has(side) or game.participants.has(side):return
+		var row:Variant=raw[side]
+		if not row is Dictionary or not game._plan_int(row.get("gold"),-1000000000,1000000000) or row.get("policy") not in ECONOMY.POLICY_LABELS:return
+		var stocks:Variant=row.get("resources")
+		if not stocks is Dictionary or stocks.size()!=4:return
+		for key:String in ["steel","food","oil","parts"]:
+			if not game._plan_int(stocks.get(key),0,9999):return
+		var e=ECONOMY.new()
+		e.initialize(game.ports,side)
+		e.material_storage_balance=game.economy.material_storage_balance
+		e.surplus_balance=game.economy.surplus_balance
+		e.policy_tradeoffs=game.economy.policy_tradeoffs
+		e.oil_sector_rate=Historic.sector_rate(side,game.year)
+		e.gold=int(row["gold"]);e.policy=row["policy"]
+		for key:String in e.resources:e.resources[key]=int(stocks[key])
+		next[side]=e
+	background_economies=next
+
+func _settle_background(game) -> void:
+	for side:String in background_economies:
+		var e=background_economies[side]
+		if (game.turn-1)%3==0:
+			e.policy="trade" if e.gold<CIVIL_CASH_RESERVE*2 else ("security" if int(e.resources["food"])<CIVIL_FOOD_TARGET else "balanced")
+		e.settle(game.ports,side,[])
+
+func _civil_actors() -> Dictionary:
+	var result:Dictionary=economies.duplicate()
+	result.merge(background_economies)
+	return result
+
+func _civil_relation(game,a:String,b:String) -> String:
+	if game.participants.has(a) and game.participants.has(b):return game.diplomacy.relation(a,b)
+	# Offstage trade uses the historical opening relationship only.
+	# It may establish a continuing commercial partner, not invent new wars.
+	return Scenario.opening_relation(a,b,game.year,game.trade.legacy_opening)
+
 func staff_snapshot() -> Dictionary:
-	return {"cabinets":staff_cabinets,"results":staff_results}.duplicate(true) if staff_enabled else {}
+	if not staff_enabled:return {}
+	var result:Dictionary={"cabinets":staff_cabinets,"results":staff_results}.duplicate(true)
+	if not background_economies.is_empty():result["background"]=_background_snapshot()
+	return result
 
 func restore_staff(game, raw: Variant) -> void:
 	staff_enabled=game.staff_council_enabled
-	staff_cabinets.clear();staff_results.clear()
+	staff_cabinets.clear();staff_results.clear();background_economies.clear()
 	if not staff_enabled:return
 	var source:Dictionary=raw if raw is Dictionary else {}
+	_restore_background(game,source.get("background",{}))
 	var cabinets:Dictionary=source.get("cabinets",{}) if source.get("cabinets",{}) is Dictionary else {}
 	var results:Dictionary=source.get("results",{}) if source.get("results",{}) is Dictionary else {}
 	for side:String in economies:
@@ -157,7 +232,7 @@ static func civil_receipts(game, raw: Variant, month:int) -> Array[Dictionary]:
 		if not row is Dictionary or row.get("action")!="civil_exchange" or not game._plan_int(row.get("month"),month,month):continue
 		var buyer:Variant=row.get("side")
 		var supplier:Variant=row.get("supplier")
-		if not buyer is String or not supplier is String or buyer==supplier or not game.ai.economies.has(buyer) or not game.ai.economies.has(supplier) or visited.has(buyer) or visited.has(supplier):continue
+		if not buyer is String or not supplier is String or buyer==supplier or (not game.ai.economies.has(buyer) and not game.ai.background_economies.has(buyer)) or (not game.ai.economies.has(supplier) and not game.ai.background_economies.has(supplier)) or visited.has(buyer) or visited.has(supplier):continue
 		if not game._plan_int(row.get("amount"),1,CIVIL_EXCHANGE_CAP) or not game._plan_int(row.get("streak"),1,3):continue
 		if not game._plan_int(row.get("paid"),int(row["amount"])*CIVIL_PRICE,int(row["amount"])*CIVIL_PRICE):continue
 		if not row.get("decision") in ["delivered","accepted","third_conflict","historical_conflict","no_shared_ally","reserve"]:continue
@@ -190,7 +265,7 @@ static func civil_history(game) -> Array[Dictionary]:
 
 func _civil_agreement(game,buyer:String,supplier:String,streak:int) -> Dictionary:
 	var result:Dictionary={"decision":"delivered","fee":0,"third":""}
-	if streak<3 or game.diplomacy.relation(buyer,supplier)!="peace":return result
+	if not economies.has(buyer) or not economies.has(supplier) or streak<3 or game.diplomacy.relation(buyer,supplier)!="peace":return result
 	# A new alliance requires proven repeat cooperation and compatible existing
 	# commitments. Historical adversaries are not automatically reconciled.
 	if not game.alternate_history and Scenario.opening_relation(buyer,supplier,game.year,game.trade.legacy_opening)=="war":
@@ -216,20 +291,21 @@ func _civil_agreement(game,buyer:String,supplier:String,streak:int) -> Dictionar
 	return result
 
 func _civilian_exchange(game, previous:Array[Dictionary]) -> void:
+	var actors:=_civil_actors()
 	var active:Dictionary={}
 	for p:Dictionary in game.ports:
-		if economies.has(p.get("owner")) and int(p.get("damage",100))<40 and int(p.get("order",0))>=60:
+		if actors.has(p.get("owner")) and int(p.get("damage",100))<40 and int(p.get("order",0))>=60:
 			active[p["owner"]]=true
 	var buyers:Array=active.keys()
 	buyers.sort_custom(func(a,b):
-		var x:int=economies[a].resources["food"];var y:int=economies[b].resources["food"]
+		var x:int=actors[a].resources["food"];var y:int=actors[b].resources["food"]
 		return x<y if x!=y else str(a)<str(b))
 	var used:Dictionary={}
 	for buyer:String in buyers:
-		var wallet=economies[buyer]
+		var wallet=actors[buyer]
 		if used.has(buyer) or int(wallet.resources["food"])>=CIVIL_FOOD_TARGET or wallet.gold<CIVIL_CASH_RESERVE+CIVIL_PRICE:continue
 		var suppliers:Array=active.keys().filter(func(peer):
-			return peer!=buyer and not used.has(peer) and game.diplomacy.relation(buyer,peer) in ["peace","ally","truce"] and int(economies[peer].resources["food"])>CIVIL_FOOD_FLOOR)
+			return peer!=buyer and not used.has(peer) and _civil_relation(game,buyer,peer) in ["peace","ally","truce"] and int(actors[peer].resources["food"])>CIVIL_FOOD_FLOOR)
 		if suppliers.is_empty():continue
 		var prior:Dictionary={}
 		for row:Dictionary in previous:
@@ -238,12 +314,12 @@ func _civilian_exchange(game, previous:Array[Dictionary]) -> void:
 			if a==b:return false
 			if a==prior.get("supplier"):return true
 			if b==prior.get("supplier"):return false
-			var aa:bool=game.diplomacy.relation(buyer,a)=="ally";var bb:bool=game.diplomacy.relation(buyer,b)=="ally"
+			var aa:bool=_civil_relation(game,buyer,a)=="ally";var bb:bool=_civil_relation(game,buyer,b)=="ally"
 			if aa!=bb:return aa
-			var x:int=economies[a].resources["food"];var y:int=economies[b].resources["food"]
+			var x:int=actors[a].resources["food"];var y:int=actors[b].resources["food"]
 			return x>y if x!=y else str(a)<str(b))
 		var supplier:String=suppliers[0]
-		var exporter=economies[supplier]
+		var exporter=actors[supplier]
 		var amount:int=mini(CIVIL_EXCHANGE_CAP,mini(CIVIL_FOOD_TARGET-int(wallet.resources["food"]),mini(int(exporter.resources["food"])-CIVIL_FOOD_FLOOR,floori(float(wallet.gold-CIVIL_CASH_RESERVE)/CIVIL_PRICE))))
 		if amount<=0:continue
 		var paid:int=amount*CIVIL_PRICE
@@ -349,7 +425,9 @@ func advance(game) -> void:
 		if acted < int(policy["actorCap"]) and game.turn % 4 == 0:
 			_develop(game,side,economy)
 
-	if staff_enabled:_civilian_exchange(game,previous)
+	if staff_enabled:
+		_settle_background(game)
+		_civilian_exchange(game,previous)
 
 func _reinforce(game, side: String, economy) -> bool:
 	for order in game.naval.construction:

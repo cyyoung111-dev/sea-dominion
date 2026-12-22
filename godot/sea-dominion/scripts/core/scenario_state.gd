@@ -1,5 +1,6 @@
 extends RefCounted
 const ANCHORS = preload("res://data/web_scenario_anchors.json")
+const RECOMMENDED = preload("res://data/recommended_campaign_participants.json")
 const WORLD = preload("res://data/world_registry.json")
 const YEARS = [1939, 1940, 1941, 1942, 1943, 1944]
 const TIMELINE = preload("res://data/campaign_timeline.json")
@@ -21,6 +22,9 @@ const JULY = {
 	1942: {"브레스트":"de","트론헤임":"de","웨이크섬":"jp","마닐라":"jp","싱가포르":"jp","라바울":"jp","과달카날":"jp","바타비아":"jp","수라바야":"jp","암본":"jp","발릭파판":"jp","사이판":"jp","콰잘레인":"jp"}
 }
 const TITLES = {1939:"유럽 전쟁 발발",1940:"이탈리아 참전과 지중해 전선",1941:"태평양 전쟁 개전",1942:"미드웨이 이후, 과달카날 반격",1943:"대서양 호송전의 분기점",1944:"레이테만과 필리핀 탈환"}
+static func recommended_participants(side:String,year:int) -> Array:
+	return RECOMMENDED.data.get(str(year),{}).get(side,[]).duplicate()
+
 static func period(year: int) -> Dictionary:
 	return TIMELINE.data[str(year)]
 

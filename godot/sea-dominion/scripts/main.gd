@@ -633,6 +633,7 @@ func _build_campaign_controls() -> void:
 	_display_heading(_label(faction_panel,"캠페인 규모 · 참가국"),UI_SECTION_SIZE)
 	var scope_options := _row(faction_panel)
 	start_scope = _option(scope_options,"참가국 수")
+	_item(start_scope,"국가·시대별 추천 · 배경국 포함",0)
 	for count in [4,8,12,27]:
 		_item(start_scope,{"4":"소형","8":"중형","12":"대형","27":"세계"}[str(count)] + " · %d개국" % count,count)
 	participant_toggle = CheckButton.new()
@@ -921,6 +922,8 @@ func _start_campaign() -> void:
 	else:
 		HistoricOpening.configure_regular(campaign)
 		campaign.enable_staff_council()
+		if int(_selected(start_scope,0))==0 and not participant_toggle.button_pressed and str(_selected(start_goal,"national"))!="world":
+			campaign.ai.enable_background(campaign)
 	_show_game()
 	_refresh_campaign()
 	message.text = "" if campaign.turn == 1 else "함대를 선택해 작전을 시작하세요."
@@ -6469,6 +6472,8 @@ func _refresh_faction_choices(relations) -> void:
 						break
 		groups[kind].append(key)
 	participant_count.text = "%d개국 참가 · 플레이 국가 포함" % selected.size()
+	if not fixed_world and not participant_toggle.button_pressed and int(_selected(start_scope,0))==0:
+		participant_count.text = "핵심 %d개국 · 배경 외교·경제 %d개국" % [selected.size(),GOALS.data.size()-selected.size()]
 	participant_toggle.disabled = fixed_world
 	var choices: Array = []
 	for kind in ["war","ally","neutral","other"]:
@@ -6587,7 +6592,11 @@ func _toggle_manual_participants(enabled: bool) -> void:
 	_preview()
 
 func _automatic_participants() -> Array:
-	var count: int = 27 if _selected(start_goal,"national") == "world" else int(_selected(start_scope,4))
+	var count: int = 27 if _selected(start_goal,"national") == "world" else int(_selected(start_scope,0))
+	if count==0:
+		var recommendation:Array=ScenarioState.recommended_participants(chosen_side,_country_preview_year())
+		if not recommendation.is_empty():return recommendation
+		count=4
 	return ScenarioState.ANCHORS.data[str(_country_preview_year())]["defaults"][chosen_side][str(count)].duplicate()
 
 func _year_changed(_unused: int) -> void:
@@ -12413,6 +12422,12 @@ func _render_world_council(parent:VBoxContainer,brief:Dictionary) -> void:
 			link.custom_minimum_size.y=44
 		if changed.size()>3:_label(panel,"그 외 %d건 · 외교 화면에서 전체 관계 확인" % (changed.size()-3))
 	var civil:Array=campaign.ai.civil_history(campaign)
+	if not campaign.ai.background_economies.is_empty():
+		_label(panel,"핵심 %d개국 · 배경 %d개국 민간 경제·교역 진행" % [campaign.participants.size(),campaign.ai.background_economies.size()]).name="InternationalBackground"
+		civil.sort_custom(func(a,b):
+			var aa:bool=campaign.participants.has(a["side"]) or campaign.participants.has(a["supplier"])
+			var bb:bool=campaign.participants.has(b["side"]) or campaign.participants.has(b["supplier"])
+			return aa and not bb if aa!=bb else int(a["month"])>int(b["month"]))
 	if not civil.is_empty():
 		_label(panel,"최근 3개월 AI 민간 교역 상대 %d건 · 실제 이행" % civil.size()).name="InternationalCivilExchange"
 		for i:int in range(mini(3,civil.size())):
@@ -12422,8 +12437,10 @@ func _render_world_council(parent:VBoxContainer,brief:Dictionary) -> void:
 			if not str(row["third"]).is_empty():line+=" · "+_nation_name(row["third"])
 			if row["fee"]>0:line+=" · 각각 %d백만 협정비" % row["fee"]
 			_label(panel,line).name="InternationalCivilReceipt_"+str(i)
-			var link:=_button(panel,_nation_name(row["supplier"])+" 관계·교역 검토",_open_world_peer.bind(row["supplier"],campaign.turn,campaign.get_instance_id()))
-			link.name="InternationalCivilPeer_"+str(i);link.custom_minimum_size.y=44
+			var partner:String=row["supplier"] if campaign.participants.has(row["supplier"]) else (row["side"] if campaign.participants.has(row["side"]) else "")
+			if not partner.is_empty():
+				var link:=_button(panel,_nation_name(partner)+" 관계·교역 검토",_open_world_peer.bind(partner,campaign.turn,campaign.get_instance_id()))
+				link.name="InternationalCivilPeer_"+str(i);link.custom_minimum_size.y=44
 		if civil.size()>3:_label(panel,"그 외 실제 민간 교역 %d건" % (civil.size()-3))
 	var peers:Array=current["exposed"]+current["enemies"]+current["allies"]+current["available"]
 	if not peers.is_empty():
