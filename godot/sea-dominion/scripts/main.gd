@@ -12320,6 +12320,73 @@ func _review_national_policy_stop(expected_turn:int) -> void:
 		advisor_result="장기 전략 중단 · 실제 정책과 과거 성과 유지"
 		return true,advisor_dialog)
 
+# Route a measured shortage to an actual participant's existing contract desk.
+# No contract, policy or payment is executed by this shortcut.
+func _open_national_material_followup(material:String,expected_turn:int,expected_game:int) -> void:
+	if playtest_session or not advisor_dialog.visible or advisor_category!="priority" or not advisor_terms.is_empty() or campaign.turn!=expected_turn or campaign.get_instance_id()!=expected_game or not campaign.foreign_council_enabled():return
+	var review:Dictionary=campaign.NationalPolicyPlan.review_followup(campaign)
+	if not review.get("material_risks",[]).any(func(row):return row["material"]==material):return
+	var friendly:Array=campaign.participants.filter(func(peer):return peer!=campaign.side and campaign.diplomacy.relation(campaign.side,peer) in ["peace","ally","truce"])
+	var partner: String=""
+	for route:Dictionary in campaign.trade.routes:
+		if route["resource"]==material and route["direction"]=="buy" and route["partner"] in friendly:
+			partner=str(route["partner"]);break
+	if partner.is_empty() and not friendly.is_empty():
+		friendly.sort_custom(func(a,b):return int(campaign.trade.foreign.get(a,{}).get(material,0))>int(campaign.trade.foreign.get(b,{}).get(material,0)))
+		partner=str(friendly[0])
+	if partner.is_empty():
+		# No available partner: let the player review the actual diplomatic list.
+		_choose_advisor_category("foreign");return
+	policy_trade_return="priority"
+	policy_trade_return_turn=campaign.turn
+	policy_trade_return_section="NationalPolicyPlan"
+	foreign_council_partner=partner
+	_choose_advisor_category("foreign")
+	_jump_to_foreign_contract.call_deferred(material)
+
+func _render_national_policy_followup(panel:VBoxContainer,p:Dictionary,m:Dictionary) -> void:
+	var follow:Dictionary=campaign.NationalPolicyPlan.review_followup(campaign)
+	var detail:Dictionary=m["trade"].get("by_resource",{})
+	if detail.is_empty():
+		_label(panel,"물자별 교역 내역 · 이전 기록에는 세부 증빙이 없습니다.").name="NationalPolicyMaterialLegacy"
+	else:
+		var lines:=PackedStringArray()
+		for material:String in ["steel","food","oil","parts"]:
+			var item:Dictionary=detail[material]
+			lines.append("%s 수입 %s / 수출 %s · 미입고 %s · 미인도 %s" % [RES[material],_tonnes(item["imports"]),_tonnes(item["exports"]),_tonnes(item["unfilled_import"]),_tonnes(item["unfilled_export"])])
+		_label(panel,"물자별 실제 교역\n"+"\n".join(lines)).name="NationalPolicyMaterialActual"
+	if follow.is_empty():return
+	var card:=_paper(panel,Color("#31454a"),true)
+	card.name="NationalPolicyFollowup"
+	_display_heading(_label(card,"월말 실적 → 이번 회의 대안"),16)
+	var flow:Dictionary=follow["oil_flow"]
+	if not flow.is_empty():
+		_label(card,"석유 실적 · 국내 생산 %s / 수입 %s / 수출 %s / 기타 %s / 순변화 %s" % [_tonnes(flow["domestic"]),_tonnes(flow["buy"]),_tonnes(flow["sell"]),_tonnes(flow["other"],true),_tonnes(flow["net"],true)]).name="NationalPolicyOilFlow"
+	if p.has("committed_reserve"):
+		_label(card,"계획 당시 약정 예비금 %d백만 · 지난 월말 적용 예비금 %d백만" % [p["committed_reserve"],m["reserve"]])
+	if follow["reserve_gap"]>0 or follow["policy_changed"]:
+		var reason:String="약정 대비 예비금 %d백만 부족" % follow["reserve_gap"] if follow["reserve_gap"]>0 else "현재 정책과 계획 불일치"
+		_dialogue_bubble(card,COUNCIL_OFFICES["finance"],OFFICE_ICONS["finance"],"“"+reason+"입니다. 정책 대안과 지출을 비교한 뒤 결정하시죠.”","재정 후속",_council_speaker("finance"))
+		_button(card,"재정·정책 대안 비교",_open_policy_followup.bind(campaign.turn)).name="NationalPolicyBudgetFollowup"
+	var risks:Array=follow["material_risks"]
+	for risk:Dictionary in risks.slice(0,2):
+		var material:String=risk["material"]
+		var evidence:String="지난 월말 %s · " % _tonnes(risk["settled"]) if int(risk["settled"])>=0 else ""
+		var unfilled_text:String=_tonnes(risk["unfilled"]) if int(risk["unfilled"])>=0 else "미기록"
+		evidence+="현재 %s / 비축 하한 %s · 지난 계약 미입고 %s" % [_tonnes(risk["current"]),_tonnes(risk["floor"]),unfilled_text]
+		_label(card,RES[material]+" · "+evidence)
+		_dialogue_bubble(card,COUNCIL_OFFICES["logistics"],OFFICE_ICONS["logistics"],"“공급 계약을 그대로 유지할지, 대체 공급과 국내 생산을 검토할지 결정해야 합니다.”","물자 후속",_council_speaker("logistics"))
+		var shortcut:=_button(card,RES[material]+" 교역·공급 대안 검토",_open_national_material_followup.bind(material,campaign.turn,campaign.get_instance_id()))
+		shortcut.name="NationalPolicyMaterialFollowup_"+material
+		shortcut.custom_minimum_size.y=44
+		shortcut.disabled=not campaign.foreign_council_enabled()
+	if risks.size()>2:_label(card,"추가 물자 부족 %d종 · 전체 교역 실적을 위에서 확인하세요." % (risks.size()-2))
+	if follow["goal_gap"]>0:
+		_label(card,"중간 목표까지 %d 남음 · 현재 승리 목표와 정책 기간을 비교하세요." % follow["goal_gap"])
+	elif risks.is_empty() and follow["reserve_gap"]==0 and not follow["policy_changed"]:
+		_label(card,"현재 확인된 물자·예비금 위험 없음 · 목표 달성 상태를 유지하는 선택도 가능합니다.")
+	_label(card,"이동과 검토는 비용을 차감하지 않습니다. 집행 시 별도 조건 확인이 필요합니다.")
+
 func _render_national_policy_plan(parent:VBoxContainer, story:Dictionary) -> void:
 	if not campaign.NationalPolicyPlan.enabled(campaign):return
 	var panel:=_paper(parent,Color("#263e40"),true)
@@ -12335,7 +12402,8 @@ func _render_national_policy_plan(parent:VBoxContainer, story:Dictionary) -> voi
 		_label(panel,"%s · %d/%d개월 · %s · %s %d → 중간 목표 %d / 승리 기준 %d" % [campaign.economy.POLICY_LABELS[p["policy"]],months.size(),p["duration"],status,p["goal"],p["baseline"],p["milestone"],p["goal_target"]]).name="NationalPolicyStatus"
 		if not months.is_empty():
 			var m:Dictionary=months.back()
-			_label(panel,"월말 실제 · 목표 %d / %d · 자금 %d / 예비금 %d백만 · 철강 %s · 식량 %s · 부품 %s" % [m["goal"],p["milestone"],m["cash"],m["reserve"],_tonnes(m["steel"]),_tonnes(m["food"]),_tonnes(m["parts"])]).name="NationalPolicyActual"
+			var oil_text:String=_tonnes(m["oil"]) if m.has("oil") else "이전 기록 미포함"
+			_label(panel,"월말 실제 · 목표 %d / %d · 자금 %d / 예비금 %d백만 · 철강 %s · 식량 %s · 석유 %s · 부품 %s" % [m["goal"],p["milestone"],m["cash"],m["reserve"],_tonnes(m["steel"]),_tonnes(m["food"]),oil_text,_tonnes(m["parts"])]).name="NationalPolicyActual"
 			var actual_trade:Dictionary=m["trade"]
 			_label(panel,"실제 교역 · 수입 %s / 수출 %s · 미입고 계약 %d건 · 거래국 %d곳" % [_tonnes(actual_trade["imports"]),_tonnes(actual_trade["exports"]),actual_trade["failed"],actual_trade["partners"].size()]).name="NationalPolicyTradeActual"
 			var relations:Array=m["relations"]
@@ -12352,6 +12420,7 @@ func _render_national_policy_plan(parent:VBoxContainer, story:Dictionary) -> voi
 			elif int(m["goal"])>=int(p["milestone"]):line="“중간 목표에 도달했습니다. 남은 기간 이 상태를 유지할지 다른 과제를 검토할지 선택하십시오.”"
 			else:line="“아직 중간 목표에 미달합니다. 기존 정책의 직접 실적과 실제 거래·투자 결과를 함께 비교하십시오.”"
 			_dialogue_bubble(panel,COUNCIL_OFFICES["finance"],OFFICE_ICONS["finance"],line,"월말 결산",speaker)
+			_render_national_policy_followup(panel,p,m)
 		if p["status"]=="active":
 			_label(panel,"계획 방침 · "+campaign.economy.POLICY_LABELS[p["policy"]]+" / 현재 실제 방침 · "+campaign.economy.POLICY_LABELS[campaign.economy.policy])
 			var hold:=_button(panel,"계획 유지 · 추가 집행 없음",_keep_national_policy.bind(campaign.turn))
