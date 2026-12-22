@@ -10984,13 +10984,7 @@ func _regular_headquarters_brief() -> Dictionary:
 		rows[row["name"]] = row
 	var first_turn: int = int(campaign.turn) - ((int(campaign.turn) - 1) % 3)
 	var quarter := int((first_turn - 1) / 3.0)
-	var sequence := ["해역 확보","자국 항구","본토 유지"]
-	if campaign.goal.get("mode","national") == "survival" or (rows.has("보유 자금") and not rows.has("해역 확보")):
-		sequence = ["보유 자금","국가 발전 과제","본토 상업","본토 유지"]
-		if rows.has("비교전 상태"):
-			sequence.insert(1,"비교전 상태")
-	var focus: Array = sequence.filter(func(name): return rows.has(name))
-	var row: Dictionary = rows[focus[quarter % focus.size()]]
+	var row: Dictionary = rows.get(campaign.regular_quarter_focus(quarter,rows),rows["본토 유지"])
 	# Losing the home port is an urgent exception, not a new quarter.
 	var urgent := int(rows["본토 유지"]["missing"]) > 0
 	if urgent:
@@ -11159,6 +11153,45 @@ func _render_headquarters_port_followup(parent: VBoxContainer) -> void:
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.custom_minimum_size.y = 44
 
+func _open_quarter_followup(expected: Dictionary, expected_turn: int) -> void:
+	if not advisor_dialog.visible or not advisor_terms.is_empty() or advisor_category!="priority" or campaign.turn!=expected_turn or campaign.regular_quarter_review()!=expected:
+		return
+	var agenda := _compact_victory_agenda(expected["focus"])
+	if agenda.is_empty(): return
+	if agenda["kind"]=="map":
+		_council_home_map()
+	else:
+		_choose_advisor_category(agenda["kind"])
+
+func _render_regular_quarter_review(parent: VBoxContainer) -> void:
+	var result: Dictionary=campaign.regular_quarter_review()
+	if result.is_empty(): return
+	var panel:=_paper(parent,Color("#294849"),true)
+	panel.name="QuarterDirectiveReview"
+	_display_heading(_label(panel,"지난 분기 지시 결산 · %d~%d턴" % [result["start"],result["end"]]),15)
+	if not result["verified"]:
+		_label(panel,"종료 시점의 목표 기록이 없습니다. 기존 저장은 유지하며 현재 수치를 과거 실적으로 계산하지 않습니다.").name="QuarterDirectiveMissing"
+		return
+	var closed: Dictionary=result["closed"]
+	var baseline: Dictionary=result["baseline"]
+	_label(panel,("달성" if int(closed["missing"])==0 else "미달")+" · "+_regular_goal_progress_line(closed)).name="QuarterDirectiveActual"
+	if not baseline.is_empty():
+		var label := "%d턴 시작 시점" % result["baseline_turn"] if result["baseline_phase"]=="after" else "%d턴 정산 직전" % result["baseline_turn"]
+		var delta := int(closed["actual"])-int(baseline["actual"])
+		_label(panel,"%s → 분기 종료 · %d → %d (%+d)" % [label,baseline["actual"],closed["actual"],delta]).name="QuarterDirectiveDelta"
+	else:
+		_label(panel,"분기 시작 목표 기록 미확인 · 종료 실적만 표시합니다.").name="QuarterDirectiveMissingBaseline"
+	for change: Dictionary in result.get("changes",[]):
+		var after: Dictionary=change["after"]
+		_label(panel,"관련 목표 · "+_regular_goal_progress_line(after)+" · 변화 %+d" % (int(after["actual"])-int(change["before"]["actual"])))
+	var agenda:=_compact_victory_agenda(result["focus"])
+	if not agenda.is_empty():
+		var review:=_button(panel,"지난 지시 후속 · "+agenda["label"],_open_quarter_followup.bind(result.duplicate(true),campaign.turn))
+		review.name="QuarterDirectiveFollowup"
+		review.custom_minimum_size.y=44
+		review.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	_label(panel,"분기 종료 시 실제 승리 조건입니다. 이번 달 변화는 상단 현재 목표와 비교하십시오.")
+
 func _render_regular_headquarters_brief() -> void:
 	var brief := _regular_headquarters_brief()
 	var row: Dictionary = brief["row"]
@@ -11179,6 +11212,7 @@ func _render_regular_headquarters_brief() -> void:
 		link.name = "RegularCouncilHeadquartersAgenda"
 		link.custom_minimum_size.y = 44
 		link.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_render_regular_quarter_review(card)
 	_render_headquarters_port_followup(card)
 	var followups: Array[Dictionary]=campaign.headquarters_foreign_followups()
 	var shown := followups.size() if headquarters_followups_expanded else mini(3,followups.size())
