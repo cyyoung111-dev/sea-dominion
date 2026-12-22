@@ -150,6 +150,8 @@ var advisor_dialog: AcceptDialog
 var advisor_details_open: bool = false
 var advisor_detail_turn: int = 0
 var council_dispatch_expanded := false
+var priority_group_open: Dictionary = {}
+var priority_group_scope := ""
 var council_current_dispatch_expanded := false
 var council_history_open := false
 const ILLUSTRATION_LAYOUT := {"person":Vector2(185,231.25),"ship":Vector2(480,300),"port":Vector2(530,331.25)}
@@ -10320,7 +10322,9 @@ func _show_priority_port_comparison(id: int, turn: int) -> void:
 func _scroll_to_council_priority_warning(panel: Control) -> void:
 	await get_tree().process_frame
 	if is_instance_valid(panel) and panel.is_inside_tree() and advisor_dialog.visible:
-		advisor_scroll.ensure_control_visible(panel)
+		_reveal_priority_detail(panel)
+		await get_tree().process_frame
+		if is_instance_valid(panel) and panel.is_inside_tree():advisor_scroll.ensure_control_visible(panel)
 
 func _render_regular_council_priority(proposals: Dictionary) -> void:
 	var card := _paper(advisor_details,Color("#243e4c"),true)
@@ -11865,9 +11869,12 @@ func _jump_council_section(section: String, expected_turn: int) -> void:
 	if not advisor_dialog.visible or not advisor_terms.is_empty() or advisor_category!="priority" or campaign.turn!=expected_turn:
 		return
 	var target := advisor_details.find_child(section,true,false) as Control
-	if target!=null and target.is_visible_in_tree():
-		var offset := target.get_global_rect().position.y-advisor_scroll.get_global_rect().position.y
-		advisor_scroll.scroll_vertical = maxi(0,advisor_scroll.scroll_vertical+floori(offset))
+	if target!=null:
+		_reveal_priority_detail(target)
+		await get_tree().process_frame
+		if is_instance_valid(target) and target.is_visible_in_tree():
+			var offset := target.get_global_rect().position.y-advisor_scroll.get_global_rect().position.y
+			advisor_scroll.scroll_vertical = maxi(0,advisor_scroll.scroll_vertical+floori(offset))
 
 # Use last month's measured cash and policy setting, not a new save field.
 func _reserve_followup_evidence() -> Dictionary:
@@ -12635,13 +12642,175 @@ func _render_national_story(proposals:Dictionary) -> void:
 	personnel.name="NationalStaffPersonnel"
 	personnel.custom_minimum_size.y=44
 
+# Compact default for staffed campaigns; all existing details remain reachable.
+# Folding changes presentation only, not the underlying offers or confirmation.
+func _priority_fold_tail(start:int,key:String,title:String) -> void:
+	if not campaign.staff_council_enabled:return
+	var children:Array=advisor_details.get_children().slice(start)
+	if children.is_empty():return
+	var group:=VBoxContainer.new()
+	group.name="PriorityGroup_"+key
+	advisor_details.add_child(group)
+	advisor_details.move_child(group,start)
+	var body:=VBoxContainer.new()
+	body.name="PriorityGroupBody_"+key
+	body.set_meta("priority_group",key)
+	var button:=_button(group,title,func():pass)
+	button.name="PriorityGroupToggle_"+key
+	button.custom_minimum_size.y=44
+	button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	group.add_child(body)
+	for child:Node in children:child.reparent(body,false)
+	body.visible=bool(priority_group_open.get(key,false))
+	button.text=title+(" · 접기" if body.visible else " · 펼치기")
+	button.set_meta("priority_title",title)
+	button.pressed.connect(func():
+		body.visible=not body.visible
+		priority_group_open[key]=body.visible
+		button.text=title+(" · 접기" if body.visible else " · 펼치기"))
+
+func _reveal_priority_detail(target:Control) -> void:
+	if not is_instance_valid(target):return
+	var parent:Node=target
+	while parent!=null and parent!=advisor_details:
+		if parent.has_meta("priority_group"):
+			var key:String=str(parent.get_meta("priority_group"))
+			var body:Control=parent as Control
+			priority_group_open[key]=true
+			body.show()
+			var button:Button=body.get_parent().find_child("PriorityGroupToggle_"+key,false,false)
+			if button!=null:button.text=str(button.get_meta("priority_title"))+" · 접기"
+		parent=parent.get_parent()
+
+func _priority_budget_delta(held:Dictionary,plan:Dictionary) -> String:
+	if plan.is_empty():return "보류 대비 결과는 상대 선택에 따라 달라집니다."
+	var cash:int=int(plan["cash_due"])-int(held["cash_due"])
+	var lines:=PackedStringArray(["월말 자금 %d → %d백만 (%+d)" % [held["cash_due"],plan["cash_due"],cash]])
+	for key:String in ["oil","steel","food","parts"]:
+		var d:int=int(plan["resources"][key])-int(held["resources"][key])
+		if d!=0:lines.append(RES[key]+" "+_tonnes(d,true))
+	return "보류 대비 · "+" / ".join(lines)
+
+func _priority_top_role(role:String,expected:Dictionary,focus:String,scope:String) -> void:
+	if playtest_session or scope!=_national_story_scope() or not advisor_dialog.visible or not advisor_terms.is_empty() or advisor_category!="priority" or not _action_allowed():return
+	var current:=_staff_proposals()
+	if current.get(role,{})!=expected:
+		advisor_result="현재 안건이 변경됐습니다. 다시 확인하세요."
+		_refresh_first_turn();return
+	var story:=_national_story_context(current)
+	if story.get("focus")!=focus:return
+	if role in story.get("roles",[]):
+		_open_national_goal_role(role,focus,scope)
+	else:
+		_open_advisor_role(role)
+
+func _render_priority_brief(proposals:Dictionary) -> void:
+	var story:=_national_story_context(proposals)
+	var held:=BudgetPlan.forecast(campaign)
+	var card:=_paper(advisor_details,Color("#294651"),true)
+	card.name="PriorityBrief"
+	_display_heading(_label(card,"이번 회의 · 핵심 결정"),16)
+	var goal:Dictionary=story.get("goal",{})
+	var focus:String=str(story.get("focus",""))
+	var scope:String=str(story.get("scope",""))
+	var upper:String=str(story.get("upper","본토 유지"))
+	_label(card,"상부 지시 · "+upper+((" / 검토 목표 · "+focus) if focus!=upper and not focus.is_empty() else "")).name="PriorityBriefDirective"
+	if not goal.is_empty():
+		_label(card,_regular_goal_progress_line(goal)).name="PriorityBriefGoal"
+	var previous:Dictionary=campaign.last_settlement_record()
+	if previous.get("after") is Dictionary and previous.get("before") is Dictionary:
+		var change:Dictionary=story.get("change",{})
+		var after:Dictionary=previous["after"]
+		var before:Dictionary=previous["before"]
+		var report:String="지난 월말 · 자금 %+d백만 / 석유 %s" % [int(after.get("gold",0))-int(before.get("gold",0)),_tonnes(int(after.get("oil",0))-int(before.get("oil",0)),true)]
+		if not change.is_empty():report+=" · 목표 %d→%d" % [change["before"],change["after"]]
+		var ports:Dictionary=_council_month_ports()
+		if not ports.is_empty():report+=" · 항구 "+_council_month_port_counts(ports)
+		_label(card,report).name="PriorityBriefActual"
+	_label(card,"보류 시 월말 예상 자금 %d백만 · 석유 %s · 부품 %s" % [held["cash_due"],_tonnes(held["resources"]["oil"]),_tonnes(held["resources"]["parts"])]).name="PriorityBriefHoldForecast"
+	var ranked:Array[Dictionary]=[]
+	var warned:=_council_opening_port_warnings()
+	if not warned.is_empty():
+		var id:int=int(warned[0]["port"])
+		ranked.append({"type":"risk","id":id,"rank":100 if warned[0].get("observed",false) else 40})
+	var review:Dictionary=campaign.NationalPolicyPlan.review_followup(campaign)
+	if not review.get("material_risks",[]).is_empty():
+		ranked.append({"type":"material","risk":review["material_risks"][0],"rank":80})
+	var candidate_roles:Array=story.get("roles",[])
+	for idx:int in range(candidate_roles.size()):
+		var role:String=candidate_roles[idx]
+		var proposal:Dictionary=proposals.get(role,{})
+		if proposal.is_empty():continue
+		ranked.append({"type":"role","role":role,"proposal":proposal,"rank":66-idx})
+	# A concrete expiring agreement or low supply outranks generic national
+	# review, without creating an order or assuming future conquest.
+	for role:String in ["diplomacy","logistics"]:
+		var proposal:Dictionary=proposals.get(role,{})
+		if proposal.is_empty():continue
+		var urgent:bool=(role=="diplomacy" and proposal.get("action")=="extend" and int(proposal.get("remaining",0))==1) or (role=="logistics" and int(proposal.get("supply",100))<=50)
+		if not urgent:continue
+		var existing:int=ranked.find_custom(func(r):return r.get("role","")==role)
+		if existing>=0:ranked[existing]["rank"]=90
+		else:ranked.append({"type":"role","role":role,"proposal":proposal,"rank":90})
+	ranked.sort_custom(func(a,b):return int(a["rank"])>int(b["rank"]))
+	# Preserve at least one actual goal-related choice when warnings dominate.
+	var picks:Array=ranked.slice(0,3)
+	if not picks.any(func(x):return x["type"]=="role"):
+		for row:Dictionary in ranked:
+			if row["type"]=="role":
+				if picks.size()>=3:picks[2]=row
+				else:picks.append(row)
+				break
+	for i:int in range(picks.size()):
+		var row:Dictionary=picks[i]
+		var summary:=_paper(card,Color("#233b45"),true)
+		summary.name="PriorityBriefChoice_%d" % i
+		var button:Button
+		match row["type"]:
+			"risk":
+				var port:int=int(row["id"])
+				_label(summary,"%d. 항구 위험 · %s" % [i+1,_port_name(port)])
+				_label(summary,"보류 시 현재 위험 조건을 남깁니다. 점령 결과는 확정하지 않습니다.")
+				button=_button(summary,"현재 대응 조건 비교",_show_priority_port_comparison.bind(port,campaign.turn))
+			"material":
+				var risk:Dictionary=row["risk"]
+				var material:String=risk["material"]
+				_label(summary,"%d. %s 부족 · 현재 %s / 하한 %s" % [i+1,RES[material],_tonnes(risk["current"]),_tonnes(risk["floor"])])
+				_label(summary,"공급 조건 비교 · 보류는 계약을 바꾸지 않습니다.")
+				button=_button(summary,"실제 공급 대안 검토",_open_national_material_followup.bind(material,campaign.turn,campaign.get_instance_id()))
+				button.disabled=not campaign.foreign_council_enabled()
+			"role":
+				var role:String=row["role"]
+				var proposal:Dictionary=row["proposal"]
+				_label(summary,"%d. %s · %s" % [i+1,COUNCIL_OFFICES[role],_advisor_title(role,proposal).get_slice(" · ",0)])
+				_label(summary,_review_consequence(role,proposal))
+				var projected:=BudgetPlan.alternatives(campaign,role,proposal)
+				_label(summary,_priority_budget_delta(held,projected))
+				_label(summary,_council_goal_link(role,proposal))
+				button=_button(summary,"토론·결정 검토",_priority_top_role.bind(role,proposal.duplicate(true),focus,scope))
+		if button!=null:
+			button.name="PriorityBriefReview_%d" % i
+			button.custom_minimum_size.y=44
+	if picks.is_empty():_label(card,"현재 집행 가능한 우선 안건 없음 · 목표 상태를 유지하거나 다른 업무를 검토하세요.")
+	_button(card,"이번 달 추가 집행 보류",_hold_scenario_choices.bind(campaign.turn)).name="PriorityBriefHold"
+	_button(card,"장기 정책·목표 상세",_jump_council_section.bind("NationalPolicyPlan",campaign.turn)).name="PriorityBriefPlan"
+	_label(card,"위 순서는 확인된 위험·목표를 우선한 검토 순서입니다. 확정 전 자원 차감·승리 진척 없음.")
+
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	# An immediately executed order keeps its verified receipt above forecasts.
 	if advisor_result.begins_with("명령 집행 완료"):
 		_render_council_latest_receipt()
+	if campaign.staff_council_enabled:
+		var scope:=_national_story_scope()
+		if priority_group_scope!=scope:
+			priority_group_scope=scope;priority_group_open.clear()
+		_render_priority_brief(proposals)
+	var start:int=advisor_details.get_child_count()
 	_render_regular_headquarters_brief()
 	_render_regular_council_priority(proposals)
 	_render_national_story(proposals)
+	_priority_fold_tail(start,"strategy","상부 지시·국가 목표·장기 계획")
+	start=advisor_details.get_child_count()
 	_render_reserve_followup(advisor_details,proposals)
 	_render_program_council(advisor_details)
 	_render_policy_followup(advisor_details)
@@ -12649,14 +12818,22 @@ func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	_render_long_council_plan(proposals)
 	_render_opening_debate_reunion()
 	_render_scenario_council_brief(proposals)
+	_priority_fold_tail(start,"followups","참모 후속 안건·시나리오 서사")
+	start=advisor_details.get_child_count()
 	if campaign.turn>1:
 		_render_council_port_response(advisor_details,campaign.last_council_dispatches())
 		_render_deferred_move_expiry()
 	_render_victory_progress()
 	_render_opening_port_warnings()
 	_render_deferred_move()
+	_priority_fold_tail(start,"risk","항구 위험·실제 승리 진척·보류 안건")
+	start=advisor_details.get_child_count()
 	_render_current_council_dispatch(advisor_details)
 	_render_last_council_dispatch(false)
+	# Committed receipts remain uncollapsed after an actual command.
+	if not advisor_result.begins_with("명령 집행 완료"):
+		_priority_fold_tail(start,"results","지난 결과·이번 집행 기록")
+	start=advisor_details.get_child_count()
 	var sheet := _paper(advisor_details,Color("#263a49"),true)
 	sheet.name = "RegularCouncilComparison"
 	_display_heading(_label(sheet,"이번 달 결정 비교"),16)
@@ -12703,6 +12880,7 @@ func _render_regular_council_comparison(proposals: Dictionary) -> void:
 		decide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if shown==0:
 		_label(sheet,"지금 검토할 수 있는 안건이 없습니다.")
+	_priority_fold_tail(start,"compare","전체 안건·정책·투자 대안 비교")
 
 # Existing civilian terms and settlement evaluator, used from the council.
 # Comparing or cancelling does not issue any investment or create a receipt.
