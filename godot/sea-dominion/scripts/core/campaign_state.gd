@@ -279,6 +279,74 @@ func headquarters_foreign_followup() -> Dictionary:
 		best["month"]=turn-1
 	return best.duplicate(true)
 
+# Preserve the highest-priority existing follow-up and show other actual
+# contracts/diplomatic decisions from the same settlement, not new orders.
+func headquarters_foreign_followups() -> Array[Dictionary]:
+	var primary := headquarters_foreign_followup()
+	var rows: Array[Dictionary] = []
+	if primary.is_empty():
+		return rows
+	rows.append(primary)
+	var seen := {}
+	var key := "%s:%s:%s" % [primary["partner"],primary["action"],primary.get("material","")]
+	seen[key]=true
+	for peer: String in participants:
+		if peer==side:
+			continue
+		var case_row: Dictionary=foreign_council_cases.get(peer,{})
+		if int(case_row.get("turn",0))==turn-1 and case_row.get("action") in ["peace","extend","treaty"]:
+			key="%s:%s:" % [peer,case_row["action"]]
+			if not seen.has(key):
+				var relation: String=diplomacy.relation(side,peer)
+				rows.append({"priority":70 if case_row["after"]!=relation else 15,"partner":peer,"action":case_row["action"],"relation":relation,"prior_relation":case_row["after"],"month":turn-1})
+				seen[key]=true
+		for material: String in ["oil","steel","food","parts"]:
+			var contract: Dictionary=foreign_council_contracts(peer).get(material,{})
+			var receipt: Dictionary=contract.get("receipt",{})
+			key="%s:supply:%s" % [peer,material]
+			if seen.has(key) or int(receipt.get("month",0))!=turn-1 or foreign_council_route_index(peer,contract)<0:
+				continue
+			var gap:=int(contract["quantity"])-int(receipt["amount"])
+			var points:=92 if receipt["status"] in ["blocked","canal_detour"] else (85 if gap>0 else 20)
+			rows.append({"priority":points,"partner":peer,"action":"supply","material":material,"contract":contract,"month":turn-1})
+			seen[key]=true
+	var settlement:=council_dispatch_settlement(turn-1)
+	for shortfall: Dictionary in oil_council_shortfalls(settlement.get("economic_council",{})):
+		var peer: String=shortfall["partner"]
+		key="%s:supply:oil" % peer
+		if not seen.has(key):
+			rows.append({"priority":84,"partner":peer,"action":"supply","material":"oil","shortfall":shortfall,"month":turn-1})
+			seen[key]=true
+	# Attach only measured reactions relevant to each remaining material/peer.
+	var oil: Dictionary=settlement.get("economic_council",{})
+	var reactions: Variant=oil.get("reaction",[])
+	for row: Dictionary in rows:
+		if row.has("reaction"): continue
+		if row.get("material")=="steel":
+			for report: Dictionary in steel_meeting_followups():
+				if report["month"]!=turn-1: continue
+				for bid: Dictionary in report["rivals"]:
+					if bid["supplier"]==row["partner"]:
+						row["reaction"]={"buyer":bid["buyer"],"to":bid["supplier"],"amount":bid["amount"]}
+						break
+		elif row.get("material")=="oil" and reactions is Array and reactions.size()<=4:
+			for item: Variant in reactions:
+				if not item is Dictionary or item.get("buyer")==side or not participants.has(item.get("buyer")) or not _plan_int(item.get("amount"),0,6): continue
+				var src:=str(item.get("from",""))
+				var dst:=str(item.get("to",""))
+				if (not src.is_empty() and (src==side or not participants.has(src))) or (not dst.is_empty() and (dst==side or not participants.has(dst))): continue
+				if row["partner"] in [src,dst]:
+					row["reaction"]=item.duplicate(true)
+					break
+	# Keep primary first. Other authenticated results use urgency then stable identity.
+	var rest: Array[Dictionary]=rows.slice(1)
+	rest.sort_custom(func(a,b):
+		if a["priority"]!=b["priority"]: return a["priority"]>b["priority"]
+		return "%s:%s:%s" % [a["partner"],a["action"],a.get("material","")] < "%s:%s:%s" % [b["partner"],b["action"],b.get("material","")])
+	rows.resize(1)
+	rows.append_array(rest)
+	return rows.duplicate(true)
+
 func _economic_council_markets() -> Dictionary:
 	var seen := {}
 	for route: Dictionary in trade.routes:

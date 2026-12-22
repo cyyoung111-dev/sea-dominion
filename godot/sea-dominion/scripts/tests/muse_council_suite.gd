@@ -177,6 +177,7 @@ func _run() -> void:
 	await _oil_competition_paths(ui,saver)
 	_oil_shortfall_history(ui,saver)
 	_foreign_story_resource_paths(ui,saver)
+	await _multi_headquarters_paths(ui,saver)
 	_steel_two_meetings(ui,saver)
 	await _multiturn_economic_council(ui,saver)
 	await _trade_scene_followup(ui,saver)
@@ -2878,6 +2879,40 @@ func _oil_shortfall_history(ui,saver) -> void:
 	ui.campaign=prev
 
 
+func _multi_headquarters_paths(ui,saver) -> void:
+	var multiple:=Game.new()
+	check(multiple.start("uk",0,["uk","no","pt"],"survival"),"Multi-country follow-up campaign")
+	multiple.diplomacy.change("uk","no","peace")
+	multiple.diplomacy.change("uk","pt","peace")
+	var multi_home: int=multiple.goal["home"]
+	for peer: String in ["no","pt"]:
+		var multi_port: int=multiple.WORLD.data["homes"][peer]
+		multiple.trade.foreign[peer]["food"]=30
+		check(multiple.trade.add_route("uk",peer,"food",1,"buy",multi_home,multi_port,multiple.ports,multiple.diplomacy),"Add lawful separate food contract "+peer)
+		multiple.record_foreign_council_action(peer,"supply","peace",multiple.trade.routes.back())
+	check(multiple.advance(),"Separate countries reach actual monthly settlement")
+	var multi_rows: Array[Dictionary]=multiple.headquarters_foreign_followups()
+	check(multi_rows.size()>=2 and multi_rows.any(func(row):return row["partner"]=="no" and row.get("material")=="food") and multi_rows.any(func(row):return row["partner"]=="pt" and row.get("material")=="food"),"Both countries appear in follow-up")
+	var old_campaign=ui.campaign
+	ui._close_council()
+	ui.campaign=multiple
+	ui._show_game()
+	ui._refresh_campaign()
+	await process_frame
+	ui._toggle_advisors()
+	ui._choose_advisor_category("priority")
+	var second_follow: Button=ui.advisor_details.find_child("HeadquartersFollowupAction_1",true,false)
+	check(second_follow!=null,"Second exact country has a visible review button")
+	if second_follow!=null and multi_rows.size()>=2:
+		var before_multiple: Dictionary=saver.snapshot(multiple)
+		second_follow.pressed.emit()
+		check(ui.advisor_category=="foreign" and ui.foreign_council_partner==multi_rows[1]["partner"] and ui._selected_headquarters_followup(multi_rows[1]["partner"])==multi_rows[1] and saver.snapshot(multiple)==before_multiple,"Second review opens its own country and material without writing")
+	ui._close_council()
+	ui.campaign=old_campaign
+	ui._show_game()
+	ui._refresh_campaign()
+	await process_frame
+
 func _foreign_story_resource_paths(ui,saver) -> void:
 	var g:=Game.new()
 	check(g.start("uk",0,["uk","no","pt"],"survival"),"Ordinary multi-country campaign")
@@ -2941,6 +2976,12 @@ func _foreign_story_resource_paths(ui,saver) -> void:
 	var shared: Dictionary=g.foreign_council_contracts("no")
 	var receipt: Dictionary=shared.get("food",{}).get("receipt",{})
 	check(shared.size()==2 and shared.get("steel",{}).get("receipt",{}).get("amount",-1)==0,"Only the affected material falls short")
+	var follow_snapshot: Dictionary=saver.snapshot(g)
+	var follow_rows: Array[Dictionary]=g.headquarters_foreign_followups()
+	check(follow_rows.size()>=2 and follow_rows[0]==g.headquarters_foreign_followup() and follow_rows.any(func(row):return row.get("partner")=="no" and row.get("material")=="food") and follow_rows.any(func(row):return row.get("partner")=="no" and row.get("material")=="steel"),"Both dated contracts appear in priority follow-up without replacing the primary")
+	check(follow_snapshot==saver.snapshot(g),"Reading all follow-ups is read-only")
+	var saved_follow:=Game.new()
+	check(saver.restore(saved_follow,follow_snapshot) and saved_follow.headquarters_foreign_followups()==follow_rows,"All follow-up evidence remains stable through save/load")
 	var qty: int=int(receipt.get("amount",0))
 	check(shared.get("food",{}).get("resource")=="food" and qty>0 and qty==choice["terms"]["delivered"],"‘Next chapter’ reads exact dated food receipt")
 	check(g.trade.foreign["no"]["food"]==supplier_stock-qty and g.trade.foreign["pt"]["food"]==other_stock and g.trade.treasury["no"]==supplier_cash+qty*int(receipt.get("price",0)),"Only the affected supplier loses inventory and earns exact proceeds")
