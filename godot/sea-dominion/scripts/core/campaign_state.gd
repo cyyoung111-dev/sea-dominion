@@ -100,6 +100,8 @@ func advance() -> bool:
 	var active_economic_policy: String = economy.policy if economy.policy_tradeoffs else ""
 	var active_policy_terms: Dictionary = economy.policy_month_terms(ports,side) if economy.policy_tradeoffs else {}
 	var goals_before: Dictionary = _council_goal_snapshot()
+	var program_before: Dictionary = victory.program_status(self) if int(victory.targets.get("program",0))>0 else {}
+	var program_evidence_before: Dictionary = victory.program_evidence(self) if not program_before.is_empty() else {}
 	var due := council_deferred_move.duplicate() if council_deferred_move.get("due",-1)==turn else {}
 	var watch := _port_watch()
 	var observed := _economic_council_markets()
@@ -142,6 +144,11 @@ func advance() -> bool:
 		record["yard_events"] = own_order_events
 	outcome = victory.evaluate(self)
 	record["goals_after"]=_council_goal_snapshot(outcome)
+	if not program_before.is_empty():
+		record["program_before"]=program_before
+		record["program_after"]=victory.program_status(self)
+		record["program_evidence_before"]=program_evidence_before
+		record["program_evidence_after"]=victory.program_evidence(self)
 	var steel_report:=_steel_month_report(steel_bids)
 	if not steel_report.is_empty():
 		record["steel_council"]=steel_report
@@ -646,6 +653,65 @@ func _council_goal_snapshot(evaluated: Dictionary = {}) -> Dictionary:
 	for row: Array in evaluated["conditions"]:
 		result[row[0]]={"actual":int(row[1]),"target":int(row[2])}
 	return result
+
+# Accept recorded category flags only when their count agrees with that
+# month's real victory row. Never manufacture history on older saves.
+func _program_record_flags(record: Dictionary, phase: String) -> Dictionary:
+	var raw: Variant=record.get("program_"+phase,{})
+	var goals: Variant=record.get("goals_"+phase,{})
+	if not goals is Dictionary:return {}
+	var goal: Variant=goals.get("국가 발전 과제",{})
+	if not raw is Dictionary or raw.size()!=victory.PROGRAM_LABELS.size() or not goal is Dictionary:return {}
+	var flags := {};var count := 0
+	for key: String in victory.PROGRAM_LABELS:
+		if not raw.get(key) is bool:return {}
+		flags[key]=raw[key];count+=int(raw[key])
+	if goal.get("actual")!=count or goal.get("target")!=int(victory.targets.get("program",0)):return {}
+	return flags
+
+func _program_record_evidence(record: Dictionary, phase: String, flags: Dictionary) -> Dictionary:
+	var raw: Variant=record.get("program_evidence_"+phase,{})
+	if flags.is_empty() or not raw is Dictionary or raw.size()!=flags.size():return {}
+	var result := {}
+	for key: String in flags:
+		var list: Variant=raw.get(key)
+		if not list is Array or list.size()>512 or flags[key]!=not list.is_empty():return {}
+		var items := []
+		for item in list:
+			if key in ["development","defense","civil"]:
+				if not _plan_int(item,0,ports.size()-1) or not victory.baseline.any(func(p):return int(p["id"])==int(item)):return {}
+				item=int(item)
+			elif key=="trade":
+				if not item is String or item==side or not participants.has(item):return {}
+			elif not item is String or item.length()>100:return {}
+			if item in items:return {}
+			items.append(item)
+		result[key]=items
+	return result
+
+func program_month_followup() -> Dictionary:
+	if int(victory.targets.get("program",0))<=0 or turn<=1:return {}
+	var last:=last_settlement_record()
+	var after:=_program_record_flags(last,"after")
+	if after.is_empty():return {}
+	var before: Dictionary={}
+	var earlier: Dictionary=last
+	if chronicle.size()>=2 and int(chronicle[-2].get("turn",0))==turn-1:
+		earlier=chronicle[-2]
+		before=_program_record_flags(earlier,"after")
+	var full_month:=not before.is_empty()
+	if not full_month:
+		earlier=last
+		before=_program_record_flags(last,"before")
+	if before.is_empty():return {}
+	var start_evidence:=_program_record_evidence(earlier,"after" if full_month else "before",before)
+	var end_evidence:=_program_record_evidence(last,"after",after)
+	var changes: Array[Dictionary]=[]
+	for key: String in victory.PROGRAM_LABELS:
+		if before[key]!=after[key]:
+			var subjects: Array=end_evidence.get(key,[]) if after[key] else start_evidence.get(key,[])
+			changes.append({"category":key,"met":after[key],"subjects":subjects.duplicate()})
+	return {"turn":turn-1,"full_month":full_month,"changes":changes,"before":before,"after":after}
 
 func regular_quarter_focus(quarter: int, rows: Dictionary = {}) -> String:
 	if rows.is_empty(): rows=_council_goal_snapshot()
