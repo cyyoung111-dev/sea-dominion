@@ -45,6 +45,7 @@ static func apply_resources(game, opt_in_parts: bool = false) -> Dictionary:
 	_enable_opening_balance(game)
 	if game.turn==1:
 		game.economy.parts_surplus_balance = opt_in_parts and game.economy.surplus_balance and parts_surplus_eligible(game.ai.difficulty,game.alternate_history)
+		game.economy.policy_tradeoffs = opt_in_parts and game.economy.material_storage_balance
 	if not data.is_empty():
 		_set_resources(game,data)
 		_refresh_objectives(game)

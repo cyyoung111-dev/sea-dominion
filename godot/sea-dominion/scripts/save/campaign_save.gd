@@ -37,6 +37,8 @@ func snapshot(game) -> Dictionary:
 		saved["economy"]["surplus_balance"] = true
 	if game.economy.parts_surplus_balance:
 		saved["economy"]["parts_surplus_balance"] = true
+	if game.economy.policy_tradeoffs:
+		saved["economy"]["policy_tradeoffs"] = true
 	return saved
 
 func save(game) -> bool:
@@ -296,6 +298,8 @@ func restore(game, data: Dictionary) -> bool:
 	game.economy.policy = str(data["economy"]["policy"])
 	var storage_rule: Variant = data["economy"].get("material_storage_balance",false)
 	game.economy.material_storage_balance = storage_rule is bool and storage_rule and HistoricOpening.storage_balance_eligible(game.side,game.year,game.start_month,game.alternate_history)
+	var policy_rule: Variant = data["economy"].get("policy_tradeoffs",false)
+	game.economy.policy_tradeoffs = policy_rule is bool and policy_rule and game.economy.material_storage_balance and game.economy.POLICY_LABELS.has(game.economy.policy)
 	var surplus: Variant = data["economy"].get("surplus_balance",false)
 	game.economy.surplus_balance = surplus is bool and surplus and game.economy.material_storage_balance
 	var parts_surplus: Variant = data["economy"].get("parts_surplus_balance",false)

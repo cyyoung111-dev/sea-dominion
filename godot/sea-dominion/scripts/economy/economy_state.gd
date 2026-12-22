@@ -25,6 +25,16 @@ var material_storage_balance := false
 var port_overhead_balance := false
 var surplus_balance := false
 var parts_surplus_balance := false
+# Only new opted-in campaigns use these policy tradeoffs. Legacy saved
+# economies keep their existing formulas and policy selection behavior.
+var policy_tradeoffs := false
+const POLICY_LABELS := {"balanced":"균형","industry":"산업 집중","security":"민생 안정","trade":"상업·무역"}
+const POLICY_NOTES := {
+	"balanced":"추가 정책 비용이나 자원 전환 없음",
+	"industry":"일반 철강·부품 생산 증가, 추가 월 운영비",
+	"security":"일반 식량 생산 증가, 철강 생산 일부 감소 및 월 운영비",
+	"trade":"자국 상업항 세입 증가, 일반 철강·부품 생산 일부 감소; 기존 교역 계약은 그대로"
+}
 const SURPLUS_RULE_NOTE := "비축 목표 초과 일반 생산분은 첫 3,000톤의 45%, 이후의 25%가 입고됩니다. 운영비가 아직 없는 대형 항구망은 일반 세입 90백만 초과분의 45%를 운영비로 냅니다. 나머지 재고·석유·교역·시설·연구에는 적용되지 않습니다."
 const PARTS_SURPLUS_RULE_NOTE := "부품은 7,500톤까지 일반 생산분이 전량 입고됩니다. 초과분은 첫 3,000톤의 30%, 이후 12%가 입고됩니다. 기존 재고·교역·시설·연구 보너스는 그대로입니다."
 const PORT_OVERHEAD_RULE_NOTE := "일반 항구 세입 중 50백만 초과분의 60%는 항만 운영비로 정산됩니다. 시설·연구 추가 세입과 교역은 별도입니다."
@@ -48,6 +58,7 @@ func initialize(ports: Array, side: String) -> void:
 	port_overhead_balance = false
 	surplus_balance = false
 	parts_surplus_balance = false
+	policy_tradeoffs = false
 	policy = "balanced"
 	gold = 340
 	resources = {"steel": 90, "food": 100, "oil": 45, "parts": 60}
@@ -83,6 +94,47 @@ func production(port: Dictionary) -> Dictionary:
 			r[spec[5]] += int(spec[6])*int(facility["level"])
 	return r
 
+# Game-balance terms, not historical measurements. They apply only to ordinary
+# production and operating cash; facilities, research and existing contracts
+# retain their current terms.
+func policy_month_terms(ports: Array, side: String) -> Dictionary:
+	var owned := 0
+	var commercial := 0
+	for port: Dictionary in ports:
+		if port["owner"]!=side:
+			continue
+		owned += 1
+		if port["kind"]=="무역항" or int(port["commerce"])>=3:
+			commercial += 1
+	var cost := 0
+	var income := 0
+	if policy_tradeoffs and owned>0:
+		match policy:
+			"industry":
+				cost = clampi(ceili(owned*0.7),2,12)
+			"security":
+				cost = clampi(ceili(owned*0.3),1,6)
+			"trade":
+				income = mini(15,commercial+int(commercial>0 and str(SPECIALIZATIONS.data[side][1])=="trade")*2)
+	return {"cost":cost,"income":income}
+
+func _policy_ordinary_input(key: String, amount: int) -> int:
+	if not policy_tradeoffs or amount<=0:
+		return amount
+	match policy:
+		"industry":
+			if key in ["steel","parts"]:
+				return amount+maxi(1,roundi(amount*0.08))
+		"security":
+			if key=="food":
+				return amount+maxi(1,roundi(amount*0.12))
+			if key=="steel":
+				return maxi(0,amount-maxi(1,roundi(amount*0.12)))
+		"trade":
+			if key in ["steel","parts"]:
+				return maxi(0,amount-maxi(1,roundi(amount*0.10)))
+	return amount
+
 func monthly_finances(ports: Array, side: String, fleet_lengths: Array, command_budget: bool) -> Dictionary:
 	var civilian_base := 0
 	var commerce_delta := 0
@@ -107,6 +159,9 @@ func monthly_finances(ports: Array, side: String, fleet_lengths: Array, command_
 		upkeep += roundi(maxi(0,income-90)*0.45)
 	if side==nation and research.completed.has("market"):
 		income += int(Research.PROGRAMS["market"][3])
+	var terms := policy_month_terms(ports,side) if command_budget else {"cost":0,"income":0}
+	income += int(terms["income"])
+	upkeep += int(terms["cost"])
 	return {"income":income+facility_income,"upkeep":upkeep,"net":income+facility_income-upkeep}
 
 func settle(ports: Array, side: String, fleet_lengths: Array, production_multiplier: float = 1.0, command_budget: bool = false, administrator_income: int = 0) -> void:
@@ -134,7 +189,7 @@ func settle(ports: Array, side: String, fleet_lengths: Array, production_multipl
 			resources[key] = mini(9999,int(resources[key])+amount)
 	if material_storage_balance:
 		for key in ordinary:
-			var intake := int(ordinary[key])
+			var intake := _policy_ordinary_input(key,int(ordinary[key]))
 			var full := clampi(int(STORAGE_RESERVES[key])-int(resources[key]),0,intake)
 			var extra := intake-full
 			var received := ceili(extra*0.6)

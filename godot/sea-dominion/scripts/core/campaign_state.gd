@@ -97,6 +97,8 @@ func advance() -> bool:
 	if battle_active or side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
 		return false
 	var before: Dictionary = monthly_snapshot()
+	var active_economic_policy: String = economy.policy if economy.policy_tradeoffs else ""
+	var active_policy_terms: Dictionary = economy.policy_month_terms(ports,side) if economy.policy_tradeoffs else {}
 	var goals_before: Dictionary = _council_goal_snapshot()
 	var due := council_deferred_move.duplicate() if council_deferred_move.get("due",-1)==turn else {}
 	var watch := _port_watch()
@@ -128,6 +130,8 @@ func advance() -> bool:
 	var finished: Array[Dictionary] = naval.finish_orders(turn,ports)
 	var record := {"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep,"port_report":_port_turn_report(watch)}
 	record["goals_before"]=goals_before
+	if not active_economic_policy.is_empty():
+		record["economic_policy"]={"policy":active_economic_policy,"cost":int(active_policy_terms["cost"]),"income":int(active_policy_terms["income"])}
 	if not due.is_empty():
 		record["deferred_move_expiry"] = {"origin":due["origin"],"port":due["port"]}
 	_record_council_plan_yard_events(finished)
@@ -863,6 +867,9 @@ func _council_dispatch_review(raw: Variant) -> Dictionary:
 			seen[row["name"]] = true
 		if not rows.is_empty():
 			clean["goals"] = rows
+	var policy_change: Variant = raw.get("economic_policy")
+	if policy_change is Dictionary and clean.get("role")=="finance" and economy.POLICY_LABELS.has(policy_change.get("from","")) and economy.POLICY_LABELS.has(policy_change.get("to","")) and policy_change["from"]!=policy_change["to"] and policy_change.get("adviser") is String and _civil_review_person(policy_change["adviser"]):
+		clean["economic_policy"]={"from":policy_change["from"],"to":policy_change["to"],"adviser":policy_change["adviser"]}
 	var advice: Variant = raw.get("advice")
 	# Civil investment is a distinct dated commitment, not a forecast of total
 	# national income. A vacant office still records the outcome, but earns no trust.
@@ -1047,12 +1054,12 @@ func record_council_dispatch(title: String, result: String, before: Dictionary, 
 	if reports.size()>=COUNCIL_DISPATCH_LIMIT:
 		var evicted: Dictionary = reports[0]
 		for old_report: Dictionary in reports:
-			if old_report.get("review",{}).get("advice",{}).is_empty():
+			if old_report.get("review",{}).get("advice",{}).is_empty() and not old_report.get("review",{}).has("economic_policy"):
 				evicted = old_report
 				break
-		if evicted.get("review",{}).get("advice",{}).get("pledged",false):
+		if evicted.get("review",{}).get("advice",{}).get("pledged",false) or evicted.get("review",{}).has("economic_policy"):
 			for old_report: Dictionary in reports:
-				if not old_report.get("review",{}).get("advice",{}).get("pledged",false):
+				if not old_report.get("review",{}).get("advice",{}).get("pledged",false) and not old_report.get("review",{}).has("economic_policy"):
 					evicted = old_report
 					break
 		council_dispatches.erase(evicted)
