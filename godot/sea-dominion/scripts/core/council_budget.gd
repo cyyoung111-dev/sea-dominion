@@ -12,6 +12,7 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 	economy.port_overhead_balance = game.economy.port_overhead_balance
 	economy.surplus_balance = game.economy.surplus_balance
 	economy.parts_surplus_balance = game.economy.parts_surplus_balance
+	economy.policy_tradeoffs = game.economy.policy_tradeoffs
 	economy.gold = game.economy.gold
 	economy.resources = game.economy.resources.duplicate(true)
 	economy.projects_enabled = game.economy.projects_enabled
@@ -21,6 +22,10 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 	var ports: Array = game.ports
 	for entry: Dictionary in [adjustment,development]:
 		match str(entry.get("role","")):
+			"economic_policy":
+				if not economy.policy_tradeoffs or not Economy.POLICY_LABELS.has(entry.get("policy","")):
+					return {}
+				economy.policy = str(entry["policy"])
 			"administration":
 				ports = game.ports.duplicate(true)
 				if not economy.develop(ports[int(entry["port"])],"commerce"):
@@ -85,6 +90,33 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 			fleets += 1
 	var reserve: int = maxi(45,int(trade.cash_reserve)+economy.last_upkeep*(1 if trade.policy=="liquidity" else 0))
 	return {"trade_flows":trade_flows,"last_trade":trade.last,"cash_delta":economy.gold-game.economy.gold,"cash_due":economy.gold,"income":economy.last_income,"upkeep":economy.last_upkeep,"resources":economy.resources,"delta":changes,"production_delta":produced,"fleet_oil":fleets*2,"reserve":reserve,"cash_now":game.economy.gold}
+
+# Keep the same quotation and confirmation across domestic and council
+# screens. Policy is a monthly operating choice, and does not spend up front.
+static func economic_policy_quote(game, choice: String) -> Dictionary:
+	if not game.economy.policy_tradeoffs or not Economy.POLICY_LABELS.has(choice) or game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or choice==game.economy.policy or int(game.government.used.get("economic_policy",0))==game.turn:
+		return {}
+	var before := forecast(game)
+	var after := forecast(game,{},{"role":"economic_policy","policy":choice})
+	if after.is_empty():
+		return {}
+	var adviser: String = str(game.government.appointments.get("finance",""))
+	if game.government.person_entry(adviser,game.side,game.current_date()[0]).is_empty():
+		adviser = ""
+	return {"turn":game.turn,"from":game.economy.policy,"to":choice,"before":before,"after":after,"adviser":adviser}
+
+static func confirm_economic_policy(game, quote: Dictionary) -> bool:
+	if quote.is_empty() or economic_policy_quote(game,str(quote.get("to","")))!=quote:
+		return false
+	var current: Dictionary = game.monthly_snapshot()
+	game.economy.policy = str(quote["to"])
+	game.government.used["economic_policy"] = game.turn
+	var review := {"role":"finance","expected":"월말 정책 운영 결과 검토","projected_gold":int(quote["after"]["cash_due"]),
+		"economic_policy":{"from":quote["from"],"to":quote["to"],"adviser":quote["adviser"]}}
+	for key: String in ["steel","food","oil","parts"]:
+		review["projected_"+key]=int(quote["after"]["resources"][key])
+	game.record_council_dispatch("경제 정책 · "+str(Economy.POLICY_LABELS[quote["to"]]),"정책 확정 · 즉시 차감 없음",current,review)
+	return true
 
 ## Compare recurring domestic cash, excluding the one-time outlay and trade execution.
 static func recurring_cash_effect(base: Dictionary, plan: Dictionary, cost: int) -> Dictionary:

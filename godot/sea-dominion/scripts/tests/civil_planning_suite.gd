@@ -2,6 +2,7 @@ extends SceneTree
 const Campaign = preload("res://scripts/core/campaign_state.gd")
 const Save = preload("res://scripts/save/campaign_save.gd")
 const Budget = preload("res://scripts/core/council_budget.gd")
+const Historic = preload("res://scripts/core/historic_opening.gd")
 const Scene = preload("res://scenes/main.tscn")
 var checks := 0
 var failures := 0
@@ -90,6 +91,8 @@ func _run() -> void:
 	await _layouts(ui)
 	await _council_investments(ui,saver)
 	_council_growth_outcomes(saver)
+	_policy_matrix(saver)
+	await _policy_layouts(ui,saver)
 	print("CIVIL_PLANNING_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)
 
@@ -285,3 +288,87 @@ func _council_growth_outcomes(saver) -> void:
 		check(g.council_advice_record("","administration")=={"last":"","score":0},"vacant position never receives trust")
 		var restored:=Campaign.new()
 		check(saver.restore(restored,saver.snapshot(g)) and restored.last_council_dispatches()==g.last_council_dispatches(),"vacant growth result roundtrips")
+
+func _policy_matrix(saver) -> void:
+	for nation: String in ["uk","jp","us","nz","ro"]:
+		var g:=Campaign.new()
+		check(g.start(nation,2,Campaign.GOALS.data.keys()),"ordinary policy opening "+nation)
+		Historic.apply_resources(g,true)
+		var original:Dictionary=saver.snapshot(g)
+		var balanced:=Budget.forecast(g)
+		var industry:=Budget.forecast(g,{},{"role":"economic_policy","policy":"industry"})
+		var security:=Budget.forecast(g,{},{"role":"economic_policy","policy":"security"})
+		var trade:=Budget.forecast(g,{},{"role":"economic_policy","policy":"trade"})
+		check(saver.snapshot(g)==original and g.economy.policy_tradeoffs,"all policies are read-only forecasts "+nation)
+		check(industry["upkeep"]>balanced["upkeep"] and int(industry["resources"]["steel"])>=int(balanced["resources"]["steel"]) and industry["cash_due"]<balanced["cash_due"],"industry pays operating cost "+nation)
+		check(security["resources"]["food"]>=balanced["resources"]["food"] and security["resources"]["steel"]<=balanced["resources"]["steel"] and security["upkeep"]>balanced["upkeep"],"security real food and steel tradeoff "+nation)
+		check(trade["income"]>balanced["income"] and trade["resources"]["steel"]<=balanced["resources"]["steel"] and trade["resources"]["parts"]<=balanced["resources"]["parts"],"commercial port return and opportunity cost "+nation)
+		for choice: String in ["industry","security","trade"]:
+			var run:=Campaign.new()
+			check(saver.restore(run,original),"policy fixture restore "+nation+choice)
+			var q:=Budget.economic_policy_quote(run,choice)
+			var before:Dictionary=saver.snapshot(run)
+			check(not q.is_empty() and saver.snapshot(run)==before,"policy quote is exact and non-mutating")
+			run.economy.gold+=1
+			check(not Budget.confirm_economic_policy(run,q),"changed treasury invalidates quote")
+			run.economy.gold-=1
+			check(Budget.confirm_economic_policy(run,q) and run.economy.gold==int(before["economy"]["gold"]) and run.economy.resources==before["economy"]["resources"],"explicit policy confirmation no upfront spend")
+			check(not Budget.confirm_economic_policy(run,q) and Budget.economic_policy_quote(run,"balanced").is_empty(),"same month cannot switch twice")
+			var restored:=Campaign.new()
+			check(saver.restore(restored,saver.snapshot(run)) and restored.economy.policy==choice and restored.economy.policy_tradeoffs and Budget.economic_policy_quote(restored,"balanced").is_empty(),"saved monthly decision and rule survive")
+			check(restored.advance() and restored.economy.gold==q["after"]["cash_due"] and restored.economy.resources==q["after"]["resources"],"real month matches exact selected forecast "+nation+choice)
+			check(restored.last_settlement_record()["economic_policy"]["policy"]==choice and not Budget.economic_policy_quote(restored,"balanced").is_empty(),"actual monthly result and next month's new choice")
+		var old:Dictionary=original.duplicate(true)
+		old["economy"].erase("policy_tradeoffs")
+		var legacy:=Campaign.new()
+		check(saver.restore(legacy,old) and not legacy.economy.policy_tradeoffs and Budget.economic_policy_quote(legacy,"trade").is_empty(),"older save keeps existing rules "+nation)
+		legacy.economy.policy="trade"
+		check(Budget.forecast(legacy)==balanced,"legacy trade formula unchanged "+nation)
+
+func _policy_layouts(ui,saver) -> void:
+	for dimensions: Vector2i in [Vector2i(360,740),Vector2i(412,740),Vector2i(1280,800)]:
+		root.size=dimensions
+		var g:=Campaign.new()
+		check(g.start("uk",2,Campaign.GOALS.data.keys()),"ordinary UI policy scenario")
+		Historic.apply_resources(g,true)
+		ui.campaign=g
+		ui.playtest_session=false
+		ui._show_game()
+		ui._refresh_campaign()
+		ui._toggle_advisors()
+		await process_frame
+		await process_frame
+		var toggle:=ui.advisor_details.find_child("CouncilEconomicPolicyToggle",true,false) as Button
+		check(toggle!=null,"policy reachable in priority council")
+		if toggle==null:
+			ui._close_council()
+			continue
+		toggle.pressed.emit()
+		await process_frame
+		var panel:=ui.advisor_details.find_child("CouncilEconomicPolicy",true,false) as Control
+		var choices:=panel.find_children("CouncilEconomicPolicy_*","Button",true,false)
+		check(choices.size()==4 and choices.all(func(b):return b.size.x<=dimensions.x),"all four policies readable in viewport")
+		var b:=panel.find_child("CouncilEconomicPolicy_trade",true,false) as Button
+		var initial:Dictionary=saver.snapshot(g)
+		b.pressed.emit()
+		await process_frame
+		check(is_instance_valid(ui.civic_review) and ui.civic_review.dialog_text.contains("국가 특성") and ui.civic_review.dialog_text.contains("현재 정책 대비"),"named consultation and comparison")
+		check(saver.snapshot(g)==initial,"preview no mutation")
+		ui.civic_review.canceled.emit()
+		await process_frame
+		check(saver.snapshot(g)==initial,"cancel no mutation")
+		b.pressed.emit()
+		await process_frame
+		check(Rect2i(Vector2i.ZERO,dimensions).has_point(Vector2i(ui.civic_review.size)-Vector2i.ONE),"policy confirmation fits viewport")
+		ui.civic_review.confirmed.emit()
+		await process_frame
+		check(g.economy.policy=="trade" and int(g.government.used.get("economic_policy",0))==g.turn,"single confirmed policy from council")
+		ui._close_council()
+		check(g.advance(),"advance confirmed policy")
+		ui._refresh_campaign()
+		ui._toggle_advisors()
+		ui._choose_advisor_category("priority")
+		await process_frame
+		var result:=ui.advisor_details.find_child("CouncilEconomicPolicyActual",true,false) as Label
+		check(result!=null and result.text.contains("상업·무역"),"actual policy receipt visible next council")
+		ui._close_council()

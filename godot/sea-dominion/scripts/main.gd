@@ -40,6 +40,7 @@ var advisor_rehear_button: Button
 var advisor_repeat_expected: Dictionary = {}
 var advisor_repeat_epoch := -1
 var regular_capital_open := false
+var council_economic_policy_open := false
 var council_civil_open := false
 var council_civil_kind := "commerce"
 var council_civil_more := false
@@ -2561,6 +2562,11 @@ func _refresh_economy() -> void:
 	_refresh_development_note()
 	_refresh_civilian_planning()
 	_select_value(trade_partner,prev)
+	for i in range(policy_choice.item_count):
+		var key: String = str(policy_choice.get_item_metadata(i))
+		var captions: Dictionary = campaign.economy.POLICY_LABELS if campaign.economy.policy_tradeoffs else {"balanced":"균형","industry":"산업","security":"안보","trade":"무역"}
+		policy_choice.set_item_text(i,str(captions.get(key,key)))
+		policy_choice.set_item_tooltip(i,str(captions.get(key,key)))
 	_select_value(policy_choice,campaign.economy.policy)
 	_trade_ports()
 	var lines: PackedStringArray = []
@@ -3014,6 +3020,7 @@ func _open_civic_review(title: String, terms: String, apply: Callable, owner: Wi
 		add_child(dialog)
 	var close := func():
 		civic_review = null
+		dialog.hide()
 		dialog.queue_free()
 	dialog.canceled.connect(close)
 	dialog.close_requested.connect(close)
@@ -3202,9 +3209,102 @@ func _invest(kind: String, reviewed: Dictionary = {}, council_defense: bool = fa
 			action_feedback.text += " · 확장 삽화 열림"
 
 func _set_policy() -> void:
-	if _action_allowed():
-		campaign.economy.policy = str(_selected(policy_choice,"balanced"))
-		_finish_command(true,"정책 적용")
+	if not _action_allowed():
+		return
+	var choice := str(_selected(policy_choice,"balanced"))
+	if campaign.economy.policy_tradeoffs:
+		_review_economic_policy(choice,campaign.turn,false)
+		return
+	# Existing saved campaigns retain their previous rule and action.
+	campaign.economy.policy = choice
+	_finish_command(true,"정책 적용")
+
+func _review_economic_policy(choice: String, turn_id: int, from_council: bool) -> void:
+	if not _action_allowed() or turn_id!=campaign.turn or not campaign.economy.policy_tradeoffs:
+		return
+	if from_council and (not advisor_dialog.visible or not advisor_details_open or advisor_category not in ["priority","home"] or not advisor_terms.is_empty()):
+		return
+	var q := BudgetPlan.economic_policy_quote(campaign,choice)
+	if q.is_empty():
+		_show_blocker("경제 정책","이번 달 정책은 이미 확정했거나 현재와 동일합니다. 다음 달에 다시 검토하세요.")
+		return
+	var name := str(campaign.economy.POLICY_LABELS[choice])
+	var finance := _council_speaker("finance")
+	var speaker := str(finance.get("name","재정 참모 미임명 · 예산 검토"))
+	var profile: Array = campaign.economy.SPECIALIZATIONS.data[campaign.side]
+	var reserve_gap := int(q["after"]["cash_due"])-int(q["after"]["reserve"])
+	var finance_view := "보류 권고 · 월말 예비금 부족 전망" if reserve_gap<0 else ("신중 · 월말 자금 감소" if int(q["after"]["cash_due"])<int(q["before"]["cash_due"]) else "현재 예비금 유지 전망")
+	var civil := _council_speaker("administration",{"port":int(campaign.goal["home"])})
+	var domestic_name := str(civil.get("name","본거지 책임자 미임명 · 내정 검토"))
+	var food_delta := int(q["after"]["resources"]["food"])-int(q["before"]["resources"]["food"])
+	var domestic_view := "민생 식량 비축 개선" if food_delta>0 else ("식량 비축 감소 주의" if food_delta<0 else "민생 식량 예상 변화 없음")
+	var goal_line := ""
+	for condition: Array in campaign.outcome.get("conditions",[]):
+		if condition[0]=="보유 자금":
+			goal_line = "\n승리 목표 자금 %d / 월말 예상 %d백만" % [int(condition[2]),int(q["after"]["cash_due"])]
+			break
+	var terms := "%s → %s\n%s\n국가 특성 · %s\n%s: %s\n%s: %s\n현재 정책 대비 %s%s\n즉시 차감 없음 · 이달 확정 후 다음 달 재검토" % [campaign.economy.POLICY_LABELS[q["from"]],name,campaign.economy.POLICY_NOTES[choice],profile[0],speaker,finance_view,domestic_name,domestic_view,_forecast_delta(q["before"],q["after"]),goal_line]
+	_open_civic_review("경제 정책 · "+name,terms,func():
+		if from_council and (not advisor_dialog.visible or advisor_category not in ["priority","home"] or not advisor_terms.is_empty()):
+			return false
+		if not BudgetPlan.confirm_economic_policy(campaign,q):
+			return false
+		if from_council:
+			advisor_result = "명령 집행 완료 · 경제 정책 · "+name
+		return true,advisor_dialog if from_council else null)
+
+func _toggle_council_economic_policy(turn_id: int) -> void:
+	if turn_id!=campaign.turn or not advisor_dialog.visible or not advisor_terms.is_empty():
+		return
+	var offset := advisor_scroll.scroll_vertical
+	council_economic_policy_open = not council_economic_policy_open
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",offset)
+
+func _render_council_economic_policy(parent: VBoxContainer, held: Dictionary) -> void:
+	if not campaign.economy.policy_tradeoffs:
+		return
+	var toggle := _button(parent,"경제 정책 비교 "+("접기" if council_economic_policy_open else "보기")+" · "+str(campaign.economy.POLICY_LABELS[campaign.economy.policy]),_toggle_council_economic_policy.bind(campaign.turn))
+	toggle.name = "CouncilEconomicPolicyToggle"
+	toggle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not council_economic_policy_open:
+		return
+	var panel := _paper(parent,Color("#263a49"),true)
+	panel.name = "CouncilEconomicPolicy"
+	_display_heading(_label(panel,"경제 정책 · 월별 배분 방침"),15)
+	_label(panel,"기존 정책 유지도 선택할 수 있습니다. 월말 예상에만 반영되며 직접 지출은 없습니다.")
+	var profile: Array = campaign.economy.SPECIALIZATIONS.data[campaign.side]
+	_label(panel,"국가 특성 · "+str(profile[0]))
+	var last: Dictionary = campaign.last_settlement_record()
+	_render_policy_month_result(panel,last)
+	var locked: bool = int(campaign.government.used.get("economic_policy",0))==campaign.turn
+	if locked:
+		_label(panel,"이번 달 확정 완료. 다음 달 다시 결정할 수 있습니다.")
+	for choice: String in campaign.economy.POLICY_LABELS:
+		var prediction := BudgetPlan.forecast(campaign,{},{"role":"economic_policy","policy":choice})
+		var caption := str(campaign.economy.POLICY_LABELS[choice])
+		var current: bool = choice==campaign.economy.policy
+		var button := _button(panel,caption+(" · 현재 유지" if current else "")+"\n"+str(campaign.economy.POLICY_NOTES[choice])+"\n"+_forecast_delta(held,prediction),_review_economic_policy.bind(choice,campaign.turn,true))
+		button.name = "CouncilEconomicPolicy_"+choice
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.disabled = current or locked
+
+func _render_policy_month_result(parent: VBoxContainer, record: Dictionary) -> void:
+	var policy: Variant = record.get("economic_policy",{})
+	if not policy is Dictionary or not campaign.economy.POLICY_LABELS.has(policy.get("policy","")) or not (policy.get("cost") is int or policy.get("cost") is float) or not (policy.get("income") is int or policy.get("income") is float):
+		return
+	var cost := int(policy["cost"])
+	var income := int(policy["income"])
+	if cost<0 or cost>12 or income<0 or income>15 or int(record.get("turn",0))<=0:
+		return
+	_label(parent,"월말 적용 정책 · %s / 정책 세입 +%d백만 · 추가 운영비 %d백만" % [campaign.economy.POLICY_LABELS[policy["policy"]],income,cost]).name = "CouncilEconomicPolicyActual"
+	var goals: Variant = record.get("goals_after",{})
+	if goals is Dictionary and goals.get("보유 자금") is Dictionary:
+		var goal: Dictionary = goals["보유 자금"]
+		if goal.get("actual") is float or goal.get("actual") is int:
+			if (goal.get("target") is int or goal.get("target") is float) and int(goal["target"])>0:
+				_label(parent,"그 달 승리 목표 보유 자금 · 실제 %d / 목표 %d백만 (전체 정산)" % [int(goal["actual"]),int(goal["target"])])
+
 
 func _build_government_tab(panel: VBoxContainer) -> void:
 	var diplomacy_actions := _game_section(panel,"외교·정보 작전","상대국을 먼저 고른 뒤 명령을 선택하세요.")
@@ -4453,6 +4553,8 @@ func _smoke_ui_commands() -> bool:
 		return false
 	_select_value(policy_choice,"industry")
 	_press("정책 적용")
+	if is_instance_valid(civic_review):
+		civic_review.confirmed.emit()
 	if campaign.economy.policy != "industry":
 		return false
 	var base: int = int(campaign.goal["home"])
@@ -6996,6 +7098,7 @@ func _close_council() -> void:
 	warning_partner_port = -1
 	warning_port_page = 0
 	regular_capital_open = false
+	council_economic_policy_open = false
 	council_civil_open = false
 	council_civil_kind = "commerce"
 	council_civil_more = false
@@ -8764,6 +8867,8 @@ func _render_dispatch_comparison(parent: VBoxContainer, entry: Dictionary, settl
 	var actual: Dictionary = campaign.council_dispatch_settlement(int(entry["turn"]))
 	if actual.is_empty():
 		return
+	if receipt.has("economic_policy"):
+		_render_policy_month_result(parent,actual)
 	if receipt.has("projected_gold") and actual.get("after",{}).has("gold"):
 		var forecast := int(receipt["projected_gold"])
 		var observed := int(actual["after"]["gold"])
@@ -9258,6 +9363,7 @@ func _refresh_first_turn() -> void:
 	if advisor_category=="foreign":
 		_render_foreign_council_link()
 	if not playtest_session and advisor_category=="home":
+		_render_council_economic_policy(advisor_details,BudgetPlan.forecast(campaign))
 		_render_council_civil_toggle(advisor_details,BudgetPlan.forecast(campaign))
 	_render_scheduled_move()
 	if not playtest_session:
@@ -11349,6 +11455,7 @@ func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	compare_capital.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if regular_capital_open:
 		_render_capital_review(sheet,held)
+	_render_council_economic_policy(sheet,held)
 	_render_council_civil_toggle(sheet,held)
 	var shown := 0
 	for role: String in ["operations","logistics","administration","shipyard","finance","diplomacy","intelligence"]:
