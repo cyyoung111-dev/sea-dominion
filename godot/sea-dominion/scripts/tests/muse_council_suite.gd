@@ -213,6 +213,8 @@ func _fleet_destination_labels(ui,saver) -> void:
 		ui._show_game()
 		ui._refresh_campaign()
 		root.size=Vector2i(width,740)
+		ui._open_tab(0)
+		await process_frame
 		await process_frame
 		var origin: int=g.WORLD.data["homes"]["jp"]
 		var fleet: Dictionary={}
@@ -261,7 +263,11 @@ func _fleet_destination_labels(ui,saver) -> void:
 		ui._fleet_command("move")
 		check(fleet["port"]==target and fleet["used"]==g.turn and g.economy.resources["oil"]==old_oil-2,"Only executed legal move consumes 200 tonnes and the action")
 		check(ui.fleet_movement_button.disabled and ui.destination_choice.selected<0,"Movement to the new berth does not keep a stale target")
-		check(ui.fleet_destination_note.get_global_rect().end.x<=root.size.x+1,"Destination advice fits a narrow screen")
+		await process_frame
+		await process_frame
+		var visible_right: float=ui.get_viewport().get_visible_rect().end.x
+		var scroll_right: float=ui.get_node("Center").get_global_rect().end.x
+		check(ui.fleet_destination_note.is_visible_in_tree() and ui.fleet_destination_note.get_global_rect().end.x<=minf(visible_right,scroll_right)+1.0,"Visible destination advice fits scaled viewport at "+str(width)+"px")
 	ui.campaign=previous
 	ui._show_game()
 	ui._refresh_campaign()
