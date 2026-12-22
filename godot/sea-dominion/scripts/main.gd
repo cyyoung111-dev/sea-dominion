@@ -152,6 +152,8 @@ var advisor_detail_turn: int = 0
 var council_dispatch_expanded := false
 var priority_group_open: Dictionary = {}
 var priority_group_scope := ""
+var economic_strategy_scope := ""
+var economic_strategy_open := false
 var council_current_dispatch_expanded := false
 var council_history_open := false
 const ILLUSTRATION_LAYOUT := {"person":Vector2(185,231.25),"ship":Vector2(480,300),"port":Vector2(530,331.25)}
@@ -12976,6 +12978,98 @@ func _render_priority_brief(proposals:Dictionary) -> void:
 	_button(card,"장기 정책·목표 상세",_jump_council_section.bind("NationalPolicyPlan",campaign.turn)).name="PriorityBriefPlan"
 	_label(card,"위 순서는 확인된 위험·목표를 우선한 검토 순서입니다. 확정 전 자원 차감·승리 진척 없음.")
 
+func _open_economic_strategy(stamp:int,scope:String) -> void:
+	if not _program_context(stamp) or advisor_category!="priority" or scope!=_national_story_scope():return
+	economic_strategy_open=not economic_strategy_open
+	var y:=advisor_scroll.scroll_vertical
+	_refresh_first_turn();advisor_scroll.set_deferred("scroll_vertical",y)
+
+func _economic_strategy_label(metric:String,amount:int,signed:bool=false) -> String:
+	return ("%+d백만" % amount if signed else "%d백만" % amount) if metric=="gold" else _tonnes(amount,signed)
+
+func _economic_strategy_offer_caption(offer:Dictionary,review:Dictionary) -> String:
+	var q:Dictionary=offer["quote"]
+	var held:Dictionary=review["held"]
+	match offer["type"]:
+		"policy":
+			return "정책 전환 · "+str(campaign.economy.POLICY_LABELS[q["to"]])+"\n보류 대비 "+_forecast_delta(held,offer["forecast"])+" · 즉시 차감 없음"
+		"project":
+			var spec:Array=campaign.economy.INFRASTRUCTURE[q["kind"]]
+			return "%s · %s%s\n자금 %d백만 / 철강 %s / 부품 %s · 완공 %d턴 / 첫 반영 %d턴 정산\n완공 유지 시 시설 정격 월 +%s (전체 성과 미보장)%s" % [_port_name(q["id"]),spec[0]," 확장" if q["upgrade"] else "",q["cash"],_tonnes(q["steel"]),_tonnes(q["parts"]),q["ready"],offer["first_settlement"],_economic_strategy_label(spec[5],int(offer["rated"])), " · 남은 계획 내 반영 어려움" if int(offer["first_settlement"])-campaign.turn>int(review["horizon"]) else ""]
+		"supply":
+			var route:Dictionary=q["route"]
+			return "%s · %s %s %s\n예상 정산 %s / %d백만 %s · 상대 관계 %s\n보류 대비 %s" % [_nation_name(route["partner"]),RES[route["resource"]],"수입" if route["direction"]=="buy" else "수출",_tonnes(route["quantity"]),_tonnes(q["delivered"]),int(q["delivered"])*int(q["price"]),"지출" if route["direction"]=="buy" else "수입",REL.get(campaign.diplomacy.relation(campaign.side,route["partner"]),"미확인"),_forecast_delta(held,offer["forecast"])]
+	return ""
+
+func _execute_economic_strategy(offer:Dictionary,stamp:int,scope:String) -> bool:
+	if not _program_context(stamp) or advisor_category!="priority" or scope!=_national_story_scope():return false
+	var live:=BudgetPlan.strategy_review(campaign)
+	if not live.get("offers",[]).has(offer):return false
+	var q:Dictionary=offer["quote"]
+	var before:Dictionary=campaign.monthly_snapshot()
+	var title:String
+	var expected:String
+	var role:String
+	if offer["type"]=="project":
+		if not campaign.economy.confirm_project(campaign,q):return false
+		title=_port_name(q["id"])+" · "+str(campaign.economy.INFRASTRUCTURE[q["kind"]][0])
+		expected="착공 · %d턴 완공 예정, 실제 생산 미확정" % q["ready"];role="administration"
+	elif offer["type"]=="supply":
+		if not BudgetPlan.confirm_supply_offer(campaign,q):return false
+		var route:Dictionary=q["route"]
+		title=_nation_name(route["partner"])+" · "+RES[route["resource"]]+" 계약"
+		expected="계약 등록 · 실제 대금/물자는 월말 정산";role="diplomacy"
+		if route["direction"]=="buy" and campaign.foreign_council_enabled():
+			campaign.record_foreign_council_action(route["partner"],"oil" if route["resource"]=="oil" else "supply",campaign.diplomacy.relation(campaign.side,route["partner"]),route,q)
+	else:return false
+	campaign.record_council_dispatch(title,expected,before,{"role":role,"expected":expected,"goal_checked":true})
+	advisor_result="명령 집행 완료 · "+title
+	return true
+
+func _review_economic_strategy(offer:Dictionary,stamp:int,scope:String) -> void:
+	if not _program_context(stamp) or advisor_category!="priority" or scope!=_national_story_scope():return
+	var live:=BudgetPlan.strategy_review(campaign)
+	if not live.get("offers",[]).has(offer):return
+	if offer["type"]=="policy":
+		_review_economic_policy(offer["quote"]["to"],stamp,true);return
+	var title:String="장기 민간 기반시설" if offer["type"]=="project" else "국제 교역 계약"
+	_open_civic_review(title,_economic_strategy_offer_caption(offer,live)+"\n보류하면 이 비용·계약은 집행되지 않습니다. 취소 시 차감 없음.",_execute_economic_strategy.bind(offer.duplicate(true),stamp,scope),advisor_dialog)
+
+func _render_economic_strategy(parent:VBoxContainer) -> void:
+	if not campaign.staff_council_enabled or not campaign.economy.policy_tradeoffs:return
+	var scope:=_national_story_scope()
+	if economic_strategy_scope!=scope:economic_strategy_scope=scope;economic_strategy_open=false
+	var toggle:=_button(parent,"경제·전략 통합회의 "+("접기" if economic_strategy_open else "검토"),_open_economic_strategy.bind(campaign.turn,scope))
+	toggle.name="EconomicStrategyToggle";toggle.custom_minimum_size.y=44
+	if not economic_strategy_open:return
+	var r:=BudgetPlan.strategy_review(campaign)
+	if r.is_empty():return
+	var panel:=_paper(parent,Color("#31454a"),true)
+	panel.name="EconomicStrategyCouncil"
+	_display_heading(_label(panel,"경제·전략 통합회의 · "+_nation_name(campaign.side)),16)
+	var held:Dictionary=r["held"]
+	_label(panel,"국가 특성 · "+str(campaign.economy.SPECIALIZATIONS.data[campaign.side][0])+" / 남은 계획 %d개월" % r["horizon"])
+	_label(panel,"이번 달 우선 검토: "+_policy_metric_label(r["metric"])+" · "+str({"reserve":"재정 여력 부족","cash_goal":"보유 자금 목표까지 부족","stock":"실제 비축 부족 또는 예상 부족","balance":"현재 운용 여력·기회비용 비교"}[r["reason"]])).name="EconomicStrategyPriority"
+	_label(panel,"보류 · 자금 %d→%d백만 / 기준 예비금 %d백만" % [campaign.economy.gold,held["cash_due"],r["reserve"]]).name="EconomicStrategyHold"
+	for row:Dictionary in r["rows"]:
+		_label(panel,"%s %s → %s / 비축 하한 %s · 국내 %s / 수입 %s / 수출 %s" % [RES[row["resource"]],_tonnes(row["stock"]),_tonnes(row["projected"]),_tonnes(row["floor"]),_tonnes(row["domestic"],true),_tonnes(row["buy"]),_tonnes(row["sell"])])
+	if not r["actual"].is_empty():
+		_label(panel,"지난 월말 실제 · "+_policy_effect_line(r["actual"])).name="EconomicStrategyActual"
+	if not r["project_notice"].is_empty():_label(panel,"기반시설 실제 보고 · "+r["project_notice"]).name="EconomicStrategyProjectActual"
+	if not r["project"].is_empty():
+		_label(panel,"진행 중 시설 · %d턴 완공 예정. 완공/중단까지 새 전국 사업 불가." % r["project"]["ready"])
+	for tr:Dictionary in r["trade_actual"].slice(0,4):
+		_label(panel,"실제 교역 · %s / %s %s / %s · 현재 %s" % [_nation_name(tr["partner"]),RES[tr["material"]],"수입" if tr["direction"]=="buy" else "수출",_tonnes(tr["amount"]),REL.get(tr["relation"],tr["relation"])])
+	_dialogue_bubble(panel,COUNCIL_OFFICES["finance"],OFFICE_ICONS["finance"],"“보류 시에도 현재 정산이 이어집니다. 예비금을 지키고 지출과 목표를 비교합시다.”","재정 대안",_council_speaker("finance"))
+	_dialogue_bubble(panel,COUNCIL_OFFICES["administration"],OFFICE_ICONS["administration"],"“정책 전환은 즉시 결산 기준을 바꾸지만 시설은 완공까지 비용과 시간이 듭니다.”","국내 대안",_council_speaker("administration"))
+	_dialogue_bubble(panel,COUNCIL_OFFICES["diplomacy"],OFFICE_ICONS["diplomacy"],"“외국 계약은 실물 입고와 지급이 월말에 결정됩니다. 상대국 관계와 다른 수요자에 따라 달라질 수 있습니다.”","교역 대안",_council_speaker("diplomacy"))
+	for offer:Dictionary in r["offers"]:
+		var b:=_button(panel,_economic_strategy_offer_caption(offer,r),_review_economic_strategy.bind(offer.duplicate(true),campaign.turn,scope))
+		b.name="EconomicStrategyOffer_"+offer["type"];b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;b.custom_minimum_size.y=44
+	if r["offers"].is_empty():_label(panel,"현재 조건과 예비금을 충족하는 추가 대안이 없습니다.")
+	_button(panel,"보류 · 현재 방침 및 기존 계약 유지",_hold_scenario_choices.bind(campaign.turn)).name="EconomicStrategyDefer"
+	_label(panel,"새 명령은 따로 비교합니다. 한 달 예상이나 시설 정격을 3·6개월 확정 성과로 간주하지 않습니다.")
+
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	# An immediately executed order keeps its verified receipt above forecasts.
 	if advisor_result.begins_with("명령 집행 완료"):
@@ -12985,6 +13079,7 @@ func _render_regular_council_comparison(proposals: Dictionary) -> void:
 		if priority_group_scope!=scope:
 			priority_group_scope=scope;priority_group_open.clear()
 		_render_priority_brief(proposals)
+		_render_economic_strategy(advisor_details)
 	var start:int=advisor_details.get_child_count()
 	_render_regular_headquarters_brief()
 	_render_regular_council_priority(proposals)
