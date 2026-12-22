@@ -236,8 +236,11 @@ func _test_regular_opening_and_settlement(ui) -> void:
 		check(_contains_label(ui.brief_body,preview) and _contains_label(ui.brief_body,"석유 "+ui._tonnes(row[4])),"briefing matches stock for "+str(row))
 		ui._start_campaign()
 		check(ui.campaign.economy.gold==row[3] and ui.campaign.economy.resources["oil"]==row[4],"historical starting values for "+str(row))
-		check(ui.campaign.ports==plain.ports and ui.campaign.naval.fleets==plain.naval.fleets,"normal ports and fleets unchanged for "+str(row))
+		# The regular mode now opts into the already authored historical opening
+		# port and station adjustments, rather than leaving the unconfigured base.
+		# Independent legacy configure remains the reference for those authored cases.
 		Historic.configure(plain)
+		check(ui.campaign.ports==plain.ports and ui.campaign.naval.fleets==plain.naval.fleets and ui.campaign.naval.ships==plain.naval.ships,"normal ports and fleets match authored opening for "+str(row))
 		check(ui.campaign.economy.resources==plain.economy.resources,"stock matches the existing historical profile for "+str(row))
 		check(not ui.settlement_panel.visible,"no old settlement shown on a new campaign")
 		var predicted: Dictionary = Budget.forecast(ui.campaign)

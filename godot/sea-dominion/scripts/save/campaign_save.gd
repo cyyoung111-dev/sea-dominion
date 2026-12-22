@@ -25,6 +25,7 @@ func snapshot(game) -> Dictionary:
 	for side in game.ai.economies:
 		var e = game.ai.economies[side]
 		ai_economies[side] = {"gold": e.gold, "resources": e.resources, "policy": e.policy}
+		if e.oil_sector_rate>0:ai_economies[side]["oil_sector_rate"]=e.oil_sector_rate
 	var saved: Dictionary = {"schema": SCHEMA, "chronicle": game.chronicle, "council_dispatches": game.council_dispatches, "council_deferred_move": game.council_deferred_move, "council_plan": game.council_plan, "major_council_order": game.major_council_order, "foreign_council_cases": game.foreign_council_cases, "economic_council_choices":game.economic_council_choices, "foreign_civil_cases": game.foreign_civil_cases, "neutral_harbor": {"pending":game.neutral_harbor.pending,"report":game.neutral_harbor.report,"mediation_pending":game.neutral_harbor.mediation_pending,"mediation_result":game.neutral_harbor.mediation_result,"follow":game.neutral_harbor.follow,"history":game.neutral_harbor.history}, "alternate_history": game.alternate_history, "government": game.government.snapshot(), "side": game.side, "year": game.year, "start_month": game.start_month, "turn": game.turn, "participants": game.participants, "ports": game.ports, "goal": game.goal, "targets": game.victory.targets, "baseline": game.victory.baseline, "outcome": game.outcome, "economy": {"gold": game.economy.gold, "resources": game.economy.resources, "policy": game.economy.policy, "last_income": game.economy.last_income, "last_upkeep": game.economy.last_upkeep,"infrastructure":game.economy.infrastructure_snapshot(),"civil_research":game.economy.research.snapshot()}, "relations": game.diplomacy.relations, "trade": {"routes": game.trade.routes, "policy": game.trade.policy, "cash_reserve": game.trade.cash_reserve, "foreign": game.trade.foreign, "treasury": game.trade.treasury, "last": game.trade.last,"oil_buyer_links":game.trade.oil_buyer_links}, "naval": {"ships": game.naval.ships, "fleets": game.naval.fleets, "construction": game.naval.construction, "next_id": game.naval.next_id}, "difficulty": game.ai.difficulty, "ai_economies": ai_economies, "combat_reports": game.combat.reports, "ai_actions": game.ai.last_actions}.duplicate(true)
 	if game.staff_council_enabled:
 		saved["staff_council_enabled"]=true
@@ -33,6 +34,7 @@ func snapshot(game) -> Dictionary:
 		saved["council_reputation"] = game.council_reputation.duplicate(true)
 	if game.ai.opening_capture_pacing and game.ai.difficulty=="easy" and not game.alternate_history:
 		saved["opening_capture_pacing"] = true
+	if game.economy.oil_sector_rate>0:saved["economy"]["oil_sector_rate"]=game.economy.oil_sector_rate
 	if game.economy.material_storage_balance:
 		saved["economy"]["material_storage_balance"] = true
 	if game.economy.port_overhead_balance:
@@ -295,6 +297,7 @@ func restore(game, data: Dictionary) -> bool:
 	game.economy.gold = int(data["economy"]["gold"])
 	game.economy.resources = data["economy"]["resources"].duplicate(true)
 	game.economy.policy = str(data["economy"]["policy"])
+	game.economy.oil_sector_rate = _sector_rate(data["economy"],game.side,game.year,game.alternate_history)
 	var storage_rule: Variant = data["economy"].get("material_storage_balance",false)
 	game.economy.material_storage_balance = storage_rule is bool and storage_rule and HistoricOpening.storage_balance_eligible(game.side,game.year,game.start_month,game.alternate_history)
 	var policy_rule: Variant = data["economy"].get("policy_tradeoffs",false)
@@ -340,6 +343,7 @@ func restore(game, data: Dictionary) -> bool:
 			e.gold = int(saved["gold"])
 			e.resources = saved["resources"].duplicate(true)
 			e.policy = str(saved["policy"])
+			e.oil_sector_rate = _sector_rate(saved,side,game.year,game.alternate_history)
 	game.combat.reports = data["combat_reports"].duplicate(true)
 	game.ai.last_actions = data.get("ai_actions",[]).duplicate(true)
 	game.government.restore(data.get("government", {}))
@@ -360,3 +364,9 @@ func restore(game, data: Dictionary) -> bool:
 
 func load_campaign(game) -> bool:
 	return restore(game, read_snapshot())
+
+# Missing or malformed legacy evidence retains the preceding model.
+func _sector_rate(data:Dictionary,side:String,year:int,alternate:bool) -> int:
+	var value:Variant=data.get("oil_sector_rate",0)
+	var allowed:int=HistoricOpening.sector_rate(side,year)
+	return allowed if not alternate and (value is int or value is float) and value==allowed else 0
