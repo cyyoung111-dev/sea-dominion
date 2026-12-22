@@ -3562,7 +3562,7 @@ func _refresh_government() -> void:
 			relations.append("%s: %s" % [_nation_name(partner),relation])
 	_select_value(partner_choice,prev)
 	for person in ROSTER.data["people"]:
-		if not campaign.government.person_entry(person["en"],campaign.side,campaign.current_date()[0]).is_empty():
+		if not campaign.government.person_entry(person["en"],campaign.side,campaign.current_date()[0],campaign.current_date()[1] if campaign.staff_council_enabled else 0).is_empty():
 			_item(person_choice,"%s (승진 %d/3)" % [person["name"],campaign.government.staff.get(person["en"],0)],person["en"])
 	_select_value(person_choice,selected_person)
 	_refresh_person_art()
@@ -3570,13 +3570,13 @@ func _refresh_government() -> void:
 통상협정 %d건 · 정보 보고 %d건" % [" | ".join(relations),campaign.government.treaties.size(),campaign.government.intelligence.size()]
 	for role in ["operations","logistics","intelligence"]:
 		var name: String = campaign.government.appointments.get(role,"")
-		var entry: Dictionary = campaign.government.person_entry(name,campaign.side,campaign.current_date()[0])
+		var entry: Dictionary = campaign.government.person_entry(name,campaign.side,campaign.current_date()[0],campaign.current_date()[1] if campaign.staff_council_enabled else 0)
 		government_info.text += "\n%s: %s (+%d)" % [{"operations":"작전","logistics":"군수","intelligence":"정보"}[role],entry.get("name", "미임명·비활성"),campaign.government.bonus(campaign,role)]
 
 	if not playtest_session:
 		for role in ["finance","logistics","diplomacy"]:
 			var person: String = campaign.government.appointments.get(role,"")
-			var entry: Dictionary = campaign.government.person_entry(person,campaign.side,campaign.current_date()[0])
+			var entry: Dictionary = campaign.government.person_entry(person,campaign.side,campaign.current_date()[0],campaign.current_date()[1] if campaign.staff_council_enabled else 0)
 			var record: Dictionary = campaign.council_advice_record(person,role)
 			var rating := _adviser_trust_label(int(record["score"])) if not str(record["last"]).is_empty() else "성과 기록 없음"
 			government_info.text += "\n%s: %s · %s" % [COUNCIL_OFFICES[role],entry.get("name","미임명"),rating]
@@ -3655,7 +3655,7 @@ func _regular_personnel_slots() -> Dictionary:
 	return labels
 
 func _personnel_display(person: String) -> String:
-	return str(campaign.government.person_entry(person,campaign.side,campaign.current_date()[0]).get("name",person))
+	return str(campaign.government.person_entry(person,campaign.side,campaign.current_date()[0],campaign.current_date()[1] if campaign.staff_council_enabled else 0).get("name",person))
 
 func _education_status() -> String:
 	var course: Dictionary = campaign.government.education
@@ -3666,7 +3666,7 @@ func _education_status() -> String:
 func _add_council_personnel_controls(parent: VBoxContainer) -> void:
 	var card := _paper(parent,Color("#263a49"),true)
 	card.name = "CouncilPersonnel"
-	_display_heading(_label(card,"재정·외교·내정·조선 참모"),16)
+	_display_heading(_label(card,"중앙 참모 7인" if campaign.staff_council_enabled else "재정·외교·내정·조선 참모"),16)
 	_label(card,"건의 결과가 다음 회의의 판단에 남습니다. 발령은 무료이며 중앙 참모 발령은 턴당 1회입니다.")
 	var office := _roomy_option(card,"보직 선택")
 	var who := _roomy_option(card,"인물 선택")
@@ -3674,7 +3674,7 @@ func _add_council_personnel_controls(parent: VBoxContainer) -> void:
 	var apply := _button(card,"발령 확정",func(): pass)
 	var token = campaign
 	var stamp: int = campaign.turn
-	for role in ["finance","diplomacy","administration","shipyard"]:
+	for role in (["finance","diplomacy","administration","shipyard","operations","logistics","intelligence"] if campaign.staff_council_enabled else ["finance","diplomacy","administration","shipyard"]):
 		_item(office,COUNCIL_OFFICES[role],role)
 	office.select(0)
 	var refresh := func():
@@ -3765,7 +3765,7 @@ func _open_regular_personnel() -> void:
 	var eligible: Array[String] = []
 	for person: Dictionary in ROSTER.data["people"]:
 		var key: String = person["en"]
-		if person["side"]==campaign.side and not campaign.government.person_entry(key,campaign.side,campaign.current_date()[0]).is_empty():
+		if person["side"]==campaign.side and not campaign.government.person_entry(key,campaign.side,campaign.current_date()[0],campaign.current_date()[1] if campaign.staff_council_enabled else 0).is_empty():
 			eligible.append(key)
 	var refresh := func():
 		var slot: String = str(_selected(seats,""))
@@ -3810,7 +3810,7 @@ func _open_regular_personnel() -> void:
 				_item(education_choices,_personnel_display(key),key)
 			if key==person_now or not campaign.government.field_candidate(campaign,slot,key):
 				continue
-			var info: Dictionary = campaign.government.person_entry(key,campaign.side,campaign.current_date()[0])
+			var info: Dictionary = campaign.government.person_entry(key,campaign.side,campaign.current_date()[0],campaign.current_date()[1] if campaign.staff_council_enabled else 0)
 			var expertise := str(info.get("expertise",""))
 			var fits := expertise in (["administration","finance"] if field_role=="administrator" else ["operations","logistics"])
 			var occupied: bool = campaign.government._field_occupied(campaign,key) or key in campaign.government.appointments.values()
@@ -7976,7 +7976,7 @@ func _meeting_person_details(speaker: Dictionary, role_title: String, owner: Win
 	var key: String = speaker["key"]
 	var side: String = campaign.side
 	var role: String = str(speaker.get("role_id",""))
-	var entry: Dictionary = strategy_trial.person_entry(campaign,key) if playtest_session else campaign.government.person_entry(key,side,campaign.current_date()[0])
+	var entry: Dictionary = strategy_trial.person_entry(campaign,key) if playtest_session else campaign.government.person_entry(key,side,campaign.current_date()[0],campaign.current_date()[1] if campaign.staff_council_enabled else 0)
 	var bio_key: String = {"Franklin D. Roosevelt":"프랭클린 D. 루스벨트","Winston Churchill":"윈스턴 처칠","Charles de Gaulle":"샤를 드골","Hirohito":"히로히토","Hideki Tojo":"도조 히데키"}.get(key,key)
 	var bio: Dictionary = MEETING_BIOGRAPHIES.data.get(bio_key,MEETING_BIOGRAPHIES.data.get(str(speaker["name"]),{}))
 	var heading := HBoxContainer.new()
@@ -8017,6 +8017,10 @@ func _meeting_person_details(speaker: Dictionary, role_title: String, owner: Win
 			_label(history,"• "+event)
 		_button(history,"출처: "+str(bio["source_name"]),func(): OS.shell_open(str(bio["source_url"]))).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not entry.is_empty():
+		if entry.has("office"):
+			_label(details,"확인된 재임 · "+str(entry["office"])+" · 게임 적성은 별도 수치입니다.")
+			var office_url:=str(entry.get("source",""))
+			if office_url.begins_with("https://"):_button(details,"공식 재임 기록 · 출처",func():OS.shell_open(office_url)).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		_display_heading(_label(details,"게임 보직·능력치"),16)
 		var fields := {"command":"지휘","logistics":"군수","politics":"내정","diplomacy":"외교","intel":"정보","aviation":"항공","submarine":"잠수함","navalEngineering":"조선","publicFinance":"재정"}
 		var values: PackedStringArray = []
@@ -8086,7 +8090,7 @@ func _council_personal_judgment(role: String, proposal: Dictionary, speaker: Dic
 	if playtest_session or role not in ["finance","logistics","diplomacy","intelligence"] or speaker.is_empty():
 		return {}
 	var person := str(speaker["key"])
-	var info: Dictionary = campaign.government.person_entry(person,campaign.side,campaign.current_date()[0])
+	var info: Dictionary = campaign.government.person_entry(person,campaign.side,campaign.current_date()[0],campaign.current_date()[1] if campaign.staff_council_enabled else 0)
 	if info.is_empty():
 		return {}
 	var record: Dictionary = campaign.council_advice_record(person,role)
@@ -11652,14 +11656,10 @@ func _render_national_story(proposals:Dictionary) -> void:
 	panel.name="NationalStoryCouncil"
 	_display_heading(_label(panel,"국가 전략 회의 · "+story["title"]),16)
 	_label(panel,"%s · %s · %d턴" % [story["scenario"],story["specialty"],campaign.turn])
-	for office:Dictionary in campaign.staff_offices():
-		var role:String=office["role"]
-		var suffix:String=" · 확인된 재임: "+str(office["office"]) if office["basis"]=="historical" else (" · 당시 전문 분야" if office["basis"]=="specialist" else (" · 게임상 보직" if office["basis"]=="game" else (" · 활동기간 미확인·게임 배치" if office["basis"]=="period_unverified" else "")))
-		var line:=_label(panel,COUNCIL_OFFICES[role]+" · "+office["name"]+suffix)
-		line.name="NationalStaff_"+role
-		var source:Variant=office.get("source","")
-		if source is Array and source.size()>=2:line.tooltip_text=str(source[0])+"\n"+str(source[1])
-		elif source is String:line.tooltip_text=source
+	var offices:=campaign.staff_offices()
+	var named:int=offices.filter(func(o):return o["basis"]!="vacant").size()
+	var verified:int=offices.filter(func(o):return o["basis"]=="historical").size()
+	_label(panel,"실명 참모 %d/7 · 확인된 재임 %d · 대행 %d" % [named,verified,7-named]).name="NationalStaffSummary"
 	var goal:Dictionary=story["goal"]
 	if not goal.is_empty():_label(panel,"이번 선택이 연결되는 목표 · "+_regular_goal_progress_line(goal)).name="NationalStoryGoal"
 	var change:Dictionary=story["change"]
@@ -11697,6 +11697,32 @@ func _render_national_story(proposals:Dictionary) -> void:
 		var action:Callable=_council_home_map if agenda["kind"]=="map" else _choose_advisor_category.bind(agenda["kind"])
 		_button(panel,agenda["label"],action).name="NationalStoryGoalLink"
 	_button(panel,"이번 회의 보류",_hold_scenario_choices.bind(campaign.turn)).name="NationalStoryHold"
+	var toggle:=_button(panel,"참모 7인 · 재임 근거 펼치기",func():pass)
+	toggle.name="NationalStaffToggle"
+	toggle.custom_minimum_size.y=44
+	toggle.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var staff_box:=VBoxContainer.new()
+	staff_box.name="NationalStaffDetails"
+	staff_box.visible=false
+	panel.add_child(staff_box)
+	toggle.pressed.connect(func():
+		staff_box.visible=not staff_box.visible
+		toggle.text="참모 7인 · 재임 근거 접기" if staff_box.visible else "참모 7인 · 재임 근거 펼치기")
+	for office:Dictionary in offices:
+		var role:String=office["role"]
+		var suffix:String=" · 확인된 재임: "+str(office["office"]) if office["basis"]=="historical" else (" · 당시 전문 분야" if office["basis"]=="specialist" else (" · 게임상 보직" if office["basis"]=="game" else (" · 활동기간 미확인·게임 배치" if office["basis"]=="period_unverified" else "")))
+		var line:=_label(staff_box,COUNCIL_OFFICES[role]+" · "+office["name"]+suffix)
+		line.name="NationalStaff_"+role
+		var source:Variant=office.get("source","")
+		if source is Array and source.size()>=2:line.tooltip_text=str(source[0])+"\n"+str(source[1])
+		elif source is String:line.tooltip_text=source
+		if not str(office["person"]).is_empty():
+			var person:Dictionary=campaign.NationalStaff.entry(str(office["person"]),campaign.side,campaign.current_date()[0],campaign.current_date()[1])
+			var speaker:Dictionary={"key":office["person"],"name":office["name"],"role_id":role,"civilian":bool(person.get("civilian",person.get("expertise","") in ["finance","administration","diplomacy"]))}
+			_person_name_button(staff_box,"재임 근거·인물",speaker,COUNCIL_OFFICES[role],Color("#d2e1e7"))
+	var personnel:=_button(panel,"참모 인사 바로가기",_open_regular_personnel)
+	personnel.name="NationalStaffPersonnel"
+	personnel.custom_minimum_size.y=44
 
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	# An immediately executed order keeps its verified receipt above forecasts.

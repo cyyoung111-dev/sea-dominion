@@ -57,7 +57,7 @@ func civil_program_quote(game, port_id: int, kind: String) -> Dictionary:
 		return {"error":"자국 항구에서 턴당 한 번만 시설·민생 명령을 내릴 수 있습니다."}
 	var quote: Dictionary = CIVIL_PROGRAMS[kind].duplicate()
 	var person := str(field_postings.get("port:%d:administrator" % port_id,""))
-	var entry := person_entry(person,game.side,game.current_date()[0]) if not person.is_empty() else {}
+	var entry := person_entry(person,game.side,game.current_date()[0],game.current_date()[1] if game.staff_council_enabled else 0) if not person.is_empty() else {}
 	var bonus := clampi(floori(float(entry.get("politics",0))/25.0),0,3)
 	if not entry.is_empty() and graduates.has(person) and service_months(game,person)>=2 and used.get("focus/"+person,0)==2:
 		bonus += 2
@@ -314,7 +314,7 @@ func post_field(game, slot: String, person: String) -> bool:
 func begin_education(game, person: String) -> bool:
 	if game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or not education.is_empty() or graduates.has(person) or game.economy.gold<EDUCATION_COST:
 		return false
-	if person_entry(person,game.side,game.current_date()[0]).is_empty():
+	if person_entry(person,game.side,game.current_date()[0],game.current_date()[1] if game.staff_council_enabled else 0).is_empty():
 		return false
 	game.economy.gold -= EDUCATION_COST
 	education = {"person":person,"ready":game.turn+EDUCATION_TURNS}
@@ -327,7 +327,7 @@ func finish_personnel_turn(game) -> void:
 	posting_turns.clear()
 	if not education.is_empty() and int(education["ready"])<=game.turn:
 		var person: String = education["person"]
-		if not person_entry(person,game.side,game.current_date()[0]).is_empty():
+		if not person_entry(person,game.side,game.current_date()[0],game.current_date()[1] if game.staff_council_enabled else 0).is_empty():
 			graduates[person] = true
 		education.clear()
 
@@ -343,7 +343,7 @@ func record_admin_month(game) -> void:
 				used["service/"+person] = mini(5,service_months(game,person)+1)
 
 func career_offer(game,person: String,kind: String) -> Dictionary:
-	if game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or person_entry(person,game.side,game.current_date()[0]).is_empty():
+	if game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or person_entry(person,game.side,game.current_date()[0],game.current_date()[1] if game.staff_council_enabled else 0).is_empty():
 		return {}
 	var months := service_months(game,person)
 	var medal := clampi(int(used.get("medal/"+person,0)),0,2)
@@ -439,7 +439,7 @@ func restore_field_personnel(game, raw: Variant) -> void:
 	var people: Variant = raw.get("graduates",{})
 	if people is Dictionary and people.size()<=ROSTER.data["people"].size():
 		for person in people:
-			if person is String and people[person]==true and not person_entry(person,game.side,game.current_date()[0]).is_empty():
+			if person is String and people[person]==true and not person_entry(person,game.side,game.current_date()[0],game.current_date()[1] if game.staff_council_enabled else 0).is_empty():
 				graduates[person] = true
 	var seats: Variant = raw.get("postings",{})
 	if seats is Dictionary and seats.size()<=game.ports.size()+game.naval.fleets.size()*2:
@@ -454,7 +454,7 @@ func restore_field_personnel(game, raw: Variant) -> void:
 	var course: Variant = raw.get("education",{})
 	if course is Dictionary and course.get("person") is String and not graduates.has(course["person"]):
 		var ready: Variant = course.get("ready")
-		if (ready is int or ready is float) and (ready==game.turn+1 or ready==game.turn+2) and not person_entry(course["person"],game.side,game.current_date()[0]).is_empty():
+		if (ready is int or ready is float) and (ready==game.turn+1 or ready==game.turn+2) and not person_entry(course["person"],game.side,game.current_date()[0],game.current_date()[1] if game.staff_council_enabled else 0).is_empty():
 			education = {"person":course["person"],"ready":int(ready)}
 
 func assign(game, person: String, role: String) -> bool:
@@ -478,13 +478,13 @@ func bonus(game, role: String) -> int:
 	if not ROLES.has(role):
 		return 0
 	var person: String = appointments.get(role,"")
-	var entry: Dictionary = person_entry(person,game.side,game.current_date()[0])
+	var entry: Dictionary = person_entry(person,game.side,game.current_date()[0],game.current_date()[1] if game.staff_council_enabled else 0)
 	if entry.is_empty():
 		return 0
 	return clampi(int(entry.get(ROLES[role],0))/20 + int(staff.get(person,0)) + int(graduates.has(person)),0,8)
 
 func promote(game, person: String) -> bool:
-	var eligible: bool = not person_entry(person,game.side,game.current_date()[0]).is_empty()
+	var eligible: bool = not person_entry(person,game.side,game.current_date()[0],game.current_date()[1] if game.staff_council_enabled else 0).is_empty()
 	if game.battle_active or not eligible or game.economy.gold < 80 or int(staff.get(person, 0)) >= 3:
 		return false
 	game.economy.gold -= 80
