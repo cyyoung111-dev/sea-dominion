@@ -280,6 +280,8 @@ var battle_direct_button: Button
 var battle_auto_button: Button
 var battle_attacker_displayed := -1
 var destination_choice: OptionButton
+var fleet_destination_note: Label
+var fleet_movement_button: Button
 var ship_choice: OptionButton
 var transfer_choice: OptionButton
 var build_port: OptionButton
@@ -450,6 +452,8 @@ func _update_option_caption(option: OptionButton) -> void:
 	if option.has_method("set_accessibility_name"):
 		option.call("set_accessibility_name",caption)
 		option.call("set_accessibility_description",full if not full.is_empty() else option.text)
+	if option==destination_choice and is_instance_valid(fleet_destination_note):
+		_refresh_fleet_destination_note()
 
 func _unselect_option(option: OptionButton) -> void:
 	option.select(-1)
@@ -1617,7 +1621,13 @@ func _map_port(id: int) -> void:
 			_unselect_option(build_port)
 		_build_choices()
 		_refresh_development_note()
-		quick_status.text = "현재 함대의 인접 목적지" if destination_choice.selected >= 0 else "현재 함대에서 이동 불가"
+		var fleet: Dictionary = campaign.naval.find_fleet(int(_selected(fleet_choice,-1)))
+		if not fleet.is_empty() and int(fleet["port"])==id:
+			quick_status.text="현재 정박지 · 이동할 필요가 없습니다."
+		elif destination_choice.selected>=0:
+			quick_status.text=_fleet_destination_preview(fleet,id)["detail"]
+		else:
+			quick_status.text="이동 불가 · 선택한 함대의 인접 목적지가 아닙니다."
 
 func _show_port(id: int) -> void:
 	var ports: Array = map_view.current_ports
@@ -1919,11 +1929,15 @@ func _advisor_points(role: String, proposal: Dictionary) -> int:
 
 func _build_fleet_tab(panel: VBoxContainer) -> void:
 	fleet_touch_panel = panel
-	var commands := _game_section(panel,"1. 함대와 목적지","함대와 이동할 항구를 고른 뒤 명령을 내리세요.")
+	var commands := _game_section(panel,"1. 함대와 목적지","목적지 목록에서 이동 가능, 전투·점령 검토, 이동 불가를 구분해 보여줍니다.")
 	fleet_choice = _roomy_option(commands, "작전 함대")
-	destination_choice = _roomy_option(commands, "인접 항구")
+	destination_choice = _roomy_option(commands, "인접 목적지")
+	fleet_destination_note = _label(commands,"함대와 목적지를 선택하세요.")
+	fleet_destination_note.name="FleetDestinationNote"
 	var row := _row(commands)
 	var move_button := _cost_button(row, "이동 · 석유 200톤", _fleet_command.bind("move"))
+	fleet_movement_button=move_button
+	fleet_movement_button.disabled=true
 	_mark(move_button,"next",true)
 	var occupy_button := _cost_button(row, "점령 (석유 300톤)", _fleet_command.bind("capture"))
 	var supply_button := _cost_button(row, "보급 (부품 200톤)", _fleet_command.bind("supply"))
@@ -2081,6 +2095,39 @@ func _distinct_destination_ids(ids: Array) -> Array[int]:
 			unique.append(id)
 	return unique
 
+func _fleet_destination_preview(fleet: Dictionary, destination: int) -> Dictionary:
+	if fleet.is_empty() or destination<0 or destination>=campaign.ports.size():
+		return {"label":"선택 필요","detail":"함대와 인접 목적지를 선택하세요.","can_move":false}
+	if int(fleet["port"])==destination:
+		return {"label":"정박 중","detail":"현재 정박지입니다. 이동할 필요가 없습니다.","can_move":false}
+	var id: int=fleet["id"]
+	var owner: String=campaign.ports[destination]["owner"]
+	var relation: String=campaign.diplomacy.relation(campaign.side,owner)
+	var blocker: String=campaign.naval.move_blocker(id,destination,campaign.side,campaign.turn,campaign.ports,campaign.diplomacy,campaign.economy)
+	if blocker.is_empty():
+		return {"label":"이동 가능","detail":"이동 가능 · 실행하면 석유 200톤과 이번 턴 함대 행동을 사용합니다.","can_move":true}
+	if blocker=="range":
+		return {"label":"이동 불가","detail":"이동 불가 · 현재 항구에서 직접 연결된 항로가 없습니다.","can_move":false}
+	if owner==campaign.side or relation=="ally":
+		return {"label":"이동 조건","detail":"아군·동맹 항구 · "+str(ACTION_BLOCKERS.get(blocker,"함대의 상태를 확인하세요.")),"can_move":false}
+	if relation=="war" or owner=="neutral":
+		var capture: String=campaign.combat.capture_blocker(id,destination,campaign.side,campaign.turn,campaign.ports,campaign.naval,campaign.diplomacy,campaign.economy)
+		if capture=="defender":
+			return {"label":"전투 검토","detail":"이동 불가 · 방어 함대가 있습니다. 전투 화면에서 상대를 검토하세요.","can_move":false}
+		if capture.is_empty():
+			return {"label":"점령 검토","detail":"이동 불가 · 점령은 별도 명령이며 석유 300톤이 듭니다.","can_move":false}
+		var reason: String={"strength":"함대 전력이 부족합니다.","supply":"보급률 25% 이상이 필요합니다.","oil":"석유 300톤이 필요합니다.","used":"이번 턴 행동을 이미 사용했습니다."}.get(capture,"현재 점령 조건을 충족하지 못했습니다.")
+		return {"label":"점령 조건","detail":"이동 불가 · 점령 조건: "+reason,"can_move":false}
+	return {"label":"이동 불가","detail":"이동 불가 · 자국·동맹 항구가 아니며 현재 관계에서 점령할 수 없습니다.","can_move":false}
+
+func _refresh_fleet_destination_note() -> void:
+	if not is_instance_valid(fleet_movement_button) or not is_instance_valid(fleet_choice):
+		return
+	var fleet: Dictionary=campaign.naval.find_fleet(int(_selected(fleet_choice,-1)))
+	var preview := _fleet_destination_preview(fleet,int(_selected(destination_choice,-1)))
+	fleet_destination_note.text=preview["detail"]
+	fleet_movement_button.disabled=not preview["can_move"]
+
 func _fleet_details() -> void:
 	var fleet: Dictionary = campaign.naval.find_fleet(int(_selected(fleet_choice,-1)))
 	_refresh_battle_opponents(fleet)
@@ -2097,7 +2144,8 @@ func _fleet_details() -> void:
 		return
 	var destinations := _distinct_destination_ids(campaign.ai.adjacent_ports(int(fleet["port"])))
 	for id in destinations:
-		_item(destination_choice, "%s (%s)" % [_port_name(id),_nation_name(campaign.ports[id]["owner"])], id)
+		var kind: String=_fleet_destination_preview(fleet,id)["label"]
+		_item(destination_choice, "%s · %s (%s)" % [kind,_port_name(id),_nation_name(campaign.ports[id]["owner"])], id)
 	if not _select_value(destination_choice, previous):
 		_unselect_option(destination_choice)
 	map_view.set_fleets(campaign.naval.fleets,campaign.naval.ships,int(fleet["port"]),destinations)
