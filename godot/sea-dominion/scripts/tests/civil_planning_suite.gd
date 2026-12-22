@@ -92,6 +92,7 @@ func _run() -> void:
 	await _council_investments(ui,saver)
 	_council_growth_outcomes(saver)
 	_policy_matrix(saver)
+	_policy_followup(saver)
 	await _policy_layouts(ui,saver)
 	print("CIVIL_PLANNING_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)
@@ -318,12 +319,62 @@ func _policy_matrix(saver) -> void:
 			check(saver.restore(restored,saver.snapshot(run)) and restored.economy.policy==choice and restored.economy.policy_tradeoffs and Budget.economic_policy_quote(restored,"balanced").is_empty(),"saved monthly decision and rule survive")
 			check(restored.advance() and restored.economy.gold==q["after"]["cash_due"] and restored.economy.resources==q["after"]["resources"],"real month matches exact selected forecast "+nation+choice)
 			check(restored.last_settlement_record()["economic_policy"]["policy"]==choice and not Budget.economic_policy_quote(restored,"balanced").is_empty(),"actual monthly result and next month's new choice")
+			check(restored.economic_policy_followup()["actual"]==q["after"]["policy_effect"],"direct effect matches measured policy estimate "+nation+choice)
+			for key: String in ["steel","food","oil","parts"]:
+				check(int(q["after"]["policy_effect"][key])==int(q["after"]["production_delta"][key])-int(balanced["production_delta"][key]),"direct storage effect equals balanced counterfactual "+key)
 		var old:Dictionary=original.duplicate(true)
 		old["economy"].erase("policy_tradeoffs")
 		var legacy:=Campaign.new()
 		check(saver.restore(legacy,old) and not legacy.economy.policy_tradeoffs and Budget.economic_policy_quote(legacy,"trade").is_empty(),"older save keeps existing rules "+nation)
 		legacy.economy.policy="trade"
 		check(Budget.forecast(legacy)==balanced,"legacy trade formula unchanged "+nation)
+
+func _policy_followup(saver) -> void:
+	var g:=Campaign.new()
+	check(g.start("uk",2,Campaign.GOALS.data.keys()),"policy followup campaign")
+	Historic.apply_resources(g,true)
+	var roster: Array[String]=[]
+	for row: Dictionary in g.government.ROSTER.data["people"]:
+		if row["side"]==g.side and not g.government.person_entry(str(row["en"]),g.side,g.current_date()[0]).is_empty():
+			roster.append(str(row["en"]))
+			if roster.size()==2: break
+	check(roster.size()==2,"real named officers available")
+	if roster.size()!=2:return
+	g.government.appointments["finance"]=roster[0]
+	g.trade.cash_reserve=1000
+	var q:=Budget.economic_policy_quote(g,"trade")
+	check(q.get("recommendation",{}).get("choice")=="trade","reserve shortage produces actual trade recommendation")
+	check(Budget.confirm_economic_policy(g,q),"accept measured recommendation")
+	var pending: Dictionary=saver.snapshot(g)
+	var forged: Dictionary=pending.duplicate(true)
+	var forged_advice: Dictionary=forged["council_dispatches"].back()["review"]["advice"]
+	forged_advice.merge({"actual":forged_advice["target"],"outcome":"met"})
+	var forged_run:=Campaign.new()
+	check(saver.restore(forged_run,forged) and not forged_run.council_dispatches.back()["review"]["advice"].has("outcome"),"current month cannot preload an adviser outcome")
+	for mode: String in ["met","missed"]:
+		var altered:=Campaign.new()
+		check(saver.restore(altered,pending),"policy pending restore "+mode)
+		altered.government.appointments["finance"]=roster[1]
+		if mode=="missed":
+			# Later commercial-port damage/ownership removes the policy benefit.
+			for port: Dictionary in altered.ports:
+				if port["owner"]==altered.side and (port["kind"]=="무역항" or int(port["commerce"])>=3):
+					port["owner"]="de"
+		check(altered.advance(),"actual policy settlement "+mode)
+		var f: Dictionary=altered.economic_policy_followup()
+		check(f.get("advice",{}).get("outcome")==mode,"original recommendation measured against real direct effect "+mode)
+		check(altered.council_advice_record(roster[0],"finance")["last"]==mode and altered.council_advice_record(roster[1],"finance")["last"]=="","replacement receives no original credit "+mode)
+		var restored:=Campaign.new()
+		check(saver.restore(restored,JSON.parse_string(JSON.stringify(saver.snapshot(altered)))) and restored.economic_policy_followup()==f,"measured followup save roundtrip "+mode)
+		var previous: Dictionary=restored.last_council_dispatches().back()
+		restored._archive_council_advice(previous)
+		restored.council_dispatches.clear()
+		check(restored.council_advice_record(roster[0],"finance")["last"]==mode,"original trust survives archived detail "+mode)
+	var no_credit:=Campaign.new()
+	check(saver.restore(no_credit,pending),"untracked fixture restore")
+	var old: Dictionary=saver.snapshot(no_credit)
+	old["council_dispatches"].back()["review"].erase("advice")
+	check(saver.restore(no_credit,old) and no_credit.advance() and no_credit.council_advice_record(roster[0],"finance")["last"]=="","player choice without recommendation earns no score")
 
 func _policy_layouts(ui,saver) -> void:
 	for dimensions: Vector2i in [Vector2i(360,740),Vector2i(412,740),Vector2i(1280,800)]:
@@ -371,4 +422,12 @@ func _policy_layouts(ui,saver) -> void:
 		await process_frame
 		var result:=ui.advisor_details.find_child("CouncilEconomicPolicyActual",true,false) as Label
 		check(result!=null and result.text.contains("상업·무역"),"actual policy receipt visible next council")
+		var direct := ui.advisor_details.find_child("CouncilPolicyDirectActual",true,false) as Label
+		var jump := ui.advisor_details.find_child("CouncilPolicyFollowupReview",true,false) as Button
+		check(direct!=null and jump!=null,"prior direct outcome and next-review button visible")
+		if jump!=null:
+			var held:Dictionary=saver.snapshot(g)
+			jump.pressed.emit()
+			await process_frame
+			check(ui.advisor_category=="home" and ui.advisor_details.find_child("CouncilEconomicPolicy",true,false)!=null and saver.snapshot(g)==held,"one-click policy review only; no spending or decision")
 		ui._close_council()

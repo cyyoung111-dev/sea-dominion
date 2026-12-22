@@ -89,21 +89,56 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 		if fleet["side"] == game.side and game.combat.strength(fleet,game.naval.ships)>0:
 			fleets += 1
 	var reserve: int = maxi(45,int(trade.cash_reserve)+economy.last_upkeep*(1 if trade.policy=="liquidity" else 0))
-	return {"trade_flows":trade_flows,"last_trade":trade.last,"cash_delta":economy.gold-game.economy.gold,"cash_due":economy.gold,"income":economy.last_income,"upkeep":economy.last_upkeep,"resources":economy.resources,"delta":changes,"production_delta":produced,"fleet_oil":fleets*2,"reserve":reserve,"cash_now":game.economy.gold}
+	return {"trade_flows":trade_flows,"last_trade":trade.last,"cash_delta":economy.gold-game.economy.gold,"cash_due":economy.gold,"income":economy.last_income,"upkeep":economy.last_upkeep,"resources":economy.resources,"delta":changes,"production_delta":produced,"policy_effect":economy.last_policy_effect.duplicate(),"fleet_oil":fleets*2,"reserve":reserve,"cash_now":game.economy.gold}
+
+# Finance prioritizes the actual forecast reserve and national cash target;
+# otherwise the most depleted material relative to its storage target.
+# A choice with no measurable direct benefit is never scored as advice.
+static func economic_policy_recommendation(game, alternatives: Dictionary) -> Dictionary:
+	var held: Dictionary = alternatives.get(game.economy.policy,{})
+	if held.is_empty():
+		return {}
+	var cash_goal := 0
+	for condition: Array in game.outcome.get("conditions",[]):
+		if condition[0]=="보유 자금":
+			cash_goal=int(condition[2])
+	var trade: Dictionary = alternatives.get("trade",{})
+	var cash_needed: bool = int(held["cash_due"])<maxi(int(held["reserve"]),cash_goal)
+	if cash_needed and not trade.is_empty() and int(trade["policy_effect"]["gold"])>0 and int(trade["cash_due"])>=int(held["cash_due"]):
+		return {"choice":"trade","metric":"gold","target":int(trade["policy_effect"]["gold"]),"reason":"cash"}
+	var best: Dictionary = {}
+	var ratio := 1.0
+	for metric: String in ["food","steel","parts"]:
+		var choice := "security" if metric=="food" else "industry"
+		var after: Dictionary = alternatives.get(choice,{})
+		if after.is_empty() or int(after["policy_effect"][metric])<=0 or int(after["cash_due"])<int(after["reserve"]):
+			continue
+		var current := float(held["resources"][metric])/float(Economy.STORAGE_RESERVES[metric])
+		if current<ratio and int(after["resources"][metric])>=int(held["resources"][metric]):
+			ratio=current
+			best={"choice":choice,"metric":metric,"target":int(after["policy_effect"][metric]),"reason":"stock"}
+	return best
+
+static func economic_policy_alternatives(game) -> Dictionary:
+	var values := {}
+	for choice: String in Economy.POLICY_LABELS:
+		values[choice]=forecast(game,{},{"role":"economic_policy","policy":choice})
+	return values
 
 # Keep the same quotation and confirmation across domestic and council
 # screens. Policy is a monthly operating choice, and does not spend up front.
 static func economic_policy_quote(game, choice: String) -> Dictionary:
 	if not game.economy.policy_tradeoffs or not Economy.POLICY_LABELS.has(choice) or game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or choice==game.economy.policy or int(game.government.used.get("economic_policy",0))==game.turn:
 		return {}
-	var before := forecast(game)
-	var after := forecast(game,{},{"role":"economic_policy","policy":choice})
+	var alternatives := economic_policy_alternatives(game)
+	var before: Dictionary = alternatives.get(game.economy.policy,{})
+	var after: Dictionary = alternatives.get(choice,{})
 	if after.is_empty():
 		return {}
 	var adviser: String = str(game.government.appointments.get("finance",""))
 	if game.government.person_entry(adviser,game.side,game.current_date()[0]).is_empty():
 		adviser = ""
-	return {"turn":game.turn,"from":game.economy.policy,"to":choice,"before":before,"after":after,"adviser":adviser}
+	return {"turn":game.turn,"from":game.economy.policy,"to":choice,"before":before,"after":after,"adviser":adviser,"recommendation":economic_policy_recommendation(game,alternatives)}
 
 static func confirm_economic_policy(game, quote: Dictionary) -> bool:
 	if quote.is_empty() or economic_policy_quote(game,str(quote.get("to","")))!=quote:
@@ -112,7 +147,10 @@ static func confirm_economic_policy(game, quote: Dictionary) -> bool:
 	game.economy.policy = str(quote["to"])
 	game.government.used["economic_policy"] = game.turn
 	var review := {"role":"finance","expected":"월말 정책 운영 결과 검토","projected_gold":int(quote["after"]["cash_due"]),
-		"economic_policy":{"from":quote["from"],"to":quote["to"],"adviser":quote["adviser"]}}
+		"economic_policy":{"from":quote["from"],"to":quote["to"],"adviser":quote["adviser"],"forecast":quote["after"]["policy_effect"]}}
+	var recommendation: Dictionary = quote["recommendation"]
+	if not str(quote["adviser"]).is_empty() and recommendation.get("choice")==quote["to"]:
+		review["advice"]={"person":quote["adviser"],"kind":"policy","metric":recommendation["metric"],"target":recommendation["target"]}
 	for key: String in ["steel","food","oil","parts"]:
 		review["projected_"+key]=int(quote["after"]["resources"][key])
 	game.record_council_dispatch("경제 정책 · "+str(Economy.POLICY_LABELS[quote["to"]]),"정책 확정 · 즉시 차감 없음",current,review)
