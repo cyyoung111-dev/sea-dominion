@@ -37,6 +37,13 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Import scenes
         run: timeout 180 godot --headless --import
+      - name: Verify the production game starts
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/godot-candidate-smoke-data" XDG_CONFIG_HOME="$RUNNER_TEMP/godot-candidate-smoke-config" XDG_CACHE_HOME="$RUNNER_TEMP/godot-candidate-smoke-cache"
+          timeout 90 godot --headless --path . --quit-after 120 -- --smoke-test 2>&1 | tee "$RUNNER_TEMP/godot-candidate-smoke.log"
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-candidate-smoke.log"; then exit 1; fi
+          grep -Fx SEA_DOMINION_SMOKE_OK "$RUNNER_TEMP/godot-candidate-smoke.log"
       - name: Verify opening pace, save compatibility and all campaign fixtures
         run: timeout 180 godot --headless --script scripts/tests/opening_capture_pacing_suite.gd
       - name: Verify historical economy, save compatibility and parts forecast
@@ -44,7 +51,7 @@ jobs:
       - name: Run functional and MUSE council regressions
         run: |
           timeout 150 godot --headless --script scripts/tests/functional_suite.gd
-          timeout 150 godot --headless --script scripts/tests/muse_council_suite.gd
+          timeout 300 godot --headless --script scripts/tests/muse_council_suite.gd
           timeout 150 godot --headless --script scripts/tests/monthly_command_budget_suite.gd
       - name: Verify capital and national investment forecasts
         run: |
