@@ -130,7 +130,10 @@ jobs:
           if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-export.log"; then exit 1; fi
           for file in index.html index.js index.wasm index.pck; do test -s "$out/$file"; done
       - name: Validate installable Godot PWA
-        run: python3 godot/sea-dominion/tools/prepare_pwa.py "$RUNNER_TEMP/sea-dominion-web"
+        run: |
+          set -euo pipefail
+          node godot/sea-dominion/tools/test_pwa_update.cjs
+          python3 godot/sea-dominion/tools/prepare_pwa.py "$RUNNER_TEMP/sea-dominion-web"
       - name: Upload Web build
         uses: actions/upload-artifact@v4
         with:
@@ -163,3 +166,4 @@ jobs:
           if git diff --cached --name-only | grep -v '^godot/'; then exit 1; fi
           git commit -m "Publish verified Godot Web package"
           git push origin HEAD:main
+

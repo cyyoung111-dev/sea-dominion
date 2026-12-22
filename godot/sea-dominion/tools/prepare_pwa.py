@@ -1,4 +1,4 @@
-import json, pathlib, sys
+import json, os, pathlib, re, sys
 out = pathlib.Path(sys.argv[1])
 html = out / "index.html"
 manifest = out / "index.manifest.json"
@@ -63,5 +63,27 @@ s = replace_shell_once(s, "statusProgress.removeAttribute('max');",
     """statusProgress.removeAttribute('max');
 					loadingAmount.textContent = '게임을 불러오는 중…';""")
 
+# Bind the version announcement to the exact deployed source commit. Local
+# builds without a GitHub SHA remain playable but do not report a remote mismatch.
+build = os.getenv("GITHUB_SHA", "").lower()
+assert not build or re.fullmatch(r"[0-9a-f]{40}", build), "invalid build commit"
+tools = pathlib.Path(__file__).resolve().parent
+update_script = (tools / "pwa_update.js").read_text(encoding="utf-8")
+worker = out / "index.service.worker.js"
+worker.write_text(worker.read_text(encoding="utf-8") + "\n" +
+                  (tools / "pwa_worker_update.js").read_text(encoding="utf-8"), encoding="utf-8")
+update_shell = """<style>
+#sd-update {position:fixed; z-index:10; top:max(.4rem, env(safe-area-inset-top)); right:max(.4rem, env(safe-area-inset-right)); max-width:min(22rem,calc(100vw - 1rem)); box-sizing:border-box; padding:.6rem; border:1px solid #8ab8cc; border-radius:.5rem; color:#fff; background:#10283bf5; font:14px system-ui,sans-serif;}
+#sd-update[hidden] {display:none}
+#sd-update button {min-height:36px; margin:.2rem .25rem 0 0; font:inherit;}
+</style>
+<aside id="sd-update" hidden aria-label="게임 업데이트">
+  <div id="sd-update-text" role="status" aria-live="polite"></div>
+  <button type="button" id="sd-update-apply">저장 후 갱신</button>
+  <button type="button" id="sd-update-dismiss">나중에</button>
+</aside>"""
+s = replace_shell_once(s, "</body>", update_shell +
+    '<script data-build="' + build + '">' + update_script + '</script></body>')
 html.write_text(s, encoding="utf-8")
 print("SEA_DOMINION_PWA_OK")
+
