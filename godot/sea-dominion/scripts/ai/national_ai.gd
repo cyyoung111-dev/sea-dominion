@@ -60,7 +60,7 @@ func restore_staff(game, raw: Variant) -> void:
 	var cabinets:Dictionary=source.get("cabinets",{}) if source.get("cabinets",{}) is Dictionary else {}
 	var results:Dictionary=source.get("results",{}) if source.get("results",{}) is Dictionary else {}
 	for side:String in economies:
-		var last_date:Array=game.date_for_turn(game.year,game.start_month,maxi(1,game.turn-1))
+		var last_date:Array=game.current_date()
 		staff_cabinets[side]=NationalStaff.sanitize(cabinets.get(side,{}),side,last_date)
 		var result:Variant=results.get(side,{})
 		var author:String=str(result.get("author","")) if result is Dictionary else ""
@@ -70,7 +70,7 @@ func restore_staff(game, raw: Variant) -> void:
 		var e=economies[side]
 		e.policy_tradeoffs=game.economy.policy_tradeoffs and e.material_storage_balance
 
-func _staff_plan(game, side: String, economy) -> void:
+func _staff_reconcile(game, side: String, consider_performance: bool) -> void:
 	var date:Array=game.current_date()
 	var cabinet:Dictionary=staff_cabinets.get(side,{})
 	var results:Dictionary=staff_results.get(side,{})
@@ -85,8 +85,8 @@ func _staff_plan(game, side: String, economy) -> void:
 		var documented:String=str(NationalStaff.historical(side,date,role).get("person",""))
 		var former:String=str(NationalStaff.historical(side,prior_date,role).get("person",""))
 		var transition:bool=not documented.is_empty() and documented!=old and former==old and NationalStaff.allowed(documented,side,date,role)
-		var performance:bool=quarter and role=="finance" and not old.is_empty() and results.get("author","")==old and int(results.get("losses",0))>=2
-		if transition or invalid or performance or (quarter and old.is_empty()):
+		var performance:bool=consider_performance and quarter and role=="finance" and not old.is_empty() and results.get("author","")==old and int(results.get("losses",0))>=2
+		if transition or invalid or performance or (consider_performance and quarter and old.is_empty()):
 			if transition:
 				for other:String in cabinet.keys():
 					if other!=role and cabinet[other]==documented:cabinet.erase(other)
@@ -95,9 +95,26 @@ func _staff_plan(game, side: String, economy) -> void:
 				if candidate.is_empty():cabinet.erase(role)
 				else:cabinet[role]=candidate
 				if candidate!=old:
-					last_actions.append({"side":side,"action":"staff_change","role":role,"from":old,"to":candidate,"reason":"historical_transition" if transition else ("availability" if invalid else ("performance" if performance else "vacancy"))})
+					last_actions.append({"side":side,"action":"staff_change","role":role,"from":old,"to":candidate,"date":date.duplicate(),"reason":"historical_transition" if transition else ("availability" if invalid else ("performance" if performance else "vacancy"))})
 					if role=="finance":results={"author":candidate,"losses":0}
+	# A historical appointment may move the finance incumbent into another
+	# office. Never carry that person's loss streak into a vacant/new post.
+	if not str(results.get("author","")).is_empty() and results.get("author")!=cabinet.get("finance",""):
+		results={"author":"","losses":0}
 	staff_cabinets[side]=cabinet;staff_results[side]=results
+
+# Date rollover is a personnel-only reconciliation before the next council.
+# It must NOT settle resources, choose a second economic policy, or increment
+# performance losses a second time. The ordinary AI phase owns those effects.
+func reconcile_staff_next_meeting(game) -> void:
+	if not staff_enabled:return
+	for side:String in economies:
+		_staff_reconcile(game,side,false)
+
+func _staff_plan(game, side: String, economy) -> void:
+	_staff_reconcile(game,side,true)
+	var cabinet:Dictionary=staff_cabinets.get(side,{})
+	var quarter:bool=(game.turn-1)%3==0
 	# These are abstract in-game civilian economic decisions. The existing AI
 	# naval rules remain unchanged. Policy choices use this country's own state.
 	if not quarter:return

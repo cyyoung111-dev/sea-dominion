@@ -181,6 +181,7 @@ func _run() -> void:
 	await _quarter_headquarters_paths(ui,saver)
 	_dynamic_quarter_paths(saver)
 	await _staff_narrative_all_campaigns(ui,saver)
+	await _staff_rollover_and_results(ui,saver)
 	_steel_two_meetings(ui,saver)
 	await _multiturn_economic_council(ui,saver)
 	await _trade_scene_followup(ui,saver)
@@ -3103,7 +3104,11 @@ func _staff_narrative_all_campaigns(ui,saver) -> void:
 					choice.pressed.emit()
 					check(not ui.advisor_terms.is_empty() and held==saver.snapshot(g),"Actual review opens without consuming command "+nation)
 				ui._close_council();scene_count+=1
-			for month:int in range(3):check(g.advance(),"Actual 3-month staff campaign settlement "+nation)
+			for month:int in range(3):
+				check(g.advance(),"Actual 3-month staff campaign settlement "+nation)
+				for peer:String in g.ai.staff_cabinets:
+					var current:Dictionary=g.ai.staff_cabinets[peer]
+					check(g.NationalStaff.sanitize(current,peer,g.current_date())==current,"Next-meeting AI appointments use actual month "+nation+"/"+peer)
 			var restored:=Game.new()
 			check(saver.restore(restored,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and restored.staff_council_enabled and restored.government.appointments==g.government.appointments and restored.ai.staff_snapshot()==g.ai.staff_snapshot() and restored.regular_quarter_review()==g.regular_quarter_review(),"Real staff state and quarter outcome survive save "+nation)
 			ui.campaign=g
@@ -3160,6 +3165,60 @@ func _staff_narrative_all_campaigns(ui,saver) -> void:
 	Historic.apply_resources(historic_uk,true);historic_uk.enable_staff_council()
 	check(historic_uk.government.appointments.get("operations")=="Andrew Cunningham" and historic_uk.ai.staff_cabinets["us"].get("operations")=="Ernest King" and historic_uk.ai.staff_cabinets["de"].get("operations")=="Karl Dönitz","1944 verified national appointments reflect actual offices")
 	check(historic_uk.NationalStaff.entry("Dudley Pound","uk",1944,1).is_empty(),"Documented deceased incumbent does not reappear")
+	ui._close_council();ui.campaign=previous;root.size=previous_size;ui._show_game();ui._refresh_campaign();await process_frame
+
+func _staff_rollover_and_results(ui,saver) -> void:
+	var previous=ui.campaign
+	var previous_size:=root.size
+	var g:=Game.new()
+	check(g.start("uk",0,["uk","us","pt","de"]),"Council follow-up fixture starts")
+	Historic.apply_resources(g,true);g.enable_staff_council()
+	# Generous isolated fixture budget; each receipt still comes from the
+	# actual development method and cash delta, not a fabricated receipt.
+	g.economy.gold=10000
+	var index:=0
+	for port:Dictionary in g.ports:
+		if port["owner"]!="uk" or index>=4:continue
+		for field:String in ["commerce","industry","port"]:
+			if index>=4:break
+			var before:Dictionary=g.monthly_snapshot()
+			if g.economy.develop(port,field):
+				g.record_council_dispatch("경제 안건 %d" % index,"집행 완료",before,{"expected":"다음 월말 성과 확인","projected_gold":int(g.economy.gold)})
+				index+=1
+	check(g.last_council_dispatches().is_empty() and g.council_dispatches.size()==4,"Four actual game development decisions are recorded")
+	check(g.advance(),"Actual monthly settlement before review")
+	# Simulated vacancy only, so opening the nomination must never spend a command.
+	g.government.appointments.erase("finance")
+	for incident_index:int in range(4):g.ai.last_actions.append({"side":"us","action":"staff_policy","from":"balanced","to":"trade","person":""})
+	ui._close_council();ui.campaign=g;ui.playtest_session=false;ui._show_game();ui._refresh_campaign()
+	root.size=Vector2i(360,740);await process_frame
+	ui._toggle_advisors();ui._choose_advisor_category("priority");await process_frame
+	var panel:Control=ui.advisor_details.find_child("NationalStoryCouncil",true,false)
+	var held:Dictionary=saver.snapshot(g)
+	var results:Control=panel.find_child("NationalStoryExtraResults",true,false)
+	var show_results:Button=panel.find_child("NationalStoryResultsToggle",true,false)
+	check(results!=null and show_results!=null and not results.visible and panel.find_child("NationalStoryResult_3",true,false)!=null,"All four prior decisions exist in compact expand/collapse summary")
+	if show_results!=null and results!=null:
+		show_results.pressed.emit();check(results.visible,"Fourth prior decision shown without a new order")
+		var compare:Button=panel.find_child("NationalStoryResultCompare_3",true,false)
+		var detail:Control=panel.find_child("NationalStoryResultDetails_3",true,false)
+		if compare!=null:compare.pressed.emit()
+		check(detail!=null and detail.visible,"Actual historic settlement comparison reachable")
+	var foreign:Control=panel.find_child("NationalStoryForeignExtra",true,false)
+	var foreign_toggle:Button=panel.find_child("NationalStoryForeignToggle",true,false)
+	if foreign_toggle!=null:foreign_toggle.pressed.emit()
+	check(foreign!=null and foreign.visible and panel.find_child("NationalStoryForeign_3",true,false)!=null,"Additional foreign changes are not silently omitted")
+	var vacancy:Button=panel.find_child("NationalStaffVacanciesToggle",true,false)
+	if vacancy!=null:vacancy.pressed.emit()
+	var shortcut:Button=panel.find_child("NationalStaffVacancy_finance",true,false)
+	check(shortcut!=null,"Vacant finance office directly links appointment")
+	if shortcut!=null:
+		shortcut.pressed.emit();await process_frame
+		var dialog:Window=ui.regular_personnel_dialog
+		var selected:OptionButton=dialog.find_child("CouncilPersonnelOffice",true,false) if is_instance_valid(dialog) else null
+		check(selected!=null and selected.get_item_metadata(selected.selected)=="finance","Vacancy shortcut selects exact office without appointment")
+		if is_instance_valid(dialog):dialog.canceled.emit();await process_frame
+	check(held==saver.snapshot(g),"Read-only follow-up disclosure and nomination change no cash, resource or appointment")
 	ui._close_council();ui.campaign=previous;root.size=previous_size;ui._show_game();ui._refresh_campaign();await process_frame
 
 func _multi_headquarters_paths(ui,saver) -> void:

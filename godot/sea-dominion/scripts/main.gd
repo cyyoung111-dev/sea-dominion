@@ -3663,13 +3663,15 @@ func _education_status() -> String:
 		return "교육 대기 · 수료 %d명" % campaign.government.graduates.size()
 	return "%s 교육 중 · %d턴 남음" % [_personnel_display(course["person"]),int(course["ready"])-campaign.turn]
 
-func _add_council_personnel_controls(parent: VBoxContainer) -> void:
+func _add_council_personnel_controls(parent: VBoxContainer, preferred_role: String = "") -> void:
 	var card := _paper(parent,Color("#263a49"),true)
 	card.name = "CouncilPersonnel"
 	_display_heading(_label(card,"중앙 참모 7인" if campaign.staff_council_enabled else "재정·외교·내정·조선 참모"),16)
 	_label(card,"건의 결과가 다음 회의의 판단에 남습니다. 발령은 무료이며 중앙 참모 발령은 턴당 1회입니다.")
 	var office := _roomy_option(card,"보직 선택")
+	office.name="CouncilPersonnelOffice"
 	var who := _roomy_option(card,"인물 선택")
+	who.name="CouncilPersonnelCandidate"
 	var note := _label(card)
 	var apply := _button(card,"발령 확정",func(): pass)
 	var token = campaign
@@ -3677,6 +3679,7 @@ func _add_council_personnel_controls(parent: VBoxContainer) -> void:
 	for role in (["finance","diplomacy","administration","shipyard","operations","logistics","intelligence"] if campaign.staff_council_enabled else ["finance","diplomacy","administration","shipyard"]):
 		_item(office,COUNCIL_OFFICES[role],role)
 	office.select(0)
+	if not preferred_role.is_empty():_select_value(office,preferred_role)
 	var refresh := func():
 		var role := str(_selected(office,"finance"))
 		var assigned: String = campaign.government.appointments.get(role,"")
@@ -3712,7 +3715,7 @@ func _add_council_personnel_controls(parent: VBoxContainer) -> void:
 			note.text = "발령 불가 · 보직과 이번 턴 발령 여부를 확인하세요.")
 	refresh.call()
 
-func _open_regular_personnel() -> void:
+func _open_regular_personnel(preferred_role: String = "") -> void:
 	if playtest_session or not _action_allowed() or is_instance_valid(regular_personnel_dialog):
 		return
 	var dialog := AcceptDialog.new()
@@ -3734,7 +3737,7 @@ func _open_regular_personnel() -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
 	_meeting_scroll_buttons(frame,scroll)
-	_add_council_personnel_controls(body)
+	_add_council_personnel_controls(body,preferred_role)
 	var posting := _paper(body,Color("#263a49"),true)
 	_display_heading(_label(posting,"보직 임명"),16)
 	_label(posting,"제독·부관은 해당 함대 안건에서 보고합니다. 항구 책임자는 월말 세입을 1백만, 교육 수료자는 2백만 늘립니다.")
@@ -11667,22 +11670,94 @@ func _render_national_story(proposals:Dictionary) -> void:
 	var last:Dictionary=campaign.last_settlement_record()
 	var receipts:Array=campaign.last_council_dispatches()
 	if not receipts.is_empty():
-		var receipt:Dictionary=receipts.back()
-		_label(panel,"지난 회의 집행 · "+str(receipt["title"])+" · "+str(receipt["result"])).name="NationalStoryPriorDecision"
-		_render_dispatch_goal_changes(panel,receipt)
+		_label(panel,"지난 회의 집행 %d건 · 실제 비용·성과·승리 진척" % receipts.size()).name="NationalStoryPriorDecision"
+		var visible_results:=VBoxContainer.new()
+		visible_results.name="NationalStoryResults"
+		panel.add_child(visible_results)
+		var extra_results:=VBoxContainer.new()
+		extra_results.name="NationalStoryExtraResults"
+		extra_results.visible=false
+		var order:=receipts.duplicate()
+		order.reverse()
+		for index:int in range(order.size()):
+			var receipt:Dictionary=order[index]
+			var parent:=visible_results if index<3 else extra_results
+			_label(parent,str(receipt["title"])+" · "+_council_dispatch_effect(receipt)).name="NationalStoryResult_%d" % index
+			var comparison:=_button(parent,"예상·월말 결과 비교",func():pass)
+			comparison.name="NationalStoryResultCompare_%d" % index
+			comparison.custom_minimum_size.y=44
+			var detail:=VBoxContainer.new()
+			detail.name="NationalStoryResultDetails_%d" % index
+			detail.visible=false
+			parent.add_child(detail)
+			_render_dispatch_comparison(detail,receipt,true)
+			comparison.pressed.connect(func():
+				detail.visible=not detail.visible
+				comparison.text="결과 비교 접기" if detail.visible else "예상·월말 결과 비교")
+		if order.size()>3:
+			var more_results:=_button(panel,"나머지 집행 결과 %d건" % (order.size()-3),func():pass)
+			more_results.name="NationalStoryResultsToggle"
+			more_results.custom_minimum_size.y=44
+			panel.add_child(extra_results)
+			more_results.pressed.connect(func():
+				extra_results.visible=not extra_results.visible
+				more_results.text="추가 집행 결과 접기" if extra_results.visible else "나머지 집행 결과 %d건" % (order.size()-3))
+		else:extra_results.free()
 	elif campaign.turn>1:_label(panel,"지난 회의 기록된 집행 명령 없음 · 실제 월말 변화로 다음 선택을 재검토합니다.")
-	for departure:Dictionary in last.get("staff_departures",[]):
-		_label(panel,"보직 공석 · "+str(COUNCIL_OFFICES.get(departure.get("role",""),"참모"))+" · 활동 기간 종료, 인사 화면에서 후임 검토")
-	var incident_count:=0
-	for event:Dictionary in campaign.ai.last_actions:
-		if event.get("action","") not in ["staff_change","staff_policy"] or incident_count>=3:continue
-		var partner:String=str(event.get("side",""))
-		if partner.is_empty() or not campaign.participants.has(partner) or partner==campaign.side:continue
-		if event["action"]=="staff_change":
-			var person:String=str(event.get("to",""));var p:Dictionary=campaign.NationalStaff.entry(person,partner,campaign.current_date()[0],campaign.current_date()[1])
-			_label(panel,"타국 소식 · %s · %s %s (게임 내 인사)" % [_nation_name(partner),COUNCIL_OFFICES.get(event.get("role",""),"참모"),p.get("name","대행")])
-		else:_label(panel,"타국 소식 · %s · 경제 정책 %s (게임 내 결정)" % [_nation_name(partner),campaign.economy.POLICY_LABELS.get(event.get("to",""),"")])
-		incident_count+=1
+	# Keep vacancies discoverable beyond the single month of departure.
+	# Opening this route only preselects the office; appointment is still
+	# a separate confirmed action with the existing turn limit.
+	var vacant:Array=offices.filter(func(o):return o["basis"]=="vacant")
+	if not vacant.is_empty():
+		var vacancy_list:=VBoxContainer.new()
+		vacancy_list.name="NationalStaffVacancies"
+		vacancy_list.visible=false
+		var vacancy_toggle:=_button(panel,"참모 공석 %d개 · 후임 검토" % vacant.size(),func():pass)
+		vacancy_toggle.name="NationalStaffVacanciesToggle"
+		vacancy_toggle.custom_minimum_size.y=44
+		panel.add_child(vacancy_list)
+		vacancy_toggle.pressed.connect(func():
+			vacancy_list.visible=not vacancy_list.visible
+			vacancy_toggle.text="공석 목록 접기" if vacancy_list.visible else "참모 공석 %d개 · 후임 검토" % vacant.size())
+		for office:Dictionary in vacant:
+			var role:String=office["role"]
+			var departed:bool=last.get("staff_departures",[]).any(func(d):return d.get("role","")==role)
+			var eligible:bool=campaign.NationalStaff.candidates(campaign.side,campaign.current_date()).any(func(p):
+				var name:String=p["en"]
+				return campaign.NationalStaff.allowed(name,campaign.side,campaign.current_date(),role) and not campaign.government._field_occupied(campaign,name) and not campaign.government.appointments.values().has(name))
+			_label(vacancy_list,COUNCIL_OFFICES[role]+(" · 활동 기간 종료" if departed else " · 현재 대행"))
+			if eligible:
+				var vacancy:=_button(vacancy_list,COUNCIL_OFFICES[role]+" 후임 검토",_open_regular_personnel.bind(role))
+				vacancy.name="NationalStaffVacancy_"+role
+				vacancy.custom_minimum_size.y=44
+			else:_label(vacancy_list,"활동 가능한 미배치 인물 없음 · 대행 유지")
+	var incidents:Array=campaign.ai.last_actions.filter(func(e):
+		return e.get("action","") in ["staff_change","staff_policy"] and e.get("side","")!=campaign.side and campaign.participants.has(e.get("side","")))
+	if not incidents.is_empty():
+		_label(panel,"타국 인사·정책 변동 %d건 · 다음 회의 참고" % incidents.size()).name="NationalStoryForeignCount"
+		var extra_incidents:=VBoxContainer.new()
+		extra_incidents.name="NationalStoryForeignExtra"
+		extra_incidents.visible=false
+		for index:int in range(incidents.size()):
+			var event:Dictionary=incidents[index]
+			var partner:String=str(event["side"])
+			var parent:=panel if index<3 else extra_incidents
+			if event["action"]=="staff_change":
+				var person:String=str(event.get("to",""));var at:Array=campaign.current_date()
+				if event.get("date") is Array and event["date"].size()==2:at=event["date"]
+				var p:Dictionary=campaign.NationalStaff.entry(person,partner,int(at[0]),int(at[1]))
+				var reason:String={"historical_transition":"확인된 재임 교체","availability":"활동 기간 종료","performance":"게임 내 성과 부진","vacancy":"공석 충원"}.get(event.get("reason",""),"게임 내 인사")
+				_label(parent,"%s · %s %s · %s" % [_nation_name(partner),COUNCIL_OFFICES.get(event.get("role",""),"참모"),p.get("name","대행"),reason]).name="NationalStoryForeign_%d" % index
+			else:_label(parent,"%s · 경제 정책 %s (게임 내 결정)" % [_nation_name(partner),campaign.economy.POLICY_LABELS.get(event.get("to",""),"")]).name="NationalStoryForeign_%d" % index
+		if incidents.size()>3:
+			var more_incidents:=_button(panel,"나머지 타국 변동 %d건" % (incidents.size()-3),func():pass)
+			more_incidents.name="NationalStoryForeignToggle"
+			more_incidents.custom_minimum_size.y=44
+			panel.add_child(extra_incidents)
+			more_incidents.pressed.connect(func():
+				extra_incidents.visible=not extra_incidents.visible
+				more_incidents.text="추가 타국 변동 접기" if extra_incidents.visible else "나머지 타국 변동 %d건" % (incidents.size()-3))
+		else:extra_incidents.free()
 	for role:String in story["roles"]:
 		var offer:Dictionary=proposals[role]
 		var speaker:=_council_speaker(role,offer)
