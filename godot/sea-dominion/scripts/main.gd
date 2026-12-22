@@ -7563,7 +7563,11 @@ func _council_person(role: String) -> Dictionary:
 func _council_quality(role: String, person: Dictionary) -> int:
 	if person.is_empty():
 		return 55 # unnamed office holder; not a historical score
-	var keys: Array = campaign.NationalStaff.SKILLS.get(role,COUNCIL_SKILLS[role]) if campaign.staff_council_enabled and not playtest_session else COUNCIL_SKILLS[role]
+	# Existing naval-roster skill fields must retain their real legacy weights.
+	# Use the sourced specialist metric only when that field actually exists.
+	var keys: Array = COUNCIL_SKILLS[role]
+	if campaign.staff_council_enabled and not playtest_session and ((role=="finance" and person.has("publicFinance")) or (role=="shipyard" and person.has("navalEngineering"))):
+		keys=campaign.NationalStaff.SKILLS.get(role,keys)
 	return roundi(0.7*int(person.get(keys[0],50))+0.3*int(person.get(keys[1],50)))
 
 func _office_heading(parent: Control, role: String, proposal: Dictionary = {}) -> void:
@@ -12801,6 +12805,8 @@ func _smoke_council() -> bool:
 	if not _execute_advice() or campaign.trade.policy != "liquidity" or campaign.economy.gold != old_gold:
 		return false
 	if _council_quality("operations",{"command":90,"maneuver":60}) != 81 or _council_quality("finance",{"politics":40,"diplomacy":70}) != 49:
+		return false
+	if campaign.staff_council_enabled and (_council_quality("finance",{"publicFinance":90,"politics":70})!=84 or _council_quality("shipyard",{"navalEngineering":90,"logistics":70})!=84 or _council_quality("shipyard",{"logistics":80,"maneuver":60})!=74):
 		return false
 	_close_council()
 	var restored := CampaignState.new()
