@@ -89,6 +89,7 @@ func _run() -> void:
 	ui.saver.save_path = "user://civil_planning_%d.json" % Time.get_ticks_usec()
 	await _layouts(ui)
 	await _council_investments(ui,saver)
+	_council_growth_outcomes(saver)
 	print("CIVIL_PLANNING_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)
 
@@ -139,6 +140,18 @@ func _council_investments(ui,saver) -> void:
 		check(g.start("uk",0,["uk","de","us","jp"]),"council investment campaign")
 		var home:int=g.goal["home"]
 		g.ports[home]["damage"]=56
+		var slot := "port:%d:administrator"%home
+		var original_person := ""
+		var financial_person := ""
+		for person: Dictionary in g.government.ROSTER.data["people"]:
+			if person["side"]=="uk" and g.government.post_field(g,slot,str(person["en"])):
+				original_person = str(person["en"])
+				break
+		for person: Dictionary in g.government.ROSTER.data["people"]:
+			if person["side"]=="uk" and g.government.assign(g,str(person["en"]),"finance"):
+				financial_person = str(person["en"])
+				break
+		check(not original_person.is_empty() and not financial_person.is_empty(),"real named port and financial appointment")
 		ui.campaign=g
 		ui.playtest_session=false
 		ui._show_game()
@@ -167,13 +180,14 @@ func _council_investments(ui,saver) -> void:
 		await process_frame
 		check(ui.advisor_details.find_child("CouncilCivilInvestment",true,false)!=null,"same investment comparison is present in home office")
 		var repair:=ui.advisor_details.find_child("CouncilCivilCandidate_%d"%home,true,false) as Button
-		check(repair!=null and repair.size.x<=dimensions.x,"actual damaged home choice fits mobile")
+		check(repair!=null and repair.size.x<=dimensions.x and repair.text.contains(str(g.government.person_entry(original_person,g.side,g.current_date()[0])["name"])),"actual damaged home choice with appointed official fits mobile")
 		if repair==null:
 			ui._close_council()
 			continue
 		repair.pressed.emit()
 		await process_frame
 		check(is_instance_valid(ui.civic_review) and ui.civic_review.dialog_text.contains("보류 대비 예상") and ui.civic_review.dialog_text.contains("예비금"),"named debate and exact projected terms require confirmation")
+		check(ui.civic_review.dialog_text.contains(str(g.government.person_entry(original_person,g.side,g.current_date()[0])["name"])) and ui.civic_review.dialog_text.contains(str(g.government.person_entry(financial_person,g.side,g.current_date()[0])["name"])),"consultation identifies both actual officials")
 		check(saver.snapshot(g)==original,"opening consultation spends nothing")
 		if is_instance_valid(ui.civic_review):
 			ui.civic_review.canceled.emit()
@@ -186,22 +200,63 @@ func _council_investments(ui,saver) -> void:
 		var plan:=Budget.forecast(g,{},{ "role":"civil_investment","quote":q})
 		var cash:int=g.economy.gold
 		var parts:int=g.economy.resources["parts"]
+		var authors := {"person":original_person,"finance":financial_person}
+		# A replaced official also invalidates the old discussion, even with unchanged terms.
+		g.government.field_postings.erase(slot)
+		check(not ui._execute_council_civil(q,held,plan,g.turn,authors) and g.economy.gold==cash,"personnel change requires review again")
+		g.government.field_postings[slot]=original_person
 		# A changed treasury invalidates the old confirmation, without a charge.
 		g.economy.gold+=1
-		check(not ui._execute_council_civil(q,held,plan,g.turn) and g.economy.gold==cash+1,"stale quote rejected")
+		check(not ui._execute_council_civil(q,held,plan,g.turn,authors) and g.economy.gold==cash+1,"stale quote rejected")
 		g.economy.gold=cash
 		if is_instance_valid(ui.civic_review):
 			check(Rect2i(Vector2i.ZERO,dimensions).has_point(Vector2i(ui.civic_review.size)-Vector2i.ONE),"confirmation fits mobile viewport")
 			ui.civic_review.confirmed.emit()
 		await process_frame
 		check(g.economy.gold==cash-int(q["cash"]) and g.economy.resources["parts"]==parts-int(q["parts"]) and g.ports[home]["damage"]==31,"only confirmed repair executes once")
-		check(not ui._execute_council_civil(q,held,plan,g.turn),"second execution rejected")
+		check(not ui._execute_council_civil(q,held,plan,g.turn,authors),"second execution rejected")
 		var receipt:Dictionary=g.council_dispatches.back() if not g.council_dispatches.is_empty() else {}
 		check(receipt.get("review",{}).get("port")==home and receipt.get("review",{}).get("goal_checked",false),"actual decision and national goal receipt")
 		for key:String in ["steel","food","oil","parts"]:
 			check(receipt.get("review",{}).get("projected_"+key)==plan["resources"][key],"exact decision forecast "+key)
 		check(ui.advisor_details.find_child("CouncilLatestReceipt",true,false)!=null,"receipt is shown near top")
-		check(g.advance(),"month settles")
+		check(receipt["review"]["advice"]["person"]==original_person and receipt["review"]["advice"]["finance"]==financial_person,"receipt binds exact recommendation and consultation")
+		var pending := Campaign.new()
+		check(saver.restore(pending,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and pending.council_dispatches==g.council_dispatches,"pending civilian advice survives save")
+		var corrupt: Dictionary=saver.snapshot(pending)
+		var invalid: Dictionary=corrupt["council_dispatches"].back()["review"]["advice"]
+		invalid.merge({"actual":31,"retained":true,"outcome":"met"})
+		var rejected:=Campaign.new()
+		check(saver.restore(rejected,corrupt) and not rejected.council_dispatches.back()["review"]["advice"].has("outcome"),"cannot preload a current-month evaluation")
+		# A later event may damage the facility or transfer ownership before monthly review.
+		for state: String in ["partial","missed","lost"]:
+			var altered:=Campaign.new()
+			check(saver.restore(altered,saver.snapshot(pending)),"independent consequence fixture")
+			altered.ports[home]["damage"]=45 if state=="partial" else 56
+			if state=="lost":
+				altered.ports[home]["owner"]="de"
+			altered._settle_council_civil()
+			var outcome: Dictionary=altered.council_dispatches.back()["review"]["advice"]
+			check(outcome["outcome"]==("partial" if state=="partial" else "missed") and outcome["retained"]==(state!="lost"),"exact result after changed facility or title "+state)
+			altered._settle_council_civil()
+			check(altered.council_dispatches.back()["review"]["advice"]==outcome,"settlement cannot score twice")
+		g.government.field_postings.erase(slot)
+		var successor := ""
+		g.government.posting_turns.erase(slot)
+		for person: Dictionary in g.government.ROSTER.data["people"]:
+			if person["side"]=="uk" and person["en"]!=original_person and g.government.post_field(g,slot,str(person["en"])):
+				successor=str(person["en"])
+				break
+		check(not successor.is_empty() and g.advance(),"month settles after genuine replacement")
+		check(g.council_advice_record(original_person,"administration")=={"last":"met","score":1} and g.council_advice_record(successor,"administration")=={"last":"","score":0} and g.council_advice_record(financial_person,"finance")=={"last":"","score":0},"actual results belong only to original responsible official")
+		var archived := Campaign.new()
+		check(saver.restore(archived,saver.snapshot(g)),"settled outcome restore")
+		var result_row:Dictionary=archived.council_dispatches.back()
+		archived._archive_council_advice(result_row)
+		archived.council_dispatches.clear()
+		var durable:=Campaign.new()
+		check(saver.restore(durable,saver.snapshot(archived)) and durable.council_advice_record(original_person,"administration")=={"last":"met","score":1},"archived trust survives report expiry and save")
+
 		var restored:=Campaign.new()
 		check(saver.restore(restored,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and restored.last_council_dispatches()==g.last_council_dispatches(),"settled receipt survives reload")
 		ui._close_council()
@@ -212,4 +267,21 @@ func _council_investments(ui,saver) -> void:
 		await process_frame
 		var report:=ui.advisor_details.find_child("CouncilSettledMaterials",true,false) as Label
 		check(report!=null and report.text.contains("철강") and report.text.contains("식량"),"next council shows actual four-material settlement")
+		var actual_report:=ui.advisor_details.find_child("CouncilCivilActualOutcome",true,false) as Label
+		check(actual_report!=null and actual_report.text.contains("목표 유지") and actual_report.text.contains("31%"),"next council actual retained investment shown")
 		ui._close_council()
+
+func _council_growth_outcomes(saver) -> void:
+	for kind: String in ["commerce","industry"]:
+		var g:=Campaign.new()
+		check(g.start("uk",0,["uk","de","us","jp"]),"growth campaign "+kind)
+		var home:int=g.goal["home"]
+		g.ports[home][kind]=2
+		var q:Dictionary=g.government.civil_investment_quote(g,home,kind)
+		var before:Dictionary=g.monthly_snapshot()
+		check(g.government.confirm_civil_investment(g,q),"actual growth order "+kind)
+		g.record_council_dispatch("growth","confirmed",before,{"expected":"2 to 3","role":"administration","port":home,"advice":{"kind":"investment","investment":kind,"person":"","finance":"","port":home,"was":2,"target":3}})
+		check(g.advance() and g.last_council_dispatches()[0]["review"]["advice"]["outcome"]=="met","actual month-end retained growth "+kind)
+		check(g.council_advice_record("","administration")=={"last":"","score":0},"vacant position never receives trust")
+		var restored:=Campaign.new()
+		check(saver.restore(restored,saver.snapshot(g)) and restored.last_council_dispatches()==g.last_council_dispatches(),"vacant growth result roundtrips")

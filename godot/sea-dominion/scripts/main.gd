@@ -8457,6 +8457,8 @@ func _render_council_office_memory(role: String, speaker: Dictionary) -> void:
 		line += " 월말 입고 %s / 계약 %s." % [_tonnes(int(advice["actual"])),_tonnes(int(advice["quantity"]))]
 	if advice.get("kind","") in ["treaty","extend"] and advice.has("outcome"):
 		line += " 월말 확인: %s." % ("합의 유지" if advice["outcome"]=="met" else "합의 미유지")
+	if advice.get("kind","")=="investment":
+		_render_civil_receipt(panel,entry,true)
 	var author_key := str(advice.get("person",""))
 	if not author_key.is_empty() and author_key!=str(speaker.get("key","")):
 		var author: Dictionary = campaign.government.person_entry(author_key,campaign.side,date[0])
@@ -8756,6 +8758,7 @@ func _render_dispatch_comparison(parent: VBoxContainer, entry: Dictionary, settl
 			_label(parent,"예비금 약속 %s · 목표 %d / 설정 %d / 남은 자금 %d백만" % [status,target,int(reserve_advice["settled_reserve"]),int(reserve_advice["settled_cash"])])
 		else:
 			_label(parent,"예비금 약속 등록 · 월말 설정과 남은 자금 각각 %d백만 이상" % target)
+	_render_civil_receipt(parent,entry,settled)
 	if not settled:
 		return
 	var actual: Dictionary = campaign.council_dispatch_settlement(int(entry["turn"]))
@@ -8782,6 +8785,24 @@ func _render_dispatch_comparison(parent: VBoxContainer, entry: Dictionary, settl
 		var id := int(event["port"])
 		if id in related:
 			_label(parent,"월말 별도 사건 · %s 소유권 %s → %s (이 안건의 효과로 단정할 수 없음)" % [_port_name(id),_nation_name(str(event["from"])),_nation_name(str(event["to"]))])
+
+func _render_civil_receipt(parent: VBoxContainer, entry: Dictionary, settled: bool) -> void:
+	var evidence: Dictionary = entry.get("review",{}).get("advice",{})
+	if evidence.get("kind","")!="investment":
+		return
+	var year: int = CampaignState.date_for_turn(campaign.year,campaign.start_month,int(entry["turn"]))[0]
+	var person := str(evidence.get("person",""))
+	var finance := str(evidence.get("finance",""))
+	var author: Dictionary = campaign.government.person_entry(person,campaign.side,year) if not person.is_empty() else {}
+	var consultant: Dictionary = campaign.government.person_entry(finance,campaign.side,year) if not finance.is_empty() else {}
+	_label(parent,"당시 책임자: %s / 재정 검토: %s" % [author.get("name",person if not person.is_empty() else "미임명"),consultant.get("name",finance if not finance.is_empty() else "미임명")])
+	if not settled or not evidence.has("outcome"):
+		_label(parent,"월말까지 개발·복구 목표 유지 여부를 확인합니다.")
+		return
+	var result: String = {"met":"목표 유지","partial":"일부 유지","missed":"목표 미달"}.get(evidence["outcome"],"미확인")
+	var unit := "%" if evidence["investment"]=="repair" else "단계"
+	_label(parent,"투자 월말 %s · 시작 %d%s / 목표 %d%s / 실제 %d%s%s" % [result,evidence["was"],unit,evidence["target"],unit,evidence["actual"],unit," · 자국 소유권 상실" if not evidence["retained"] else ""]).name = "CouncilCivilActualOutcome"
+	_label(parent,"다른 사건의 영향도 포함된 월말 상태입니다. 성과는 당시 책임자에게만 귀속합니다.")
 
 func _render_current_council_dispatch(parent: VBoxContainer) -> void:
 	var records: Array = campaign.council_dispatches.filter(func(row):return int(row["turn"]) == campaign.turn)
@@ -9501,6 +9522,7 @@ func _render_council_latest_receipt() -> void:
 		_label(card,"결정 전 예상 · "+str(receipt["expected"]))
 	_label(card,_council_dispatch_effect(entry)).name = "CouncilLatestReceiptEffect"
 	_render_dispatch_goal_changes(card,entry)
+	_render_civil_receipt(card,entry,false)
 
 func _show_priority_port_comparison(id: int, turn: int) -> void:
 	if not advisor_dialog.visible or not advisor_details_open or not advisor_terms.is_empty() or advisor_category!="priority" or campaign.turn!=turn:
@@ -11422,7 +11444,13 @@ func _render_council_civil_investment(parent: VBoxContainer, held: Dictionary) -
 		for resource: String in ["steel","food","oil","parts"]:
 			if int(row["resources"][resource])!=0:
 				effect.append(RES[resource]+" "+_tonnes(int(row["resources"][resource]),true))
-		var b := _button(panel,"%s · %d백만 / 부품 %s · %s" % [_port_name(int(q["id"])),q["cash"],_tonnes(int(q["parts"]))," · ".join(effect) if not effect.is_empty() else "다음 달 생산 증가 미확정"],_review_council_civil.bind(row.duplicate(true),campaign.turn))
+		var official := _council_speaker("administration",{"port":int(q["id"])})
+		var author := str(official.get("name","책임자 미임명"))
+		if not official.is_empty():
+			var trust: Dictionary = campaign.council_advice_record(str(official["key"]),"administration")
+			if not str(trust["last"]).is_empty():
+				author += " · "+_adviser_trust_label(int(trust["score"]))
+		var b := _button(panel,"%s · %d백만 / 부품 %s · %s\n책임자 %s" % [_port_name(int(q["id"])),q["cash"],_tonnes(int(q["parts"]))," · ".join(effect) if not effect.is_empty() else "다음 달 생산 증가 미확정",author],_review_council_civil.bind(row.duplicate(true),campaign.turn))
 		b.name = "CouncilCivilCandidate_%d" % int(q["id"])
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if plans.size()>limit and not council_civil_more:
@@ -11443,19 +11471,36 @@ func _review_council_civil(row: Dictionary, turn_id: int) -> void:
 	if plan.is_empty():
 		return
 	var effect := BudgetPlan.recurring_cash_effect(held,plan,int(q["cash"]))
-	var civil := _council_speaker("administration")
+	var civil := _council_speaker("administration",{"port":int(q["id"])})
 	var finance := _council_speaker("finance")
-	var civil_name := str(civil.get("name","내정 담당"))
-	var finance_name := str(finance.get("name","재정 담당"))
+	var civil_name := str(civil.get("name","책임자 미임명 · 내정 검토"))
+	var finance_name := str(finance.get("name","재정 참모 미임명 · 예산 검토"))
 	var benefit := _investment_cash_caption(effect)
+	var authors := {"person":str(civil.get("key","")),"finance":str(finance.get("key",""))}
+	var history: Dictionary = campaign.council_advice_record(authors["person"],"administration") if not authors["person"].is_empty() else {}
+	var judgment := "이번 달 끝까지 목표 유지 여부를 확인합시다."
+	match str(history.get("last","")):
+		"met":
+			judgment = "지난 목표는 유지됐습니다. 이번에도 실제 월말 상태를 확인합시다."
+		"partial":
+			judgment = "지난번에는 일부만 유지됐습니다. 무리한 추가 지출은 삼갑시다."
+		"missed":
+			judgment = "지난 목표는 달성하지 못했습니다. 예비금과 보류 대안도 비교해야 합니다."
 	var gap := int(plan["cash_due"])-int(q["reserve"])
-	var terms := "%s\n비용 %d백만 / 부품 %s · 집행 후 자금 %d백만\n%s: %s\n%s: 월말 %d백만 / 예비금 %d백만. %s\n보류 대비 예상 · %s\n취소 시 차감 없음" % [_council_civil_description(q),q["cash"],_tonnes(int(q["parts"])),q["balance"],civil_name,benefit,finance_name,plan["cash_due"],q["reserve"],"예비금이 %d백만 부족할 전망입니다." % -gap if gap<0 else "현재 예상으로는 예비금을 지킵니다.",_forecast_delta(held,plan)]
-	_open_civic_review(_port_name(int(q["id"]))+" · "+campaign.government.CIVIL_INVESTMENTS[q["kind"]],terms,_execute_council_civil.bind(q.duplicate(true),held.duplicate(true),plan.duplicate(true),turn_id),advisor_dialog)
+	# Past outcomes change the actual staff recommendation, not the economy or
+	# the player's ability to choose a legal order.
+	var civil_stance := "조건부" if int(history.get("score",0))<0 else "찬성"
+	var finance_stance := "보류 권고" if gap<0 else ("조건부" if int(effect["net"])<=0 else "찬성")
+	var terms := "%s\n비용 %d백만 / 부품 %s · 집행 후 자금 %d백만\n%s(%s): %s %s\n%s(%s): 월말 %d백만 / 예비금 %d백만. %s\n보류 대비 예상 · %s\n취소 시 차감 없음" % [_council_civil_description(q),q["cash"],_tonnes(int(q["parts"])),q["balance"],civil_name,civil_stance,benefit,judgment,finance_name,finance_stance,plan["cash_due"],q["reserve"],"예비금이 %d백만 부족할 전망입니다." % -gap if gap<0 else "현재 예상으로는 예비금을 지킵니다.",_forecast_delta(held,plan)]
+	_open_civic_review(_port_name(int(q["id"]))+" · "+campaign.government.CIVIL_INVESTMENTS[q["kind"]],terms,_execute_council_civil.bind(q.duplicate(true),held.duplicate(true),plan.duplicate(true),turn_id,authors.duplicate(true)),advisor_dialog)
 
-func _execute_council_civil(q: Dictionary, held: Dictionary, plan: Dictionary, turn_id: int) -> bool:
+func _execute_council_civil(q: Dictionary, held: Dictionary, plan: Dictionary, turn_id: int, authors: Dictionary = {}) -> bool:
 	if not _council_civil_context(turn_id) or not council_civil_open or q.get("kind","")!=council_civil_kind:
 		return false
 	if campaign.government.civil_investment_quote(campaign,int(q.get("id",-1)),str(q.get("kind","")))!=q or q.has("error"):
+		return false
+	var current_authors := {"person":str(_council_speaker("administration",{"port":int(q["id"])}).get("key","")),"finance":str(_council_speaker("finance").get("key",""))}
+	if authors!=current_authors:
 		return false
 	# Full re-quote: stale costs, treasury, other policies and changed forecasts
 	# all require a new explicit confirmation rather than a silently changed plan.
@@ -11471,6 +11516,7 @@ func _execute_council_civil(q: Dictionary, held: Dictionary, plan: Dictionary, t
 	var review := {"role":"administration","port":int(q["id"]),"expected":expected,"goal_checked":true,"goals":_council_goal_changes(goals_before,goals_after),"projected_gold":int(plan["cash_due"])}
 	for key: String in ["steel","food","oil","parts"]:
 		review["projected_"+key]=int(plan["resources"][key])
+	review["advice"] = {"person":authors["person"],"finance":authors["finance"],"kind":"investment","investment":q["kind"],"port":int(q["id"]),"was":int(q["was"]),"target":int(q["next"])}
 	var actual := int(campaign.ports[int(q["id"])][q["field"]])
 	campaign.record_council_dispatch(title,("시설 피해 %d%% → %d%%" if q["kind"]=="repair" else "개발 수준 %d → %d") % [q["was"],actual],before,review)
 	advisor_result = "명령 집행 완료 · "+title
