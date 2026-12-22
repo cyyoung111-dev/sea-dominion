@@ -88,6 +88,7 @@ func _run() -> void:
 	await process_frame
 	ui.saver.save_path = "user://civil_planning_%d.json" % Time.get_ticks_usec()
 	await _layouts(ui)
+	await _council_investments(ui,saver)
 	print("CIVIL_PLANNING_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)
 
@@ -130,3 +131,85 @@ func _layouts(ui) -> void:
 		ui.civic_review.confirmed.emit()
 		await process_frame
 		check(g.economy.gold<original_gold and g.government.used.size()==1,"one confirmed investment through exact mobile UI "+str(dimensions))
+
+func _council_investments(ui,saver) -> void:
+	for dimensions in [Vector2i(360,740),Vector2i(412,740)]:
+		root.size=dimensions
+		var g:=Campaign.new()
+		check(g.start("uk",0,["uk","de","us","jp"]),"council investment campaign")
+		var home:int=g.goal["home"]
+		g.ports[home]["damage"]=56
+		ui.campaign=g
+		ui.playtest_session=false
+		ui._show_game()
+		ui._refresh_campaign()
+		ui._toggle_advisors()
+		await process_frame
+		await process_frame
+		var toggle:=ui.advisor_details.find_child("CouncilCivilInvestmentToggle",true,false) as Button
+		check(toggle!=null,"investment comparison available in council")
+		if toggle==null:
+			ui._close_council()
+			continue
+		var original:Dictionary=saver.snapshot(g)
+		toggle.pressed.emit()
+		await process_frame
+		for kind:String in ["commerce","industry","repair"]:
+			var filter:=ui.advisor_details.find_child("CouncilCivilKind_"+kind,true,false) as Button
+			check(filter!=null,"kind choice "+kind)
+			if filter!=null and not filter.disabled:
+				filter.pressed.emit()
+				await process_frame
+			var buttons:Array[Node]=ui.advisor_details.find_children("CouncilCivilCandidate_*","Button",true,false)
+			check(not buttons.is_empty() and buttons.size()<=3,"bounded actual candidates "+kind)
+		check(saver.snapshot(g)==original,"comparison is read only")
+		ui._choose_advisor_category("home")
+		await process_frame
+		check(ui.advisor_details.find_child("CouncilCivilInvestment",true,false)!=null,"same investment comparison is present in home office")
+		var repair:=ui.advisor_details.find_child("CouncilCivilCandidate_%d"%home,true,false) as Button
+		check(repair!=null and repair.size.x<=dimensions.x,"actual damaged home choice fits mobile")
+		if repair==null:
+			ui._close_council()
+			continue
+		repair.pressed.emit()
+		await process_frame
+		check(is_instance_valid(ui.civic_review) and ui.civic_review.dialog_text.contains("보류 대비 예상") and ui.civic_review.dialog_text.contains("예비금"),"named debate and exact projected terms require confirmation")
+		check(saver.snapshot(g)==original,"opening consultation spends nothing")
+		if is_instance_valid(ui.civic_review):
+			ui.civic_review.canceled.emit()
+		await process_frame
+		check(saver.snapshot(g)==original,"cancel is read only")
+		repair.pressed.emit()
+		await process_frame
+		var q:Dictionary=g.government.civil_investment_quote(g,home,"repair")
+		var held:=Budget.forecast(g)
+		var plan:=Budget.forecast(g,{},{ "role":"civil_investment","quote":q})
+		var cash:int=g.economy.gold
+		var parts:int=g.economy.resources["parts"]
+		# A changed treasury invalidates the old confirmation, without a charge.
+		g.economy.gold+=1
+		check(not ui._execute_council_civil(q,held,plan,g.turn) and g.economy.gold==cash+1,"stale quote rejected")
+		g.economy.gold=cash
+		if is_instance_valid(ui.civic_review):
+			check(Rect2i(Vector2i.ZERO,dimensions).has_point(Vector2i(ui.civic_review.size)-Vector2i.ONE),"confirmation fits mobile viewport")
+			ui.civic_review.confirmed.emit()
+		await process_frame
+		check(g.economy.gold==cash-int(q["cash"]) and g.economy.resources["parts"]==parts-int(q["parts"]) and g.ports[home]["damage"]==31,"only confirmed repair executes once")
+		check(not ui._execute_council_civil(q,held,plan,g.turn),"second execution rejected")
+		var receipt:Dictionary=g.council_dispatches.back() if not g.council_dispatches.is_empty() else {}
+		check(receipt.get("review",{}).get("port")==home and receipt.get("review",{}).get("goal_checked",false),"actual decision and national goal receipt")
+		for key:String in ["steel","food","oil","parts"]:
+			check(receipt.get("review",{}).get("projected_"+key)==plan["resources"][key],"exact decision forecast "+key)
+		check(ui.advisor_details.find_child("CouncilLatestReceipt",true,false)!=null,"receipt is shown near top")
+		check(g.advance(),"month settles")
+		var restored:=Campaign.new()
+		check(saver.restore(restored,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and restored.last_council_dispatches()==g.last_council_dispatches(),"settled receipt survives reload")
+		ui._close_council()
+		ui.campaign=restored
+		ui._refresh_campaign()
+		ui._toggle_advisors()
+		ui._choose_advisor_category("priority")
+		await process_frame
+		var report:=ui.advisor_details.find_child("CouncilSettledMaterials",true,false) as Label
+		check(report!=null and report.text.contains("철강") and report.text.contains("식량"),"next council shows actual four-material settlement")
+		ui._close_council()
