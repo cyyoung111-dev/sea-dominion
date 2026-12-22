@@ -1931,7 +1931,7 @@ func _build_fleet_tab(panel: VBoxContainer) -> void:
 	fleet_touch_panel = panel
 	var commands := _game_section(panel,"1. 함대와 목적지","목적지 목록에서 이동 가능, 전투·점령 검토, 이동 불가를 구분해 보여줍니다.")
 	fleet_choice = _roomy_option(commands, "작전 함대")
-	destination_choice = _roomy_option(commands, "인접 목적지")
+	destination_choice = _roomy_option(commands, "인접 항구")
 	fleet_destination_note = _label(commands,"함대와 목적지를 선택하세요.")
 	fleet_destination_note.name="FleetDestinationNote"
 	var row := _row(commands)
