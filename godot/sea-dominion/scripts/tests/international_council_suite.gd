@@ -12,6 +12,97 @@ func frames(tree:SceneTree):
 	await tree.process_frame
 	await tree.process_frame
 
+func _civil_exchange_followup(ui,saver) -> void:
+	var original=ui.campaign
+	var size:Vector2i=ui.get_tree().root.size
+	var g:=Game.new()
+	check(g.start("pt",0,["pt","uk","fr","es","de"]),"Civil trade fixture starts")
+	Historic.configure_regular(g);g.enable_staff_council()
+	# Synthetic stocks deliberately force a three-month commercial test. The
+	# matrix below is separate from this controlled shortage fixture.
+	g.diplomacy.change("es","fr","peace")
+	g.diplomacy.change("es","pt","ally")
+	g.diplomacy.change("fr","pt","ally")
+	g.diplomacy.change("es","uk","ally")
+	g.diplomacy.change("fr","uk","war")
+	var buyer=g.ai.economies["es"]
+	var supplier=g.ai.economies["fr"]
+	for month:int in range(3):
+		for peer:String in g.ai.economies:
+			g.ai.economies[peer].resources["food"]=140
+			g.ai.economies[peer].gold=500
+		buyer.resources["food"]=20
+		supplier.resources["food"]=300
+		var prior:Array[Dictionary]=g.ai.civil_receipts(g,g.ai.last_actions,g.turn-1)
+		g.ai.last_actions.clear()
+		var player:Dictionary=g.monthly_snapshot()
+		var export_pool:Dictionary=g.trade.foreign.duplicate(true)
+		g.ai._civilian_exchange(g,prior)
+		var rows:Array[Dictionary]=g.ai.civil_receipts(g,g.ai.last_actions,g.turn)
+		check(rows.size()==1 and rows[0]["side"]=="es" and rows[0]["supplier"]=="fr" and rows[0]["streak"]==month+1,"AI selects real shortage, supplier and repeat agreement")
+		check(buyer.resources["food"]==32 and supplier.resources["food"]==288 and buyer.gold==476 and supplier.gold==524,"Conserved AI food and cash, actual delivery")
+		check(g.monthly_snapshot()==player and g.trade.foreign==export_pool,"No player charge or synthetic export debit")
+		if month==2:check(rows[0]["decision"]=="third_conflict" and rows[0]["third"]=="uk" and g.diplomacy.relation("es","fr")=="peace","Third country blocks alliance but trade remains")
+		g.turn+=1
+	# Maintain an actual recent receipt across a month with no delivery.
+	var receipt:Array[Dictionary]=g.ai.civil_receipts(g,g.ai.last_actions,g.turn-1)
+	var previous_action:Array=g.ai.last_actions.duplicate(true)
+	g.chronicle.append({"turn":g.turn,"before":g.monthly_snapshot(),"after":g.monthly_snapshot(),"income":0,"upkeep":0,"civil_exchanges":receipt})
+	g.ai.last_actions.clear();g.turn+=1
+	check(g.ai.civil_history(g)==receipt,"Previous fulfilled commerce remains visible during a skipped month")
+	g.turn-=1;g.ai.last_actions=previous_action;g.chronicle.pop_back()
+	var saved:Dictionary=saver.snapshot(g)
+	var restored:=Game.new()
+	check(saver.restore(restored,JSON.parse_string(JSON.stringify(saved))) and restored.ai.civil_receipts(restored,restored.ai.last_actions,restored.turn-1)==g.ai.civil_receipts(g,g.ai.last_actions,g.turn-1),"AI receipt and streak survive save/load")
+	ui.campaign=g;ui.playtest_session=false;ui._close_council();ui._show_game();ui._refresh_campaign()
+	ui.get_tree().root.size=Vector2i(360,740)
+	ui._toggle_advisors();ui._choose_advisor_category("priority");await frames(ui.get_tree())
+	var node:Control=ui.advisor_details.find_child("InternationalCivilReceipt_0",true,false)
+	var link:Button=ui.advisor_details.find_child("InternationalCivilPeer_0",true,false)
+	check(node!=null and link!=null and link.size.y>=44,"Next meeting shows real AI result with usable link")
+	if link!=null:
+		link.pressed.emit();await frames(ui.get_tree())
+		check(ui.advisor_category=="foreign" and ui.foreign_council_partner=="fr" and saver.snapshot(g)==saved,"AI report opens actual partner read-only")
+	ui._close_council()
+	g.diplomacy.change("fr","uk","peace")
+	buyer.resources["food"]=20;supplier.resources["food"]=300
+	buyer.gold=500;supplier.gold=500
+	var prior:Array[Dictionary]=g.ai.civil_receipts(g,g.ai.last_actions,g.turn-1)
+	g.ai.last_actions.clear()
+	g.ai._civilian_exchange(g,prior)
+	var accepted:Array[Dictionary]=g.ai.civil_receipts(g,g.ai.last_actions,g.turn)
+	check(accepted.size()==1 and accepted[0]["decision"]=="accepted" and g.diplomacy.relation("es","fr")=="ally" and g.diplomacy.relation("fr","es")=="ally","Fulfilled trade and compatible third-country ties form actual mutual agreement")
+	check(buyer.gold==446 and supplier.gold==494,"Alliance charges both actual AI treasuries")
+	check(g.ai.civil_receipts(g,[{"action":"civil_exchange","month":g.turn,"side":"es","supplier":"fr","amount":999} ],g.turn).is_empty(),"Malformed legacy receipt rejected")
+	var observed:=World.capture(g)
+	g.diplomacy.change("es","fr","peace")
+	var before_relation:=World.capture(g)
+	g.diplomacy.change("es","fr","ally")
+	check(World.changes(g,before_relation,observed).any(func(r):return not r["own"] and r["before"]=="peace" and r["after"]=="ally"),"New AI alliance affects existing third-country council context")
+	g.diplomacy.change("es","fr","war")
+	buyer.resources["food"]=0;supplier.resources["food"]=300
+	buyer.gold=500;supplier.gold=500
+	g.ai.last_actions.clear();g.ai._civilian_exchange(g,[])
+	check(g.ai.civil_receipts(g,g.ai.last_actions,g.turn).is_empty() and buyer.resources["food"]==0 and buyer.gold==500,"No trade with current adversary")
+	g.diplomacy.change("es","fr","peace");buyer.gold=75
+	g.ai.last_actions.clear();g.ai._civilian_exchange(g,[])
+	check(g.ai.civil_receipts(g,g.ai.last_actions,g.turn).is_empty() and buyer.gold==75,"No trade spends protected cash reserve")
+
+	var monthly:=Game.new()
+	check(monthly.start("pt",0,["pt","es","fr"]),"Integrated AI commerce settlement starts")
+	Historic.configure_regular(monthly);monthly.enable_staff_council()
+	monthly.diplomacy.change("es","fr","peace")
+	monthly.ai.economies["es"].resources["food"]=0
+	monthly.ai.economies["fr"].resources["food"]=350
+	monthly.ai.economies["es"].gold=1500;monthly.ai.economies["fr"].gold=1500
+	check(monthly.advance(),"Integrated game month completes")
+	var actual:Array[Dictionary]=monthly.ai.civil_receipts(monthly,monthly.ai.last_actions,monthly.turn-1)
+	check(not actual.is_empty() and monthly.last_settlement_record().get("civil_exchanges",[])==actual,"Game settlement journals actual AI exchanges")
+	var monthly_load:=Game.new()
+	check(saver.restore(monthly_load,JSON.parse_string(JSON.stringify(saver.snapshot(monthly)))) and monthly_load.ai.civil_history(monthly_load)==actual,"Actual monthly commerce history survives save")
+	ui.campaign=original;ui._show_game();ui._refresh_campaign();ui.get_tree().root.size=size
+	await frames(ui.get_tree())
+
 func run(ui,saver):
 	var original=ui.campaign
 	var tree:SceneTree=ui.get_tree()
@@ -108,4 +199,5 @@ func run(ui,saver):
 	ui._close_council();ui.campaign=original;ui._show_game();ui._refresh_campaign()
 	tree.root.size=size
 	await frames(tree)
+	await _civil_exchange_followup(ui,saver)
 	print("INTERNATIONAL_COUNCIL_CHECKS ",n," failures ",failures)

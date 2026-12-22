@@ -12412,6 +12412,19 @@ func _render_world_council(parent:VBoxContainer,brief:Dictionary) -> void:
 			link.name="InternationalPeer_"+str(index)
 			link.custom_minimum_size.y=44
 		if changed.size()>3:_label(panel,"그 외 %d건 · 외교 화면에서 전체 관계 확인" % (changed.size()-3))
+	var civil:Array=campaign.ai.civil_history(campaign)
+	if not civil.is_empty():
+		_label(panel,"최근 3개월 AI 민간 교역 상대 %d건 · 실제 이행" % civil.size()).name="InternationalCivilExchange"
+		for i:int in range(mini(3,civil.size())):
+			var row:Dictionary=civil[i]
+			var decision:String={"delivered":"교역 이행","accepted":"반복 이행 후 동맹 수락","third_conflict":"제3국 이해관계로 동맹 보류","historical_conflict":"역사적 관계로 동맹 보류","no_shared_ally":"공통 우호관계 부족으로 동맹 보류","reserve":"재정 예비금 부족으로 동맹 보류"}.get(row["decision"],"교역 이행")
+			var line:String="%d턴 %s → %s · 식량 %s / %d백만 · %s" % [row["month"],_nation_name(row["supplier"]),_nation_name(row["side"]),_tonnes(row["amount"]),row["paid"],decision]
+			if not str(row["third"]).is_empty():line+=" · "+_nation_name(row["third"])
+			if row["fee"]>0:line+=" · 각각 %d백만 협정비" % row["fee"]
+			_label(panel,line).name="InternationalCivilReceipt_"+str(i)
+			var link:=_button(panel,_nation_name(row["supplier"])+" 관계·교역 검토",_open_world_peer.bind(row["supplier"],campaign.turn,campaign.get_instance_id()))
+			link.name="InternationalCivilPeer_"+str(i);link.custom_minimum_size.y=44
+		if civil.size()>3:_label(panel,"그 외 실제 민간 교역 %d건" % (civil.size()-3))
 	var peers:Array=current["exposed"]+current["enemies"]+current["allies"]+current["available"]
 	if not peers.is_empty():
 		var peer:String=str(peers[0])

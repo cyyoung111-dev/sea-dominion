@@ -10,6 +10,13 @@ var adjacency: Dictionary = {}
 const OPENING_CAPTURE_CAPS := [3,4,5]
 var opening_capture_pacing := false
 const NationalStaff = preload("res://scripts/core/national_staff.gd")
+const Scenario = preload("res://scripts/core/scenario_state.gd")
+const CIVIL_FOOD_TARGET := 135
+const CIVIL_FOOD_FLOOR := 150
+const CIVIL_CASH_RESERVE := 75
+const CIVIL_EXCHANGE_CAP := 12
+const CIVIL_PRICE := 2
+const CIVIL_AGREEMENT_FEE := 30
 var staff_enabled := false
 var staff_cabinets: Dictionary = {}
 var staff_results: Dictionary = {}
@@ -139,7 +146,117 @@ func _staff_settlement(side:String, economy, before: int, resources: Dictionary)
 		_:failed=economy.gold<before and economy.gold<100
 	staff_results[side]={"author":author,"losses":mini(3,losses+1) if failed and not author.is_empty() else 0}
 
+# Civil cooperation uses the AI countries' actual stored food and cash.
+# It does not debit the player or the separate player-export offer ledger.
+# Only a fulfilled exchange can build a relationship; no conflict is initiated.
+static func civil_receipts(game, raw: Variant, month:int) -> Array[Dictionary]:
+	var result:Array[Dictionary]=[]
+	if not raw is Array or month<1:return result
+	var visited:Dictionary={}
+	for row:Variant in raw:
+		if not row is Dictionary or row.get("action")!="civil_exchange" or not game._plan_int(row.get("month"),month,month):continue
+		var buyer:Variant=row.get("side")
+		var supplier:Variant=row.get("supplier")
+		if not buyer is String or not supplier is String or buyer==supplier or not game.ai.economies.has(buyer) or not game.ai.economies.has(supplier) or visited.has(buyer) or visited.has(supplier):continue
+		if not game._plan_int(row.get("amount"),1,CIVIL_EXCHANGE_CAP) or not game._plan_int(row.get("streak"),1,3):continue
+		if not game._plan_int(row.get("paid"),int(row["amount"])*CIVIL_PRICE,int(row["amount"])*CIVIL_PRICE):continue
+		if not row.get("decision") in ["delivered","accepted","third_conflict","historical_conflict","no_shared_ally","reserve"]:continue
+		var fee:int=CIVIL_AGREEMENT_FEE if row["decision"]=="accepted" else 0
+		if not game._plan_int(row.get("fee"),fee,fee):continue
+		var third:Variant=row.get("third","")
+		if not third is String or (not third.is_empty() and (third in [buyer,supplier] or not game.participants.has(third))):continue
+		if row["decision"]=="third_conflict" and third.is_empty():continue
+		visited[buyer]=true;visited[supplier]=true
+		result.append({"action":"civil_exchange","side":buyer,"supplier":supplier,"month":month,"amount":int(row["amount"]),"paid":int(row["paid"]),"streak":int(row["streak"]),"decision":row["decision"],"fee":fee,"third":third})
+	return result
+
+# Recent receipts remain readable after a month without trade. A previous
+# partner has priority for up to three months, not a permanent obligation.
+static func civil_history(game) -> Array[Dictionary]:
+	var result:Array[Dictionary]=[]
+	var seen:Dictionary={}
+	var latest:=civil_receipts(game,game.ai.last_actions,game.turn-1)
+	for row:Dictionary in latest:
+		seen[row["side"]]=true
+		result.append(row)
+	for index:int in range(game.chronicle.size()-1,-1,-1):
+		var record:Variant=game.chronicle[index]
+		if not record is Dictionary or not game._plan_int(record.get("turn"),maxi(2,game.turn-2),game.turn):continue
+		for row:Dictionary in civil_receipts(game,record.get("civil_exchanges",[]),int(record["turn"])-1):
+			if seen.has(row["side"]):continue
+			seen[row["side"]]=true
+			result.append(row)
+	return result
+
+func _civil_agreement(game,buyer:String,supplier:String,streak:int) -> Dictionary:
+	var result:Dictionary={"decision":"delivered","fee":0,"third":""}
+	if streak<3 or game.diplomacy.relation(buyer,supplier)!="peace":return result
+	# A new alliance requires proven repeat cooperation and compatible existing
+	# commitments. Historical adversaries are not automatically reconciled.
+	if not game.alternate_history and Scenario.opening_relation(buyer,supplier,game.year,game.trade.legacy_opening)=="war":
+		result["decision"]="historical_conflict";return result
+	var third_parties:Array=game.participants.duplicate()
+	third_parties.sort()
+	var shared:=""
+	for peer:String in third_parties:
+		if peer in [buyer,supplier]:continue
+		var a:String=game.diplomacy.relation(buyer,peer)
+		var b:String=game.diplomacy.relation(supplier,peer)
+		if (a=="ally" and b=="war") or (a=="war" and b=="ally"):
+			result["decision"]="third_conflict";result["third"]=peer;return result
+		if a=="ally" and b=="ally" and shared.is_empty():shared=peer
+	if shared.is_empty():
+		result["decision"]="no_shared_ally";return result
+	if economies[buyer].gold<CIVIL_CASH_RESERVE+CIVIL_AGREEMENT_FEE or economies[supplier].gold<CIVIL_CASH_RESERVE+CIVIL_AGREEMENT_FEE:
+		result["decision"]="reserve";return result
+	if game.diplomacy.change(buyer,supplier,"ally"):
+		economies[buyer].gold-=CIVIL_AGREEMENT_FEE
+		economies[supplier].gold-=CIVIL_AGREEMENT_FEE
+		result={"decision":"accepted","fee":CIVIL_AGREEMENT_FEE,"third":shared}
+	return result
+
+func _civilian_exchange(game, previous:Array[Dictionary]) -> void:
+	var active:Dictionary={}
+	for p:Dictionary in game.ports:
+		if economies.has(p.get("owner")) and int(p.get("damage",100))<40 and int(p.get("order",0))>=60:
+			active[p["owner"]]=true
+	var buyers:Array=active.keys()
+	buyers.sort_custom(func(a,b):
+		var x:int=economies[a].resources["food"];var y:int=economies[b].resources["food"]
+		return x<y if x!=y else str(a)<str(b))
+	var used:Dictionary={}
+	for buyer:String in buyers:
+		var wallet=economies[buyer]
+		if used.has(buyer) or int(wallet.resources["food"])>=CIVIL_FOOD_TARGET or wallet.gold<CIVIL_CASH_RESERVE+CIVIL_PRICE:continue
+		var suppliers:Array=active.keys().filter(func(peer):
+			return peer!=buyer and not used.has(peer) and game.diplomacy.relation(buyer,peer) in ["peace","ally","truce"] and int(economies[peer].resources["food"])>CIVIL_FOOD_FLOOR)
+		if suppliers.is_empty():continue
+		var prior:Dictionary={}
+		for row:Dictionary in previous:
+			if row["side"]==buyer:prior=row;break
+		suppliers.sort_custom(func(a,b):
+			if a==b:return false
+			if a==prior.get("supplier"):return true
+			if b==prior.get("supplier"):return false
+			var aa:bool=game.diplomacy.relation(buyer,a)=="ally";var bb:bool=game.diplomacy.relation(buyer,b)=="ally"
+			if aa!=bb:return aa
+			var x:int=economies[a].resources["food"];var y:int=economies[b].resources["food"]
+			return x>y if x!=y else str(a)<str(b))
+		var supplier:String=suppliers[0]
+		var exporter=economies[supplier]
+		var amount:int=mini(CIVIL_EXCHANGE_CAP,mini(CIVIL_FOOD_TARGET-int(wallet.resources["food"]),mini(int(exporter.resources["food"])-CIVIL_FOOD_FLOOR,floori(float(wallet.gold-CIVIL_CASH_RESERVE)/CIVIL_PRICE))))
+		if amount<=0:continue
+		var paid:int=amount*CIVIL_PRICE
+		wallet.gold-=paid;exporter.gold+=paid
+		wallet.resources["food"]+=amount;exporter.resources["food"]-=amount
+		var streak:int=mini(3,int(prior.get("streak",0))+1) if prior.get("supplier")==supplier else 1
+		var decision:Dictionary=_civil_agreement(game,buyer,supplier,streak)
+		last_actions.append({"action":"civil_exchange","side":buyer,"supplier":supplier,"month":game.turn,"amount":amount,"paid":paid,"streak":streak,"decision":decision["decision"],"fee":decision["fee"],"third":decision["third"]})
+		used[buyer]=true;used[supplier]=true
+
 func advance(game) -> void:
+	var previous:Array[Dictionary]=[]
+	if staff_enabled:previous=civil_history(game)
 	last_actions.clear()
 	var policy: Dictionary = LEVELS.data.get(difficulty, LEVELS.data["normal"])
 	# One budget across AI countries, per month. Only completed captures of
@@ -231,6 +348,8 @@ func advance(game) -> void:
 				acted += 1
 		if acted < int(policy["actorCap"]) and game.turn % 4 == 0:
 			_develop(game,side,economy)
+
+	if staff_enabled:_civilian_exchange(game,previous)
 
 func _reinforce(game, side: String, economy) -> bool:
 	for order in game.naval.construction:
