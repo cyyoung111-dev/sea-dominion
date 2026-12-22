@@ -94,6 +94,8 @@ func _run() -> void:
 	_policy_matrix(saver)
 	_policy_followup(saver)
 	await _policy_layouts(ui,saver)
+	_national_program_matrix(saver)
+	await _national_program_layout(ui,saver)
 	print("CIVIL_PLANNING_CHECKS ",checks," failures ",failures)
 	quit(1 if failures else 0)
 
@@ -430,4 +432,122 @@ func _policy_layouts(ui,saver) -> void:
 			jump.pressed.emit()
 			await process_frame
 			check(ui.advisor_category=="home" and ui.advisor_details.find_child("CouncilEconomicPolicy",true,false)!=null and saver.snapshot(g)==held,"one-click policy review only; no spending or decision")
+		ui._close_council()
+
+# Independent equivalent of the pre-existing five-condition victory rule.
+func _old_program_count(g) -> int:
+	var development:=false;var defense:=false;var civil:=false;var treaty:=false
+	for old: Dictionary in g.victory.baseline:
+		var port: Dictionary=g.ports[int(old["id"])]
+		if port["owner"]!=g.side:continue
+		development=development or port["commerce"]>old["commerce"] or port["industry"]>old["industry"] or port["port"]>old["port"]
+		defense=defense or int(port.get("fort",0))>int(old.get("fort",0))
+		civil=civil or g.government.civil.has(int(old["id"]))
+	for partner in g.government.treaties:
+		treaty=treaty or g.diplomacy.relation(g.side,partner) in ["peace","ally","truce"]
+	return int(development)+int(defense)+int(civil)+int(treaty)+int(not g.government.staff.is_empty())
+
+func _national_program_matrix(saver) -> void:
+	var nations: Array=Campaign.GOALS.data.keys()
+	var count:=0
+	for nation: String in nations:
+		var g:=Campaign.new()
+		check(g.start(nation,2,nations),"all-nation program opening "+nation)
+		Historic.apply_resources(g,true)
+		var flags: Dictionary=g.victory.program_status(g)
+		check(flags.size()==5 and flags.values().count(true)==_old_program_count(g),"unchanged original victory count "+nation)
+		if int(g.victory.targets["program"])<=0:
+			check(g.victory.program_options(g,"civil").is_empty(),"no invented goal "+nation)
+			continue
+		count+=1
+		var before: Dictionary=saver.snapshot(g)
+		var chosen: Dictionary={}
+		for category: String in g.victory.PROGRAM_LABELS:
+			var offers: Array[Dictionary]=g.victory.program_options(g,category)
+			if not offers.is_empty() and chosen.is_empty():chosen=offers[0]
+			check(offers.all(func(q):return q==g.victory.program_quote(g,q["category"],q["subject"],q["action"])),"all shown alternatives re-quote "+nation+category)
+		check(saver.snapshot(g)==before,"program review never writes "+nation)
+		if chosen.is_empty():continue
+		var initial: int = g.economy.gold
+		g.economy.gold+=1
+		check(not g.victory.confirm_program(g,chosen),"stale treasury quote declined "+nation)
+		g.economy.gold-=1
+		check(g.victory.confirm_program(g,chosen) and g.economy.gold==initial-int(chosen["cash"]),"existing command exact costs "+nation)
+		check(g.victory.program_status(g)[chosen["category"]] and _old_program_count(g)==flags.values().count(true)+1 and not g.victory.confirm_program(g,chosen),"one actual category only, duplicate denied "+nation)
+	check(count==15,"15 small and neutral national programs, all 27 tested")
+	var g:=Campaign.new()
+	check(g.start("nz",2,nations),"detailed program fixture")
+	Historic.apply_resources(g,true)
+	g.economy.gold=2000
+	g.trade.cash_reserve=0
+	var start: Dictionary=saver.snapshot(g)
+	for key: String in g.victory.PROGRAM_LABELS:
+		var a:=Campaign.new()
+		check(saver.restore(a,start),"separate category fixture")
+		var quotes: Array[Dictionary]=a.victory.program_options(a,key)
+		check(not quotes.is_empty(),"each of five original categories has an actual quote "+key)
+		if quotes.is_empty():continue
+		check(a.victory.confirm_program(a,quotes[0]) and _old_program_count(a)==1,"each real action counts only one category "+key)
+		var roundtrip:=Campaign.new()
+		check(saver.restore(roundtrip,JSON.parse_string(JSON.stringify(saver.snapshot(a)))) and roundtrip.victory.program_status(roundtrip)==a.victory.program_status(a),"program state from existing save "+key)
+	# A new port is not part of the original opening baseline.
+	var outsider: int=g.ports.find_custom(func(p):return p["owner"]!=g.side)
+	if outsider>=0:
+		g.ports[outsider]["owner"]=g.side
+		check(g.victory.program_quote(g,"development",outsider,"commerce").is_empty(),"newly acquired port has no initial baseline credit")
+	check(g.advance(),"opening settlement")
+	var trade: Array[Dictionary]=g.victory.program_options(g,"trade")
+	check(not trade.is_empty(),"agreement available")
+	if not trade.is_empty():
+		var partner: String=trade[0]["subject"]
+		check(g.victory.confirm_program(g,trade[0]) and g.foreign_council_cases.get(partner,{}).get("action")=="treaty" and g.advance(),"agreement executed, linked to foreign council and settled")
+		var follow: Dictionary=g.program_month_followup()
+		check(follow.get("full_month",false) and follow["changes"].any(func(r):return r["category"]=="trade" and r["met"] and partner in r["subjects"]),"measured newly met category and partner")
+		g.government.treaties.erase(partner)
+		check(g.advance(),"agreement no longer active at next settlement")
+		follow=g.program_month_followup()
+		check(follow.get("changes",[]).any(func(r):return r["category"]=="trade" and not r["met"] and partner in r["subjects"]),"measured lost category and exact prior partner")
+		var restored:=Campaign.new()
+		check(saver.restore(restored,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and restored.program_month_followup()==follow,"monthly evidence survives save")
+		var old: Dictionary=saver.snapshot(g)
+		for record: Dictionary in old["chronicle"]:
+			record.erase("program_before");record.erase("program_after");record.erase("program_evidence_before");record.erase("program_evidence_after")
+		check(saver.restore(restored,old) and restored.program_month_followup().is_empty(),"older saves do not invent prior program history")
+
+func _national_program_layout(ui,saver) -> void:
+	for dims: Vector2i in [Vector2i(360,740),Vector2i(412,740),Vector2i(1280,800)]:
+		root.size=dims
+		var g:=Campaign.new()
+		check(g.start("nz",2,Campaign.GOALS.data.keys()),"program council scene opening")
+		Historic.apply_resources(g,true)
+		ui.campaign=g;ui.playtest_session=false
+		ui._show_game();ui._refresh_campaign();ui._toggle_advisors()
+		await process_frame
+		await process_frame
+		var panel:=ui.advisor_details.find_child("CouncilNationalProgram",true,false) as Control
+		check(panel!=null and panel.find_children("CouncilProgramStatus_*","",true,false).size()==5,"five exact goal categories visible")
+		if panel==null:
+			ui._close_council();continue
+		var button:=panel.find_child("CouncilProgramStatus_civil",true,false) as Button
+		if button==null:
+			ui._close_council();continue
+		var before: Dictionary=saver.snapshot(g)
+		button.pressed.emit();await process_frame
+		var offer:=ui.advisor_details.find_child("CouncilProgramOffer_0",true,false) as Button
+		check(offer!=null and offer.size.x<=dims.x and saver.snapshot(g)==before,"read-only quote fits viewport")
+		if offer==null:
+			ui._close_council();continue
+		offer.pressed.emit();await process_frame
+		check(is_instance_valid(ui.civic_review) and ui.civic_review.dialog_text.contains("예비금") and saver.snapshot(g)==before,"visible costs, cancellation and review before mutation")
+		ui.civic_review.canceled.emit();await process_frame
+		check(saver.snapshot(g)==before,"cancel preserves state")
+		offer.pressed.emit();await process_frame
+		check(Rect2i(Vector2i.ZERO,dims).has_point(Vector2i(ui.civic_review.size)-Vector2i.ONE),"confirmation fits viewport")
+		ui.civic_review.confirmed.emit();await process_frame
+		check(g.victory.program_status(g)["civil"] and not g.council_dispatches.is_empty(),"confirmation executes real program and records actual result")
+		ui._close_council()
+		check(g.advance(),"actual program month")
+		ui._refresh_campaign();ui._toggle_advisors();ui._choose_advisor_category("priority")
+		await process_frame
+		check(ui.advisor_details.find_child("CouncilProgramLastResult",true,false)!=null,"next council shows actual settlement rather than forecast")
 		ui._close_council()

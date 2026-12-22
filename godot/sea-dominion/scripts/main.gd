@@ -41,6 +41,8 @@ var advisor_repeat_expected: Dictionary = {}
 var advisor_repeat_epoch := -1
 var regular_capital_open := false
 var council_economic_policy_open := false
+var council_program_focus := ""
+var council_program_more := false
 var council_civil_open := false
 var council_civil_kind := "commerce"
 var council_civil_more := false
@@ -3357,6 +3359,119 @@ func _render_policy_followup(parent: VBoxContainer) -> void:
 	var jump := _button(panel,"정책 유지·변경 대안 바로 비교",_open_policy_followup.bind(campaign.turn))
 	jump.name="CouncilPolicyFollowupReview"
 	jump.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+
+# The development program is the original five boolean victory categories.
+# Quotes are read-only, the actual existing commands run only after confirmation.
+func _program_context(stamp: int) -> bool:
+	return not playtest_session and _action_allowed() and advisor_dialog.visible and advisor_details_open and advisor_terms.is_empty() and advisor_category in ["priority","home"] and campaign.turn==stamp
+
+func _choose_program_focus(key: String, stamp: int) -> void:
+	if not _program_context(stamp) or not campaign.victory.PROGRAM_LABELS.has(key):return
+	var offset := advisor_scroll.scroll_vertical
+	council_program_focus = "" if council_program_focus==key else key
+	council_program_more=false
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",offset)
+
+func _toggle_program_more(stamp: int, key: String) -> void:
+	if not _program_context(stamp) or council_program_focus!=key:return
+	var offset:=advisor_scroll.scroll_vertical
+	council_program_more=not council_program_more
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",offset)
+
+func _program_subject(category: String, subject: Variant) -> String:
+	if category=="trade":return _nation_name(str(subject))
+	if category=="staff":return _personnel_display(str(subject))
+	return _port_name(int(subject))
+
+func _program_reason(category: String) -> String:
+	return {"development":"시작 당시 자국 항구에서 개발 수준을 높이고 계속 보유해야 합니다.","defense":"시작 당시 자국 항구의 방어 시설 단계가 기준보다 높아야 합니다.","civil":"시작 당시 자국 항구에서 민생 사업 기록과 소유권을 유지해야 합니다.","trade":"평화·동맹·휴전 상태의 유효한 통상협정만 인정됩니다.","staff":"게임의 인물 승진 기록이 필요합니다. 무료 보직 발령만으로는 충족하지 않습니다."}.get(category,"")
+
+func _program_quote_title(q: Dictionary) -> String:
+	var caption := str({"commerce":"상업 투자","industry":"산업 투자","port":"항만 개발","defense":"항만 방어 시설 개선","relief":"민생 지원","services":"행정 정비","recovery":"민간 재건","treaty":"통상협정","promote":"인물 승진"}.get(q["action"],q["action"]))
+	return _program_subject(q["category"],q["subject"])+" · "+caption
+
+func _program_quote_terms(q: Dictionary) -> String:
+	var text := "%d백만" % int(q["cash"])
+	for key: String in ["food","parts"]:
+		if int(q[key])>0:text+=" · "+str(RES[key])+" "+_tonnes(int(q[key]))
+	if q.has("was") and q.has("next"):text+=" · 단계 %d → %d" % [q["was"],q["next"]]
+	if q.has("morale"):
+		text+=" · 민심 %d→%d / 치안 %d→%d" % [q["morale_was"],q["morale"],q["order_was"],q["order"]]
+	return text
+
+func _review_program_quote(q: Dictionary, stamp: int) -> void:
+	if not _program_context(stamp) or council_program_focus!=q.get("category") or campaign.victory.program_quote(campaign,q["category"],q["subject"],q["action"])!=q:return
+	var label := _program_quote_title(q)
+	var role: String = "diplomacy" if q["category"]=="trade" else ("finance" if q["category"]=="staff" else "administration")
+	var civil := _council_speaker(role,{"port":int(q["subject"])} if q["category"] in ["development","civil","defense"] else {})
+	var finance := _council_speaker("finance")
+	var cash_after := int(q["gold"])-int(q["cash"])
+	var target := int(campaign.victory.targets.get("gold",0))
+	var warning := "현재 자금 목표를 밑도는 지출입니다. 보류와 비교하세요." if target>0 and cash_after<target else "예비금 유지 조건을 확인했습니다."
+	var terms := "%s\n%s\n%s: “%s 이번 안건은 미충족 과제 하나를 채웁니다.”\n%s: 집행 후 자금 %d백만 / 예비금 %d백만. %s\n월말에 유지 여부를 다시 확인합니다. 취소 시 차감 없음." % [label,_program_quote_terms(q),civil.get("name","담당 참모"),_program_reason(q["category"]),finance.get("name","재정 검토"),cash_after,q["reserve"],warning]
+	_open_civic_review("국가 발전 과제 · "+label,terms,_execute_program_quote.bind(q.duplicate(true),stamp,role),advisor_dialog)
+
+func _execute_program_quote(q: Dictionary, stamp: int, role: String) -> bool:
+	if not _program_context(stamp) or council_program_focus!=q.get("category"):return false
+	var before: Dictionary=campaign.monthly_snapshot()
+	var goals_before: Array=campaign.victory.council_progress(campaign)["rows"]
+	if not campaign.victory.confirm_program(campaign,q):return false
+	var goals_after: Array=campaign.victory.council_progress(campaign)["rows"]
+	var title:=_program_quote_title(q)
+	var review: Dictionary={"role":role,"expected":"국가 발전 과제 · "+str(campaign.victory.PROGRAM_LABELS[q["category"]]),"goal_checked":true,"goals":_council_goal_changes(goals_before,goals_after)}
+	if q["category"] in ["development","civil","defense"]:review["port"]=q["subject"]
+	campaign.record_council_dispatch(title,"발전 과제 충족 · 월말 유지 재확인",before,review)
+	advisor_result="명령 집행 완료 · "+title
+	council_program_focus=""
+	return true
+
+func _render_program_council(parent: VBoxContainer) -> void:
+	var required := int(campaign.victory.targets.get("program",0))
+	if playtest_session or required<=0:return
+	var panel := _paper(parent,Color("#263a49"),true)
+	panel.name="CouncilNationalProgram"
+	var evidence: Dictionary = campaign.victory.program_evidence(campaign)
+	var flags: Dictionary = campaign.victory.program_status(campaign)
+	var actual: int = flags.values().count(true)
+	_display_heading(_label(panel,"국가 발전 과제 · %d / %d 충족" % [actual,required]),16)
+	_label(panel,"국가 목표 · %s. 다섯 과제 중 %d개가 필요하며 중복 실행은 한 항목만 셉니다." % [campaign.goal["title"],required])
+	var past: Dictionary=campaign.program_month_followup()
+	if not past.is_empty():
+		var heading := "전월 정산 → 지난달 정산" if past["full_month"] else "정산 직전 → 직후 (첫 기록 또는 이전 기록 없음)"
+		_label(panel,"지난달 실제 결과 · "+heading).name="CouncilProgramLastResult"
+		for row: Dictionary in past["changes"]:
+			var key: String=row["category"]
+			var subjects:=PackedStringArray()
+			for subject in row.get("subjects",[]).slice(0,2):subjects.append(_program_subject(key,subject))
+			_label(panel,str(campaign.victory.PROGRAM_LABELS[key])+(" · 새로 충족" if row["met"] else " · 충족 상실. "+_program_reason(key))+(" · "+", ".join(subjects) if not subjects.is_empty() else ""))
+		if past["changes"].is_empty():_label(panel,"기간 중 충족 항목 변화 없음")
+	_label(panel,"유지 중인 과제도 항구를 잃거나 협정 관계가 변하면 달라질 수 있습니다.")
+	for key: String in campaign.victory.PROGRAM_LABELS:
+		var met: bool=flags[key]
+		var label := str(campaign.victory.PROGRAM_LABELS[key])+(" · 충족" if met else " · 미충족")
+		if met:
+			var names := PackedStringArray()
+			for subject in evidence[key].slice(0,2):names.append(_program_subject(key,subject))
+			_label(panel,label+" · "+", ".join(names)+( " 외 %d" % (evidence[key].size()-2) if evidence[key].size()>2 else "")).name="CouncilProgramStatus_"+key
+			continue
+		var choice := _button(panel,label+" · 대안 "+("접기" if council_program_focus==key else "보기"),_choose_program_focus.bind(key,campaign.turn))
+		choice.name="CouncilProgramStatus_"+key
+		choice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		if council_program_focus!=key:continue
+		_label(panel,_program_reason(key))
+		var offers: Array[Dictionary]=campaign.victory.program_options(campaign,key)
+		if offers.is_empty():_label(panel,"현재 자국 기준 항구·관계·예비금·턴별 집행 조건을 충족하는 대안이 없습니다.")
+		var limit:=mini(12 if council_program_more else 3,offers.size())
+		for i in range(limit):
+			var q: Dictionary=offers[i]
+			var action := _button(panel,_program_quote_title(q)+"\n"+_program_quote_terms(q),_review_program_quote.bind(q.duplicate(true),campaign.turn))
+			action.name="CouncilProgramOffer_%d" % i
+			action.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		if offers.size()>3:
+			_label(panel,"비용 우선 %d개 / 가능한 대안 %d개. 다른 명령은 기존 화면에서 검토 가능합니다." % [limit,offers.size()])
+			_button(panel,"대안 접기" if council_program_more else "다른 대안 더 보기",_toggle_program_more.bind(campaign.turn,key)).name="CouncilProgramMore"
 
 func _render_policy_month_result(parent: VBoxContainer, record: Dictionary) -> void:
 	var policy: Variant = record.get("economic_policy",{})
@@ -7171,6 +7286,8 @@ func _close_council() -> void:
 	warning_port_page = 0
 	regular_capital_open = false
 	council_economic_policy_open = false
+	council_program_focus = ""
+	council_program_more = false
 	council_civil_open = false
 	council_civil_kind = "commerce"
 	council_civil_more = false
@@ -9435,6 +9552,7 @@ func _refresh_first_turn() -> void:
 	if advisor_category=="foreign":
 		_render_foreign_council_link()
 	if not playtest_session and advisor_category=="home":
+		_render_program_council(advisor_details)
 		_render_council_economic_policy(advisor_details,BudgetPlan.forecast(campaign))
 		_render_council_civil_toggle(advisor_details,BudgetPlan.forecast(campaign))
 	_render_scheduled_move()
@@ -11489,6 +11607,7 @@ func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	_render_regular_headquarters_brief()
 	_render_regular_council_priority(proposals)
 	_render_reserve_followup(advisor_details,proposals)
+	_render_program_council(advisor_details)
 	_render_policy_followup(advisor_details)
 	var shortcuts := HBoxContainer.new()
 	shortcuts.name = "CouncilQuickSections"
@@ -12468,7 +12587,7 @@ func _render_victory_progress() -> void:
 				_label(panel,"실제 현금 잔고입니다. 예비금 설정만으로 자금이 늘지 않습니다.")
 				categories["home"] = "내정·재정 안건"
 			"국가 발전 과제":
-				_label(panel,"항구 개발·방어·시민 정책·교역·참모 선임 중 충족한 항목을 셉니다.")
+				_label(panel,"항구 개발·방어 시설·민생 사업·유효한 통상협정·인물 승진 중 충족한 항목을 셉니다. 보직 발령은 승진과 다릅니다.")
 				categories["home"] = "내정·재정 안건"
 			"비교전 상태":
 				categories["foreign"] = "외교·정보 안건"

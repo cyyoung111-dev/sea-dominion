@@ -536,7 +536,14 @@ func snapshot() -> Dictionary:
 
 func restore(data: Dictionary) -> void:
 	treaties = data.get("treaties", []).duplicate(true)
-	civil = data.get("civil", []).duplicate(true)
+	# JSON numeric IDs may restore as floats. Keep the actual recorded port
+	# identities canonical so a saved civil investment still counts at victory.
+	civil = []
+	var saved_civil: Variant=data.get("civil",[])
+	if saved_civil is Array:
+		for id: Variant in saved_civil:
+			if (id is int or id is float) and is_finite(float(id)) and id==int(id) and id>=0 and id<=1000000 and not civil.has(int(id)):
+				civil.append(int(id))
 	staff = data.get("staff", {}).duplicate(true)
 	appointments = data.get("appointments", {}).duplicate(true)
 	intelligence = data.get("intelligence", []).duplicate(true)

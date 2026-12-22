@@ -39,6 +39,122 @@ func initialize(game) -> void:
 		g["title"] = "국가 생존 및 발전"
 		targets = {"own": maxi(1, own), "region": 0, "turns": span, "gold": game.economy.gold + 150, "commerce": mini(5,int(game.ports[g["home"]]["commerce"]) + 1), "neutral": false, "program": 2}
 
+# The five categories are the original victory rule, not a new score.
+# Show the evidence backing each flag; only the opening baseline's retained
+# ports count for the first three. The staff flag is promotion, not appointment.
+const PROGRAM_LABELS := {"development":"항구 개발","defense":"항만 방어 시설","civil":"민생 사업","trade":"유효한 통상협정","staff":"인물 승진"}
+
+func program_evidence(game) -> Dictionary:
+	var hits := {"development":[],"defense":[],"civil":[],"trade":[],"staff":[]}
+	for old: Dictionary in baseline:
+		var id := int(old["id"])
+		var port: Dictionary = game.ports[id]
+		if port["owner"]!=game.side:
+			continue
+		if port["commerce"]>old["commerce"] or port["industry"]>old["industry"] or port["port"]>old["port"]:
+			hits["development"].append(id)
+		if int(port.get("fort",0))>int(old.get("fort",0)):
+			hits["defense"].append(id)
+		if game.government.civil.has(id):
+			hits["civil"].append(id)
+	for partner in game.government.treaties:
+		if game.diplomacy.relation(game.side,partner) in ["peace","ally","truce"]:
+			hits["trade"].append(partner)
+	hits["staff"]=game.government.staff.keys()
+	return hits
+
+func program_status(game) -> Dictionary:
+	var hits := program_evidence(game)
+	var flags := {}
+	for category: String in PROGRAM_LABELS:
+		flags[category]=not hits[category].is_empty()
+	return flags
+
+# Reuse existing legal game rules. An advisory choice must not count a newly
+# acquired port or duplicate category as new program progress.
+func program_quote(game, category: String, subject: Variant, action: String) -> Dictionary:
+	if int(targets.get("program",0))<=0 or not PROGRAM_LABELS.has(category) or game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or program_status(game)[category]:
+		return {}
+	return _program_quote_unmet(game,category,subject,action)
+
+func _program_quote_unmet(game, category: String, subject: Variant, action: String) -> Dictionary:
+	var q := {"category":category,"subject":subject,"action":action,"turn":game.turn,"side":game.side,"gold":game.economy.gold,"reserve":game.trade.cash_reserve,"cash":0,"food":0,"parts":0}
+	if category in ["development","defense","civil"]:
+		if not (subject is int) or subject<0 or subject>=game.ports.size():return {}
+		var old: Dictionary={}
+		for item: Dictionary in baseline:
+			if int(item["id"])==subject:
+				old=item
+				break
+		if old.is_empty():return {}
+		var port: Dictionary=game.ports[subject]
+		if port["owner"]!=game.side or int(game.government.used.get(str(subject),0))==game.turn:return {}
+		if category=="development":
+			if not action in ["commerce","industry","port"] or int(port[action])+1<=int(old[action]):return {}
+			q["cash"]=game.economy.development_cost(port,action)
+			q["was"]=int(port[action]); q["next"]=int(port[action])+1
+		elif category=="defense":
+			if action!="defense" or int(port.get("fort",0))>=3 or int(port.get("fort",0))+1<=int(old.get("fort",0)):return {}
+			q["cash"]=60*(int(port.get("fort",0))+1)
+			q["was"]=int(port.get("fort",0)); q["next"]=int(port.get("fort",0))+1
+		else:
+			if not game.government.CIVIL_PROGRAMS.has(action):return {}
+			var civil: Dictionary=game.government.civil_program_quote(game,subject,action)
+			if civil.has("error"):return {}
+			for key: String in ["cash","food","parts","morale_was","morale","order_was","order"]:q[key]=civil[key]
+	elif category=="trade":
+		if not subject is String or action!="treaty" or not game.government.treaty_blocker(game,subject).is_empty():return {}
+		q["cash"]=30
+		q["relation"]=game.diplomacy.relation(game.side,subject)
+	elif category=="staff":
+		if not subject is String or action!="promote" or game.government.person_entry(subject,game.side,game.current_date()[0]).is_empty() or int(game.government.staff.get(subject,0))>=3:return {}
+		q["cash"]=80
+		q["was"]=int(game.government.staff.get(subject,0));q["next"]=int(q["was"])+1
+	if int(q["cash"])<0 or int(q["gold"])-int(q["cash"])<int(q["reserve"]):return {}
+	return q
+
+func program_options(game, category: String) -> Array[Dictionary]:
+	var result: Array[Dictionary]=[]
+	if int(targets.get("program",0))<=0 or not PROGRAM_LABELS.has(category) or game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false) or program_status(game)[category]:return result
+	# Candidate construction uses the same quote as final confirmation.
+	if category in ["development","defense","civil"]:
+		var actions: Array = {"development":["commerce","industry","port"],"defense":["defense"],"civil":["relief","services","recovery"]}[category]
+		for old: Dictionary in baseline:
+			for action: String in actions:
+				var q:=_program_quote_unmet(game,category,int(old["id"]),action)
+				if not q.is_empty():result.append(q)
+	elif category=="trade":
+		for partner: String in game.participants:
+			var q:=_program_quote_unmet(game,category,partner,"treaty")
+			if not q.is_empty():result.append(q)
+	elif category=="staff":
+		for row: Dictionary in game.government.ROSTER.data["people"]:
+			if row["side"]!=game.side:continue
+			var q:=_program_quote_unmet(game,category,str(row["en"]),"promote")
+			if not q.is_empty():result.append(q)
+	result.sort_custom(func(a: Dictionary,b: Dictionary):
+		if int(a["cash"])!=int(b["cash"]):return int(a["cash"])<int(b["cash"])
+		var home: int=int(game.goal["home"])
+		var a_home: bool=a["subject"] is int and int(a["subject"])==home
+		var b_home: bool=b["subject"] is int and int(b["subject"])==home
+		if a_home!=b_home:return a_home
+		if str(a["subject"])!=str(b["subject"]):return str(a["subject"])<str(b["subject"])
+		return str(a["action"])<str(b["action"]))
+	return result
+
+func confirm_program(game, quote: Dictionary) -> bool:
+	if quote.is_empty() or program_quote(game,str(quote.get("category","")),quote.get("subject"),str(quote.get("action","")))!=quote:return false
+	match str(quote["category"]):
+		"development","defense","civil":return game.government.invest(game,int(quote["subject"]),str(quote["action"]))
+		"trade":
+			var partner:=str(quote["subject"])
+			if not game.government.treaty(game,partner):return false
+			game.record_foreign_council_action(partner,"treaty",str(quote["relation"]))
+			game.record_economic_council_choice("treaty",partner)
+			return true
+		"staff":return game.government.promote(game,str(quote["subject"]))
+	return false
+
 func evaluate(game) -> Dictionary:
 	var rows: Array = []
 	var g: Dictionary = game.goal
@@ -50,23 +166,7 @@ func evaluate(game) -> Dictionary:
 	for side in game.participants:
 		if game.diplomacy.relation(game.side, side) == "war":
 			wars += 1
-	var developed: bool = false
-	for old in baseline:
-		var port: Dictionary = game.ports[int(old["id"])]
-		if port["owner"] == game.side and (port["commerce"] > old["commerce"] or port["industry"] > old["industry"] or port["port"] > old["port"]):
-			developed = true
-	var defense: bool = false
-	var civil: bool = false
-	for old in baseline:
-		var port: Dictionary = game.ports[int(old["id"])]
-		if port["owner"] == game.side:
-			defense = defense or int(port.get("fort", 0)) > int(old.get("fort", 0))
-			civil = civil or game.government.civil.has(int(port["id"]))
-	var trade: bool = false
-	for partner in game.government.treaties:
-		if game.diplomacy.relation(game.side, partner) in ["peace", "ally", "truce"]:
-			trade = true
-	var program: int = int(developed) + int(defense) + int(civil) + int(trade) + int(not game.government.staff.is_empty())
+	var program: int = int(program_status(game).values().count(true)) if int(targets.get("program",0))>0 else 0
 	rows = [["본토 유지", int(game.ports[g["home"]]["owner"] == game.side), 1], ["자국 항구", game.owned_count(), targets["own"]], ["경과 턴", game.turn - 1, targets["turns"]]]
 	for row in [["해역 확보", friendly, targets["region"]], ["보유 자금", game.economy.gold, targets["gold"]], ["본토 상업", game.ports[g["home"]]["commerce"], targets["commerce"]], ["국가 발전 과제", program, targets["program"]]]:
 		if row[2] > 0:
