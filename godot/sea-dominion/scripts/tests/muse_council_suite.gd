@@ -179,6 +179,7 @@ func _run() -> void:
 	_foreign_story_resource_paths(ui,saver)
 	await _multi_headquarters_paths(ui,saver)
 	await _quarter_headquarters_paths(ui,saver)
+	_dynamic_quarter_paths(saver)
 	_steel_two_meetings(ui,saver)
 	await _multiturn_economic_council(ui,saver)
 	await _trade_scene_followup(ui,saver)
@@ -2970,6 +2971,7 @@ func _quarter_headquarters_paths(ui,saver) -> void:
 	var card: Control=ui.advisor_details.find_child("QuarterDirectiveReview",true,false)
 	var action: Button=ui.advisor_details.find_child("QuarterDirectiveFollowup",true,false)
 	check(card!=null and card.find_child("QuarterDirectiveActual",true,false)!=null and card.find_child("QuarterDirectiveDelta",true,false)!=null,"Quarter result and delta appear at 360px")
+	check(ui.advisor_details.find_child("QuarterDirectiveReason",true,false)!=null and ui.advisor_details.find_child("QuarterDirectiveOpening",true,false)!=null,"Actual next directive reason and opening state appear at 360px")
 	if action!=null:
 		root.size=Vector2i(412,820)
 		await process_frame
@@ -2996,6 +2998,48 @@ func _quarter_headquarters_paths(ui,saver) -> void:
 	ui._show_game()
 	ui._refresh_campaign()
 	await process_frame
+
+func _dynamic_quarter_paths(saver) -> void:
+	var all: Array=Game.GOALS.data.keys()
+	for nation: String in all:
+		var game:=Game.new()
+		var peers:Array=[nation,"uk" if nation!="uk" else "pt"]
+		check(game.start(nation,2,peers),"Dynamic quarter national opening "+nation)
+		game.diplomacy.change(nation,peers[1],"peace")
+		for month in range(3):
+			check(game.advance(),"Dynamic quarter actual month "+nation)
+		var d:=game.regular_quarter_directive(1)
+		var goal_row:Dictionary=d.get("opening",{})
+		check(d.get("valid",false) and d.get("reason","") in ["declined","unmet","home_risk","maintenance"] and str(d.get("focus",""))!="경과 턴" and not goal_row.is_empty(),"New national directive is selected from actual victory opening "+nation)
+		check(goal_row.get("actual")==game.chronicle.back().get("goals_after",{}).get(d.get("focus",""),{}).get("actual"),"Opening evidence matches settlement "+nation)
+		check(d.get("reason","")=="maintenance" or int(goal_row.get("missing",0))>0,"Completed goals are not redundant assignments "+nation)
+		var prior:=game.regular_quarter_review()
+		var snap:Dictionary=saver.snapshot(game)
+		var restored:=Game.new()
+		check(saver.restore(restored,JSON.parse_string(JSON.stringify(snap))) and restored.regular_quarter_directive(1)==d and restored.regular_quarter_review()==prior,"Dynamic quarter directive and old result survive JSON save "+nation)
+		game.economy.gold+=100000
+		check(game.regular_quarter_directive(1)==d and game.regular_quarter_review()==prior,"Current state cannot rewrite quarter history "+nation)
+	var g:=Game.new()
+	check(g.start("nl",0,["nl","pt","no"],"survival"),"Prior shortfall fixture")
+	g.diplomacy.change("nl","pt","peace")
+	g.diplomacy.change("nl","no","peace")
+	g.economy.gold=100000
+	check(g.advance() and g.advance(),"Actual two monthly treasury settlements")
+	g.economy.gold=-100000
+	check(g.advance(),"Actual third month shortfall")
+	var next:=g.regular_quarter_directive(1)
+	check(next.get("focus")=="보유 자금" and next.get("reason")=="declined","Deteriorated treasury takes precedence over unchanged shortfalls")
+	var first:=g.regular_quarter_review()
+	g.economy.gold=100000
+	check(g.regular_quarter_directive(1)==next and g.regular_quarter_review()==first,"Mid-quarter achieved target does not reseat leadership directive")
+	var backup:Dictionary=saver.snapshot(g)
+	var corrupted:=backup.duplicate(true)
+	corrupted["chronicle"].back()["goals_after"]["보유 자금"]["actual"]+=1
+	var invalid:=Game.new()
+	check(saver.restore(invalid,corrupted) and not invalid.regular_quarter_directive(1).get("valid",true),"Contradictory opening record is not reported as verified")
+	backup["chronicle"].back().erase("quarter_focus_version")
+	var legacy:=Game.new()
+	check(saver.restore(legacy,backup) and legacy.regular_quarter_directive(1).get("reason")=="legacy","Old saved fixed sequence is preserved until next real opening")
 
 func _multi_headquarters_paths(ui,saver) -> void:
 	var multiple:=Game.new()

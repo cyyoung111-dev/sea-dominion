@@ -11359,12 +11359,13 @@ func _regular_headquarters_brief() -> Dictionary:
 		rows[row["name"]] = row
 	var first_turn: int = int(campaign.turn) - ((int(campaign.turn) - 1) % 3)
 	var quarter := int((first_turn - 1) / 3.0)
-	var row: Dictionary = rows.get(campaign.regular_quarter_focus(quarter,rows),rows["본토 유지"])
+	var directive: Dictionary = campaign.regular_quarter_directive(quarter,rows)
+	var row: Dictionary = rows.get(directive.get("focus",""),rows["본토 유지"])
 	# Losing the home port is an urgent exception, not a new quarter.
 	var urgent := int(rows["본토 유지"]["missing"]) > 0
 	if urgent:
 		row = rows["본토 유지"]
-	return {"row":row,"start":first_turn,"end":first_turn+2,"urgent":urgent,"title":overview["title"]}
+	return {"row":row,"start":first_turn,"end":first_turn+2,"urgent":urgent,"title":overview["title"],"directive":directive}
 
 func _toggle_headquarters_followups() -> void:
 	var y := advisor_scroll.scroll_vertical
@@ -11580,6 +11581,15 @@ func _render_regular_headquarters_brief() -> void:
 	_label(card,"%s · %d~%d턴 · %s" % [name,brief["start"],brief["end"],brief["title"]])
 	var progress := _label(card,_regular_goal_progress_line(row))
 	progress.name = "RegularCouncilHeadquartersProgress"
+	var directive:Dictionary=brief["directive"]
+	var reasons:Dictionary={"declined":"지난 분기 실적 악화: 부족한 목표 회복을 우선합니다.","unmet":"분기 시작 시 미달한 목표를 우선합니다.","maintenance":"분기 시작 시 실행 가능한 목표를 충족했습니다. 달성 상태 유지를 우선합니다.","home_risk":"분기 시작 시 본토 유지 조건이 미달했습니다.","initial":"첫 분기 기본 방침입니다.","legacy":"기존 저장의 분기 방침을 유지합니다.","unverified":"분기 시작 기록 미확인: 기본 방침을 표시합니다."}
+	var explanation:String="긴급 지시: 본토 유지 위기. 기존 분기 방침은 보존됩니다." if brief["urgent"] else str(reasons.get(directive.get("reason",""),""))
+	if not explanation.is_empty():_label(card,explanation).name="QuarterDirectiveReason"
+	var at_opening:Dictionary=directive.get("opening",{})
+	if not brief["urgent"] and not at_opening.is_empty():
+		_label(card,"분기 시작 · "+_regular_goal_progress_line(at_opening)).name="QuarterDirectiveOpening"
+	if not brief["urgent"] and int(row["missing"])==0 and directive.get("reason","") in ["declined","unmet","home_risk"]:
+		_label(card,"이번 분기 목표 달성 · 다음 분기 결산에서 새 우선순위를 정합니다.").name="QuarterDirectiveMet"
 	var agenda := _compact_victory_agenda(row["name"])
 	if not agenda.is_empty():
 		var action: Callable = _council_home_map if agenda["kind"]=="map" else _choose_advisor_category.bind(agenda["kind"])
