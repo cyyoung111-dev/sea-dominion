@@ -180,6 +180,7 @@ func _run() -> void:
 	_steel_two_meetings(ui,saver)
 	await _multiturn_economic_council(ui,saver)
 	await _trade_scene_followup(ui,saver)
+	await _fleet_destination_labels(ui,saver)
 
 	await _battle_readiness_interface(ui,saver)
 	await _fleet_touch_scroll(ui,saver)
@@ -200,6 +201,77 @@ func _run() -> void:
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
+
+func _fleet_destination_labels(ui,saver) -> void:
+	var previous=ui.campaign
+	for width: int in [320,390]:
+		var g:=Game.new()
+		check(g.start("jp",4,["jp","us","uk","nl","se"]),"Spawn an ordinary campaign for destination review")
+		ui.campaign=g
+		ui.playtest_session=false
+		ui._close_council()
+		ui._show_game()
+		ui._refresh_campaign()
+		root.size=Vector2i(width,740)
+		ui._open_tab(0)
+		await process_frame
+		await process_frame
+		var origin: int=g.WORLD.data["homes"]["jp"]
+		var fleet: Dictionary={}
+		for f: Dictionary in g.naval.fleets:
+			if f["side"]=="jp" and f["port"]==origin:
+				fleet=f
+				break
+		check(not fleet.is_empty(),"A playable fleet begins at the home port")
+		if fleet.is_empty(): continue
+		var near: Array=g.ai.adjacent_ports(origin)
+		if near.is_empty():
+			check(false,"One adjacent port is available")
+			continue
+		var target: int=near[0]
+		var far: int=-1
+		for i: int in range(g.ports.size()):
+			if i!=origin and i not in near:
+				far=i
+				break
+		ui._select_value(ui.fleet_choice,int(fleet["id"]))
+		for condition: String in ["peace","war","friendly"]:
+			g.ports[target]["owner"]="jp" if condition=="friendly" else "uk"
+			if condition!="friendly": g.diplomacy.change("jp","uk",condition)
+			ui._fleet_details()
+			var before: Dictionary=saver.snapshot(g)
+			ui._map_port(target)
+			check(saver.snapshot(g)==before,"Destination preview alone neither moves the fleet nor spends resources")
+			check(ui.destination_choice.selected>=0,"The route remains selectable for inspection")
+			var full: String=ui.destination_choice.get_item_text(ui.destination_choice.selected)
+			if condition=="peace":
+				check(full.begins_with("이동 불가") and ui.fleet_movement_button.disabled and ui.fleet_destination_note.text.contains("자국·동맹"),"Neutral relation is clearly not a movement destination")
+				ui._fleet_command("move")
+				check(saver.snapshot(g)==before and not ui.action_feedback.text.contains("완료"),"Rejected peacetime move costs nothing")
+			elif condition=="war":
+				check((full.begins_with("점령") or full.begins_with("전투")) and ui.fleet_movement_button.disabled,"Enemy route is visibly distinct from movement")
+				ui._fleet_command("move")
+				check(saver.snapshot(g)==before,"Reviewing combat or capture is not an ordinary move")
+			else:
+				check(full.begins_with("이동 가능") and not ui.fleet_movement_button.disabled and ui.fleet_destination_note.text.contains("200톤"),"Legal movement shows its real cost before any action")
+		ui._map_port(origin)
+		check(ui.destination_choice.selected<0 and ui.quick_status.text.contains("정박지") and ui.fleet_movement_button.disabled,"Current port cannot arm a stale move")
+		ui._map_port(far)
+		check(ui.destination_choice.selected<0 and ui.quick_status.text.contains("인접") and ui.fleet_movement_button.disabled,"Nonadjacent port clears the previous target")
+		ui._map_port(target)
+		var old_oil: int=g.economy.resources["oil"]
+		ui._fleet_command("move")
+		check(fleet["port"]==target and fleet["used"]==g.turn and g.economy.resources["oil"]==old_oil-2,"Only executed legal move consumes 200 tonnes and the action")
+		check(ui.fleet_movement_button.disabled and ui.destination_choice.selected<0,"Movement to the new berth does not keep a stale target")
+		await process_frame
+		await process_frame
+		var visible_right: float=ui.get_viewport().get_visible_rect().end.x
+		var scroll_right: float=ui.get_node("Center").get_global_rect().end.x
+		check(ui.fleet_destination_note.is_visible_in_tree() and ui.fleet_destination_note.get_global_rect().end.x<=minf(visible_right,scroll_right)+1.0,"Visible destination advice fits scaled viewport at "+str(width)+"px")
+	ui.campaign=previous
+	ui._show_game()
+	ui._refresh_campaign()
+	await process_frame
 
 func _trade_scene_followup(ui,saver) -> void:
 	var seed:=Game.new()
