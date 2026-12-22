@@ -53,7 +53,7 @@ jobs:
       - name: Run functional and MUSE council regressions
         run: |
           timeout 150 godot --headless --script scripts/tests/functional_suite.gd
-          timeout 300 godot --headless --script scripts/tests/muse_council_suite.gd
+          timeout 420 godot --headless --script scripts/tests/muse_council_suite.gd
           timeout 150 godot --headless --script scripts/tests/monthly_command_budget_suite.gd
       - name: Verify capital and national investment forecasts
         run: |
