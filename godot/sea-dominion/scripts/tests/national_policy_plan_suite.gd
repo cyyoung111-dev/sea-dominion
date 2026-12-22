@@ -64,6 +64,8 @@ func _matrix(saver) -> void:
 				var oq:Dictionary=offer["quote"]
 				if offer["type"]=="diplomacy":
 					valid=valid and Plan.regional_alliance_quote(g,oq["peer"])==oq and int(oq["balance"])>=int(implementation["reserve"])
+				elif offer["type"]=="cooperation":
+					valid=valid and Plan.regional_cooperation_quote(g,oq["peer"])==oq and int(oq["cash_due"])>=int(implementation["reserve"])
 				elif offer["type"]=="program":
 					valid=valid and g.victory.program_quote(g,oq["category"],oq["subject"],oq["action"])==oq and int(oq["gold"])-int(oq["cash"])>=int(implementation["reserve"])
 				else:
@@ -381,10 +383,72 @@ func _alliance_ui(ui,saver) -> void:
 		ui._close_council()
 	_ui_cleanup(ui,previous,original)
 
+func _cooperation_followup(ui,saver) -> void:
+	var g=_new("jp",0)
+	var plan:=Plan.quote(g,"balanced",6,"해역 확보")
+	check(Plan.confirm(g,plan),"Regional cooperation plan")
+	var initial:=Plan.regional_alliance_quote(g,"us")
+	check(initial.get("action")=="treaty" and Plan.confirm_regional_alliance(g,initial),"Real treaty prerequisite")
+	check(g.advance(),"Treaty month settles")
+	var rejected:=Plan.regional_alliance_quote(g,"us")
+	check(rejected.get("action")=="ally" and not rejected["agreement"]["accepted"],"Treaty alone cannot ensure alliance")
+	var before:Dictionary=saver.snapshot(g)
+	var offers:=Plan.implementation_offers(g)
+	check(not offers.any(func(o):return o["type"]=="diplomacy" and o["quote"]["action"]=="ally" and not o["quote"]["agreement"]["accepted"]) and saver.snapshot(g)==before,"No rejected proposal at top of advice")
+	check(Plan.confirm_regional_alliance(g,rejected) and g.advance(),"Manual refusal receipt retained")
+	var again:Dictionary=g.government.alliance_quote(g,"us")
+	check(Plan.repeat_refusal(g,again),"Unchanged refusal retained")
+	var restored:=Game.new()
+	check(saver.restore(restored,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and Plan.repeat_refusal(restored,restored.government.alliance_quote(restored,"us")),"Refusal evidence survives save")
+	# Real US/Australia 1941 treaty path, with a synthetic supply-shortage fixture.
+	var h=_new("us",2)
+	check(Plan.confirm(h,Plan.quote(h,"balanced",6,"해역 확보")),"US regional six-month plan")
+	var treaty:=Plan.regional_alliance_quote(h,"au")
+	check(treaty.get("action")=="treaty" and Plan.confirm_regional_alliance(h,treaty) and h.advance(),"US-AU treaty settled")
+	for material:String in ["food","steel","parts","oil"]:h.economy.resources[material]=1
+	var q:=Plan.regional_cooperation_quote(h,"au")
+	check(not q.is_empty(),"Legal cooperation fixture")
+	if q.is_empty():return
+	var frozen:Dictionary=saver.snapshot(h)
+	var cash:int=h.economy.gold
+	var goal:int=h._council_goal_snapshot()["해역 확보"]["actual"]
+	check(q==Plan.regional_cooperation_quote(h,"au") and saver.snapshot(h)==frozen,"Cooperation quote read-only and deterministic")
+	var tree:SceneTree=ui.get_tree();var previous=ui.campaign;var size:Vector2i=tree.root.size
+	ui.campaign=h;ui.playtest_session=false;ui._show_game();ui._refresh_campaign()
+	tree.root.size=Vector2i(360,740);await tree.process_frame
+	ui._toggle_advisors();ui._choose_advisor_category("priority");await tree.process_frame;await tree.process_frame
+	var shortcut:Button=ui.advisor_details.find_child("PriorityBriefPlan",true,false)
+	if shortcut!=null:shortcut.pressed.emit()
+	await tree.process_frame;await tree.process_frame
+	var offers_h:=Plan.implementation_offers(h)
+	var index:int=offers_h.find_custom(func(o):return o["type"]=="cooperation" and o["quote"]==q)
+	var button:Button=ui.advisor_details.find_child("NationalPolicyImplementationOffer_%d" % index,true,false)
+	check(index>=0 and button!=null and button.is_visible_in_tree() and button.text.contains("실물 교역"),"Actual cooperation offer visible on 360px")
+	if button!=null:
+		button.pressed.emit();await tree.process_frame
+		check(is_instance_valid(ui.civic_review) and saver.snapshot(h)==frozen,"Cooperation review does not charge")
+		if is_instance_valid(ui.civic_review):ui.civic_review.canceled.emit();await tree.process_frame
+		check(saver.snapshot(h)==frozen,"Cooperation cancellation preserves state")
+		ui._open_policy_implementation(offers_h[index],h.turn,h.get_instance_id(),1);await tree.process_frame
+		if is_instance_valid(ui.civic_review):ui.civic_review.confirmed.emit();await tree.process_frame;await tree.process_frame
+	check(h.trade.routes.size()==1 and h.economy.gold==cash and h._council_goal_snapshot()["해역 확보"]["actual"]==goal,"Contract registration has no instant cash/goal effect")
+	ui._close_council()
+	check(not Plan.confirm_regional_cooperation(h,q),"Duplicate cooperation route rejected")
+	check(h.advance(),"Contract settles through canonical monthly path")
+	var a:Dictionary=h.government.alliance_quote(h,"au")
+	check(int(a.get("delivered",0))>0 and a.get("accepted",false),"Negotiation uses actual delivery and changed acceptance")
+	var fresh:=Plan.regional_alliance_quote(h,"au")
+	var old_goal:int=h._council_goal_snapshot()["해역 확보"]["actual"]
+	check(fresh.get("goal_add",0)>0 and Plan.confirm_regional_alliance(h,fresh) and h._council_goal_snapshot()["해역 확보"]["actual"]==old_goal+int(fresh["goal_add"]),"Actual accepted agreement changes evaluator, no invented score")
+	var copy:=Game.new()
+	check(saver.restore(copy,JSON.parse_string(JSON.stringify(saver.snapshot(h)))) and copy.diplomacy.relation("us","au")=="ally","Cooperation outcome survives restore")
+	_ui_cleanup(ui,previous,size)
+
 func run(ui,saver) -> void:
 	await _ui(ui,saver)
 	await _implementation_ui(ui,saver)
 	_alliance_contract(saver)
+	await _cooperation_followup(ui,saver)
 	await _alliance_ui(ui,saver)
 	_resource_evidence(saver)
 	_duration(saver)

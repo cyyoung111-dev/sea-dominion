@@ -11955,7 +11955,9 @@ func _render_foreign_council_link() -> void:
 		var alliance:Dictionary=campaign.government.alliance_quote(campaign,partner)
 		var alliance_btn:=_button(panel,"동맹 제안 · "+str(alliance.get("error",_alliance_reason(alliance))),_review_shared_alliance.bind(partner,true))
 		alliance_btn.name="ForeignAllianceReview"
-		alliance_btn.disabled=alliance.has("error");alliance_btn.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		var repeat:bool=campaign.NationalPolicyPlan.repeat_refusal(campaign,alliance)
+		alliance_btn.disabled=alliance.has("error") or repeat;alliance_btn.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		if repeat:_label(panel,"같은 거절 조건이 유지됩니다. 실제 계약 이행 또는 상대국 조건 변화부터 검토하세요.").name="ForeignAllianceRepeatBlocked"
 		if not alliance.has("error"):_label(panel,"외교 조건 %d / %d · %s" % [alliance["response"],alliance["minimum"],"수락 시 %d백만" % alliance["cost"] if alliance["accepted"] else "거절 비용 없음"])
 	_render_treaty_trade_bridge(panel,partner)
 	var follow: Dictionary=_selected_headquarters_followup(partner)
@@ -12685,6 +12687,10 @@ func _open_policy_implementation(offer:Dictionary,stamp:int,game_id:int,started:
 		var consequence:String="현 보유 목표 해역 항구 %d곳이 동맹 체결 시 평가에 포함됩니다. 소유권·미래 유지 보장 없음." % q["goal_add"] if q["action"]=="ally" else "상대국 목표 해역 항구 %d곳. 통상협정만으로 해역 목표는 늘지 않으며, 이후 실제 관계와 동맹 조건을 다시 확인합니다." % q["potential"]
 		var terms:String="%s · %s\n지급 %d백만 / 집행 후 자금 %d백만 / 약정 예비금 %d백만\n외교 참모: %s\n재정 참모: 보류하면 비용을 아낍니다. 실제 집행 후 진척을 확인하십시오." % [_nation_name(q["peer"]),stage,q["cost"],q["balance"],q["reserve"],consequence]
 		_open_civic_review("목표 해역 · "+stage,terms,_execute_policy_regional_alliance.bind(q.duplicate(true),stamp,game_id,started),advisor_dialog)
+	elif offer["type"]=="cooperation":
+		var t:Dictionary=q["terms"];var r:Dictionary=t["route"]
+		var terms:String="%s · %s 실물 교역\n계약 %s / 예상 입고 %s / 예상 지급 %d백만\n보류 월말 자금 %d → 계약 예상 %d / 예비금 %d백만\n즉시 지출·해역 진척 없음. 실제 입고가 확인된 뒤 동맹 조건을 다시 평가합니다." % [_nation_name(q["peer"]),RES[r["resource"]],_tonnes(r["quantity"]),_tonnes(t["delivered"]),q["paid"],q["held_cash"],q["cash_due"],q["reserve"]]
+		_open_civic_review("실물 교역 · 협력 단계",terms,_execute_policy_cooperation.bind(q.duplicate(true),stamp,game_id,started),advisor_dialog)
 	elif offer["type"]=="program":
 		council_program_focus=q["category"]
 		_review_program_quote(q,stamp)
@@ -12692,6 +12698,12 @@ func _open_policy_implementation(offer:Dictionary,stamp:int,game_id:int,started:
 		council_civil_open=true
 		council_civil_kind=q["kind"]
 		_review_council_civil({"quote":q},stamp)
+
+func _execute_policy_cooperation(q:Dictionary,stamp:int,game_id:int,started:int) -> bool:
+	if not _program_context(stamp) or advisor_category!="priority" or game_id!=campaign.get_instance_id() or campaign.NationalPolicyPlan.active(campaign).get("started",-1)!=started:return false
+	if not campaign.NationalPolicyPlan.confirm_regional_cooperation(campaign,q):return false
+	advisor_result="실물 교역 계약 등록 · "+_nation_name(q["peer"])+" · 월말 실제 입고 후 외교 조건을 다시 평가합니다."
+	return true
 
 func _execute_policy_regional_alliance(q:Dictionary,stamp:int,game_id:int,started:int) -> bool:
 	if not _program_context(stamp) or advisor_category!="priority" or game_id!=campaign.get_instance_id() or campaign.NationalPolicyPlan.active(campaign).get("started",-1)!=started:return false
@@ -12733,6 +12745,15 @@ func _open_policy_implementation_foreign(stamp:int,game_id:int,started:int) -> v
 	foreign_council_partner=_policy_trade_partner() if _policy_trade_context() else ""
 	_choose_advisor_category("foreign")
 
+func _open_policy_peer_followup(peer:String,stamp:int,game_id:int,started:int) -> void:
+	if not _program_context(stamp) or advisor_category!="priority" or game_id!=campaign.get_instance_id() or campaign.NationalPolicyPlan.active(campaign).get("started",-1)!=started:return
+	if not campaign.NationalPolicyPlan.regional_followups(campaign).any(func(item):return item["peer"]==peer):return
+	policy_trade_return="priority"
+	policy_trade_return_turn=stamp
+	policy_trade_return_section="NationalPolicyImplementation"
+	foreign_council_partner=peer
+	_choose_advisor_category("foreign")
+
 func _render_policy_implementation(panel:VBoxContainer) -> void:
 	var info:Dictionary=campaign.NationalPolicyPlan.implementation_review(campaign)
 	if info.is_empty():return
@@ -12768,6 +12789,10 @@ func _render_policy_implementation(panel:VBoxContainer) -> void:
 			if q["action"]=="treaty":title+=" · 목표 해역 항구 %d곳 보유국" % q["potential"]
 			else:title+=" · "+_alliance_reason(q["agreement"])+" (%d/%d)" % [q["agreement"]["response"],q["agreement"]["minimum"]]
 			balance=int(q["balance"])
+		elif offer["type"]=="cooperation":
+			var t:Dictionary=q["terms"];var r:Dictionary=t["route"]
+			title=_nation_name(q["peer"])+" · "+RES[r["resource"]]+" 실물 교역 · 예상 입고 "+_tonnes(t["delivered"])+" / 월말 지급 %d백만 · 지금 차감 없음" % q["paid"]
+			balance=int(q["balance"])
 		elif offer["type"]=="program":
 			title=_program_quote_title(q)+" · "+_program_quote_terms(q)
 			balance=int(q["gold"])-int(q["cash"])
@@ -12777,11 +12802,25 @@ func _render_policy_implementation(panel:VBoxContainer) -> void:
 		var caption:String=title+"\n집행 후 자금 %d / 약정 예비금 %d백만" % [balance,info["reserve"]]
 		if int(info["cash_goal"])>0 and balance<int(info["cash_goal"]):caption+=" · 보유 자금 목표 미달"
 		var compared:Dictionary=campaign.NationalPolicyPlan.implementation_comparison(campaign,offer,held)
-		caption+="\n"+_policy_implementation_effect(compared)
+		if offer["type"]=="cooperation":
+			caption+="\n즉시 해역 진척 없음 · 외교 조건 %d/%d · 실제 이행 후 재검토" % [q["response"],q["minimum"]]
+			caption+="\n보류 월말 %d → 계약 월말 %d백만(예상)" % [q["held_cash"],q["cash_due"]]
+		else:caption+="\n"+_policy_implementation_effect(compared)
 		var b:=_button(card,caption,_open_policy_implementation.bind(offer.duplicate(true),campaign.turn,campaign.get_instance_id(),int(info["started"])))
 		b.name="NationalPolicyImplementationOffer_%d" % i
 		b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size.y=44
+	var followups:Array=campaign.NationalPolicyPlan.regional_followups(campaign)
+	for item:Dictionary in followups.slice(0,2):
+		var a:Dictionary=item["agreement"]
+		var last:Dictionary=item["last"]
+		var prior:String=""
+		if not last.is_empty():prior=" · %d턴 제안 %s" % [last["turn"],_alliance_reason(last["receipt"])]
+		var next:String="교역 실적에도 조건 부족 · 다른 협상국 검토" if int(a["delivered"])>0 else ("계약 입고 실적 확인" if item["pending_trade"] else ("필요 물자 계약 또는 다른 협상국 검토" if a["reason"]=="insufficient_interest" else "제3국·역사적 관계가 바뀌기 전 다른 협상국 검토"))
+		_label(card,"%s · %s %d/%d%s · 현재 확인 교역 %s · %s" % [_nation_name(item["peer"]),_alliance_reason(a),a["response"],a["minimum"],prior,_tonnes(a["delivered"]),next]).name="NationalPolicyAllianceBlock_"+item["peer"]
+		var review:=_button(card,_nation_name(item["peer"])+" 교역·협상 조건 확인",_open_policy_peer_followup.bind(item["peer"],campaign.turn,campaign.get_instance_id(),int(info["started"])))
+		review.custom_minimum_size.y=44
+		review.name="NationalPolicyAlliancePeer_"+item["peer"]
 	var foreign:=_button(card,"외교·교역 대안 검토",_open_policy_implementation_foreign.bind(campaign.turn,campaign.get_instance_id(),int(info["started"])))
 	foreign.name="NationalPolicyImplementationForeign"
 	foreign.disabled=not campaign.foreign_council_enabled()

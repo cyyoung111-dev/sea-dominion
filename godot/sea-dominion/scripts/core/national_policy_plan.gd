@@ -189,6 +189,63 @@ static func confirm_regional_alliance(game,q:Dictionary) -> bool:
 		return true
 	return game.government.confirm_alliance(game,q["agreement"])
 
+# An unchanged refused proposal is evidence, not a useful recommended command.
+# A player may still review an actual proposal in the ordinary diplomacy UI.
+static func repeat_refusal(game, agreement:Dictionary) -> bool:
+	if agreement.has("error") or agreement.get("accepted",false):return false
+	var prior:Dictionary=game.alliance_followup(str(agreement.get("peer",""))).get("receipt",{})
+	return not prior.is_empty() and not prior["accepted"] and prior["reason"]==agreement["reason"] and prior["response"]==agreement["response"] and prior["minimum"]==agreement["minimum"] and prior["conflict"]==agreement["conflict"]
+
+# A real, useful import is a way to build evidence for later cooperation.
+# No artificial trust, alliance or goal increment; current settlement remains authoritative.
+static func regional_cooperation_quote(game,peer:String,held:Dictionary={}) -> Dictionary:
+	var q:=regional_alliance_quote(game,peer)
+	if q.get("action")!="ally":return {}
+	var agreement:Dictionary=q["agreement"]
+	if agreement["accepted"] or agreement["reason"]!="insufficient_interest" or int(agreement["delivered"])>0 or int(agreement["response"])+15<int(agreement["minimum"]):return {}
+	if game.trade.routes.any(func(r):return r["partner"]==peer and not r.get("paused",false)):return {} # await actual delivery
+	var plan:=active(game)
+	var budget:=held if not held.is_empty() else Budget.forecast(game)
+	if budget.is_empty():return {}
+	var candidates:Array[Dictionary]=[]
+	for row:Dictionary in Budget.resource_supply(game,budget):
+		if row["direction"]!="buy" or row["resource"]=="oil":continue
+		if game.trade.routes.any(func(r):return r["partner"]==peer and r["resource"]==row["resource"] and r["direction"]=="buy"):continue
+		var terms:=Budget.supply_offer(game,budget,row,peer)
+		if not terms.is_empty():candidates.append(terms)
+	var oil:=Budget.oil_route(game,budget,peer) if not game.trade.routes.any(func(r):return r["partner"]==peer and r["resource"]=="oil" and r["direction"]=="buy") else {}
+	if not oil.is_empty():candidates.append(oil)
+	var best:Dictionary={}
+	var reserve:int=maxi(int(plan.get("committed_reserve",0)),int(game.trade.cash_reserve))
+	for terms:Dictionary in candidates:
+		var estimate:=Budget.forecast(game,terms["route"])
+		if estimate.is_empty() or int(estimate["cash_due"])<reserve:continue
+		var paid:int=int(terms["delivered"])*int(terms["price"])
+		if best.is_empty() or paid<int(best["paid"]):
+			best={"peer":peer,"turn":game.turn,"started":plan["started"],"terms":terms,"paid":paid,"cash_due":int(estimate["cash_due"]),"reserve":reserve,"balance":int(game.economy.gold),"response":agreement["response"],"minimum":agreement["minimum"],"potential":q["potential"],"goal_before":q["goal_before"],"held_cash":budget["cash_due"]}
+	return best
+
+static func confirm_regional_cooperation(game,q:Dictionary) -> bool:
+	if q.is_empty() or regional_cooperation_quote(game,str(q.get("peer","")))!=q:return false
+	var t:Dictionary=q["terms"];var r:Dictionary=t["route"]
+	var before:Dictionary=game.monthly_snapshot()
+	if not game.trade.add_route(game.side,q["peer"],r["resource"],r["quantity"],"buy",r["origin"],r["destination"],game.ports,game.diplomacy):return false
+	game.record_foreign_council_action(q["peer"],"oil" if r["resource"]=="oil" else "supply",game.diplomacy.relation(game.side,q["peer"]),r,t)
+	game.record_council_dispatch("목표 해역 · 실물 교역 "+q["peer"],"계약 등록 · 월말 입고 확인 후 동맹 검토",before,{"role":"diplomacy","expected":"실제 교역으로 협상 조건 재검토","goal_checked":true,"goals":[]})
+	return true
+
+# Read-only, live refusal / third-country evidence. No invented relationship changes.
+static func regional_followups(game) -> Array[Dictionary]:
+	var out:Array[Dictionary]=[]
+	for peer:String in game.participants:
+		var q:=regional_alliance_quote(game,peer)
+		if q.get("action")!="ally" or q["agreement"]["accepted"]:continue
+		var a:Dictionary=q["agreement"]
+		var last:Dictionary=game.alliance_followup(peer)
+		out.append({"peer":peer,"agreement":a,"last":last,"repeat":repeat_refusal(game,a),"pending_trade":game.trade.routes.any(func(r):return r["partner"]==peer and not r.get("paused",false)),"potential":q["potential"]})
+	out.sort_custom(func(a,b):return int(a["potential"])>int(b["potential"]) if a["potential"]!=b["potential"] else a["peer"]<b["peer"])
+	return out
+
 # Separate immediate evaluator relevance, exact cost, and estimated recurring
 # benefit. Forecast uses existing isolated monthly settlement, not new rewards.
 static func implementation_comparison(game,offer:Dictionary,held:Dictionary={}) -> Dictionary:
@@ -201,6 +258,10 @@ static func implementation_comparison(game,offer:Dictionary,held:Dictionary={}) 
 	if goal=="보유 자금":result["direct_gain"]=-cost
 	if offer["type"]=="diplomacy":
 		result["direct_gain"]=int(q["goal_add"])
+		return result
+	if offer["type"]=="cooperation":
+		result["cash_change"]=0
+		result["forecast"]={"held_cash":q["held_cash"],"cash_due":q["cash_due"],"net":int(q["cash_due"])-int(q["held_cash"]),"payback":0,"material_delta":{}}
 		return result
 	if offer["type"]=="program":
 		result["program_gain"]=1
@@ -232,15 +293,27 @@ static func implementation_offers(game) -> Array[Dictionary]:
 	var policy:String=info["policy"]
 	if info["goal"]=="해역 확보":
 		var allies:Array[Dictionary]=[]
+		var treaties:Array[Dictionary]=[]
+		var pending:Array[String]=[]
 		for peer:String in game.participants:
 			var alliance:=regional_alliance_quote(game,peer)
-			if not alliance.is_empty():allies.append(alliance)
-		allies.sort_custom(func(a,b):
-			if int(a["goal_add"])!=int(b["goal_add"]):return int(a["goal_add"])>int(b["goal_add"])
-			if a["action"]!=b["action"]:return a["action"]=="treaty"
-			if int(a["potential"])!=int(b["potential"]):return int(a["potential"])>int(b["potential"])
-			return str(a["peer"])<str(b["peer"]))
+			if alliance.is_empty():continue
+			if alliance["action"]=="treaty":treaties.append(alliance)
+			elif alliance["agreement"]["accepted"]:allies.append(alliance)
+			elif alliance["agreement"]["reason"]=="insufficient_interest":pending.append(peer)
+		allies.sort_custom(func(a,b):return int(a["goal_add"])>int(b["goal_add"]) if a["goal_add"]!=b["goal_add"] else a["peer"]<b["peer"])
+		treaties.sort_custom(func(a,b):return int(a["potential"])>int(b["potential"]) if a["potential"]!=b["potential"] else a["peer"]<b["peer"])
 		if not allies.is_empty():out.append({"type":"diplomacy","quote":allies[0]})
+		else:
+			var budget:=Budget.forecast(game) if not pending.is_empty() else {}
+			var cooperation:Array[Dictionary]=[]
+			for peer:String in pending:
+				var q:=regional_cooperation_quote(game,peer,budget)
+				if not q.is_empty():cooperation.append(q)
+			cooperation.sort_custom(func(a,b):return int(a["potential"])>int(b["potential"]) if a["potential"]!=b["potential"] else (int(a["paid"])<int(b["paid"]) if a["paid"]!=b["paid"] else a["peer"]<b["peer"]))
+			if not cooperation.is_empty():out.append({"type":"cooperation","quote":cooperation[0]})
+			elif not treaties.is_empty():out.append({"type":"diplomacy","quote":treaties[0]})
+
 	if info["goal"]=="본토 상업" and int(info["gap"])>0:
 		var home:=int(game.goal["home"])
 		var direct:Dictionary=game.government.civil_investment_quote(game,home,"commerce")
