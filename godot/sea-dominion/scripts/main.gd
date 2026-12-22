@@ -152,6 +152,9 @@ var advisor_detail_turn: int = 0
 var council_dispatch_expanded := false
 var priority_group_open: Dictionary = {}
 var priority_group_scope := ""
+var council_scroll_scope := ""
+var council_scroll_positions: Dictionary = {}
+var council_scroll_revision := 0
 var economic_strategy_scope := ""
 var economic_strategy_open := false
 var council_current_dispatch_expanded := false
@@ -1952,8 +1955,9 @@ class CouncilTouchScroll extends ScrollContainer:
 		# Godot Web may deliver the matching emulated mouse event after touch-up.
 		# The touch path owns activation, even after the finger is cleared.
 		if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
-			if consumed_touch or (event is InputEventMouseButton and get_global_rect().has_point(event.position)):
+			if (consumed_touch and (finger>=0 or get_global_rect().has_point(event.position))) or (event is InputEventMouseButton and get_global_rect().has_point(event.position)):
 				get_viewport().set_input_as_handled()
+			if event is InputEventMouseButton and not event.pressed:consumed_touch=false
 			return
 		if event is InputEventScreenTouch:
 			if event.pressed:
@@ -1972,7 +1976,7 @@ class CouncilTouchScroll extends ScrollContainer:
 				get_viewport().set_input_as_handled()
 			elif event.index == finger:
 				var release_delta: Vector2 = origin-event.position
-				if not event.canceled and not dragged and release_delta.length() >= 7.0:
+				if not event.canceled and release_delta.length() >= 7.0:
 					dragged = true
 					var limit := get_v_scroll_bar()
 					scroll_vertical = clampi(origin_scroll+roundi(release_delta.y),0,maxi(0,roundi(limit.max_value-limit.page)))
@@ -4779,7 +4783,7 @@ func _paint_battle() -> void:
 			if event["type"] == "fire":
 				last_hit = line
 	if not lines.is_empty():
-		battle_status.text += "\n최근 기록: "+lines[-1]
+		battle_status.text += "\n최근 기록:\n"+("\n".join(lines.slice(-3)))
 		if not last_hit.is_empty() and last_hit != lines[-1]:
 			battle_status.text += "\n최근 피해: "+last_hit
 	if battle_log_dialog!=null and battle_log_dialog.visible:
@@ -4923,6 +4927,11 @@ func _complete_tactical_battle(retreat: bool) -> void:
 	var result := "후퇴" if retreat else ("승리" if victor==campaign.side else ("양측 전투 불능" if own_after["ships"]==0 and foe_after["ships"]==0 else "패배"))
 	battle_result.text = "직접전투 결과 · %s\n아군 내구도 %d → %d · 전투 불능 %d척\n상대 내구도 %d → %d · 전투 불능 %d척\n항구는 자동 점령되지 않습니다." % [result,own_before["hp"],own_after["hp"],own_before["ships"]-own_after["ships"],foe_before["hp"],foe_after["hp"],foe_before["ships"]-foe_after["ships"]]
 	battle_result.text+=_battle_port_result_line(battle_outcome_port,battle_outcome_owner)
+	var recent:=PackedStringArray()
+	for event:Dictionary in campaign.tactical.history_events.slice(-3):
+		var line:=_battle_event_line(event)
+		if not line.is_empty():recent.append(line)
+	if not recent.is_empty():battle_result.text+="\n마지막 기록 · "+("\n".join(recent))
 	_remember_battle_map_result(battle_outcome_port)
 	battle_outcome_port=-1
 	battle_outcome_owner=""
@@ -7721,6 +7730,8 @@ var national_policy_duration := 3
 var foreign_council_ports: Dictionary = {}
 
 func _close_council() -> void:
+	_remember_council_scroll()
+	council_scroll_revision+=1
 	policy_trade_return=""
 	policy_trade_return_turn=-1
 	policy_trade_return_section=""
@@ -7835,7 +7846,7 @@ func _open_headquarters(continue_to_council: bool = true) -> void:
 		_render_leadership_dialogue(body,order,strategy_trial.order_is_met(campaign))
 	else:
 		_leadership_exchange(body,"교전과 보급 여건을 다시 살피시오." if emergency else "현재 방침을 유지하고 다음 보고 때 경과를 알려주시오.","신규 지시 없이 현재 자원과 거점 상태를 참모진과 검토하십시오.")
-	dialog.ok_button_text = "지시 확인 · 회의로" if continue_to_council else "보고 완료"
+	dialog.ok_button_text = "지시 확인 · 회의로" if continue_to_council else "보고 완료 · 회의로"
 	if not order.is_empty():
 		_label(body,"지시 확인은 수락과 다릅니다. 참모회의에서 원안을 따르거나 근거를 들어 변경을 건의할 수 있습니다.")
 	_enable_setup_touch_scroll(body,false)
@@ -7846,7 +7857,7 @@ func _open_headquarters(continue_to_council: bool = true) -> void:
 		dialog.hide()
 		dialog.queue_free()
 		_refresh_first_turn()
-		if continue_to_council:
+		if not advisor_dialog.visible:
 			_toggle_advisors.call_deferred())
 	_fit_headquarters(dialog)
 	# The embedded dialog can initially open at its minimum while its scroll frame
@@ -7945,6 +7956,31 @@ func _request_headquarters(topic: String, category: String, fleet_id: int, actio
 			action.call())
 	_fit_headquarters(dialog)
 
+func _council_scroll_key() -> String:
+	return "%d:%d" % [campaign.get_instance_id(),campaign.turn]
+
+func _remember_council_scroll() -> void:
+	if not is_instance_valid(advisor_scroll) or not is_instance_valid(advisor_dialog) or not advisor_dialog.visible or not advisor_terms.is_empty() or advisor_detail_turn!=campaign.turn:return
+	var scope:=_council_scroll_key()
+	if scope!=council_scroll_scope:council_scroll_scope=scope;council_scroll_positions.clear()
+	council_scroll_positions[advisor_category]=advisor_scroll.scroll_vertical
+
+func _restore_council_lane_scroll(category:String,revision:int,scope:String,offset:int) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if revision!=council_scroll_revision or scope!=_council_scroll_key() or not advisor_dialog.visible or not advisor_terms.is_empty() or advisor_category!=category:return
+	if advisor_scroll.scroll_vertical!=0 and advisor_scroll.scroll_vertical!=offset:return
+	var bar:=advisor_scroll.get_v_scroll_bar()
+	advisor_scroll.scroll_vertical=clampi(offset,0,maxi(0,roundi(bar.max_value-bar.page)))
+
+func _queue_council_lane_scroll() -> void:
+	council_scroll_revision+=1
+	advisor_scroll.scroll_vertical=0
+	var scope:=_council_scroll_key()
+	if scope!=council_scroll_scope:council_scroll_scope=scope;council_scroll_positions.clear()
+	var offset:=int(council_scroll_positions.get(advisor_category,0))
+	_restore_council_lane_scroll.call_deferred(advisor_category,council_scroll_revision,scope,offset)
+
 func _toggle_advisors() -> void:
 	if advisor_dialog.visible:
 		_close_council()
@@ -7974,12 +8010,13 @@ func _toggle_advisors() -> void:
 	var portrait := area.x < area.y
 	var available := Vector2i(int(minf(720,area.x-12)),int(minf(720,area.y-55))) if portrait else Vector2i(int(minf(690,area.x-24)),int(minf(555,area.y-45)))
 	advisor_dialog.popup_centered(available)
-	advisor_scroll.set_deferred("scroll_vertical",0)
+	_queue_council_lane_scroll()
 
 func _category_roles(category: String) -> Array:
 	return {"fleets":["operations","logistics","shipyard"],"home":["administration","finance"],"foreign":["diplomacy","intelligence"]}[category]
 
 func _choose_advisor_category(category: String) -> void:
+	_remember_council_scroll()
 	if category=="priority" or COUNCIL_TABS.has(category):
 		council_last_tab = category
 		council_last_tab_turn = campaign.turn
@@ -7989,7 +8026,9 @@ func _choose_advisor_category(category: String) -> void:
 	advisor_terms.clear()
 	advisor_result = ""
 	_refresh_first_turn()
-	advisor_scroll.set_deferred("scroll_vertical",0)
+	# Explicit navigation (jump buttons etc.) relies on the normal top reset;
+	# restore a remembered tab on actual tab changes only.
+	_queue_council_lane_scroll()
 
 func _advisor_office(role: String) -> String:
 	var name: String = COUNCIL_OFFICES[role]
@@ -8765,7 +8804,8 @@ func _render_motion_choices(proposal: Dictionary) -> void:
 	for plan: Dictionary in offers:
 		var staff := _council_speaker(plan["author"])
 		if not staff.is_empty():
-			_dialogue_bubble(box,COUNCIL_OFFICES[plan["author"]],OFFICE_ICONS[plan["author"]],"“원안 대신 이쪽을 검토해 주십시오.”","대안",staff,_review_consequence(plan["role"],plan["proposal"]))
+			var voice:String={"operations":"현재 가능한 다른 경로와 원안의 결과를 비교하겠습니다.","logistics":"이 함대의 현재 상태를 개선한 뒤 다시 검토하겠습니다.","finance":"현재 예산과 교역 결과를 먼저 비교하는 안입니다."}.get(str(plan["author"]),"현재 조건에서 가능한 다른 안을 검토하겠습니다.")
+			_dialogue_bubble(box,COUNCIL_OFFICES[plan["author"]],OFFICE_ICONS[plan["author"]],"“"+voice+"”","대안",staff,_review_consequence(plan["role"],plan["proposal"]))
 			_button(box,"참모 대안 검토 · "+str(plan["label"]),_motion_press.bind(plan,false,null)).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label(box,"내 의견 발의 · 실제 명령을 골라 토론에 올립니다.")
 	var memo := LineEdit.new()
@@ -10475,6 +10515,13 @@ func _dynamic_council_debate(role: String, offer: Dictionary, baseline: Dictiona
 	if not COUNCIL_OFFICES.has(role):
 		return []
 	var other := "finance" if role!="finance" else "administration"
+	var distinct:Dictionary={}
+	var reactions:=_council_reactions(role,offer,baseline,projection)
+	for reaction:Dictionary in reactions:
+		if reaction["role"]==role or _council_speaker(reaction["role"]).is_empty():continue
+		if distinct.is_empty() or (reaction["stance"] in ["반대","만류"] and distinct["stance"] not in ["반대","만류"]):
+			distinct=reaction
+	if not distinct.is_empty():other=distinct["role"]
 	var date: Array = campaign.current_date()
 	var country := _nation_name(campaign.side)
 	var title := _council_choice_title(role,offer)
@@ -10499,6 +10546,8 @@ func _dynamic_council_debate(role: String, offer: Dictionary, baseline: Dictiona
 		second = "월말 자금은 보류보다 %d백만 늘어날 전망입니다. 그것이 다른 승리 조건의 달성을 보장하지는 않습니다." % delta
 	else:
 		second = "월말 예상 자금은 보류와 같습니다. 다른 물자와 목표의 차이를 보고 결정합시다."
+	if not distinct.is_empty():
+		second=str(distinct["line"]).trim_prefix("“").trim_suffix("”")
 	# Carry actual monthly treasury evidence forward, not a forecast labelled as fact.
 	var last: Dictionary = campaign.last_settlement_record()
 	var prior: Dictionary = last.get("after",{})
@@ -10550,7 +10599,7 @@ func _render_opening_debate(role: String, offer: Dictionary, baseline: Dictionar
 	var first: String = scene[0]
 	var second: String = scene[2]
 	_dialogue_bubble(host,COUNCIL_OFFICES[first],OFFICE_ICONS[first],"“"+str(scene[1])+"”","제안",_council_speaker(first))
-	_dialogue_bubble(host,COUNCIL_OFFICES[second],OFFICE_ICONS[second],"“"+str(scene[3])+"”","반대",_council_speaker(second))
+	_dialogue_bubble(host,COUNCIL_OFFICES[second],OFFICE_ICONS[second],"“"+str(scene[3])+"”","다른 의견",_council_speaker(second))
 	var openingdebateevidence := _button(host,"지휘관: 이 안의 근거를 숫자로 보여주시오",_opening_debate_intervene.bind("evidence",host))
 	openingdebateevidence.name = "OpeningDebateEvidence"
 	openingdebateevidence.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -10569,6 +10618,13 @@ func _render_opening_debate(role: String, offer: Dictionary, baseline: Dictionar
 			_label(answer,"이 안만 실행할 때, 보류 대비 다음 정산 · "+_forecast_delta(baseline,projection))
 	else:
 		_dialogue_bubble(answer,COUNCIL_OFFICES[second],OFFICE_ICONS[second],"“"+str(scene[5])+"”","수정 제안",_council_speaker(second))
+		if role=="operations":
+			var related:=_motion_alternatives(offer)
+			for option:Dictionary in related:
+				var alternative:=_button(answer,"원안 관련 수정안 · "+str(option["label"]),_motion_press.bind(option,false,null))
+				alternative.name="OpeningDebateRelated_"+str(option["role"])
+				alternative.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			if not related.is_empty():_label(answer,"아래는 별개의 국가 운영 안건입니다. 원안의 직접 수정안은 위에 있습니다.")
 		var plans := _staff_proposals()
 		var priorities: Array = _scenario_council_brief().get("roles",[])
 		if priorities.is_empty():
@@ -11294,6 +11350,8 @@ func _apply_foreign_council_choice(quote: Dictionary) -> bool:
 		return false
 	if quote.has("error") or quote!=_foreign_council_choice(partner,kind):
 		return false
+	var before:Dictionary=campaign.monthly_snapshot()
+	var before_goals:Array=campaign.victory.council_progress(campaign)["rows"]
 	var ok := false
 	var material_control := kind.begins_with("pause_") or kind.begins_with("resume_")
 	match ("material_control" if material_control else kind):
@@ -11318,7 +11376,10 @@ func _apply_foreign_council_choice(quote: Dictionary) -> bool:
 		campaign.record_foreign_council_action(partner,"supply" if kind.ends_with("_import") else kind,quote["relation"],quote.get("terms",{}).get("route",{}),quote.get("terms",{}))
 		if kind=="treaty": campaign.record_economic_council_choice("treaty",partner)
 	if ok:
-		advisor_result = _nation_name(partner)+" · "+_foreign_council_title(kind)+" 집행."+(" 실제 처리 결과는 민간 기항 카드에 기록했습니다." if kind in ["civil_access","civil_supply"] else " 상대의 다음 월말 결과는 확정되지 않았습니다.")
+		var title:String=_nation_name(partner)+" · "+_foreign_council_title(kind)
+		var expected:String="협정 체결 · 물자 노선 별도 확인" if kind=="treaty" else ("노선 등록 · 입고 및 지급은 월말 확인" if kind=="oil" or kind.ends_with("_import") else "현재 조건과 다음 월말 효과를 구분")
+		campaign.record_council_dispatch(title,expected,before,{"role":"diplomacy","expected":expected,"goal_checked":true,"goals":_council_goal_changes(before_goals,campaign.victory.council_progress(campaign)["rows"])})
+		advisor_result = "명령 집행 완료 · "+_nation_name(partner)+" · "+_foreign_council_title(kind)+" 집행."+(" 실제 처리 결과는 민간 기항 카드에 기록했습니다." if kind in ["civil_access","civil_supply"] else " 상대의 다음 월말 결과는 확정되지 않았습니다.")
 		_refresh_first_turn.call_deferred()
 	return ok
 
@@ -11343,7 +11404,7 @@ func _review_foreign_council_choice(quote: Dictionary) -> void:
 		if civic["supply"]:
 			terms += "\n이번 달 식량 %s를 실제 수령합니다." % _tonnes(int(civic["food"]))
 	elif quote["action"]=="treaty":
-		terms += "\n현행 통상협정 규칙을 적용합니다. 동맹이나 교역 노선은 자동으로 생기지 않습니다."
+		terms += "\n현행 통상협정 규칙을 적용합니다. 동맹이나 교역 노선은 자동으로 생기지 않습니다.\n협정 집행 후 같은 상대국의 물자 계약을 별도 검토할 수 있습니다. 노선 없이는 교역 수입·입고가 발생하지 않습니다."
 	elif quote["action"]=="oil" or str(quote["action"]).ends_with("_import"):
 		terms += "\n계약 %s · 예상 입고 %s · 100톤당 %d백만\n지금 결제하지 않으며 월말 실제 입고는 달라질 수 있습니다." % [_tonnes(quote["terms"]["route"]["quantity"]),_tonnes(quote["terms"]["delivered"]),quote["terms"]["price"]]
 		if str(quote["action"]).ends_with("_import"):
@@ -11788,6 +11849,54 @@ func _render_foreign_agenda_handoff(parent: VBoxContainer, follow: Dictionary, r
 		_label(card,"외교참모: 지난 결정을 반복하기 전에 상대국의 현재 관계와 이번 조건부터 확인하세요.")
 	_label(card,"안건을 읽는 것만으로는 비용이나 승리 진척이 바뀌지 않습니다.")
 
+func _render_treaty_trade_bridge(parent:VBoxContainer,partner:String) -> void:
+	if not campaign.government.treaties.has(partner):return
+	var panel:=_paper(parent,Color("#30504f"),true)
+	panel.name="TreatyTradeBridge"
+	_display_heading(_label(panel,"통상협정 · 실제 교역과 후속 선택"),15)
+	var relation:String=campaign.diplomacy.relation(campaign.side,partner)
+	var routes:Array=campaign.trade.routes.filter(func(route):return route["partner"]==partner)
+	var valid:bool=relation in ["ally","peace","truce"]
+	var flows_known:bool=campaign.turn>1 and campaign.trade.last.size()==campaign.trade.routes.size()
+	var bought:int=0
+	var sold:int=0
+	var paid:int=0
+	var received:int=0
+	if flows_known:
+		for i:int in range(campaign.trade.routes.size()):
+			var route:Dictionary=campaign.trade.routes[i]
+			if route["partner"]!=partner:continue
+			var receipt:Dictionary=campaign.trade.last[i]
+			var amount:int=int(receipt.get("amount",0))
+			var value:int=amount*int(receipt.get("price",0))
+			if route["direction"]=="buy":bought+=amount;paid+=value
+			else:sold+=amount;received+=value
+	var goal:Dictionary=campaign._council_goal_snapshot().get("국가 발전 과제",{})
+	var state:String="협정 유효" if valid else "협정은 있으나 교역 불가"
+	_label(panel,"%s · 가동/등록 노선 %d/%d · 협정은 노선을 자동 개설하지 않습니다." % [state,routes.filter(func(r):return not r.get("paused",false)).size(),routes.size()]).name="TreatyTradeState"
+	if flows_known and not routes.is_empty():
+		_label(panel,"지난 월말 실물 · 수입 %s / 수출 %s · 지급 %d / 수입 %d백만" % [_tonnes(bought),_tonnes(sold),paid,received]).name="TreatyTradeActual"
+	elif routes.is_empty():
+		_label(panel,"현재 등록 노선 없음 · 연결된 월말 실물 영수증 없음.").name="TreatyTradeActual"
+	else:
+		_label(panel,"현재 노선과 지난 영수증의 결속이 달라 실제 정산액은 확인할 수 없습니다.").name="TreatyTradeActual"
+	if not goal.is_empty():_label(panel,"국가 발전 과제 · 실제 %d/%d (통상협정의 유효 상태와 별개로 물자 입고는 월말에 측정)" % [goal["actual"],goal["target"]])
+	if not valid:return
+	var allowed:int=0
+	for action:String in ["oil","food_import","steel_import","parts_import"]:
+		var quote:=_foreign_council_choice(partner,action)
+		if quote.is_empty() or quote.has("error") or not quote.has("terms"):continue
+		var q:Dictionary=quote["terms"]
+		var route:Dictionary=q["route"]
+		var cost:int=int(q["delivered"])*int(q["price"])
+		var offer:=_button(panel,"%s 계약 검토 · 예상 %s / %d백만" % [RES[route["resource"]],_tonnes(q["delivered"]),cost],_review_foreign_council_choice.bind(quote.duplicate(true)))
+		offer.name="TreatyTradeOffer_"+route["resource"]
+		offer.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		offer.custom_minimum_size.y=44
+		allowed+=1
+	if allowed==0:_label(panel,"현재 선택 가능한 부족 물자 계약이 없습니다. 유지 중인 노선·예비금·상대 재고를 확인하세요.")
+	_label(panel,"계약은 별도 확정해야 하며, 실제 입고와 대금은 다음 월말에만 확정됩니다. 보류는 자금을 쓰지 않습니다.")
+
 func _render_foreign_council_link() -> void:
 	if playtest_session or not campaign.foreign_council_enabled():
 		return
@@ -11839,6 +11948,7 @@ func _render_foreign_council_link() -> void:
 		alliance_btn.name="ForeignAllianceReview"
 		alliance_btn.disabled=alliance.has("error");alliance_btn.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		if not alliance.has("error"):_label(panel,"외교 조건 %d / %d · %s" % [alliance["response"],alliance["minimum"],"수락 시 %d백만" % alliance["cost"] if alliance["accepted"] else "거절 비용 없음"])
+	_render_treaty_trade_bridge(panel,partner)
 	var follow: Dictionary=_selected_headquarters_followup(partner)
 	if not follow.is_empty():
 		_render_foreign_agenda_handoff(panel,follow,labels.get(relation,relation))
@@ -12877,6 +12987,20 @@ func _priority_top_role(role:String,expected:Dictionary,focus:String,scope:Strin
 	else:
 		_open_advisor_role(role)
 
+func _render_priority_policy_actual(parent:VBoxContainer) -> void:
+	var follow:Dictionary=campaign.economic_policy_followup()
+	if follow.is_empty():return
+	var label:=_label(parent,"정책 직접 기여 · "+_policy_effect_line(follow["actual"]))
+	label.name="PriorityPolicyActual"
+	var decision:Dictionary=follow.get("decision",{})
+	if not decision.is_empty():
+		var delta:Dictionary={}
+		for key:String in ["gold","steel","food","oil","parts"]:delta[key]=int(follow["actual"].get(key,0))-int(decision["forecast"].get(key,0))
+		_label(parent,"결정 당시 예상 · "+_policy_effect_line(decision["forecast"])+" / 예상 대비 차이 · "+_policy_effect_line(delta)).name="PriorityPolicyVariance"
+	_label(parent,"직접 기여는 전체 월말 자원 증감과 구분됩니다. 균형 정책과 같은 조건에서 비교합니다.")
+	var row:Dictionary=_regular_headquarters_brief().get("row",{})
+	if not row.is_empty():_label(parent,"상부 실제 목표 · "+_regular_goal_progress_line(row))
+
 func _render_priority_brief(proposals:Dictionary) -> void:
 	var story:=_national_story_context(proposals)
 	var held:=BudgetPlan.forecast(campaign)
@@ -12900,6 +13024,9 @@ func _render_priority_brief(proposals:Dictionary) -> void:
 		var ports:Dictionary=_council_month_ports()
 		if not ports.is_empty():report+=" · 항구 "+_council_month_port_counts(ports)
 		_label(card,report).name="PriorityBriefActual"
+		var movements:=_monthly_port_lines(previous,3)
+		if not movements.is_empty():_label(card,"\n".join(movements)).name="PriorityActualPortCauses"
+		_render_priority_policy_actual(card)
 	_label(card,"보류 시 월말 예상 자금 %d백만 · 석유 %s · 부품 %s" % [held["cash_due"],_tonnes(held["resources"]["oil"]),_tonnes(held["resources"]["parts"])]).name="PriorityBriefHoldForecast"
 	var last_alliance:Dictionary=campaign.alliance_followup()
 	if not last_alliance.is_empty():
@@ -13054,7 +13181,8 @@ func _render_economic_strategy(parent:VBoxContainer) -> void:
 	for row:Dictionary in r["rows"]:
 		_label(panel,"%s %s → %s / 비축 하한 %s · 국내 %s / 수입 %s / 수출 %s" % [RES[row["resource"]],_tonnes(row["stock"]),_tonnes(row["projected"]),_tonnes(row["floor"]),_tonnes(row["domestic"],true),_tonnes(row["buy"]),_tonnes(row["sell"])])
 	if not r["actual"].is_empty():
-		_label(panel,"지난 월말 실제 · "+_policy_effect_line(r["actual"])).name="EconomicStrategyActual"
+		_label(panel,"지난 월말 전체 변화 · "+_policy_effect_line(r["actual"])).name="EconomicStrategyActual"
+		_render_priority_policy_actual(panel)
 	if not r["project_notice"].is_empty():_label(panel,"기반시설 실제 보고 · "+r["project_notice"]).name="EconomicStrategyProjectActual"
 	if not r["project"].is_empty():
 		_label(panel,"진행 중 시설 · %d턴 완공 예정. 완공/중단까지 새 전국 사업 불가." % r["project"]["ready"])

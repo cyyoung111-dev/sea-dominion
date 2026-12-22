@@ -196,6 +196,9 @@ func _run() -> void:
 	var economic_strategy_suite=preload("res://scripts/tests/economic_strategy_suite.gd").new()
 	await economic_strategy_suite.run(ui,saver)
 	n+=economic_strategy_suite.n;failures+=economic_strategy_suite.failures
+	var muse_p0p1_suite=preload("res://scripts/tests/muse_p0p1_suite.gd").new()
+	await muse_p0p1_suite.run(ui,saver)
+	n+=muse_p0p1_suite.n;failures+=muse_p0p1_suite.failures
 	await _staff_rollover_and_results(ui,saver)
 	await _many_council_receipts(ui,saver)
 	await _government_personnel_paths(ui,saver)
@@ -2451,6 +2454,7 @@ func _battle_board(ui) -> void:
 	log_button.pressed.emit()
 	ui._complete_tactical_battle(true)
 	check(ui.battle_result.visible and ui.battle_result.text.contains("후퇴"),"Published retreat result is unchanged")
+	check(ui.battle_result.text.contains("마지막 기록") and ui.battle_result.text.contains("165라운드"),"Retreat exposes actual retained game log without requiring a separate popup")
 	check(ui.battle_result.text.contains(ui._port_name(int(own["port"]))) and ui.battle_result.text.contains("현재 소유"),"Actual tactical retreat names the engagement port and current ownership")
 	check(ui.battle_log_result_button.visible,"Result links back to completed battle history")
 	ui.battle_log_result_button.pressed.emit()
