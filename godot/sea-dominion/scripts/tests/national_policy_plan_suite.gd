@@ -48,6 +48,13 @@ func _matrix(saver) -> void:
 			var row:Dictionary=current["months"][0] if current["months"].size()>0 else {}
 			check(not row.is_empty() and row["policy"]==policy and row["cash"]==g.economy.gold and row["goal"]==g._council_goal_snapshot()[key]["actual"],"month actual policy, cash and victory evidence "+side)
 			check(row.get("trade",{}).has("partners") and row.get("relations") is Array,"actual trade and relation evidence "+side)
+			var resources:Dictionary=row["trade"].get("by_resource",{})
+			var traded:=0
+			for material:String in resources:
+				traded+=int(resources[material]["imports"])+int(resources[material]["exports"])
+			check(row.get("oil")==g.economy.resources["oil"] and resources.size()==4 and traded==int(row["trade"]["imports"])+int(row["trade"]["exports"]),"oil and per-material actual receipts "+side)
+			var review:Dictionary=Plan.review_followup(g)
+			check(review.get("settled_turn")==g.turn-1 and review.get("goal_gap",-1)>=0 and review.get("oil_flow")==g.oil_month_report(g.last_settlement_record()),"Next meeting uses settled policy evidence "+side)
 			var copied:=Game.new()
 			check(saver.restore(copied,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and copied.national_policy_plan==g.national_policy_plan,"actual settled plan survives save "+side)
 			count+=1
@@ -92,6 +99,50 @@ func _duration(saver) -> void:
 	tampered["national_policy_plan"]["current"]["goal_target"]+=999
 	check(saver.restore(loaded,tampered) and not loaded.national_policy_plan.has("current"),"malformed plan goal does not restore")
 	check(saver.restore(loaded,original) and loaded.national_policy_plan.is_empty(),"old snapshot stays without plan")
+func _resource_evidence(saver) -> void:
+	var g=_new("pt",1)
+	g.trade.cash_reserve=80
+	var q:=Plan.quote(g,"trade",3,focus(g))
+	check(Plan.confirm(g,q) and Plan.active(g).get("committed_reserve")==80,"Commit reserve at confirmation")
+	# Exercise actual mixed receipts from the canonical contract processing path.
+	var peer:String=""
+	var destination:Dictionary={}
+	var origin:Dictionary={}
+	for p:Dictionary in g.ports:
+		if p["owner"]==g.side:origin=p;break
+	for p:Dictionary in g.ports:
+		if p["owner"]!=g.side and p["owner"] in g.participants and g.diplomacy.relation(g.side,p["owner"]) in ["peace","ally","truce"]:
+			peer=p["owner"];destination=p;break
+	check(not peer.is_empty() and not origin.is_empty(),"Actual trade participants and ports")
+	if peer.is_empty() or origin.is_empty():return
+	var added:bool=g.trade.add_route(g.side,peer,"oil",6,"buy",int(origin["id"]),int(destination["id"]),g.ports,g.diplomacy)
+	check(added,"Actual oil contract exists")
+	g.trade.foreign[peer]["oil"]=0
+	g.trade.cash_reserve=0
+	check(g.advance(),"Actual month after oil contract and changed reserve")
+	var p:Dictionary=Plan.active(g)
+	var row:Dictionary=p["months"].back()
+	var detail:Dictionary=row["trade"]["by_resource"]
+	var current_oil:Dictionary=g.oil_month_report(g.last_settlement_record())
+	check(row["oil"]==g.economy.resources["oil"] and detail["oil"]["imports"]==current_oil["buy"] and detail["oil"]["exports"]==current_oil["sell"],"Oil balance independently agrees with monthly record")
+	check(Plan.review_followup(g)["reserve_target"]==80,"Lowering present reserve cannot erase initial commitment")
+	var saved:Dictionary=saver.snapshot(g)
+	var restored:=Game.new()
+	check(saver.restore(restored,JSON.parse_string(JSON.stringify(saved))) and restored.national_policy_plan==g.national_policy_plan,"New resource actual records roundtrip")
+	var legacy:Dictionary=saved.duplicate(true)
+	legacy["national_policy_plan"]["current"].erase("committed_reserve")
+	for old:Dictionary in legacy["national_policy_plan"]["current"]["months"]:
+		old.erase("oil");old["trade"].erase("by_resource")
+	for rec:Dictionary in legacy["chronicle"]:
+		if rec.has("national_policy_month"):
+			rec["national_policy_month"]["actual"].erase("oil")
+			rec["national_policy_month"]["actual"]["trade"].erase("by_resource")
+	check(saver.restore(restored,legacy) and not restored.national_policy_plan["current"].has("committed_reserve") and not restored.national_policy_plan["current"]["months"][0].has("oil"),"Old plan remains valid without inventing missing evidence")
+	var tampered:Dictionary=saved.duplicate(true)
+	for rec:Dictionary in tampered["chronicle"]:
+		if rec.has("national_policy_month"):
+			rec["national_policy_month"]["actual"]["trade"]["by_resource"]["oil"]["imports"]+=1
+	check(saver.restore(restored,tampered) and not restored.national_policy_plan.has("current"),"Inconsistent resource evidence is not accepted as actual")
 func _ui(ui,saver) -> void:
 	var tree:SceneTree=ui.get_tree()
 	var root:Window=tree.root
@@ -120,9 +171,25 @@ func _ui(ui,saver) -> void:
 	ui.civic_review.confirmed.emit();await tree.process_frame
 	check(g.economy.policy=="trade" and Plan.active(g).get("duration")==3,"actual confirmation applies economic policy")
 	ui._close_council()
+	# Deterministic low-stock fixture for the real follow-up navigation.
+	g.economy.resources["oil"]=1
 	check(g.advance(),"actual game month in UI")
 	ui._refresh_campaign();ui._toggle_advisors();ui._choose_advisor_category("priority");await tree.process_frame
-	check(ui.advisor_details.find_child("NationalPolicyActual",true,false)!=null and ui.advisor_details.find_child("NationalPolicyTradeActual",true,false)!=null,"actual monthly review visible at next meeting")
+	var actual:Label=ui.advisor_details.find_child("NationalPolicyActual",true,false)
+	check(actual!=null and actual.text.contains("석유") and ui.advisor_details.find_child("NationalPolicyTradeActual",true,false)!=null and ui.advisor_details.find_child("NationalPolicyMaterialActual",true,false)!=null and ui.advisor_details.find_child("NationalPolicyFollowup",true,false)!=null and ui.advisor_details.find_child("NationalPolicyOilFlow",true,false)!=null,"actual monthly resource follow-up visible")
+	var follow:Dictionary=Plan.review_followup(g)
+	check(follow["material_risks"].any(func(row):return row["material"]=="oil"),"Low oil fixture triggers actual oil shortage")
+	if not follow["material_risks"].is_empty():
+		var key:String="oil"
+		var action:Button=ui.advisor_details.find_child("NationalPolicyMaterialFollowup_"+key,true,false)
+		var frozen:Dictionary=saver.snapshot(g)
+		check(action!=null,"Resource-specific supply review exists")
+		if action!=null and not action.disabled:
+			action.pressed.emit();await tree.process_frame
+			check(ui.advisor_category=="foreign" and saver.snapshot(g)==frozen,"Navigation makes no financial decision")
+			var back:Button=ui.advisor_details.find_child("CouncilTradePolicyReturn",true,false)
+			if back!=null:back.pressed.emit();await tree.process_frame
+			else:ui._choose_advisor_category("priority");await tree.process_frame
 	var hold:Button=ui.advisor_details.find_child("NationalPolicyKeep",true,false)
 	var held:Dictionary=saver.snapshot(g)
 	if hold!=null:hold.pressed.emit()
@@ -137,6 +204,7 @@ func _ui_cleanup(ui, previous, original_size:Vector2i) -> void:
 	ui._refresh_campaign()
 func run(ui,saver) -> void:
 	await _ui(ui,saver)
+	_resource_evidence(saver)
 	_duration(saver)
 	_matrix(saver)
 	print("NATIONAL_POLICY_SUBCHECKS ",n," failures ",failures)

@@ -7,6 +7,7 @@ const KEY := "national_policy_plan"
 const DURATIONS := [3,6]
 const STATUSES := ["active","completed","stopped","replaced"]
 const RELATIONS := ["peace","ally","truce","war","neutral"]
+const MATERIALS := ["steel","food","oil","parts"]
 
 static func enabled(game) -> bool:
 	return game.staff_council_enabled and game.economy.policy_tradeoffs and not game.alternate_history
@@ -51,7 +52,7 @@ static func confirm(game, q: Dictionary) -> bool:
 			old["status"]="replaced"
 			old["closed"]=game.turn
 		game.national_policy_plan["previous"]=old
-	game.national_policy_plan["current"]={"started":game.turn,"duration":q["duration"],"policy":q["policy"],"goal":q["goal"],"baseline":q["baseline"],"goal_target":q["goal_target"],"milestone":q["milestone"],"status":"active","months":[]}
+	game.national_policy_plan["current"]={"started":game.turn,"duration":q["duration"],"policy":q["policy"],"goal":q["goal"],"baseline":q["baseline"],"goal_target":q["goal_target"],"milestone":q["milestone"],"committed_reserve":q["reserve"],"status":"active","months":[]}
 	game.government.used[KEY]=game.turn
 	return true
 
@@ -79,21 +80,56 @@ static func relations(game) -> Dictionary:
 # Capture matched receipts immediately after trade settles, before other AI
 # actions may change routes or diplomatic state. Report volumes, not quotes.
 static func trade_receipts(game) -> Dictionary:
-	var result:={"imports":0,"exports":0,"failed":0,"partners":{}}
+	var result:={"imports":0,"exports":0,"failed":0,"partners":{},"by_resource":{}}
 	if active(game).is_empty():return result
+	for material:String in MATERIALS:
+		result["by_resource"][material]={"imports":0,"exports":0,"failed":0,"unfilled_import":0,"unfilled_export":0}
 	for i:int in range(mini(game.trade.routes.size(),game.trade.last.size())):
 		var route:Dictionary=game.trade.routes[i]
 		var receipt:Dictionary=game.trade.last[i]
-		var amount:int=int(receipt.get("amount",0))
+		var amount:int=clampi(int(receipt.get("amount",0)),0,int(route["quantity"]))
 		if route.get("paused",false):continue
+		var material:String=route["resource"]
+		var row:Dictionary=result["by_resource"][material]
+		var buying:bool=route["direction"]=="buy"
+		row["unfilled_import" if buying else "unfilled_export"]+=maxi(0,int(route["quantity"])-amount)
 		if amount<=0:
 			result["failed"]+=1
+			row["failed"]+=1
 			continue
-		var key:String="imports" if route["direction"]=="buy" else "exports"
+		var key:String="imports" if buying else "exports"
 		result[key]+=amount
+		row[key]+=amount
 		var peer:String=route["partner"]
 		result["partners"][peer]=int(result["partners"].get(peer,0))+amount
 	return result
+
+# Read-only follow-up; decisions still use the canonical quote/confirmation.
+static func review_followup(game) -> Dictionary:
+	var p:Dictionary=game.national_policy_plan.get("current",{})
+	var months:Array=p.get("months",[])
+	if months.is_empty():return {}
+	var m:Dictionary=months.back()
+	var reserve:int=maxi(int(m["reserve"]),int(p.get("committed_reserve",m["reserve"])))
+	var detail:Dictionary=m.get("trade",{}).get("by_resource",{})
+	var material_risks:Array=[]
+	for material:String in MATERIALS:
+		var settled:int=int(m.get(material,-1))
+		var now:int=int(game.economy.resources[material])
+		var floor:int=int(game.trade.limits(material)[1])
+		var unfilled:int=int(detail.get(material,{}).get("unfilled_import",-1))
+		if now<floor or unfilled>0:
+			material_risks.append({"material":material,"settled":settled,"current":now,"floor":floor,"unfilled":unfilled})
+	material_risks.sort_custom(func(a,b):
+		var left:int=maxi(0,a["floor"]-a["current"])+maxi(0,a["unfilled"])
+		var right:int=maxi(0,b["floor"]-b["current"])+maxi(0,b["unfilled"])
+		return left>right if left!=right else MATERIALS.find(a["material"])<MATERIALS.find(b["material"]))
+	var flow:Dictionary={}
+	for rec:Dictionary in game.chronicle:
+		if int(rec.get("turn",0))-1==int(m["turn"]):
+			flow=game.oil_month_report(rec);break
+	return {"turn":game.turn,"settled_turn":m["turn"],"oil_flow":flow,"reserve_gap":maxi(0,reserve-int(m["cash"])),"reserve_target":reserve,
+		"policy_changed":m["policy"]!=p["policy"],"goal_gap":maxi(0,int(p["milestone"])-int(m["goal"])),"material_risks":material_risks}
 
 static func settle(game, record: Dictionary, trade: Dictionary, before_relations: Dictionary) -> void:
 	var p:=active(game)
@@ -113,7 +149,7 @@ static func settle(game, record: Dictionary, trade: Dictionary, before_relations
 	var policy:Dictionary=record.get("economic_policy",{})
 	var direct:Dictionary=policy.get("direct",{})
 	var month:Dictionary={"turn":settled_turn,"policy":str(policy.get("policy","")),"goal":int(row["actual"]),"cash":int(record["after"]["gold"]),"reserve":int(game.trade.cash_reserve),
-		"steel":int(record["after"]["steel"]),"food":int(record["after"]["food"]),"parts":int(record["after"]["parts"]),"direct":{"gold":int(direct.get("gold",0)),"steel":int(direct.get("steel",0)),"food":int(direct.get("food",0)),"parts":int(direct.get("parts",0))},
+		"steel":int(record["after"]["steel"]),"food":int(record["after"]["food"]),"oil":int(record["after"]["oil"]),"parts":int(record["after"]["parts"]),"direct":{"gold":int(direct.get("gold",0)),"steel":int(direct.get("steel",0)),"food":int(direct.get("food",0)),"parts":int(direct.get("parts",0))},
 		"trade":trade.duplicate(true),"relations":rel_changes}
 	reports.append(month)
 	record["national_policy_month"]={"started":p["started"],"policy":p["policy"],"goal":p["goal"],"duration":p["duration"],"actual":month.duplicate(true)}
@@ -127,7 +163,7 @@ static func outcome(p: Dictionary) -> String:
 	if months.is_empty():return "미확인"
 	var last:Dictionary=months.back()
 	var policy_months:int=months.filter(func(m):return m["policy"]==p["policy"]).size()
-	var reserve_months:int=months.filter(func(m):return int(m["cash"])>=int(m["reserve"])).size()
+	var reserve_months:int=months.filter(func(m):return int(m["cash"])>=maxi(int(m["reserve"]),int(p.get("committed_reserve",m["reserve"])))).size()
 	if int(last["goal"])>=int(p["milestone"]) and policy_months==months.size() and reserve_months==months.size():
 		return "달성"
 	if int(last["goal"])>int(p["baseline"]) or (int(last["goal"])>=int(p["milestone"]) and policy_months>0):return "부분 달성"
@@ -149,6 +185,7 @@ static func _clean(game, raw: Variant) -> Dictionary:
 		if not _whole(raw.get(key),0,100000000):return {}
 	var start:=int(raw["started"]);var duration:=int(raw["duration"])
 	var baseline:=int(raw["baseline"]);var target:=int(raw["goal_target"]);var milestone:=int(raw["milestone"])
+	if raw.has("committed_reserve") and not _whole(raw["committed_reserve"],0,100000000):return {}
 	if start<1 or start>game.turn or duration not in DURATIONS or target!=int(current["target"]) or milestone!=(target if baseline>=target else mini(target,baseline+maxi(1,ceili(float(target-baseline)*float(duration)/6.0)))):
 		return {}
 	var closed:int=game.turn
@@ -178,6 +215,7 @@ static func _clean(game, raw: Variant) -> Dictionary:
 		if t!=start+rows.size():return {}
 		for key:String in ["steel","food","parts"]:
 			if m.get(key)!=observed.get(key):return {}
+		if m.has("oil") and (not _whole(m["oil"],0,9999) or m["oil"]!=observed.get("oil")):return {}
 		if not _whole(m.get("reserve"),0,100000000):return {}
 		var direct:Variant=m.get("direct");var effect:Variant=ep.get("direct")
 		if not direct is Dictionary or not effect is Dictionary:return {}
@@ -198,10 +236,33 @@ static func _clean(game, raw: Variant) -> Dictionary:
 			names.append(change["peer"])
 		var normalized_trade:Dictionary={"imports":int(trade["imports"]),"exports":int(trade["exports"]),"failed":int(trade["failed"]),"partners":{}}
 		for peer:String in trade["partners"]:normalized_trade["partners"][peer]=int(trade["partners"][peer])
-		rows.append({"turn":t,"policy":str(m["policy"]),"goal":int(m["goal"]),"cash":int(m["cash"]),"reserve":int(m["reserve"]),"steel":int(m["steel"]),"food":int(m["food"]),"parts":int(m["parts"]),
-			"direct":{"gold":int(direct["gold"]),"steel":int(direct["steel"]),"food":int(direct["food"]),"parts":int(direct["parts"])},"trade":normalized_trade,"relations":rel.duplicate(true)})
+		if trade.has("by_resource"):
+			var detail:Variant=trade["by_resource"]
+			if not detail is Dictionary or detail.size()!=MATERIALS.size():return {}
+			var sums:Dictionary={"imports":0,"exports":0,"failed":0}
+			var normalized_detail:Dictionary={}
+			for material:String in MATERIALS:
+				var item:Variant=detail.get(material)
+				if not item is Dictionary:return {}
+				var cleaned:Dictionary={}
+				for key:String in ["imports","exports","failed","unfilled_import","unfilled_export"]:
+					if not _whole(item.get(key),0,100000000):return {}
+					cleaned[key]=int(item[key])
+					if sums.has(key):sums[key]+=cleaned[key]
+				normalized_detail[material]=cleaned
+			for key:String in sums:
+				if sums[key]!=normalized_trade[key]:return {}
+			# Oil trade is independently measured in the monthly record.
+			var oil_flow:Dictionary=game.oil_month_report(rec)
+			if not oil_flow.is_empty() and (normalized_detail["oil"]["imports"]!=oil_flow["buy"] or normalized_detail["oil"]["exports"]!=oil_flow["sell"]):return {}
+			normalized_trade["by_resource"]=normalized_detail
+		var normalized:Dictionary={"turn":t,"policy":str(m["policy"]),"goal":int(m["goal"]),"cash":int(m["cash"]),"reserve":int(m["reserve"]),"steel":int(m["steel"]),"food":int(m["food"]),"parts":int(m["parts"]),
+			"direct":{"gold":int(direct["gold"]),"steel":int(direct["steel"]),"food":int(direct["food"]),"parts":int(direct["parts"])},"trade":normalized_trade,"relations":rel.duplicate(true)}
+		if m.has("oil"):normalized["oil"]=int(m["oil"])
+		rows.append(normalized)
 	if rows.size()!=closed-start:return {}
 	var p:Dictionary={"started":start,"duration":duration,"policy":policy,"goal":goal,"baseline":baseline,"goal_target":target,"milestone":milestone,"status":status,"months":rows}
+	if raw.has("committed_reserve"):p["committed_reserve"]=int(raw["committed_reserve"])
 	if status!="active":p["closed"]=closed
 	if status=="completed":p["outcome"]=outcome(p)
 	return p
