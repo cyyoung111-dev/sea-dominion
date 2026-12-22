@@ -111,6 +111,7 @@ func advance() -> bool:
 	ai.advance(self)
 	_settle_council_diplomacy()
 	neutral_harbor.settle(self)
+	_settle_council_civil()
 	turn += 1
 	if not council_deferred_move.is_empty() and int(council_deferred_move["due"])<turn:
 		council_deferred_move.clear()
@@ -863,6 +864,27 @@ func _council_dispatch_review(raw: Variant) -> Dictionary:
 		if not rows.is_empty():
 			clean["goals"] = rows
 	var advice: Variant = raw.get("advice")
+	# Civil investment is a distinct dated commitment, not a forecast of total
+	# national income. A vacant office still records the outcome, but earns no trust.
+	if advice is Dictionary and clean.get("role")=="administration" and advice.get("kind")=="investment":
+		var person: Variant = advice.get("person")
+		var finance: Variant = advice.get("finance","")
+		var kind: Variant = advice.get("investment")
+		var id: Variant = advice.get("port")
+		if person is String and finance is String and _civil_review_person(person) and _civil_review_person(finance) and kind in ["commerce","industry","repair"] and _plan_int(id,0,ports.size()-1) and clean.get("port",-1)==int(id):
+			var maximum := 100 if kind=="repair" else 5
+			if _plan_int(advice.get("was"),0,maximum) and _plan_int(advice.get("target"),0,maximum):
+				var was := int(advice["was"])
+				var target := int(advice["target"])
+				if (kind=="repair" and was>0 and target==maxi(0,was-25)) or (kind!="repair" and target==was+1):
+					var evidence := {"person":person,"finance":finance,"kind":"investment","investment":kind,"port":int(id),"was":was,"target":target}
+					if advice.get("retained") is bool and _plan_int(advice.get("actual"),0,maximum) and advice.get("outcome") in ["met","partial","missed"]:
+						var actual := int(advice["actual"])
+						var retained: bool = advice["retained"]
+						if advice["outcome"]==_civil_review_outcome(str(kind),was,target,actual,retained):
+							evidence.merge({"actual":actual,"retained":retained,"outcome":advice["outcome"]})
+					clean["advice"] = evidence
+		return clean
 	if advice is Dictionary and clean.get("role") in ["finance","logistics","diplomacy"]:
 		var person: Variant = advice.get("person")
 		var kind: Variant = advice.get("kind")
@@ -892,6 +914,30 @@ func _council_dispatch_review(raw: Variant) -> Dictionary:
 					evidence["actual"] = int(advice["actual"])
 				clean["advice"] = evidence
 	return clean
+
+# Accept only existing same-country roster identities or an explicitly vacant office.
+func _civil_review_person(person: String) -> bool:
+	return person.is_empty() or (person.length()<=100 and government.ROSTER.data["people"].any(func(row): return row["en"]==person and row["side"]==side))
+
+func _civil_review_outcome(kind: String, was: int, target: int, actual: int, retained: bool) -> String:
+	if not retained:
+		return "missed"
+	if kind=="repair":
+		return "met" if actual<=target else ("partial" if actual<was else "missed")
+	return "met" if actual>=target else ("partial" if actual>was else "missed")
+
+# Evaluate after the complete month's other actors and events, once, against
+# the actual retained investment. The original adviser stays bound to this record.
+func _settle_council_civil() -> void:
+	for dispatch: Dictionary in council_dispatches:
+		var advice: Dictionary = dispatch.get("review",{}).get("advice",{})
+		if int(dispatch["turn"])!=turn or advice.get("kind","")!="investment" or advice.has("outcome"):
+			continue
+		var port: Dictionary = ports[int(advice["port"])]
+		var kind := str(advice["investment"])
+		var actual := int(port["damage" if kind=="repair" else kind])
+		var retained: bool = port["owner"]==side
+		advice.merge({"actual":actual,"retained":retained,"outcome":_civil_review_outcome(kind,int(advice["was"]),int(advice["target"]),actual,retained)})
 
 # Resolve only the contract or reserve this person recommended, never total monthly gains.
 func _settle_council_advice() -> void:
@@ -948,7 +994,7 @@ func restore_council_reputation(raw: Variant) -> void:
 	council_reputation.clear()
 	if not raw is Dictionary:
 		return
-	for role in ["finance","logistics","diplomacy"]:
+	for role in ["finance","logistics","diplomacy","administration"]:
 		var office: Variant = raw.get(role,{})
 		if not office is Dictionary or office.size()>512:
 			continue
@@ -966,6 +1012,8 @@ func _council_advice_points(result: String) -> int:
 	return 1 if result=="met" else (-1 if result=="missed" else 0)
 
 func council_advice_record(person: String, role: String) -> Dictionary:
+	if person.is_empty():
+		return {"last":"","score":0}
 	var archived: Dictionary = council_reputation.get(role,{}).get(person,{})
 	var previous := ""
 	var score := int(archived.get("score",0))
@@ -999,9 +1047,14 @@ func record_council_dispatch(title: String, result: String, before: Dictionary, 
 	if reports.size()>=COUNCIL_DISPATCH_LIMIT:
 		var evicted: Dictionary = reports[0]
 		for old_report: Dictionary in reports:
-			if not old_report.get("review",{}).get("advice",{}).get("pledged",false):
+			if old_report.get("review",{}).get("advice",{}).is_empty():
 				evicted = old_report
 				break
+		if evicted.get("review",{}).get("advice",{}).get("pledged",false):
+			for old_report: Dictionary in reports:
+				if not old_report.get("review",{}).get("advice",{}).get("pledged",false):
+					evicted = old_report
+					break
 		council_dispatches.erase(evicted)
 	var row := {"turn":turn,"title":title,"result":result,"delta":delta}
 	var clean := _council_dispatch_review(review)
@@ -1058,6 +1111,10 @@ func restore_council_dispatches(raw: Variant) -> void:
 				delta[key] = int(value)
 		council_dispatches.append({"turn":int(stamp),"title":row["title"].replace("\n"," ").replace("\r"," "),"result":row["result"].replace("\n"," ").replace("\r"," "),"delta":delta})
 		var clean := _council_dispatch_review(row.get("review"))
+		var civil: Dictionary = clean.get("advice",{})
+		if civil.get("kind","")=="investment" and int(stamp)==turn:
+			for key: String in ["actual","retained","outcome"]:
+				civil.erase(key)
 		if not clean.is_empty():
 			council_dispatches.back()["review"] = clean
 		counts[stamp] = int(counts.get(stamp,0))+1
