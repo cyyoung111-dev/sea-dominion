@@ -5963,8 +5963,16 @@ func _opening_relations(trial, year: int) -> String:
 		lines.append("%s · %s" % [{"war":"교전","ally":"동맹","truce":"휴전","peace":"평화(비교전)","neutral":"중립","other":"그 외"}[key],", ".join(names) if not names.is_empty() else "없음"])
 	return "\n".join(lines)
 
+# Older notes were written for different opening dates. Never present an old
+# January situation as the December/May/October opening.
+func _dated_history_entry(side: String, year: int) -> Dictionary:
+	var valid: bool = year in [1939,1940,1942] or (year==1943 and side=="cn") or (year==1944 and side=="fi")
+	if not valid:
+		return {}
+	return CAMPAIGN_HISTORY.data["briefs"].get(str(year),{}).get(side,{})
+
 func _brief_historical_context(side: String, year: int, section: Control) -> Array:
-	var entry: Dictionary = CAMPAIGN_HISTORY.data["briefs"].get(str(year),{}).get(side,{})
+	var entry: Dictionary = _dated_history_entry(side,year)
 	if entry.is_empty():
 		return []
 	var paragraph := _label(section,str(entry["text"]))
@@ -6029,10 +6037,9 @@ func _brief_preview() -> void:
 		if not leadership.is_empty():
 			_label(context,leadership)
 	var historical_sources: Array = [ScenarioState.period(y)["source"]]
-	if y == 1942 or (y == 1943 and side == "cn") or (y == 1940 and not opening.get("country",{}).has(side)):
-		for source_id in _brief_historical_context(side,y,context):
-			if not source_id in historical_sources:
-				historical_sources.append(source_id)
+	for source_id in _brief_historical_context(side,y,context):
+		if not source_id in historical_sources:
+			historical_sources.append(source_id)
 	var trial := CampaignState.new()
 	trial.ai.difficulty = str(_selected(start_difficulty,"normal"))
 	if trial.start(side,CampaignState.YEARS.find(y),_active_participants(),str(_selected(start_goal,"national"))):
@@ -6051,6 +6058,9 @@ func _brief_preview() -> void:
 		var stock: Dictionary = trial.economy.resources
 		_label(strength,"시작 자금 %d백만 · 철강 %s · 식량 %s · 석유 %s · 부품 %s" % [trial.economy.gold,_tonnes(stock["steel"]),_tonnes(stock["food"]),_tonnes(stock["oil"]),_tonnes(stock["parts"])])
 		var first_month := BudgetPlan.forecast(trial)
+		# Every country/date receives a specific game-state chapter, independent
+		# from the availability of an archival historical paragraph.
+		_label(strength,_campaign_chapter(trial,first_month)).name = "OpeningStateChapter"
 		var summary := _label(strength,_opening_forecast_text(first_month))
 		summary.name = "OpeningCashForecast"
 		var storage_note: String = trial.economy.material_storage_note()
@@ -8849,6 +8859,8 @@ func _render_advice() -> void:
 	var opening_script := _opening_debate_script() if not revised and not direct and not advisor_terms.has("warning_move") and not advisor_terms.has("deferred_note") else []
 	if not opening_script.is_empty() and role not in _scenario_choice_roles(_scenario_council_brief().get("roles",[]),_staff_proposals()):
 		opening_script = []
+	if opening_script.is_empty() and not revised and not direct and not advisor_terms.has("warning_move") and not advisor_terms.has("deferred_note"):
+		opening_script = _dynamic_council_debate(role,proposal,baseline,projection)
 	advisor_has_debaters = not opening_script.is_empty() or revised or not replies.is_empty() or (role=="operations" and not _motion_alternatives(proposal).is_empty())
 	if advisor_scene_step==0:
 		if not playtest_session:
@@ -10170,6 +10182,66 @@ func _opening_debate_script() -> Array:
 	var opening: Array = scripts.get(_opening_debate_key(),[])
 	return [] if opening.is_empty() else opening[campaign.turn-1]
 
+func _campaign_chapter(game, held: Dictionary) -> String:
+	var date: Array = game.current_date()
+	var country: String = WebBrief.name_for(game.side,date[0],game.side,date[1])
+	var cash := int(game.economy.gold)
+	var next_cash := int(held.get("cash_due",cash))
+	var reserve := int(game.trade.cash_reserve)
+	var own_ports: int = game.owned_count()
+	var routes: int = game.trade.routes.size()
+	var specialty: Array = game.economy.SPECIALIZATIONS.data.get(game.side,[])
+	var industry: String = str(specialty[0]) if not specialty.is_empty() else "국가 경제"
+	return "%s · %d년 %d월 · %s / 항구 %d곳 · 교역 계약 %d건 · 현재 자금 %d백만, 추가 집행 없는 월말 예상 %d백만(예비금 설정 %d백만)" % [country,date[0],date[1],industry,own_ports,routes,cash,next_cash,reserve]
+
+# The fiction is generated from the currently reviewed legal proposal and
+# verified treasury/goal evidence. This does not dispatch a command.
+func _dynamic_council_debate(role: String, offer: Dictionary, baseline: Dictionary, projection: Dictionary) -> Array:
+	if playtest_session or not campaign.staff_council_enabled or offer.is_empty() or baseline.is_empty():
+		return []
+	if not COUNCIL_OFFICES.has(role):
+		return []
+	var other := "finance" if role!="finance" else "administration"
+	var date: Array = campaign.current_date()
+	var country := _nation_name(campaign.side)
+	var title := _council_choice_title(role,offer)
+	if title.is_empty():
+		return []
+	var base_cash := int(baseline["cash_due"])
+	var proposed_cash := int(projection.get("cash_due",base_cash))
+	var delta := proposed_cash-base_cash
+	var reserve := int(offer.get("reserve",campaign.trade.cash_reserve)) if role=="finance" else int(campaign.trade.cash_reserve)
+	var first := "%s의 %d년 %d월 회의 안건은 %s입니다. 지금 상태의 계산을 기준으로 검토하겠습니다." % [country,date[0],date[1],title]
+	var second: String
+	if projection.is_empty():
+		var partner: String = str(offer.get("target",""))
+		second = "상대의 응답은 아직 확정되지 않았습니다. 지금 자금 %d백만, 계약 %d건을 기준으로 조건부터 검토합시다." % [int(campaign.economy.gold),campaign.trade.routes.size()]
+		if partner in campaign.participants and partner!=campaign.side:
+			second += " 현재 "+_nation_name(partner)+"과의 관계: "+str(REL.get(campaign.diplomacy.relation(campaign.side,partner),"미확인"))+"."
+	elif proposed_cash<reserve:
+		second = "이 안을 택하면 월말 예상 자금 %d백만이 예비금 설정 %d백만에 미치지 못합니다. 다른 선택도 비교합시다." % [proposed_cash,reserve]
+	elif delta<0:
+		second = "보류하는 경우보다 월말 예상 자금이 %d백만 줄어듭니다. 당장의 이득과 다음 달 선택 여지를 함께 보죠." % -delta
+	elif delta>0:
+		second = "월말 자금은 보류보다 %d백만 늘어날 전망입니다. 그것이 다른 승리 조건의 달성을 보장하지는 않습니다." % delta
+	else:
+		second = "월말 예상 자금은 보류와 같습니다. 다른 물자와 목표의 차이를 보고 결정합시다."
+	# Carry actual monthly treasury evidence forward, not a forecast labelled as fact.
+	var last: Dictionary = campaign.last_settlement_record()
+	var prior: Dictionary = last.get("after",{})
+	if prior.has("gold"):
+		first += " 지난 월말 실제 자금은 %d백만이었습니다." % int(prior["gold"])
+	var receipts: Array = campaign.last_council_dispatches()
+	if not receipts.is_empty():
+		var receipt: Dictionary = receipts.back()
+		first += " 지난 회의의 마지막 집행은 %s였습니다." % str(receipt["title"])
+	var goal: Dictionary = _regular_headquarters_brief().get("row",{})
+	var comparison := "현재 월말 예상 %d백만입니다. 상대방 응답과 효과는 미확정이므로 수치를 만들어 보고하지 않겠습니다." % base_cash if projection.is_empty() else "현재 월말 예상 %d백만 → 이 안의 예상 %d백만입니다. 집행 전의 비교이며 실제 결과는 다음 정산에 다시 확인합니다." % [base_cash,proposed_cash]
+	var alternate := "원안과 다른 현재 유효 안건을 비교하십시오. 아무 안도 자동 집행되지 않습니다."
+	if not goal.is_empty():
+		alternate = "상부 지시 %s의 실제 진척 %d/%d을 함께 보십시오. 원안·다른 안·보류 중 지휘관이 결정합니다." % [str(goal["name"]),int(goal["actual"]),int(goal["target"])]
+	return [role,first,other,second,comparison,alternate]
+
 func _opening_debate_key() -> String:
 	return "%s:%d:%d" % [campaign.side,campaign.year,campaign.start_month]
 
@@ -10187,7 +10259,10 @@ func _opening_debate_intervene(choice: String, anchor: Control) -> void:
 func _switch_opening_debate_offer(role: String, offer: Dictionary, turn: int, previous: String) -> void:
 	if not advisor_dialog.visible or advisor_scene_step!=1 or campaign.turn!=turn or advisor_terms.is_empty() or not _action_allowed() or _staff_proposals().get(role,{})!=offer:
 		return
-	_open_advisor_role(role)
+	var focus: Dictionary = advisor_terms.get("goal_focus",{}).duplicate(true)
+	if not focus.is_empty() and _focused_goal_row(str(focus.get("name","")),campaign.victory.council_progress(campaign)["rows"])!=focus:
+		return
+	_open_advisor_role(role,{},false,{},focus)
 	if advisor_terms.is_empty() or advisor_terms.get("role","")!=role:
 		return
 	advisor_terms["opening_debate_previous"] = previous
@@ -10222,7 +10297,10 @@ func _render_opening_debate(role: String, offer: Dictionary, baseline: Dictionar
 	else:
 		_dialogue_bubble(answer,COUNCIL_OFFICES[second],OFFICE_ICONS[second],"“"+str(scene[5])+"”","수정 제안",_council_speaker(second))
 		var plans := _staff_proposals()
-		for candidate: String in _scenario_choice_roles(_scenario_council_brief()["roles"],plans):
+		var priorities: Array = _scenario_council_brief().get("roles",[])
+		if priorities.is_empty():
+			priorities = _national_story_context(plans).get("roles",[])
+		for candidate: String in _scenario_choice_roles(priorities,plans):
 			if candidate==role:
 				continue
 			var plan: Dictionary = plans[candidate]
@@ -10233,7 +10311,10 @@ func _render_opening_debate(role: String, offer: Dictionary, baseline: Dictionar
 		_label(answer,"대안을 열어도 지금 안이나 대안이 자동 집행되지는 않습니다.")
 
 func _render_opening_debate_reunion() -> void:
-	if playtest_session or campaign.turn<2 or campaign.turn>4 or not _opening_debate_key() in ["uk:1939:9","jp:1941:12","us:1941:12","pl:1939:9"]:
+	if playtest_session or campaign.turn<2:
+		return
+	var authored: bool = campaign.turn<=4 and _opening_debate_key() in ["uk:1939:9","jp:1941:12","us:1941:12","pl:1939:9"]
+	if not authored and not campaign.staff_council_enabled:
 		return
 	var records := campaign.last_council_dispatches()
 	var settlement := campaign.last_settlement_record()
@@ -10250,16 +10331,24 @@ func _render_opening_debate_reunion() -> void:
 			lost += 1
 	var role := "operations"
 	var response := "“잃은 거점부터 짚겠습니다. 지난 명령 하나가 원인이라고 단정하진 않겠습니다.”" if lost>0 else "“지난달과 같은 명령부터 내리지는 맙시다. 오늘 지켜야 할 것부터 다시 확인하죠.”"
-	if current.has("oil") and campaign.side=="jp":
+	if not authored:
+		role = "finance"
+		var upper: Dictionary = _regular_headquarters_brief().get("row",{})
+		response = "“현재 자금은 %d백만, 교역 계약은 %d건입니다. 지난 정산 이후의 상태를 기준으로 새 안건을 비교하시죠.”" % [int(campaign.economy.gold),campaign.trade.routes.size()]
+		if current.has("gold"):
+			response += " 월말 실제 자금은 %d백만이었습니다." % int(current["gold"])
+		if not upper.is_empty():
+			response += " 상부의 현재 목표: "+_regular_goal_progress_line(upper)+"."
+	elif current.has("oil") and campaign.side=="jp":
 		role = "logistics"
 		response = "“월말 창고에 석유가 %s 남았습니다. 계약 물량이 아니라 이 잔고를 기준으로 얘기하시죠.”" % _tonnes(int(current["oil"]))
-	if campaign.side=="us" and not settlement.is_empty():
+	if authored and campaign.side=="us" and not settlement.is_empty():
 		var yard := campaign.yard_review()
 		var events: Array = yard["events"]
 		var delivered := events.filter(func(item):return item["state"]=="delivered").size()
 		role = "shipyard"
 		response = "“월말 실제 인도 %d척, 아직 대기 중인 발주 %d건입니다. 아직 받지 않은 배는 없는 셈 치고 이번 명령을 정하시죠.”" % [delivered,yard["pending"].size()]
-	if current.has("gold") and campaign.side=="pl":
+	if authored and current.has("gold") and campaign.side=="pl":
 		role = "finance"
 		response = "“지난 정산에 남은 돈은 %d백만입니다. 다음 지출은 그 돈으로 감당해야 합니다.”" % int(current["gold"])
 	var clerk := "“지난달 회의에서 집행한 명령은 없습니다. 월말에 있었던 일은 별개로 보고하겠습니다.”"
@@ -11942,6 +12031,7 @@ func _render_national_story(proposals:Dictionary) -> void:
 	panel.name="NationalStoryCouncil"
 	_display_heading(_label(panel,"국가 전략 회의 · "+story["title"]),16)
 	_label(panel,"%s · %s · %d턴" % [story["scenario"],story["specialty"],campaign.turn])
+	_label(panel,_campaign_chapter(campaign,BudgetPlan.forecast(campaign))).name="NationalStoryStateChapter"
 	var offices:=campaign.staff_offices()
 	var named:int=offices.filter(func(o):return o["basis"]!="vacant").size()
 	var verified:int=offices.filter(func(o):return o["basis"]=="historical").size()
