@@ -354,9 +354,9 @@ func _test_regular_council_dispatch(ui) -> void:
 	await process_frame
 	await process_frame
 	var history: Button = ui.advisor_details.find_child("CouncilOlderHistoryToggle",true,false)
-	var jump: Button = ui.advisor_details.find_child("CouncilJumpResults",true,false)
+	var jump: Button = ui.advisor_dialog.find_child("CouncilJumpResults",true,false)
 	var unchanged: Dictionary = ui.saver.snapshot(restored)
-	check(history!=null and jump!=null,"older reports and quick results navigation are available")
+	check(history!=null and jump!=null and not ui.advisor_scroll.is_ancestor_of(jump),"older reports and fixed quick results navigation are available")
 	if jump!=null:
 		jump.pressed.emit()
 		await process_frame
