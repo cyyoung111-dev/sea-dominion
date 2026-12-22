@@ -183,6 +183,7 @@ func _run() -> void:
 	await _staff_narrative_all_campaigns(ui,saver)
 	await _staff_rollover_and_results(ui,saver)
 	await _national_goal_focus_paths(ui,saver)
+	await _focused_goal_receipt_paths(ui,saver)
 	_steel_two_meetings(ui,saver)
 	await _multiturn_economic_council(ui,saver)
 	await _trade_scene_followup(ui,saver)
@@ -3280,6 +3281,56 @@ func _national_goal_focus_paths(ui,saver) -> void:
 	ui.national_story_focus="경과 턴"
 	var reopened:Dictionary=ui._national_story_context(ui._staff_proposals())
 	check(not reopened["maintenance"] and reopened["focus"]=="보유 자금" and not reopened["roles"].is_empty(),"Lost achieved goal reopens meaningful choices")
+	ui._close_council();ui.campaign=previous;root.size=previous_size;ui._show_game();ui._refresh_campaign();await process_frame
+
+func _focused_goal_receipt_paths(ui,saver) -> void:
+	var previous=ui.campaign
+	var previous_size:=root.size
+	var g:=Game.new()
+	check(g.start("uk",0,["uk","us","pt","de"],"survival"),"Selected goal receipt fixture starts")
+	Historic.apply_resources(g,true);g.enable_staff_council()
+	ui._close_council();ui.campaign=g;ui.playtest_session=false;ui._show_game();ui._refresh_campaign()
+	root.size=Vector2i(360,740);await process_frame
+	ui._toggle_advisors();ui._choose_advisor_category("priority");await process_frame
+	var story:Dictionary=ui._national_story_context(ui._staff_proposals())
+	ui._choose_national_story_focus("보유 자금",story["scope"])
+	await process_frame
+	story=ui._national_story_context(ui._staff_proposals())
+	check(story["focus"]=="보유 자금" and "finance" in story["roles"],"Actual finance proposal belongs to selected goal")
+	var panel:Control=ui.advisor_details.find_child("NationalStoryCouncil",true,false)
+	var choice:Button=panel.find_child("NationalStoryChoice_finance",true,false)
+	check(choice!=null,"Actual national goal choice opens normal debate")
+	if choice==null:
+		ui._close_council();ui.campaign=previous;root.size=previous_size;ui._show_game();ui._refresh_campaign();return
+	choice.pressed.emit();await process_frame
+	var before:Dictionary=saver.snapshot(g)
+	check(ui.advisor_terms.get("goal_focus",{}).get("name")=="보유 자금" and ui.advisor_scene_step==0,"Focus travels into dialogue, not an execution bypass")
+	# A changed target alone is enough to invalidate the old review even when
+	# proposal, cash, turn and side are unchanged.
+	var old_target:int=int(g.victory.targets["gold"])
+	g.victory.targets["gold"]=old_target+1
+	ui.advisor_scene_step=2
+	check(not ui._execute_advice() and g.economy.gold==int(before["economy"]["gold"]) and g.council_dispatches.is_empty(),"Changed goal target rejects stale confirmed action")
+	g.victory.targets["gold"]=old_target
+	ui._choose_national_story_focus("보유 자금",story["scope"])
+	ui._open_national_goal_role("finance","보유 자금",story["scope"])
+	ui.advisor_scene_step=2
+	check(ui._execute_advice(),"Actual confirmed finance command executes")
+	var receipt:Dictionary=g.council_dispatches.back() if not g.council_dispatches.is_empty() else {}
+	var focus:Dictionary=g.council_focused_goal_receipt(receipt)
+	check(focus.get("name")=="보유 자금" and focus.get("before")==int(before["economy"]["gold"]) and focus.get("after")==g.economy.gold and focus.get("target")==old_target,"Actual selected goal receipt retains unchanged or changed numeric outcome")
+	var saved:=Game.new()
+	check(saver.restore(saved,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and saved.council_focused_goal_receipt(saved.council_dispatches.back())==focus,"Goal evidence survives save and reload")
+	check(saved.advance(),"Real monthly settlement after confirmed order")
+	var month:Dictionary=saved.council_focused_goal_followup(saved.last_council_dispatches().back())
+	check(month.get("name")=="보유 자금" and month.get("monthly")==saved.economy.gold and month.get("immediate")==focus.get("after"),"Verified next-month total uses saved settlement, not expected result")
+	ui._close_council();ui.campaign=saved;ui._show_game();ui._refresh_campaign();ui._toggle_advisors();ui._choose_advisor_category("priority");await process_frame
+	panel=ui.advisor_details.find_child("NationalStoryCouncil",true,false)
+	check(panel!=null and panel.find_child("NationalStoryFocusedGoal_0",true,false)!=null and panel.find_child("NationalStoryFocusedMonth_0",true,false)!=null,"Goal-specific immediate and month-end evidence visible in next meeting")
+	var corrupt:Dictionary=receipt.duplicate(true)
+	if corrupt.get("review",{}).has("goal_focus"):
+		corrupt["review"]["goal_focus"]["after"]=int(focus["before"])+12345
+		check(not saved._council_dispatch_review(corrupt["review"]).has("goal_focus"),"Inconsistent focused receipt is not presented as trusted evidence")
 	ui._close_council();ui.campaign=previous;root.size=previous_size;ui._show_game();ui._refresh_campaign();await process_frame
 
 func _multi_headquarters_paths(ui,saver) -> void:
