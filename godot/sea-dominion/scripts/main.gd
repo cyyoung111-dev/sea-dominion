@@ -61,6 +61,9 @@ const AFFILIATED_REGION_GOAL := "목표 해역 내 자국·동맹 항구"
 var advisor_has_debaters := false
 var advisor_back_button: Button
 var advisor_priority_button: Button
+var policy_trade_return: String = ""
+var policy_trade_return_turn: int = -1
+var policy_trade_return_section: String = ""
 var advisor_quick_sections: HBoxContainer
 var advisor_quick_results: Button
 var council_month_result := ""
@@ -1011,9 +1014,15 @@ func _confirm_turn() -> void:
 			available += 1
 	var deferred: Dictionary = campaign.council_deferred_move if not playtest_session else {}
 	var due: bool = deferred.get("due",-1)==campaign.turn
-	var alerts:Array[int]=campaign.current_port_alerts()
-	for warning:Dictionary in _council_opening_port_warnings():
+	var exact_alerts:Array[int]=campaign.current_port_alerts()
+	var alerts:Array[int]=exact_alerts.duplicate()
+	var warning_rows:=_council_opening_port_warnings(exact_alerts)
+	if not playtest_session:
+		alerts.clear()
+	for warning:Dictionary in warning_rows:
 		if int(warning["port"]) not in alerts:alerts.append(int(warning["port"]))
+	for id:int in exact_alerts:
+		if id not in alerts:alerts.append(id)
 	if available == 0 and not due and alerts.is_empty():
 		_advance_turn()
 		return
@@ -1042,13 +1051,19 @@ func _confirm_turn() -> void:
 				_scroll_to_council_priority_warning.call_deferred(card))
 	if not alerts.is_empty():
 		dialog.get_label().autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		dialog.dialog_text+="\n\n항구 경보 · "+_council_month_port_names(alerts)+" · 이번 월말 소유권 변동 위험. 지금 회의 또는 지도를 검토할 수 있습니다."
+		dialog.dialog_text+="\n\n항구 경보 · 실제 조건 확인 %d곳 / 일반 주의 %d곳 · %s. 소유권 변동을 보장하거나 예측하는 것이 아닙니다." % [exact_alerts.size(),alerts.size()-exact_alerts.size(),_council_month_port_names(alerts)]
 		dialog.add_button("경보 검토",true,"port_alert_review")
+		var wanted:int=alerts[0]
+		var expected_turn:int=campaign.turn
+		var expected_game:int=campaign.get_instance_id()
 		dialog.custom_action.connect(func(action):
 			if action!="port_alert_review":return
 			dialog.hide();dialog.queue_free()
+			if campaign.get_instance_id()!=expected_game or campaign.turn!=expected_turn:return
 			if not advisor_dialog.visible:_toggle_advisors()
-			_choose_advisor_category("priority"))
+			if advisor_dialog.visible:
+				_choose_advisor_category("priority")
+				_show_priority_port_comparison(wanted,expected_turn))
 	add_child(dialog)
 	dialog.confirmed.connect(func(): dialog.hide(); dialog.queue_free(); _advance_turn())
 	dialog.canceled.connect(dialog.queue_free)
@@ -3354,9 +3369,63 @@ func _toggle_council_economic_policy(turn_id: int) -> void:
 	_refresh_first_turn()
 	advisor_scroll.set_deferred("scroll_vertical",offset)
 
+func _policy_trade_context() -> bool:
+	if playtest_session or not campaign.economy.policy_tradeoffs or not campaign.foreign_council_enabled():return false
+	var active:Dictionary=campaign.NationalPolicyPlan.active(campaign)
+	return campaign.economy.policy=="trade" or active.get("policy","")=="trade"
+
+func _policy_trade_partner() -> String:
+	var friendly:Array=campaign.participants.filter(func(peer):return peer!=campaign.side and campaign.diplomacy.relation(campaign.side,peer) in ["peace","ally","truce"])
+	if friendly.is_empty():return ""
+	# Existing actual routes first. Otherwise a presently legal treaty quote.
+	for route:Dictionary in campaign.trade.routes:
+		if route["partner"] in friendly and not route.get("paused",false):
+			return str(route["partner"])
+	for peer:String in friendly:
+		var q:=_foreign_council_choice(peer,"treaty")
+		if not q.is_empty() and not q.has("error"):return peer
+	return str(friendly[0])
+
+func _open_policy_trade_agenda(expected_turn:int,expected_game:int,section:String="CouncilTradePolicyBridge") -> void:
+	if not advisor_dialog.visible or not advisor_terms.is_empty() or advisor_category not in ["priority","home"] or campaign.turn!=expected_turn or campaign.get_instance_id()!=expected_game or not _policy_trade_context():return
+	var source:String=advisor_category
+	var partner:String=_policy_trade_partner()
+	policy_trade_return=source
+	policy_trade_return_turn=campaign.turn
+	policy_trade_return_section=section
+	foreign_council_partner=partner
+	_choose_advisor_category("foreign")
+	var target:Control=advisor_details.find_child("ForeignCouncilLink",true,false)
+	if target!=null:_scroll_to_council_priority_warning.call_deferred(target)
+
+func _return_policy_trade_agenda(expected_turn:int) -> void:
+	if not advisor_dialog.visible or not advisor_terms.is_empty() or advisor_category!="foreign" or expected_turn!=campaign.turn or policy_trade_return_turn!=campaign.turn or policy_trade_return not in ["priority","home"]:return
+	var back:=policy_trade_return
+	var section:=policy_trade_return_section
+	policy_trade_return=""
+	policy_trade_return_turn=-1
+	policy_trade_return_section=""
+	_choose_advisor_category(back)
+	var target:Control=advisor_details.find_child(section,true,false)
+	if target!=null:_scroll_to_council_priority_warning.call_deferred(target)
+
+func _render_trade_policy_bridge(parent:VBoxContainer) -> void:
+	if not _policy_trade_context():return
+	var card:=_paper(parent,Color("#29444a"),true)
+	card.name="CouncilTradePolicyBridge"
+	var configured:int=campaign.trade.routes.size()
+	var paused:int=campaign.trade.routes.filter(func(r):return bool(r.get("paused",false))).size()
+	_label(card,"상업·무역 계획 · 등록 계약 %d건(일시 중단 %d건)" % [configured,paused]).name="CouncilTradePolicyStatus"
+	_label(card,"정책은 기존 수입 계약을 자동으로 만들지 않습니다. 실제 거래조건과 월말 입고는 따로 확인합니다.")
+	if not campaign.participants.any(func(peer):return peer!=campaign.side and campaign.diplomacy.relation(campaign.side,peer) in ["peace","ally","truce"]):
+		_label(card,"현재 협력 관계인 상대국이 없습니다. 먼저 외교 관계를 검토해야 합니다.")
+	var open:=_button(card,"교역·협정 조건 바로 검토",_open_policy_trade_agenda.bind(campaign.turn,campaign.get_instance_id()))
+	open.name="CouncilTradePolicyOpen";open.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;open.custom_minimum_size.y=44
+
 func _render_council_economic_policy(parent: VBoxContainer, held: Dictionary) -> void:
 	if not campaign.economy.policy_tradeoffs:
 		return
+	if advisor_category=="home":_render_trade_policy_bridge(parent)
 	var toggle := _button(parent,"경제 정책 비교 "+("접기" if council_economic_policy_open else "보기")+" · "+str(campaign.economy.POLICY_LABELS[campaign.economy.policy]),_toggle_council_economic_policy.bind(campaign.turn))
 	toggle.name = "CouncilEconomicPolicyToggle"
 	toggle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -7497,6 +7566,9 @@ var national_policy_duration := 3
 var foreign_council_ports: Dictionary = {}
 
 func _close_council() -> void:
+	policy_trade_return=""
+	policy_trade_return_turn=-1
+	policy_trade_return_section=""
 	foreign_council_partner = ""
 	foreign_council_ports.clear()
 	warning_comparison_port = -1
@@ -9886,10 +9958,11 @@ func _refresh_first_turn() -> void:
 
 # Cross-office trade-offs for the ordinary campaign. Opening a card only reviews it.
 # Forecast only from the map and the player's own readiness, not unseen fleets.
-func _council_opening_port_warnings() -> Array[Dictionary]:
+func _council_opening_port_warnings(exact_override: Variant = null) -> Array[Dictionary]:
 	var warnings: Array[Dictionary] = []
 	if campaign.side.is_empty() or (playtest_session and campaign.turn>3):
 		return warnings
+	var exact: Array = [] if playtest_session else (campaign.current_port_alerts() if exact_override==null else exact_override)
 	var stationed: Dictionary = {}
 	for fleet: Dictionary in campaign.naval.fleets:
 		if fleet["side"]==campaign.side and campaign.combat.strength(fleet,campaign.naval.ships)>0:
@@ -9897,16 +9970,19 @@ func _council_opening_port_warnings() -> Array[Dictionary]:
 	var home: int = int(campaign.goal.get("home",-1))
 	for port: Dictionary in campaign.ports:
 		var id: int = int(port["id"])
-		if port["owner"]!=campaign.side or stationed.has(id) or int(port.get("fort",0))>0:
+		var observed: bool = id in exact
+		if port["owner"]!=campaign.side or (not observed and (stationed.has(id) or int(port.get("fort",0))>0)):
 			continue
 		var nearby: Array[String] = []
 		for near: int in campaign.ai.adjacent_ports(id):
 			var holder: String = campaign.ports[near]["owner"]
 			if campaign.diplomacy.relation(campaign.side,holder)=="war" and not nearby.has(holder):
 				nearby.append(holder)
-		if not nearby.is_empty():
-			warnings.append({"port":id,"neighbors":nearby,"home":id==home})
+		if observed or not nearby.is_empty():
+			warnings.append({"port":id,"neighbors":nearby,"home":id==home,"observed":observed})
 	warnings.sort_custom(func(a: Dictionary,b: Dictionary):
+		if a["observed"]!=b["observed"]:
+			return a["observed"]
 		if a["home"]!=b["home"]:
 			return a["home"]
 		if a["neighbors"].size()!=b["neighbors"].size():
@@ -9996,7 +10072,8 @@ func _render_opening_port_warnings() -> void:
 	var card := _paper(advisor_details,Color("#3e3432"),true)
 	card.name = "CouncilOpeningPortWarnings"
 	_display_heading(_label(card,"%s · %d곳" % ["초반 항구 경보" if campaign.turn<=3 else "항구 방어 경보",warnings.size()]),16)
-	_label(card,"지도상 교전국 항구와 연결되어 있지만, 자국 주둔 함대와 요새가 없는 항구입니다. 점령 예측은 아닙니다.")
+	var actual:int=warnings.filter(func(w):return w.get("observed",false)).size()
+	_label(card,"현재 게임 조건 확인 %d곳 · 일반 주의 %d곳. 실제 위험 확인과 단순 인접 주의는 다릅니다. 점령 예측은 아닙니다." % [actual,warnings.size()-actual]).name="CouncilWarningRiskCounts"
 	var cap: int = campaign.ai.opening_capture_cap(campaign.turn)
 	if cap>=0:
 		_label(card,"신규 초급 · 이번 달 AI의 자국 항구 점령은 총 %d곳까지입니다. 교전은 제한하지 않습니다." % cap)
@@ -10008,7 +10085,9 @@ func _render_opening_port_warnings() -> void:
 		var names := PackedStringArray()
 		for owner: String in warning["neighbors"]:
 			names.append(_nation_name(owner))
-		_label(card,"%s · 인접 교전국: %s" % [_port_name(id),", ".join(names)])
+		var kind:String="현재 조건 확인" if warning.get("observed",false) else "일반 주의"
+		var related:String=" · 인접 교전국: "+", ".join(names) if not names.is_empty() else ""
+		_label(card,"%s · %s%s" % [_port_name(id),kind,related]).name="CouncilWarningRisk_"+str(id)
 		var map_button := _button(card,_port_name(id)+" 지도에서 보기",_open_council_port_warning.bind(id,campaign.turn,false))
 		map_button.name = "CouncilWarningMap_%d" % id
 		map_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -10139,7 +10218,9 @@ func _render_regular_council_priority(proposals: Dictionary) -> void:
 	var action: Button
 	if not warnings.is_empty():
 		var id := int(warnings[0]["port"])
-		reason = "%s · 인접한 교전국 항구가 있는데 주둔 함대와 요새가 없습니다. 점령 예측은 아닙니다." % _port_name(id)
+		var actual:int=warnings.filter(func(w):return w.get("observed",false)).size()
+		_label(card,"현재 확인 %d곳 · 일반 주의 %d곳" % [actual,warnings.size()-actual]).name="CouncilPriorityRiskCounts"
+		reason = ("%s · 현재 게임 상태에서 위험 조건 확인. 점령 예측은 아닙니다." if bool(warnings[0].get("observed",false)) else "%s · 인접한 교전국 항구가 있는데 주둔 함대와 요새가 없습니다. 점령 예측은 아닙니다.") % _port_name(id)
 		_label(card,reason).name = "CouncilPriorityReason"
 		action = _button(card,_port_name(id)+" 대응 비교",_show_priority_port_comparison.bind(id,campaign.turn))
 	elif diplomacy.get("action")=="extend" and int(diplomacy.get("remaining",0))==1:
@@ -10154,6 +10235,7 @@ func _render_regular_council_priority(proposals: Dictionary) -> void:
 		action.name = "CouncilPriorityReview"
 		action.custom_minimum_size.y = 44
 		action.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_render_trade_policy_bridge(card)
 
 # Authored opening briefs organize actual, currently legal proposals.
 # They do not award points, assign orders or change national victory tests.
@@ -11564,6 +11646,9 @@ func _render_foreign_council_link() -> void:
 	var panel := _paper(advisor_details,Color("#26444b"),true)
 	panel.name = "ForeignCouncilLink"
 	_display_heading(_label(panel,"상대국과 다음 회의"),16)
+	if policy_trade_return_turn==campaign.turn and policy_trade_return in ["priority","home"]:
+		var back:=_button(panel,"← 정책 회의로 돌아가기",_return_policy_trade_agenda.bind(campaign.turn))
+		back.name="CouncilTradePolicyReturn";back.custom_minimum_size.y=44
 	var peers := OptionButton.new()
 	peers.name = "ForeignCouncilPartner"
 	peers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -11899,6 +11984,22 @@ func _render_headquarters_port_followup(parent: VBoxContainer) -> void:
 		_label(panel,"상실 · "+_council_month_port_names(changes["lost"])).name = "HeadquartersPortLosses"
 	if not changes["gained"].is_empty():
 		_label(panel,"획득 · "+_council_month_port_names(changes["gained"])).name = "HeadquartersPortGains"
+	_label(panel,"전체 월말 소유권 변동입니다. 특정 결정의 효과로 단정하지 않습니다.")
+	var all_changes:=VBoxContainer.new()
+	all_changes.name="HeadquartersPortDetails"
+	all_changes.visible=false
+	if changes["lost"].size()+changes["gained"].size()>0:
+		var full:=_button(panel,"전체 변동 항구 보기",func():pass)
+		full.name="HeadquartersPortDetailsToggle"
+		full.custom_minimum_size.y=44
+		panel.add_child(all_changes)
+		for group:String in ["lost","gained"]:
+			for id:int in changes[group]:
+				_label(all_changes,("상실 · " if group=="lost" else "획득 · ")+_port_name(id)).name="HeadquartersPortEvent_"+str(id)
+		full.pressed.connect(func():
+			all_changes.visible=not all_changes.visible
+			full.text="전체 변동 접기" if all_changes.visible else "전체 변동 항구 보기")
+	else:all_changes.free()
 	var rows: Array = campaign.victory.council_progress(campaign)["rows"]
 	for row: Dictionary in rows:
 		if row["name"] in ["본토 유지","자국 항구","해역 확보"]:
@@ -12140,6 +12241,9 @@ func _render_national_policy_plan(parent:VBoxContainer, story:Dictionary) -> voi
 			_label(panel,"계획 방침 · "+campaign.economy.POLICY_LABELS[p["policy"]]+" / 현재 실제 방침 · "+campaign.economy.POLICY_LABELS[campaign.economy.policy])
 			var hold:=_button(panel,"계획 유지 · 추가 집행 없음",_keep_national_policy.bind(campaign.turn))
 			hold.name="NationalPolicyKeep"
+			if p["policy"]=="trade":
+				var trade:=_button(panel,"장기 계획 · 교역 협정 검토",_open_policy_trade_agenda.bind(campaign.turn,campaign.get_instance_id(),"NationalPolicyPlan"))
+				trade.name="NationalPolicyTradeLink";trade.custom_minimum_size.y=44
 			if p["policy"]!=campaign.economy.policy:_label(panel,"현재 정책이 계획과 다릅니다. 유지는 정책을 자동 변경하지 않습니다.")
 			var stop:=_button(panel,"계획 중단 검토",_review_national_policy_stop.bind(campaign.turn))
 			stop.name="NationalPolicyStop";stop.disabled=not campaign.NationalPolicyPlan.can_decide(campaign)

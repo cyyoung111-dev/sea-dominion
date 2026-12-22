@@ -214,6 +214,9 @@ func _run() -> void:
 	check(cloud._server_save_time("bad").is_empty() and cloud._server_status(2,"").contains("시각 미확인"),"Unknown server save time is not synthesized")
 	cloud.free()
 	await _month_port_change_followup(ui,saver)
+	var risk_trade_suite=preload("res://scripts/tests/risk_trade_handoff_suite.gd").new()
+	await risk_trade_suite.run(ui,saver)
+	n+=risk_trade_suite.n;failures+=risk_trade_suite.failures
 	await _fleet_battle_review_and_receipt(ui,saver)
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
@@ -1778,7 +1781,9 @@ func _later_port_warning_and_report(ui,saver) -> void:
 			if is_instance_valid(modal):
 				modal.confirmed.emit()
 			check(game.economy.gold==int(opening["economy"]["gold"])-60 and int(game.ports[id]["fort"])==1 and game.council_dispatches.size()==1,"Confirmed late defense charges once and writes one dispatch")
-			check(not ui._council_opening_port_warnings().any(func(w):return w["port"]==id),"Fortified port leaves the uncovered list immediately")
+			var after_warning:Array=ui._council_opening_port_warnings().filter(func(w):return w["port"]==id)
+			var still_actual:bool=id in game.current_port_alerts()
+			check(after_warning.size()==(1 if still_actual else 0) and (after_warning.is_empty() or after_warning[0].get("observed",false)),"Fortified port leaves general uncovered list; actual game alert remains only if independently confirmed")
 			check(game.advance(),"Late response advances to the next meeting")
 			var restored:=Game.new()
 			check(saver.restore(restored,JSON.parse_string(JSON.stringify(saver.snapshot(game)))),"Late response round-trips through the existing save schema")
