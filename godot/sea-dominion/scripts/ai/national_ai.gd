@@ -255,7 +255,8 @@ func _civilian_exchange(game, previous:Array[Dictionary]) -> void:
 		used[buyer]=true;used[supplier]=true
 
 func advance(game) -> void:
-	var previous:=civil_history(game) if staff_enabled else []
+	var previous:Array[Dictionary]=[]
+	if staff_enabled:previous=civil_history(game)
 	last_actions.clear()
 	var policy: Dictionary = LEVELS.data.get(difficulty, LEVELS.data["normal"])
 	# One budget across AI countries, per month. Only completed captures of
