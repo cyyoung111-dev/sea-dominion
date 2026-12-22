@@ -3471,7 +3471,9 @@ func _return_policy_trade_agenda(expected_turn:int) -> void:
 	policy_trade_return_section=""
 	_choose_advisor_category(back)
 	var target:Control=advisor_details.find_child(section,true,false)
-	if target!=null:_scroll_to_council_priority_warning.call_deferred(target)
+	if target!=null:
+		if back=="priority":_jump_council_section(section,campaign.turn)
+		else:_scroll_to_council_priority_warning.call_deferred(target)
 
 func _render_trade_policy_bridge(parent:VBoxContainer) -> void:
 	if not _policy_trade_context():return
@@ -12394,6 +12396,76 @@ func _render_national_policy_followup(panel:VBoxContainer,p:Dictionary,m:Diction
 		_label(card,"현재 확인된 물자·예비금 위험 없음 · 목표 달성 상태를 유지하는 선택도 가능합니다.")
 	_label(card,"이동과 검토는 비용을 차감하지 않습니다. 집행 시 별도 조건 확인이 필요합니다.")
 
+func _open_policy_implementation(offer:Dictionary,stamp:int,game_id:int,started:int) -> void:
+	if not _program_context(stamp) or advisor_category!="priority" or game_id!=campaign.get_instance_id():return
+	var plan:Dictionary=campaign.NationalPolicyPlan.active(campaign)
+	if plan.get("started",-1)!=started or not campaign.NationalPolicyPlan.implementation_offers(campaign).has(offer):return
+	var q:Dictionary=offer["quote"]
+	if offer["type"]=="program":
+		council_program_focus=q["category"]
+		_review_program_quote(q,stamp)
+	else:
+		council_civil_open=true
+		council_civil_kind=q["kind"]
+		_review_council_civil({"quote":q},stamp)
+
+func _open_policy_implementation_foreign(stamp:int,game_id:int,started:int) -> void:
+	if not _program_context(stamp) or advisor_category!="priority" or game_id!=campaign.get_instance_id():return
+	if campaign.NationalPolicyPlan.active(campaign).get("started",-1)!=started:return
+	policy_trade_return="priority"
+	policy_trade_return_turn=stamp
+	policy_trade_return_section="NationalPolicyImplementation"
+	foreign_council_partner=_policy_trade_partner() if _policy_trade_context() else ""
+	_choose_advisor_category("foreign")
+
+func _render_policy_implementation(panel:VBoxContainer) -> void:
+	var info:Dictionary=campaign.NationalPolicyPlan.implementation_review(campaign)
+	if info.is_empty():return
+	var card:=_paper(panel,Color("#31454a"),true)
+	card.name="NationalPolicyImplementation"
+	_display_heading(_label(card,"장기 계획 · 이번 달 실천"),16)
+	var pace:String="예정 진척 %d / 실제 %d · 중간 목표까지 %d · 남은 %d개월" % [info["checkpoint"],info["actual"],info["gap"],info["remaining"]]
+	if info["has_month"]:pace+=" · 지난달 실제 목표 %+d" % info["settled_change"]
+	_label(card,pace).name="NationalPolicyImplementationPace"
+	if int(info["program_target"])>0:
+		_label(card,"국가 발전 과제 실제 %d / %d" % [info["program_actual"],info["program_target"]]).name="NationalPolicyProgramProgress"
+	if info["has_month"] and int(info["behind"])>0:
+		_dialogue_bubble(card,COUNCIL_OFFICES["administration"],OFFICE_ICONS["administration"],"“계획 속도에 미달합니다. 정책만 유지해서는 부족합니다. 실제 내정·협정 집행과 보류 비용을 비교합시다.”","성과 재검토",_council_speaker("administration"))
+	elif info["has_month"] and int(info["settled_change"])==0 and int(info["gap"])>0:
+		_label(card,"지난달 목표 수치가 변하지 않았습니다. 유지와 구체적 집행을 함께 검토하세요.")
+	if not info["program_changes"].is_empty():
+		var labels:=PackedStringArray()
+		for row:Dictionary in info["program_changes"]:
+			labels.append(str(campaign.victory.PROGRAM_LABELS[row["category"]])+(" 충족" if row["met"] else " 상실"))
+		_label(card,"검증된 국가 발전 변화 · "+", ".join(labels)).name="NationalPolicyImplementationActual"
+	if info["status"]!="active":
+		_label(card,"이 계획은 종료되었습니다. 새 계획의 목표와 정책을 비교하십시오.");return
+	var offers:Array=campaign.NationalPolicyPlan.implementation_offers(campaign)
+	for i:int in range(offers.size()):
+		var offer:Dictionary=offers[i]
+		var q:Dictionary=offer["quote"]
+		var title:String
+		var balance:int
+		if offer["type"]=="program":
+			title=_program_quote_title(q)+" · "+_program_quote_terms(q)
+			balance=int(q["gold"])-int(q["cash"])
+		else:
+			title=_port_name(int(q["id"]))+" · "+str(campaign.government.CIVIL_INVESTMENTS[q["kind"]])+" · %d백만 / 부품 %s" % [q["cash"],_tonnes(q["parts"])]
+			balance=int(q["balance"])
+		var caption:String=title+"\n집행 후 자금 %d / 약정 예비금 %d백만" % [balance,info["reserve"]]
+		if int(info["cash_goal"])>0 and balance<int(info["cash_goal"]):caption+=" · 보유 자금 목표 미달"
+		if offer["type"]=="program":caption+=" · 미충족 발전 과제 검토"
+		else:caption+=" · 자원·세입의 실제 효과 비교"
+		var b:=_button(card,caption,_open_policy_implementation.bind(offer.duplicate(true),campaign.turn,campaign.get_instance_id(),int(info["started"])))
+		b.name="NationalPolicyImplementationOffer_%d" % i
+		b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size.y=44
+	var foreign:=_button(card,"외교·교역 대안 검토",_open_policy_implementation_foreign.bind(campaign.turn,campaign.get_instance_id(),int(info["started"])))
+	foreign.name="NationalPolicyImplementationForeign"
+	foreign.disabled=not campaign.foreign_council_enabled()
+	_button(card,"보류 · 예비금과 현재 방침 유지",_keep_national_policy.bind(campaign.turn)).name="NationalPolicyImplementationHold"
+	_label(card,"검토만으로 자원이나 승리 수치를 변경하지 않습니다. 실제 집행 비용·결과는 기존 명령과 정산으로 확인합니다.")
+
 func _render_national_policy_plan(parent:VBoxContainer, story:Dictionary) -> void:
 	if not campaign.NationalPolicyPlan.enabled(campaign):return
 	var panel:=_paper(parent,Color("#263e40"),true)
@@ -12428,6 +12500,7 @@ func _render_national_policy_plan(parent:VBoxContainer, story:Dictionary) -> voi
 			else:line="“아직 중간 목표에 미달합니다. 기존 정책의 직접 실적과 실제 거래·투자 결과를 함께 비교하십시오.”"
 			_dialogue_bubble(panel,COUNCIL_OFFICES["finance"],OFFICE_ICONS["finance"],line,"월말 결산",speaker)
 			_render_national_policy_followup(panel,p,m)
+		_render_policy_implementation(panel)
 		if p["status"]=="active":
 			_label(panel,"계획 방침 · "+campaign.economy.POLICY_LABELS[p["policy"]]+" / 현재 실제 방침 · "+campaign.economy.POLICY_LABELS[campaign.economy.policy])
 			var hold:=_button(panel,"계획 유지 · 추가 집행 없음",_keep_national_policy.bind(campaign.turn))
@@ -12728,6 +12801,9 @@ func _render_priority_brief(proposals:Dictionary) -> void:
 		if not ports.is_empty():report+=" · 항구 "+_council_month_port_counts(ports)
 		_label(card,report).name="PriorityBriefActual"
 	_label(card,"보류 시 월말 예상 자금 %d백만 · 석유 %s · 부품 %s" % [held["cash_due"],_tonnes(held["resources"]["oil"]),_tonnes(held["resources"]["parts"])]).name="PriorityBriefHoldForecast"
+	var implementation:Dictionary=campaign.NationalPolicyPlan.implementation_review(campaign)
+	if implementation.get("status","")=="active":
+		_label(card,"장기 계획 · 남은 %d개월 / 목표 %d 부족 · %s" % [implementation["remaining"],implementation["gap"],"실천 대안 검토" if int(implementation["gap"])>0 else "달성 상태 유지"]).name="PriorityBriefImplementation"
 	var ranked:Array[Dictionary]=[]
 	var warned:=_council_opening_port_warnings()
 	if not warned.is_empty():

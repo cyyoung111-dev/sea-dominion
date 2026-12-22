@@ -55,6 +55,18 @@ func _matrix(saver) -> void:
 			check(row.get("oil")==g.economy.resources["oil"] and resources.size()==4 and traded==int(row["trade"]["imports"])+int(row["trade"]["exports"]),"oil and per-material actual receipts "+side)
 			var review:Dictionary=Plan.review_followup(g)
 			check(review.get("settled_turn")==g.turn-1 and review.get("goal_gap",-1)>=0 and review.get("oil_flow")==g.oil_month_report(g.last_settlement_record()),"Next meeting uses settled policy evidence "+side)
+			var frozen:Dictionary=saver.snapshot(g)
+			var implementation:=Plan.implementation_review(g)
+			var offers:=Plan.implementation_offers(g)
+			check(implementation.get("actual")==row["goal"] and implementation.get("remaining")==duration-1 and implementation.get("has_month")==true,"Actual plan checkpoint "+side)
+			var valid:=offers.size()<=2
+			for offer:Dictionary in offers:
+				var oq:Dictionary=offer["quote"]
+				if offer["type"]=="program":
+					valid=valid and g.victory.program_quote(g,oq["category"],oq["subject"],oq["action"])==oq and int(oq["gold"])-int(oq["cash"])>=int(implementation["reserve"])
+				else:
+					valid=valid and g.government.civil_investment_quote(g,int(oq["id"]),oq["kind"])==oq and int(oq["balance"])>=int(implementation["reserve"])
+			check(valid and saver.snapshot(g)==frozen,"Implementation offers exact canonical read-only "+side)
 			var copied:=Game.new()
 			check(saver.restore(copied,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and copied.national_policy_plan==g.national_policy_plan,"actual settled plan survives save "+side)
 			count+=1
@@ -202,8 +214,66 @@ func _ui_cleanup(ui, previous, original_size:Vector2i) -> void:
 	ui.campaign=previous
 	ui._show_game()
 	ui._refresh_campaign()
+func _implementation_ui(ui,saver) -> void:
+	var tree:SceneTree=ui.get_tree()
+	var previous=ui.campaign
+	var size:Vector2i=tree.root.size
+	for spec:Array in [["pt",1,"trade","국가 발전 과제"],["jp",0,"industry","해역 확보"]]:
+		var g=_new(spec[0],spec[1])
+		var q:=Plan.quote(g,spec[2],3,spec[3])
+		check(Plan.confirm(g,q),"Commit before implementation "+str(spec))
+		ui.campaign=g;ui.playtest_session=false;ui._show_game();ui._refresh_campaign()
+		tree.root.size=Vector2i(360,740)
+		await tree.process_frame
+		ui._toggle_advisors();ui._choose_advisor_category("priority");await tree.process_frame
+		var frozen:Dictionary=saver.snapshot(g)
+		var shortcut:Button=ui.advisor_details.find_child("PriorityBriefPlan",true,false)
+		if shortcut!=null:shortcut.pressed.emit()
+		await tree.process_frame;await tree.process_frame
+		var foreign:Button=ui.advisor_details.find_child("NationalPolicyImplementationForeign",true,false)
+		if foreign!=null and not foreign.disabled:
+			foreign.pressed.emit();await tree.process_frame
+			var back:Button=ui.advisor_details.find_child("CouncilTradePolicyReturn",true,false)
+			check(ui.advisor_category=="foreign" and back!=null and saver.snapshot(g)==frozen,"Foreign review exact and read-only "+str(spec))
+			if back!=null:back.pressed.emit();await tree.process_frame;await tree.process_frame
+			else:ui._choose_advisor_category("priority");await tree.process_frame
+		var card:Control=ui.advisor_details.find_child("NationalPolicyImplementation",true,false)
+		var b:Button=ui.advisor_details.find_child("NationalPolicyImplementationOffer_0",true,false)
+		var offers:=Plan.implementation_offers(g)
+		check(card!=null and card.is_visible_in_tree() and b!=null and b.is_visible_in_tree() and not offers.is_empty() and saver.snapshot(g)==frozen,"Actual visible implementation button "+str(spec))
+		if b==null or offers.is_empty():
+			ui._close_council();continue
+		var chosen:Dictionary=offers[0]
+		var oq:Dictionary=chosen["quote"]
+		var before_gold:int=g.economy.gold
+		b.pressed.emit();await tree.process_frame
+		check(is_instance_valid(ui.civic_review) and saver.snapshot(g)==frozen,"No spending before real review "+str(spec))
+		if not is_instance_valid(ui.civic_review):
+			ui._close_council();continue
+		ui.civic_review.canceled.emit();await tree.process_frame
+		check(saver.snapshot(g)==frozen,"Cancel does not change game "+str(spec))
+		ui._open_policy_implementation(chosen,g.turn,g.get_instance_id(),1)
+		await tree.process_frame
+		if is_instance_valid(ui.civic_review):ui.civic_review.confirmed.emit();await tree.process_frame
+		check(g.economy.gold==before_gold-int(oq["cash"]),"Existing exact cost charged once "+str(spec))
+		if chosen["type"]=="program":
+			check(g.victory.program_status(g)[oq["category"]],"Actual development flag reached "+str(spec))
+		else:
+			check(int(g.ports[int(oq["id"])][oq["field"]])==int(oq["next"]),"Actual civilian development level reached "+str(spec))
+		var executed:Dictionary=saver.snapshot(g)
+		ui._open_policy_implementation(chosen,g.turn,g.get_instance_id(),1)
+		check(not is_instance_valid(ui.civic_review) and saver.snapshot(g)==executed,"Old action quote now stale "+str(spec))
+		ui._close_council()
+		check(g.advance(),"Real month with implementation "+str(spec))
+		var result:=Plan.implementation_review(g)
+		check(result["has_month"] and result["actual"]==g._council_goal_snapshot()[spec[3]]["actual"] and result["remaining"]==2,"Real next meeting checkpoint "+str(spec))
+		var loaded:=Game.new()
+		check(saver.restore(loaded,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and Plan.implementation_review(loaded)==result,"Implementation derived after load "+str(spec))
+	_ui_cleanup(ui,previous,size)
+
 func run(ui,saver) -> void:
 	await _ui(ui,saver)
+	await _implementation_ui(ui,saver)
 	_resource_evidence(saver)
 	_duration(saver)
 	_matrix(saver)
