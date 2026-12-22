@@ -166,7 +166,9 @@ static func regional_alliance_quote(game,peer:String) -> Dictionary:
 	# Require a real signed trade treaty before suggesting an alliance. This is
 	# a conservative advisory pathway, not a restriction on the existing UI.
 	var action:String="ally" if game.government.treaties.has(peer) else "treaty"
-	var cost:int=40 if action=="ally" else 30
+	var agreement:Dictionary=game.government.alliance_quote(game,peer) if action=="ally" else {}
+	if action=="ally" and agreement.has("error"):return {}
+	var cost:int=int(agreement.get("cost",0)) if action=="ally" else 30
 	if game.economy.gold-cost<int(info["reserve"]):return {}
 	if action=="treaty" and not game.government.treaty_blocker(game,peer).is_empty():return {}
 	var count:int=0
@@ -174,7 +176,7 @@ static func regional_alliance_quote(game,peer:String) -> Dictionary:
 		if port["owner"]==peer and int(port["region"])==int(game.goal["region"]):count+=1
 	if count==0:return {}
 	return {"peer":peer,"relation":relation,"turn":game.turn,"started":info["started"],"action":action,"cost":cost,
-		"balance":game.economy.gold-cost,"reserve":info["reserve"],"goal_before":info["actual"],"goal_add":count if action=="ally" else 0,"potential":count}
+		"balance":game.economy.gold-cost,"reserve":info["reserve"],"goal_before":info["actual"],"goal_add":count if action=="ally" and agreement.get("accepted",false) else 0,"potential":count,"agreement":agreement}
 
 # Requote before the original game command. Do not create a second relation
 # engine or modify victory evaluation; returns true only after actual execution.
@@ -185,7 +187,7 @@ static func confirm_regional_alliance(game,q:Dictionary) -> bool:
 		game.record_foreign_council_action(q["peer"],"treaty",q["relation"])
 		game.record_economic_council_choice("treaty",q["peer"])
 		return true
-	return game.government.negotiate(game,q["peer"],"ally")
+	return game.government.confirm_alliance(game,q["agreement"])
 
 # Separate immediate evaluator relevance, exact cost, and estimated recurring
 # benefit. Forecast uses existing isolated monthly settlement, not new rewards.
@@ -235,6 +237,7 @@ static func implementation_offers(game) -> Array[Dictionary]:
 			if not alliance.is_empty():allies.append(alliance)
 		allies.sort_custom(func(a,b):
 			if int(a["goal_add"])!=int(b["goal_add"]):return int(a["goal_add"])>int(b["goal_add"])
+			if a["action"]!=b["action"]:return a["action"]=="treaty"
 			if int(a["potential"])!=int(b["potential"]):return int(a["potential"])>int(b["potential"])
 			return str(a["peer"])<str(b["peer"]))
 		if not allies.is_empty():out.append({"type":"diplomacy","quote":allies[0]})

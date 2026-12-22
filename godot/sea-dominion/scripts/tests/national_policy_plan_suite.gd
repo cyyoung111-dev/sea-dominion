@@ -277,21 +277,115 @@ func _implementation_ui(ui,saver) -> void:
 		check(result["has_month"] and result["actual"]==g._council_goal_snapshot()[spec[3]]["actual"] and result["remaining"]==2,"Real next meeting checkpoint "+str(spec))
 		if chosen["type"]=="diplomacy":
 			var next:=Plan.regional_alliance_quote(g,oq["peer"])
-			check(not next.is_empty() and next["action"]=="ally" and next["goal_add"]>0,"Treaty unlocks actual next-turn alliance quote "+str(spec))
+			check(not next.is_empty() and next["action"]=="ally" and not next["agreement"]["accepted"] and next["goal_add"]==0,"Treaty alone cannot buy a historical JP-US alliance "+str(spec))
 			if not next.is_empty():
 				var old_goal:int=g._council_goal_snapshot()[spec[3]]["actual"]
 				var old_cash:int=g.economy.gold
-				check(Plan.confirm_regional_alliance(g,next) and g.economy.gold==old_cash-int(next["cost"]) and g._council_goal_snapshot()[spec[3]]["actual"]==old_goal+int(next["goal_add"]),"Canonical alliance actually contributes evaluator ports "+str(spec))
-				check(not Plan.confirm_regional_alliance(g,next),"Old alliance quote cannot execute twice")
+				var old_relation:String=g.diplomacy.relation(g.side,oq["peer"])
+				check(Plan.confirm_regional_alliance(g,next) and g.economy.gold==old_cash and g.diplomacy.relation(g.side,oq["peer"])==old_relation and g._council_goal_snapshot()[spec[3]]["actual"]==old_goal,"Decline: zero cost or artificial goal change "+str(spec))
+				check(not Plan.confirm_regional_alliance(g,next),"Old rejected quote cannot execute twice")
+				check(g.alliance_followup(oq["peer"]).get("receipt",{}).get("accepted",true)==false,"Actual decline retained in council journal")
 				result=Plan.implementation_review(g)
 
 		var loaded:=Game.new()
 		check(saver.restore(loaded,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and Plan.implementation_review(loaded)==result,"Implementation derived after load "+str(spec))
 	_ui_cleanup(ui,previous,size)
 
+func _alliance_contract(saver) -> void:
+	# Historical real opening, no invented relation or funding.
+	var g=_new("jp",0)
+	var q:Dictionary=g.government.alliance_quote(g,"us")
+	check(not q.has("error") and not q["accepted"],"Opening JP-US alliance not unconditional")
+	var frozen:Dictionary=saver.snapshot(g)
+	check(not g.government.negotiate(g,"us","ally") and saver.snapshot(g)==frozen,"Direct command cannot bypass refusal")
+	check(g.government.treaty(g,"us"),"Actual prior treaty")
+	check(g.government.alliance_quote(g,"us").has("error"),"Cannot advance treaty and alliance in same month")
+	var saved:=Game.new()
+	check(saver.restore(saved,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and saved.government.alliance_quote(saved,"us").has("error"),"Treaty wait survives load")
+	check(g.advance(),"Real post-treaty settlement")
+	q=g.government.alliance_quote(g,"us")
+	check(not q.has("error") and not q["accepted"] and q["cost"]==0 and q["treaty"],"Actual insufficient cooperation refusal")
+	var cash:int=g.economy.gold
+	var relation:String=g.diplomacy.relation(g.side,"us")
+	check(g.government.confirm_alliance(g,q) and g.economy.gold==cash and g.diplomacy.relation(g.side,"us")==relation,"Recorded rejection changes no cash or relation")
+	var follow:Dictionary=g.alliance_followup("us")
+	check(saver.restore(saved,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and saved.alliance_followup("us")==follow,"Refusal evidence save roundtrip")
+	check(g.advance() and g.alliance_followup("us")["turn"]==g.turn-1,"Refusal persists into next council")
+	# Rejection may be retried only with a fresh quote; direct command still cannot bypass.
+	check(not g.government.confirm_alliance(g,q),"Expired quote rejected")
+	var next:Dictionary=g.government.alliance_quote(g,"us")
+	check(not next.has("error") and not next["accepted"],"No automatic acceptance on next turn")
+	# Actual 1939 France/Australia with shared UK alignment and Germany as
+	# common adversary, from the real all-participant scenario.
+	var allied:=Game.new()
+	check(allied.start("fr",0,Game.GOALS.data.keys()),"Full historical participant start")
+	Historic.configure_regular(allied);allied.enable_staff_council()
+	check(allied.government.treaty(allied,"au") and allied.advance(),"Genuine earlier treaty and settlement")
+	var accept:Dictionary=allied.government.alliance_quote(allied,"au")
+	check(accept.get("accepted",false) and accept["common"].has("de") and accept["shared"].has("uk") and accept["conflict"].is_empty(),"Shared actual interests support acceptance")
+	if accept.get("accepted",false):
+		var old_gold:int=allied.economy.gold
+		var other_gold:int=allied.trade.treasury["au"]
+		check(allied.government.confirm_alliance(allied,accept) and allied.economy.gold==old_gold-int(accept["cost"]) and allied.trade.treasury["au"]==other_gold+int(accept["cost"]) and allied.diplomacy.relation("fr","au")=="ally","Actual accepted alliance transfers exact fee and updates relation")
+		check(not allied.government.confirm_alliance(allied,accept),"No duplicate accepted alliance")
+		check(saver.restore(saved,JSON.parse_string(JSON.stringify(saver.snapshot(allied)))) and saved.diplomacy.relation("fr","au")=="ally" and saved.alliance_followup("au")==allied.alliance_followup("au"),"Accepted relation and receipt survive save")
+	# Verify the blocker against actual opening third-country relationships.
+	var found:bool=false
+	for side:String in ["fr","uk","jp","de","su","us"]:
+		if found:break
+		var sample:=Game.new()
+		sample.start(side,2,Game.GOALS.data.keys());Historic.configure_regular(sample);sample.enable_staff_council()
+		for peer:String in sample.participants:
+			var conflict:Dictionary=sample.government.alliance_quote(sample,peer)
+			if conflict.get("reason")!="third_conflict":continue
+			found=true
+			var before:Dictionary=saver.snapshot(sample)
+			check(not conflict["accepted"] and not conflict["conflict"].is_empty() and not sample.government.negotiate(sample,peer,"ally") and saver.snapshot(sample)==before,"Real third-country conflict blocks direct command")
+			break
+	check(found,"Real third-country conflict fixture")
+
+
+func _alliance_ui(ui,saver) -> void:
+	var tree:SceneTree=ui.get_tree();var previous=ui.campaign;var original:Vector2i=tree.root.size
+	tree.root.size=Vector2i(360,740)
+	for path:String in ["foreign","workspace"]:
+		var g=_new("jp",0)
+		ui.campaign=g;ui.playtest_session=false;ui._show_game();ui._refresh_campaign();await tree.process_frame
+		var frozen:Dictionary=saver.snapshot(g)
+		if path=="foreign":
+			ui._toggle_advisors();ui.foreign_council_partner="us";ui._choose_advisor_category("foreign");await tree.process_frame
+			var b:Button=ui.advisor_details.find_child("ForeignAllianceReview",true,false)
+			check(b!=null and not b.disabled and b.is_visible_in_tree(),"Actual foreign council proposal button")
+			if b!=null:b.pressed.emit();await tree.process_frame
+		else:
+			ui._open_tab(2);await tree.process_frame
+			ui._select_value(ui.partner_choice,"us");ui._select_value(ui.command_choice,"ally")
+			ui._government_command();await tree.process_frame
+		check(is_instance_valid(ui.civic_review) and ui.civic_review.dialog_text.contains("거절") and saver.snapshot(g)==frozen,"Both surfaces use common refusal quote "+path)
+		if not is_instance_valid(ui.civic_review):
+			ui._close_council();continue
+		ui.civic_review.canceled.emit();await tree.process_frame
+		check(saver.snapshot(g)==frozen,"Cancel preserves all state "+path)
+		if path=="foreign":ui._review_shared_alliance("us",true)
+		else:ui._government_command()
+		await tree.process_frame
+		if is_instance_valid(ui.civic_review):ui.civic_review.confirmed.emit();await tree.process_frame
+		check(g.economy.gold==int(frozen["economy"]["gold"]) and g.alliance_followup("us").get("receipt",{}).get("accepted",true)==false,"Actual declined proposal receipt without charge "+path)
+		ui._close_council()
+		check(g.advance(),"Next month for recorded refusal "+path)
+		ui._refresh_campaign();ui._toggle_advisors();ui._choose_advisor_category("priority");await tree.process_frame
+		check(ui.advisor_details.find_child("PriorityAllianceFollowup",true,false)!=null,"Next council exposes actual rejected proposal "+path)
+		var next:Button=ui.advisor_details.find_child("PriorityAllianceReview",true,false)
+		if next!=null:next.pressed.emit();await tree.process_frame
+		check(ui.advisor_category=="foreign" and ui.foreign_council_partner=="us" and ui.advisor_details.find_child("ForeignAllianceFollowup",true,false)!=null,"Direct follow-up to same partner "+path)
+		ui._close_council()
+	_ui_cleanup(ui,previous,original)
+
 func run(ui,saver) -> void:
 	await _ui(ui,saver)
 	await _implementation_ui(ui,saver)
+	_alliance_contract(saver)
+	await _alliance_ui(ui,saver)
 	_resource_evidence(saver)
 	_duration(saver)
 	_matrix(saver)

@@ -1095,6 +1095,13 @@ func _council_dispatch_review(raw: Variant) -> Dictionary:
 			var matching:Array=clean.get("goals",[]).filter(func(x):return x.get("name")==name)
 			if (row["before"]==row["after"] and matching.is_empty()) or (matching.size()==1 and matching[0]==row):
 				if clean.get("goal_checked",false):clean["goal_focus"]=row
+	var alliance:Variant=raw.get("alliance")
+	if alliance is Dictionary and clean.get("role")=="diplomacy" and alliance.get("peer") is String and alliance["peer"]!=side and participants.has(alliance["peer"]) and alliance.get("accepted") is bool and alliance.get("reason") in ["accepted","third_conflict","historical_adversary","treaty_required","insufficient_interest"] and alliance["accepted"]==(alliance["reason"]=="accepted") and _plan_int(alliance.get("response"),-200,200) and _plan_int(alliance.get("minimum"),32,44) and _plan_int(alliance.get("cost"),0,150) and (int(alliance["cost"])>=45 if alliance["accepted"] else int(alliance["cost"])==0) and alliance.get("conflict") is Array:
+		var conflicts:Array=[]
+		for peer:Variant in alliance["conflict"]:
+			if peer is String and peer not in [side,alliance["peer"]] and participants.has(peer) and peer not in conflicts:conflicts.append(peer)
+		if conflicts.size()==alliance["conflict"].size() and (not conflicts.is_empty())==(alliance["reason"]=="third_conflict"):
+			clean["alliance"]={"peer":alliance["peer"],"accepted":alliance["accepted"],"reason":alliance["reason"],"response":int(alliance["response"]),"minimum":int(alliance["minimum"]),"cost":int(alliance["cost"]),"conflict":conflicts}
 	var policy_change: Variant = raw.get("economic_policy")
 	if policy_change is Dictionary and clean.get("role")=="finance" and economy.POLICY_LABELS.has(policy_change.get("from","")) and economy.POLICY_LABELS.has(policy_change.get("to","")) and policy_change["from"]!=policy_change["to"] and policy_change.get("adviser") is String and _civil_review_person(policy_change["adviser"]):
 		clean["economic_policy"]={"from":policy_change["from"],"to":policy_change["to"],"adviser":policy_change["adviser"]}
@@ -1377,6 +1384,16 @@ func council_focused_goal_followup(entry:Dictionary) -> Dictionary:
 	var name:String=str(focus.get("name",""))
 	if not end.has(name) or end[name]["target"]!=focus.get("target"):return {}
 	return {"name":name,"immediate":int(focus["after"]),"monthly":int(end[name]["actual"]),"target":int(focus["target"])}
+
+# Most recent actual proposal receipt, including refusal. Display-only evidence
+# is bounded by the existing dispatch journal and never modifies relations.
+func alliance_followup(peer:String="") -> Dictionary:
+	for i:int in range(council_dispatches.size()-1,-1,-1):
+		var entry:Dictionary=council_dispatches[i]
+		var receipt:Dictionary=entry.get("review",{}).get("alliance",{})
+		if not receipt.is_empty() and (peer.is_empty() or receipt["peer"]==peer):
+			return {"turn":int(entry["turn"]),"receipt":receipt.duplicate(true),"relation":diplomacy.relation(side,receipt["peer"])}
+	return {}
 
 func previous_office_dispatches(role: String) -> Array[Dictionary]:
 	var records: Array[Dictionary] = []
