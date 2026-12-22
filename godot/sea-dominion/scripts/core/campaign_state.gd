@@ -97,6 +97,7 @@ func advance() -> bool:
 	if battle_active or side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
 		return false
 	var before: Dictionary = monthly_snapshot()
+	var goals_before: Dictionary = _council_goal_snapshot()
 	var due := council_deferred_move.duplicate() if council_deferred_move.get("due",-1)==turn else {}
 	var watch := _port_watch()
 	var observed := _economic_council_markets()
@@ -125,6 +126,7 @@ func advance() -> bool:
 	naval.recover_crews()
 	var finished: Array[Dictionary] = naval.finish_orders(turn,ports)
 	var record := {"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep,"port_report":_port_turn_report(watch)}
+	record["goals_before"]=goals_before
 	if not due.is_empty():
 		record["deferred_move_expiry"] = {"origin":due["origin"],"port":due["port"]}
 	_record_council_plan_yard_events(finished)
@@ -132,6 +134,7 @@ func advance() -> bool:
 	if not own_order_events.is_empty():
 		record["yard_events"] = own_order_events
 	outcome = victory.evaluate(self)
+	record["goals_after"]=_council_goal_snapshot(outcome)
 	var steel_report:=_steel_month_report(steel_bids)
 	if not steel_report.is_empty():
 		record["steel_council"]=steel_report
@@ -627,6 +630,90 @@ func restore_council_plan(raw: Variant) -> void:
 	council_plan = {"kind":kind,"started":born,"port":port,"ship":key,"due":due,"stage":phase}
 	if phase=="assigned":
 		council_plan["assigned"] = int(raw["assigned"])
+
+# Only the existing victory evaluator supplies these goals. History is
+# optional presentation evidence, retained in the existing 12-month journal.
+func _council_goal_snapshot(evaluated: Dictionary = {}) -> Dictionary:
+	var result := {}
+	if evaluated.is_empty(): evaluated=victory.evaluate(self)
+	for row: Array in evaluated["conditions"]:
+		result[row[0]]={"actual":int(row[1]),"target":int(row[2])}
+	return result
+
+func regular_quarter_focus(quarter: int, rows: Dictionary = {}) -> String:
+	if rows.is_empty(): rows=_council_goal_snapshot()
+	var sequence := ["해역 확보","자국 항구","본토 유지"]
+	if goal.get("mode","national")=="survival" or (rows.has("보유 자금") and not rows.has("해역 확보")):
+		sequence=["보유 자금","국가 발전 과제","본토 상업","본토 유지"]
+		if rows.has("비교전 상태"):
+			sequence.insert(1,"비교전 상태")
+	var focus: Array=sequence.filter(func(name):return rows.has(name))
+	return str(focus[quarter % focus.size()]) if quarter>=0 and not focus.is_empty() else ""
+
+func _read_council_goal_snapshot(record: Dictionary, phase: String, expected_turn: int, current: Dictionary) -> Dictionary:
+	if int(record.get("turn",0))!=expected_turn or phase not in ["before","after"]:
+		return {}
+	var raw: Variant = record.get("goals_"+phase)
+	var measured: Variant = record.get(phase)
+	if not raw is Dictionary or not measured is Dictionary or raw.size()!=current.size():
+		return {}
+	var result := {}
+	for name: String in current:
+		var value: Variant=raw.get(name)
+		if not value is Dictionary:
+			return {}
+		var actual: Variant=value.get("actual")
+		var target: Variant=value.get("target")
+		if not (actual is int or actual is float) or not is_finite(float(actual)) or actual!=floorf(float(actual)) or absf(float(actual))>1000000000.0:
+			return {}
+		if not (target is int or target is float) or target!=int(current[name]["target"]) or (name!="보유 자금" and actual<0):
+			return {}
+		if name=="보유 자금" and actual!=measured.get("gold"): return {}
+		if name=="자국 항구" and actual!=measured.get("ports"): return {}
+		if name=="경과 턴" and actual!=expected_turn-(1 if phase=="after" else 2): return {}
+		if name in ["본토 유지","비교전 상태"] and actual not in [0,1]: return {}
+		if name in ["해역 확보","자국 항구"] and actual>ports.size(): return {}
+		result[name]={"name":name,"actual":int(actual),"target":int(target),"missing":maxi(0,int(target)-int(actual))}
+	return result
+
+# Quarter summaries use the 12-month chronicle, not the three-month
+# dispatch window; the previous quarter stays accessible all three months.
+func _quarter_goal_record(expected_turn: int) -> Dictionary:
+	for record: Dictionary in chronicle:
+		if int(record.get("turn",0))==expected_turn:
+			return record
+	return {}
+
+# The most recently completed scheduled quarter remains visible for three
+# turns. Old saves can have a missing history; never infer past progress from
+# current values. Opening-quarter history starts at first settlement check.
+func regular_quarter_review() -> Dictionary:
+	var next_start: int=turn-((turn-1)%3)
+	if next_start<=1:
+		return {}
+	var start:=next_start-3
+	var current:=_council_goal_snapshot()
+	var focus:=regular_quarter_focus(int((start-1)/3.0),current)
+	if focus.is_empty(): return {}
+	var close:=_read_council_goal_snapshot(_quarter_goal_record(next_start),"after",next_start,current)
+	if close.is_empty():
+		return {"start":start,"end":next_start-1,"focus":focus,"verified":false}
+	var baseline: Dictionary={}
+	var baseline_turn:=start
+	var baseline_phase:="after"
+	if start>1:
+		baseline=_read_council_goal_snapshot(_quarter_goal_record(start),"after",start,current)
+	if baseline.is_empty():
+		baseline=_read_council_goal_snapshot(_quarter_goal_record(start+1),"before",start+1,current)
+		baseline_phase="before"
+	var changes: Array[Dictionary]=[]
+	if not baseline.is_empty():
+		for name: String in close:
+			if name=="경과 턴" or name==focus or int(close[name]["actual"])==int(baseline[name]["actual"]): continue
+			changes.append({"before":baseline[name],"after":close[name]})
+	return {"start":start,"end":next_start-1,"focus":focus,"verified":true,"closed":close[focus],
+		"baseline":baseline.get(focus,{}),"baseline_turn":baseline_turn,"baseline_phase":baseline_phase,
+		"changes":changes}
 
 func last_settlement_record() -> Dictionary:
 	if chronicle.is_empty() or int(chronicle.back().get("turn",0))!=turn:

@@ -178,6 +178,7 @@ func _run() -> void:
 	_oil_shortfall_history(ui,saver)
 	_foreign_story_resource_paths(ui,saver)
 	await _multi_headquarters_paths(ui,saver)
+	await _quarter_headquarters_paths(ui,saver)
 	_steel_two_meetings(ui,saver)
 	await _multiturn_economic_council(ui,saver)
 	await _trade_scene_followup(ui,saver)
@@ -2878,6 +2879,75 @@ func _oil_shortfall_history(ui,saver) -> void:
 	box.free()
 	ui.campaign=prev
 
+
+func _quarter_headquarters_paths(ui,saver) -> void:
+	var previous=ui.campaign
+	var previous_size:=root.size
+	var game:=Game.new()
+	check(game.start("nl",0,["nl","pt","no"],"survival"),"Quarter result starts from ordinary national campaign")
+	game.diplomacy.change("nl","pt","peace")
+	game.diplomacy.change("nl","no","peace")
+	check(game.regular_quarter_review().is_empty(),"No previous quarter on initial meeting")
+	var expected:=game.regular_quarter_focus(0)
+	check(expected=="보유 자금","Survival regular directive selects actual treasury target")
+	for month: int in range(3):
+		check(game.advance(),"Actual quarterly month's settlement")
+	check(game.turn==4,"Completed three months")
+	var review:=game.regular_quarter_review()
+	check(review.get("verified",false) and review.get("focus")==expected and review.get("start")==1 and review.get("end")==3,"Turn four displays previous actual directive")
+	var final_row: Dictionary=game.victory.council_progress(game)["rows"].filter(func(row):return row["name"]==expected)[0]
+	check(review.get("closed",{})==final_row and review.get("baseline_phase")=="before","Closing state uses the evaluator, first-quarter baseline is explicitly pre-settlement")
+	var saved: Dictionary=saver.snapshot(game)
+	var restored:=Game.new()
+	check(saver.restore(restored,saved) and restored.regular_quarter_review()==review,"Quarter evidence survives existing saves")
+	var invalid: Dictionary=saved.duplicate(true)
+	invalid["chronicle"].back()["goals_after"]["보유 자금"]["actual"]+=999
+	var invalid_game:=Game.new()
+	check(saver.restore(invalid_game,invalid) and not invalid_game.regular_quarter_review().get("verified",false),"Contradictory optional history cannot be reported as actual")
+	var legacy: Dictionary=saved.duplicate(true)
+	for record: Dictionary in legacy["chronicle"]:
+		record.erase("goals_before")
+		record.erase("goals_after")
+	var old:=Game.new()
+	check(saver.restore(old,legacy) and not old.regular_quarter_review().get("verified",false),"Old saves remain valid; unavailable historical result not inferred")
+	ui._close_council()
+	ui.campaign=game
+	ui.playtest_session=false
+	ui._show_game()
+	ui._refresh_campaign()
+	await process_frame
+	root.size=Vector2i(360,740)
+	ui._toggle_advisors()
+	ui._choose_advisor_category("priority")
+	var card: Control=ui.advisor_details.find_child("QuarterDirectiveReview",true,false)
+	var action: Button=ui.advisor_details.find_child("QuarterDirectiveFollowup",true,false)
+	check(card!=null and card.find_child("QuarterDirectiveActual",true,false)!=null and card.find_child("QuarterDirectiveDelta",true,false)!=null,"Quarter result and delta appear at 360px")
+	if action!=null:
+		root.size=Vector2i(412,820)
+		await process_frame
+		check(action.get_global_rect().end.x<=root.size.x+1,"Quarter direct action remains in 412px viewport")
+		var snap: Dictionary=saver.snapshot(game)
+		action.pressed.emit()
+		check(ui.advisor_category=="home" and snap==saver.snapshot(game),"Past directive navigates to its real current agenda with no spend")
+	else:
+		check(false,"Quarter follow-up action exists")
+	check(game.advance() and game.advance() and game.regular_quarter_review()==review,"Previous quarter stays intact on turns five and six")
+	check(game.advance() and game.regular_quarter_review().get("start")==4 and game.regular_quarter_review().get("verified",false) and game.regular_quarter_review().get("baseline_phase")=="after","Next completed quarter moves to actual prior opening settlement")
+	for dataset: Array in [["uk",["uk","no","pt"]],["pt",["pt","uk","no"]]]:
+		var other:=Game.new()
+		check(other.start(dataset[0],0,dataset[1],"national"),"Quarter fixture "+str(dataset[0]))
+		var initial_focus:=other.regular_quarter_focus(0)
+		for month: int in range(3):
+			check(other.advance(),"Actual national quarter month "+str(dataset[0]))
+		var out:=other.regular_quarter_review()
+		check(out.get("verified",false) and out.get("focus")==initial_focus and out.get("closed",{})==other.victory.council_progress(other)["rows"].filter(func(row):return row["name"]==initial_focus)[0],"National quarter result uses its distinct evaluator data "+str(dataset[0]))
+
+	ui._close_council()
+	ui.campaign=previous
+	root.size=previous_size
+	ui._show_game()
+	ui._refresh_campaign()
+	await process_frame
 
 func _multi_headquarters_paths(ui,saver) -> void:
 	var multiple:=Game.new()
