@@ -105,6 +105,8 @@ func advance() -> bool:
 	var observed := _economic_council_markets()
 	government.record_admin_month(self)
 	economy.settle(ports, side, naval.lengths(side), 1.0, true, government.administrator_income(self))
+	var policy_effect: Dictionary = economy.last_policy_effect.duplicate()
+	_settle_council_policy(active_economic_policy,policy_effect)
 	var oil_market: Dictionary=trade.allocate_rival_oil(self,ports,true)
 	var steel_bids: Array[Dictionary]=trade.allocate_rival_steel(self,ports,economy,true)
 	trade.settle(side, ports, economy, diplomacy,oil_market)
@@ -131,7 +133,7 @@ func advance() -> bool:
 	var record := {"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep,"port_report":_port_turn_report(watch)}
 	record["goals_before"]=goals_before
 	if not active_economic_policy.is_empty():
-		record["economic_policy"]={"policy":active_economic_policy,"cost":int(active_policy_terms["cost"]),"income":int(active_policy_terms["income"])}
+		record["economic_policy"]={"policy":active_economic_policy,"cost":int(active_policy_terms["cost"]),"income":int(active_policy_terms["income"]),"direct":policy_effect}
 	if not due.is_empty():
 		record["deferred_move_expiry"] = {"origin":due["origin"],"port":due["port"]}
 	_record_council_plan_yard_events(finished)
@@ -870,7 +872,21 @@ func _council_dispatch_review(raw: Variant) -> Dictionary:
 	var policy_change: Variant = raw.get("economic_policy")
 	if policy_change is Dictionary and clean.get("role")=="finance" and economy.POLICY_LABELS.has(policy_change.get("from","")) and economy.POLICY_LABELS.has(policy_change.get("to","")) and policy_change["from"]!=policy_change["to"] and policy_change.get("adviser") is String and _civil_review_person(policy_change["adviser"]):
 		clean["economic_policy"]={"from":policy_change["from"],"to":policy_change["to"],"adviser":policy_change["adviser"]}
+		var projected: Dictionary = _policy_effect_record(policy_change.get("forecast",{}))
+		if not projected.is_empty():
+			clean["economic_policy"]["forecast"]=projected
 	var advice: Variant = raw.get("advice")
+	if advice is Dictionary and advice.get("kind")=="policy" and clean.get("role")=="finance" and clean.has("economic_policy"):
+		var change: Dictionary = clean["economic_policy"]
+		var metric: String = str(advice.get("metric",""))
+		var allowed: Array = {"industry":["steel","parts"],"security":["food"],"trade":["gold"]}.get(change["to"],[])
+		if metric in allowed and not str(change["adviser"]).is_empty() and advice.get("person")==change["adviser"] and _plan_int(advice.get("target"),1,9999) and change.get("forecast",{}).get(metric)==int(advice["target"]):
+			var target := int(advice["target"])
+			var evidence := {"person":change["adviser"],"kind":"policy","metric":metric,"target":target}
+			if _plan_int(advice.get("actual"),0,9999) and advice.get("outcome")==_policy_advice_outcome(int(advice["actual"]),target):
+				evidence.merge({"actual":int(advice["actual"]),"outcome":advice["outcome"]})
+			clean["advice"]=evidence
+		return clean
 	# Civil investment is a distinct dated commitment, not a forecast of total
 	# national income. A vacant office still records the outcome, but earns no trust.
 	if advice is Dictionary and clean.get("role")=="administration" and advice.get("kind")=="investment":
@@ -932,6 +948,50 @@ func _civil_review_outcome(kind: String, was: int, target: int, actual: int, ret
 	if kind=="repair":
 		return "met" if actual<=target else ("partial" if actual<was else "missed")
 	return "met" if actual>=target else ("partial" if actual>was else "missed")
+
+func _policy_effect_record(raw: Variant) -> Dictionary:
+	if not raw is Dictionary:
+		return {}
+	var clean := {}
+	for key: String in ["gold","steel","food","oil","parts"]:
+		if not _plan_int(raw.get(key),-9999,9999):
+			return {}
+		clean[key]=int(raw[key])
+	return clean
+
+func _policy_advice_outcome(actual: int, target: int) -> String:
+	return "met" if actual>=target else ("partial" if actual>0 else "missed")
+
+# Credit only the named original adviser who recommended the selected policy.
+# Score its direct measured contribution, not unrelated trade or country events.
+func _settle_council_policy(active: String, effect: Dictionary) -> void:
+	for dispatch: Dictionary in council_dispatches:
+		var review: Dictionary = dispatch.get("review",{})
+		var advice: Dictionary = review.get("advice",{})
+		if dispatch["turn"]!=turn or advice.get("kind")!="policy" or advice.has("outcome") or review.get("economic_policy",{}).get("to")!=active:
+			continue
+		var actual := maxi(0,int(effect.get(advice["metric"],0)))
+		advice.merge({"actual":actual,"outcome":_policy_advice_outcome(actual,int(advice["target"]))})
+
+func economic_policy_followup() -> Dictionary:
+	if not economy.policy_tradeoffs or turn<=1:
+		return {}
+	var last := last_settlement_record()
+	var policy: Variant = last.get("economic_policy",{})
+	if not policy is Dictionary or not economy.POLICY_LABELS.has(policy.get("policy","")):
+		return {}
+	var actual := _policy_effect_record(policy.get("direct",{}))
+	if actual.is_empty():
+		return {} # older saved reports did not measure the direct contribution
+	var result := {"policy":policy["policy"],"actual":actual,"turn":turn-1}
+	for entry: Dictionary in last_council_dispatches():
+		var review: Dictionary = entry.get("review",{})
+		var p: Dictionary = review.get("economic_policy",{})
+		if p.get("to")==result["policy"] and not _policy_effect_record(p.get("forecast",{})).is_empty():
+			result["decision"]=p.duplicate(true)
+			result["advice"]=review.get("advice",{}).duplicate(true)
+			break
+	return result
 
 # Evaluate after the complete month's other actors and events, once, against
 # the actual retained investment. The original adviser stays bound to this record.
@@ -1122,6 +1182,17 @@ func restore_council_dispatches(raw: Variant) -> void:
 		if civil.get("kind","")=="investment" and int(stamp)==turn:
 			for key: String in ["actual","retained","outcome"]:
 				civil.erase(key)
+		if civil.get("kind","")=="policy":
+			if int(stamp)==turn:
+				civil.erase("actual")
+				civil.erase("outcome")
+			else:
+				var settlement := council_dispatch_settlement(int(stamp))
+				var monthly: Variant = settlement.get("economic_policy",{})
+				var measured := _policy_effect_record(monthly.get("direct",{})) if monthly is Dictionary else {}
+				if measured.is_empty() or monthly.get("policy")!=clean.get("economic_policy",{}).get("to") or not civil.has("actual") or civil["actual"]!=maxi(0,int(measured.get(civil["metric"],0))):
+					civil.erase("actual")
+					civil.erase("outcome")
 		if not clean.is_empty():
 			council_dispatches.back()["review"] = clean
 		counts[stamp] = int(counts.get(stamp,0))+1

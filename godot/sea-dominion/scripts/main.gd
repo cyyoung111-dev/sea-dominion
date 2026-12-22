@@ -3244,6 +3244,12 @@ func _review_economic_policy(choice: String, turn_id: int, from_council: bool) -
 			goal_line = "\n승리 목표 자금 %d / 월말 예상 %d백만" % [int(condition[2]),int(q["after"]["cash_due"])]
 			break
 	var terms := "%s → %s\n%s\n국가 특성 · %s\n%s: %s\n%s: %s\n현재 정책 대비 %s%s\n즉시 차감 없음 · 이달 확정 후 다음 달 재검토" % [campaign.economy.POLICY_LABELS[q["from"]],name,campaign.economy.POLICY_NOTES[choice],profile[0],speaker,finance_view,domestic_name,domestic_view,_forecast_delta(q["before"],q["after"]),goal_line]
+	var recommendation: Dictionary = q["recommendation"]
+	terms += "\n균형 정책 대비 직접 효과 · "+_policy_effect_line(q["after"]["policy_effect"])
+	if not recommendation.is_empty():
+		terms += "\n재정 검토 권고 · "+str(campaign.economy.POLICY_LABELS[recommendation["choice"]])+" ("+_policy_metric_label(recommendation["metric"])+")"
+		if recommendation["choice"]==choice and not str(q["adviser"]).is_empty():
+			terms += " · 이번 건의자의 실제 성과로 기록"
 	_open_civic_review("경제 정책 · "+name,terms,func():
 		if from_council and (not advisor_dialog.visible or advisor_category not in ["priority","home"] or not advisor_terms.is_empty()):
 			return false
@@ -3280,14 +3286,77 @@ func _render_council_economic_policy(parent: VBoxContainer, held: Dictionary) ->
 	var locked: bool = int(campaign.government.used.get("economic_policy",0))==campaign.turn
 	if locked:
 		_label(panel,"이번 달 확정 완료. 다음 달 다시 결정할 수 있습니다.")
+	var alternatives := BudgetPlan.economic_policy_alternatives(campaign)
+	var recommendation := BudgetPlan.economic_policy_recommendation(campaign,alternatives)
+	if not recommendation.is_empty():
+		_label(panel,"재정 검토 권고 · %s / %s 개선 우선" % [campaign.economy.POLICY_LABELS[recommendation["choice"]],_policy_metric_label(recommendation["metric"])]).name="CouncilPolicyRecommendation"
 	for choice: String in campaign.economy.POLICY_LABELS:
-		var prediction := BudgetPlan.forecast(campaign,{},{"role":"economic_policy","policy":choice})
+		var prediction: Dictionary = alternatives[choice]
 		var caption := str(campaign.economy.POLICY_LABELS[choice])
 		var current: bool = choice==campaign.economy.policy
-		var button := _button(panel,caption+(" · 현재 유지" if current else "")+"\n"+str(campaign.economy.POLICY_NOTES[choice])+"\n"+_forecast_delta(held,prediction),_review_economic_policy.bind(choice,campaign.turn,true))
+		var button := _button(panel,caption+(" · 현재 유지" if current else "")+"\n"+str(campaign.economy.POLICY_NOTES[choice])+"\n"+_forecast_delta(held,prediction)+"\n직접 효과: "+_policy_effect_line(prediction["policy_effect"]),_review_economic_policy.bind(choice,campaign.turn,true))
 		button.name = "CouncilEconomicPolicy_"+choice
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.disabled = current or locked
+
+func _policy_metric_label(key: String) -> String:
+	return "자금" if key=="gold" else str(RES.get(key,key))
+
+func _policy_metric_amount(key: String, units: int) -> String:
+	return "%+d백만" % units if key=="gold" else _tonnes(units,true)
+
+func _policy_effect_line(effect: Dictionary) -> String:
+	var amounts := PackedStringArray()
+	for key: String in ["gold","steel","food","oil","parts"]:
+		if effect.has(key) and int(effect[key])!=0:
+			amounts.append(_policy_metric_label(key)+" "+_policy_metric_amount(key,int(effect[key])))
+	return "추가 변화 없음" if amounts.is_empty() else " · ".join(amounts)
+
+func _open_policy_followup(expected_turn: int) -> void:
+	if not advisor_dialog.visible or not advisor_terms.is_empty() or campaign.turn!=expected_turn:
+		return
+	council_economic_policy_open=true
+	_choose_advisor_category("home")
+
+func _render_policy_followup(parent: VBoxContainer) -> void:
+	var f: Dictionary = campaign.economic_policy_followup()
+	if f.is_empty():
+		return
+	var panel := _paper(parent,Color("#263a49"),true)
+	panel.name="CouncilPolicyFollowup"
+	_display_heading(_label(panel,"지난달 경제 정책 · 다음 회의"),16)
+	_label(panel,"%s의 직접 실적 · %s" % [campaign.economy.POLICY_LABELS[f["policy"]],_policy_effect_line(f["actual"])]).name="CouncilPolicyDirectActual"
+	_label(panel,"동일한 월말 항구·재고에서 균형 정책과 비교한 세입·운영비 및 일반 생산 입고 효과(국가 특성 포함)입니다. 다른 지출·연구 보너스·교역은 별도입니다.")
+	var decision: Dictionary = f.get("decision",{})
+	if not decision.is_empty():
+		_label(panel,"결정 당시 직접 효과 예상 · "+_policy_effect_line(decision["forecast"]))
+		var author_key := str(decision.get("adviser",""))
+		var author_date := CampaignState.date_for_turn(campaign.year,campaign.start_month,int(f["turn"]))
+		var author: Dictionary = campaign.government.person_entry(author_key,campaign.side,int(author_date[0]))
+		if not author.is_empty():
+			var advice: Dictionary = f.get("advice",{})
+			var note := "당시 정책 검토: "+str(author["name"])
+			if advice.get("kind")=="policy" and advice.has("actual"):
+				var metric := str(advice["metric"])
+				note += " · "+_policy_metric_label(metric)+" 목표 "+_policy_metric_amount(metric,int(advice["target"]))+" / 실제 "+_policy_metric_amount(metric,int(advice["actual"]))+" · "+str({"met":"달성","partial":"부분 달성","missed":"미달"}.get(advice.get("outcome"),"미확인"))
+				var score: Dictionary = campaign.council_advice_record(author_key,"finance")
+				note += " · "+_adviser_trust_label(int(score["score"]))
+			if author_key!=str(campaign.government.appointments.get("finance","")):
+				note += " (전임자 기록, 현임자 성과와 분리)"
+			_label(panel,note).name="CouncilPolicyOriginalAdviser"
+	var result: Dictionary = campaign.last_settlement_record()
+	_render_policy_month_result(panel,result)
+	var current := BudgetPlan.forecast(campaign)
+	_label(panel,"이번 달 현재 방침 유지 예상 · 자금 %d백만 / 필요 예비금 %d백만" % [current["cash_due"],current["reserve"]])
+	var finance := _council_speaker("finance")
+	if not finance.is_empty():
+		var line := "“직접 실적과 예비금, 필요한 물자를 함께 비교하여 이번 달 유지할지 변경할지 판단해 주십시오.”"
+		if int(current["cash_due"])<int(current["reserve"]):
+			line = "“이대로는 예비금이 부족할 전망입니다. 지난달 정책 성과가 좋아도 재정부터 다시 검토해야 합니다.”"
+		_dialogue_bubble(panel,COUNCIL_OFFICES["finance"],OFFICE_ICONS["finance"],line,"이번 달 후속 심의",finance)
+	var jump := _button(panel,"정책 유지·변경 대안 바로 비교",_open_policy_followup.bind(campaign.turn))
+	jump.name="CouncilPolicyFollowupReview"
+	jump.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 
 func _render_policy_month_result(parent: VBoxContainer, record: Dictionary) -> void:
 	var policy: Variant = record.get("economic_policy",{})
@@ -3298,6 +3367,9 @@ func _render_policy_month_result(parent: VBoxContainer, record: Dictionary) -> v
 	if cost<0 or cost>12 or income<0 or income>15 or int(record.get("turn",0))<=0:
 		return
 	_label(parent,"월말 적용 정책 · %s / 정책 세입 +%d백만 · 추가 운영비 %d백만" % [campaign.economy.POLICY_LABELS[policy["policy"]],income,cost]).name = "CouncilEconomicPolicyActual"
+	var measured: Dictionary = campaign._policy_effect_record(policy.get("direct",{}))
+	if not measured.is_empty():
+		_label(parent,"균형 대비 정책 직접 효과 · "+_policy_effect_line(measured))
 	var goals: Variant = record.get("goals_after",{})
 	if goals is Dictionary and goals.get("보유 자금") is Dictionary:
 		var goal: Dictionary = goals["보유 자금"]
@@ -11417,6 +11489,7 @@ func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	_render_regular_headquarters_brief()
 	_render_regular_council_priority(proposals)
 	_render_reserve_followup(advisor_details,proposals)
+	_render_policy_followup(advisor_details)
 	var shortcuts := HBoxContainer.new()
 	shortcuts.name = "CouncilQuickSections"
 	advisor_details.add_child(shortcuts)

@@ -20,6 +20,8 @@ var facilities: Dictionary = {}
 var project_notice := ""
 var last_income: int = 0
 var last_upkeep: int = 0
+# Transient, measured direct policy contribution at the production/storage step.
+var last_policy_effect: Dictionary = {"gold":0,"steel":0,"food":0,"oil":0,"parts":0}
 # New historical starts opt in. Save files without the flag retain prior rules.
 var material_storage_balance := false
 var port_overhead_balance := false
@@ -72,18 +74,19 @@ func initialize(ports: Array, side: String) -> void:
 		port["damage"] = 0
 		port["pop"] = [0, 12000, 40000, 100000][level]
 
-func production(port: Dictionary) -> Dictionary:
+func production(port: Dictionary, policy_override: String = "") -> Dictionary:
+	var applied_policy := policy if policy_override.is_empty() else policy_override
 	var kind: String = port["kind"]
 	var industry: int = port["industry"]
 	var factor: float = (1.0 - float(port["damage"]) / 100.0) * (0.5 + float(port["order"]) / 200.0)
 	var food_site: bool = not kind in ["유전", "조선소", "무역항", "전초기지"]
 	var r: Dictionary = {"steel": floori(industry * 2 * factor), "food": floori((clampf(log(float(port["pop"])) / log(10.0) - 2.0, 1.0, 8.0) * 2.0 + (5 if food_site else 0)) * factor), "oil": floori((20 if kind == "유전" else 1) * factor), "parts": floori((industry + (8 if kind == "조선소" else 0)) * factor)}
-	if policy == "industry":
+	if applied_policy == "industry":
 		r["steel"] = floori(r["steel"] * 1.2)
 		r["parts"] = floori(r["parts"] * 1.2)
 	var profile: Array = SPECIALIZATIONS.data[nation]
 	var resource: String = profile[2]
-	if policy == profile[1] and policy != "trade" and int(r.get(resource, 0)) >= 4 and int(port["damage"]) < 40:
+	if applied_policy == profile[1] and applied_policy != "trade" and int(r.get(resource, 0)) >= 4 and int(port["damage"]) < 40:
 		var eligible: bool = (resource == "food" and food_site and int(port["order"]) >= 70 and int(port["morale"]) >= 60) or (resource == "parts" and kind == "조선소") or (resource == "oil" and kind == "유전")
 		if eligible:
 			r[resource] += maxi(1, floori(r[resource] * float(profile[3])))
@@ -135,6 +138,17 @@ func _policy_ordinary_input(key: String, amount: int) -> int:
 				return maxi(0,amount-maxi(1,roundi(amount*0.10)))
 	return amount
 
+# The same storage rule is used for the executed intake and its balanced
+# reference. The reference uses identical current ports, facilities and stocks.
+func _stored_ordinary(key: String, stock: int, intake: int, bonus: int) -> int:
+	var full := clampi(int(STORAGE_RESERVES[key])-stock,0,intake)
+	var extra := intake-full
+	var received := ceili(extra*0.6)
+	if surplus_balance:
+		var limited_parts: bool = key=="parts" and parts_surplus_balance
+		received = ceili(mini(extra,30)*(0.30 if limited_parts else 0.45)+maxi(0,extra-30)*(0.12 if limited_parts else 0.25))
+	return mini(9999,stock+full+received+bonus)
+
 func monthly_finances(ports: Array, side: String, fleet_lengths: Array, command_budget: bool) -> Dictionary:
 	var civilian_base := 0
 	var commerce_delta := 0
@@ -166,37 +180,52 @@ func monthly_finances(ports: Array, side: String, fleet_lengths: Array, command_
 
 func settle(ports: Array, side: String, fleet_lengths: Array, production_multiplier: float = 1.0, command_budget: bool = false, administrator_income: int = 0) -> void:
 	var budget := monthly_finances(ports,side,fleet_lengths,command_budget)
+	var terms := policy_month_terms(ports,side) if command_budget else {"cost":0,"income":0}
+	last_policy_effect = {"gold":int(terms["income"])-int(terms["cost"]),"steel":0,"food":0,"oil":0,"parts":0}
 	last_income = int(budget["income"]) + maxi(0,administrator_income)
 	last_upkeep = budget["upkeep"]
 	var ordinary := {"steel":0,"food":0,"parts":0}
 	var facility_bonus := ordinary.duplicate()
+	var balanced_ordinary := ordinary.duplicate()
+	var balanced_bonus := ordinary.duplicate()
+	var balanced_oil := int(resources["oil"])
 	for port in ports:
 		if port["owner"] != side:
 			continue
 		var r := production(port)
+		var balanced := production(port,"balanced") if policy_tradeoffs and policy!="balanced" else r
 		var facility := effective_facility(port) if material_storage_balance else {}
 		for key in resources:
 			var amount := floori(int(r[key])*production_multiplier)
+			var base_amount := floori(int(balanced[key])*production_multiplier)
 			if material_storage_balance and ordinary.has(key):
 				var extra := 0
+				var base_extra := 0
 				if not facility.is_empty():
 					var spec: Array = INFRASTRUCTURE[facility["kind"]]
 					if spec[5]==key:
-						extra = mini(amount,floori(int(spec[6])*int(facility["level"])*production_multiplier))
+						var facility_amount := floori(int(spec[6])*int(facility["level"])*production_multiplier)
+						extra = mini(amount,facility_amount)
+						base_extra = mini(base_amount,facility_amount)
 				ordinary[key] += amount-extra
 				facility_bonus[key] += extra
+				balanced_ordinary[key] += base_amount-base_extra
+				balanced_bonus[key] += base_extra
 				continue
 			resources[key] = mini(9999,int(resources[key])+amount)
+			if key=="oil":
+				balanced_oil=mini(9999,balanced_oil+base_amount)
+	if policy_tradeoffs:
+		last_policy_effect["oil"]=int(resources["oil"])-balanced_oil
 	if material_storage_balance:
 		for key in ordinary:
 			var intake := _policy_ordinary_input(key,int(ordinary[key]))
-			var full := clampi(int(STORAGE_RESERVES[key])-int(resources[key]),0,intake)
-			var extra := intake-full
-			var received := ceili(extra*0.6)
-			if surplus_balance:
-				var limited_parts: bool = key=="parts" and parts_surplus_balance
-				received = ceili(mini(extra,30)*(0.30 if limited_parts else 0.45)+maxi(0,extra-30)*(0.12 if limited_parts else 0.25))
-			resources[key] = mini(9999,int(resources[key])+full+received+int(facility_bonus[key]))
+			var stock := int(resources[key])
+			var bonus := int(facility_bonus[key])
+			var actual := _stored_ordinary(key,stock,intake,bonus)
+			if policy_tradeoffs:
+				last_policy_effect[key] = actual-_stored_ordinary(key,stock,int(balanced_ordinary[key]),int(balanced_bonus[key]))
+			resources[key] = actual
 	if side==nation:
 		for id in ["food","industry"]:
 			if research.completed.has(id):

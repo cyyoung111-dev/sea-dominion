@@ -278,10 +278,10 @@ func restore(game, data: Dictionary) -> bool:
 	if not game.start(str(data["side"]), year_index, data["participants"], str(data["goal"].get("mode","national")), legacy):
 		return false
 	game.turn = int(data["turn"])
+	game.chronicle = data.get("chronicle",[]).duplicate(true)
 	game.restore_council_dispatches(data.get("council_dispatches",[]))
 	game.restore_council_reputation(data.get("council_reputation",{}))
 	game.restore_council_deferred_move(data.get("council_deferred_move"))
-	game.chronicle = data.get("chronicle",[]).duplicate(true)
 	game.alternate_history = bool(data.get("alternate_history", false))
 	var pacing: Variant = data.get("opening_capture_pacing",false)
 	game.ai.opening_capture_pacing = pacing is bool and pacing and game.ai.difficulty=="easy" and not game.alternate_history
