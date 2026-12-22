@@ -1,6 +1,7 @@
 extends RefCounted
 const COMMAND_COMMERCE_BONUS := 6
 const SPECIALIZATIONS = preload("res://data/economic_specializations.json")
+const WORLD = preload("res://data/world_registry.json")
 const Research = preload("res://scripts/economy/civil_research.gd")
 var research = Research.new()
 var nation: String = ""
@@ -30,6 +31,8 @@ var parts_surplus_balance := false
 # Only new opted-in campaigns use these policy tradeoffs. Legacy saved
 # economies keep their existing formulas and policy selection behavior.
 var policy_tradeoffs := false
+# New historical openings only. Abstract domestic market contribution; no archival volume claim.
+var oil_sector_rate := 0
 const POLICY_LABELS := {"balanced":"균형","industry":"산업 집중","security":"민생 안정","trade":"상업·무역"}
 const POLICY_NOTES := {
 	"balanced":"추가 정책 비용이나 자원 전환 없음",
@@ -62,6 +65,7 @@ func initialize(ports: Array, side: String) -> void:
 	parts_surplus_balance = false
 	policy_tradeoffs = false
 	policy = "balanced"
+	oil_sector_rate = 0
 	gold = 340
 	resources = {"steel": 90, "food": 100, "oil": 45, "parts": 60}
 	for port in ports:
@@ -81,6 +85,8 @@ func production(port: Dictionary, policy_override: String = "") -> Dictionary:
 	var factor: float = (1.0 - float(port["damage"]) / 100.0) * (0.5 + float(port["order"]) / 200.0)
 	var food_site: bool = not kind in ["유전", "조선소", "무역항", "전초기지"]
 	var r: Dictionary = {"steel": floori(industry * 2 * factor), "food": floori((clampf(log(float(port["pop"])) / log(10.0) - 2.0, 1.0, 8.0) * 2.0 + (5 if food_site else 0)) * factor), "oil": floori((20 if kind == "유전" else 1) * factor), "parts": floori((industry + (8 if kind == "조선소" else 0)) * factor)}
+	if oil_sector_rate>0 and int(port["id"])==int(WORLD.data["homes"].get(nation,-1)) and port["owner"]==nation:
+		r["oil"] += floori(oil_sector_rate*factor)
 	if applied_policy == "industry":
 		r["steel"] = floori(r["steel"] * 1.2)
 		r["parts"] = floori(r["parts"] * 1.2)

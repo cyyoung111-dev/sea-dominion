@@ -185,6 +185,7 @@ func _run() -> void:
 	await _staff_rollover_and_results(ui,saver)
 	await _many_council_receipts(ui,saver)
 	await _government_personnel_paths(ui,saver)
+	await _review_opening_economy_and_dock(ui,saver)
 	await _national_goal_focus_paths(ui,saver)
 	await _focused_goal_receipt_paths(ui,saver)
 	_steel_two_meetings(ui,saver)
@@ -3701,6 +3702,10 @@ func _fleet_battle_review_and_receipt(ui,saver) -> void:
 		ui._apply_auto_battle(fleet["id"],enemy[0]["id"])
 		check(g.economy.resources["oil"]==current_oil-2 and fleet["used"]==g.turn,"Only actual battle consumes 200 tonnes and the action")
 		check(ui.battle_result.text.contains("자동전투 결과") and ui.battle_result.text.contains("현재 소유 · "+ui._nation_name("us")) and ui.battle_result.text.contains(ui._port_name(port)) and g.ports[port]["owner"]=="us","Actual result identifies the battlefield and unchanged ownership")
+		var post_battle:Dictionary=saver.snapshot(g)
+		check(ui.battle_map_result_button.visible,"Actual result exposes map navigation")
+		ui.battle_map_result_button.pressed.emit();await process_frame
+		check(ui.active_game_page==-1 and ui.selected_port==port and ui.quick_status.text.contains("자동전투 결과") and saver.snapshot(g)==post_battle,"Map displays actual receipt location without issuing an order")
 		ui._open_tab(0)
 	ui.campaign=original
 	root.size=old_size
@@ -3886,3 +3891,83 @@ func _same_country_agreement_outcomes(ui,saver) -> void:
 		var lost:Array=outcome.headquarters_foreign_followups().filter(func(row):return row["partner"]=="no" and row["action"]=="treaty")
 		check(lost.size()==1 and not lost[0]["agreement_held"],"Lost agreement displayed even with unchanged peace relation")
 	ui._close_council();ui.campaign=prior;root.size=prior_size;ui._show_game();ui._refresh_campaign();await process_frame
+
+func _review_opening_economy_and_dock(ui,saver) -> void:
+	var previous=ui.campaign
+	var previous_size:=root.size
+	var results:Dictionary={}
+	var positive:Array[String]=[]
+	for side:String in Game.GOALS.data.keys():
+		var unique:Array=[]
+		for index:int in range(Game.YEARS.size()):
+			var g:=Game.new()
+			var peers:Array=g.scenario.ANCHORS.data[str(Game.YEARS[index])]["defaults"][side]["4"].duplicate()
+			check(g.start(side,index,peers),"Regular MUSE opening "+side)
+			var profile:Dictionary=Historic.configure_regular(g);g.enable_staff_council()
+			check(not profile.is_empty() and g.economy.resources["oil"]==profile["oil"],"Actual dated resources "+side)
+			var opening:Array=[g.economy.gold,g.economy.resources.duplicate(true),g.owned_count()]
+			if opening not in unique:unique.append(opening)
+			var own_fleets:Array=g.naval.fleets.filter(func(f):return f["side"]==side)
+			var clean:=true
+			for f:Dictionary in own_fleets:
+				clean=clean and g.ports[int(f["port"])]["owner"]==side
+				for key:String in f["ships"]:clean=clean and Game.Hull.spec(key)["side"]==side
+			check(clean and not own_fleets.is_empty(),"No foreign ship or base in opening "+side)
+			check(WebBrief.flag(side,g.year,g.start_month)!=null,"Dated naval flag "+side)
+			var held:Dictionary=saver.snapshot(g)
+			var estimate:Dictionary=Budget.forecast(g)
+			var alert:Array=g.current_port_alerts()
+			check(saver.snapshot(g)==held,"Forecast and port warning read only "+side)
+			if not g.advance():check(false,"Actual month advances "+side);continue
+			var record:Dictionary=g.last_settlement_record()
+			var oil:Dictionary=g.oil_month_report(record)
+			check(not oil.is_empty() and oil["domestic"]==estimate["production_delta"]["oil"],"Actual domestic oil matches forecast "+side)
+			if g.economy.oil_sector_rate>0 and oil.get("domestic",0)>0 and side not in positive:positive.append(side)
+			var later:=Game.new()
+			check(saver.restore(later,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and later.economy.oil_sector_rate==g.economy.oil_sector_rate and later.oil_month_report(later.last_settlement_record())==oil,"Oil flow and rate survive reload "+side)
+			var changes:Dictionary=g.port_month_review(record)
+			var valid:=true
+			for event:Dictionary in changes.get("events",[]):
+				valid=valid and not (event["captured"] and event["from"]==event["to"])
+			check(valid,"No self capture claim "+side)
+		results[side]=unique.size()
+		check(unique.size()>1,"Country varies across opening dates "+side)
+	check(results.size()==27 and positive.has("us") and positive.has("su") and positive.has("ro"),"162 openings and three major modeled domestic oil producers")
+	print("MUSE_REGULAR_OPENINGS ",JSON.stringify(results)," POSITIVE ",positive)
+	var fixture:=Game.new()
+	check(fixture.start("jp",0,["jp","cn","us","uk"]),"Phone campaign fixture")
+	Historic.configure_regular(fixture);fixture.enable_staff_council()
+	ui.campaign=fixture;ui.playtest_session=false
+	ui._show_game();ui._refresh_campaign();root.size=Vector2i(360,740)
+	await process_frame;ui._setup_columns();await process_frame
+	check(ui.compact_game_dock.is_visible_in_tree() and ui.compact_game_dock.get_global_rect().end.y<=ui.get_viewport_rect().size.y,"Fixed 360px commands inside viewport")
+	var frozen:Dictionary=saver.snapshot(fixture)
+	ui._compact_open_menu()
+	check(ui.secondary_navigation.visible and saver.snapshot(fixture)==frozen,"Dock menu is navigation only")
+	# Switching campaigns via the real UI rebuilds all selected ship/yard data.
+	for pair:Array in [["us",5],["ro",4],["jp",0]]:
+		var next:=Game.new()
+		var peers:Array=next.scenario.ANCHORS.data[str(Game.YEARS[pair[1]])]["defaults"][pair[0]]["4"].duplicate()
+		check(next.start(pair[0],pair[1],peers),"Actual campaign switch")
+		Historic.configure_regular(next);next.enable_staff_council()
+		ui._close_council();ui.campaign=next;ui._show_game();ui._refresh_campaign()
+		await process_frame
+		var valid:=true
+		for i:int in range(ui.fleet_choice.item_count):
+			var f:Dictionary=next.naval.find_fleet(int(ui.fleet_choice.get_item_metadata(i)))
+			valid=valid and f["side"]==pair[0]
+		for i:int in range(ui.build_port.item_count):
+			valid=valid and next.ports[int(ui.build_port.get_item_metadata(i))]["owner"]==pair[0]
+		check(valid and ui.finance_label.text.contains(str(next.year)),"Real UI fleet, yard and resource date remain country-bound")
+	ui._close_council();ui.campaign=fixture;ui._show_game();ui._refresh_campaign()
+	if not fixture.current_port_alerts().is_empty() or not ui._council_opening_port_warnings().is_empty():
+		var before_warning:Dictionary=saver.snapshot(fixture)
+		ui._confirm_turn();await process_frame
+		var warning_dialog:ConfirmationDialog=root.find_child("TurnEndConfirmation",true,false)
+		check(warning_dialog!=null and warning_dialog.dialog_text.contains("항구 경보") and saver.snapshot(fixture)==before_warning,"Warning seen before time advances")
+		if warning_dialog!=null:warning_dialog.canceled.emit();await process_frame
+	var malformed:Dictionary=frozen.duplicate(true)
+	malformed["economy"]["oil_sector_rate"]=999
+	var read:=Game.new()
+	check(saver.restore(read,malformed) and read.economy.oil_sector_rate==0,"Malformed rate cannot fabricate supply")
+	ui._close_council();ui.campaign=previous;root.size=previous_size;ui._show_game();ui._refresh_campaign();await process_frame

@@ -51,6 +51,52 @@ static func apply_resources(game, opt_in_parts: bool = false) -> Dictionary:
 		_refresh_objectives(game)
 	return data
 
+# Abstract strategic balance values, not measured historical production.  The
+# map represents ports rather than inland industry, so the national home
+# anchors the domestic sector; losing it removes that contribution.
+static func sector_rate(side: String, year: int) -> int:
+	var caps: Dictionary = {"us":[12,14,16,20,22,24],"su":[12,10,8,7,10,12],"ro":[9,10,10,10,9,5],"ca":[3,4,4,5,5,6],"ar":[3,3,3,4,4,4],"nl":[3,3,2,0,0,0]}
+	var row: Array = caps.get(side,[])
+	return int(row[SCENARIO.YEARS.find(year)]) if row.size()==6 and year in SCENARIO.YEARS else 0
+
+static func _regular_profile(side: String, year: int, month: int, ports: Array, economy) -> Dictionary:
+	var result := _opening_profile(side,year,month,ports,economy).duplicate(true)
+	if not bool(result.get("modeled",false)):
+		return result
+	# Fallbacks combine actual owned-port scale and dated game pressure.
+	var owned: int = ports.filter(func(p):return p["owner"]==side).size()
+	var phase: int = SCENARIO.YEARS.find(year)
+	var scale: int = clampi(owned-4,-3,11)
+	var pressure: int = clampi(phase-2,-2,3)
+	for material: String in ["steel","food","parts"]:
+		result[material] = maxi(20,int(result[material])+scale*2+pressure)
+	result["oil"] = maxi(12,int(result["oil"])+int(economy.oil_sector_rate)*2+scale-pressure*2)
+	result["gold"] = maxi(100,int(result["gold"])+scale*5+phase*4)
+	result["challenge"] = "항만 생산, 국내 공급 기반, 국가 규모와 연월을 반영한 게임 시작 배정입니다. 수입은 계약과 실제 입고를 따로 확인하세요."
+	return result
+
+static func configure_regular(game) -> Dictionary:
+	if game.turn!=1 or not storage_balance_eligible(game.side,game.year,game.start_month,game.alternate_history):
+		return apply_resources(game,true)
+	adjust_ports(game.ports,game.year,game.start_month)
+	game.economy.oil_sector_rate = sector_rate(game.side,game.year)
+	_enable_opening_balance(game)
+	game.economy.parts_surplus_balance = game.economy.surplus_balance and parts_surplus_eligible(game.ai.difficulty,game.alternate_history)
+	game.economy.policy_tradeoffs = game.economy.material_storage_balance
+	for peer: String in game.ai.economies:
+		var e = game.ai.economies[peer]
+		e.oil_sector_rate = sector_rate(peer,game.year)
+		var peer_profile := _regular_profile(peer,game.year,game.start_month,game.ports,e)
+		e.gold = int(peer_profile["gold"])
+		for material: String in e.resources:e.resources[material] = int(peer_profile[material])
+		# Independent trade offer pool, rather than guaranteed monthly imports.
+		game.trade.foreign[peer]["oil"] = clampi(25+e.oil_sector_rate*3,25,100)
+	var data := _regular_profile(game.side,game.year,game.start_month,game.ports,game.economy)
+	_set_resources(game,data)
+	for plan: Dictionary in data["stations"]:_place_garrison(game,plan)
+	_refresh_objectives(game)
+	return data
+
 static func _set_resources(game, data: Dictionary) -> void:
 	game.economy.gold = int(data["gold"])
 	for resource: String in game.economy.resources:

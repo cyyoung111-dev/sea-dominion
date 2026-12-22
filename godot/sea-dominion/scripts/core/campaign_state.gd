@@ -122,11 +122,19 @@ func advance() -> bool:
 	var observed := _economic_council_markets()
 	government.record_admin_month(self)
 	economy.settle(ports, side, naval.lengths(side), 1.0, true, government.administrator_income(self))
+	var oil_domestic:int=int(economy.resources["oil"])-int(before["oil"])
 	var policy_effect: Dictionary = economy.last_policy_effect.duplicate()
 	_settle_council_policy(active_economic_policy,policy_effect)
 	var oil_market: Dictionary=trade.allocate_rival_oil(self,ports,true)
 	var steel_bids: Array[Dictionary]=trade.allocate_rival_steel(self,ports,economy,true)
 	trade.settle(side, ports, economy, diplomacy,oil_market)
+	var oil_buy:int=0
+	var oil_sell:int=0
+	for i:int in range(trade.routes.size()):
+		if trade.routes[i]["resource"]!="oil":continue
+		var delivered:int=int(trade.last[i].get("amount",0))
+		if trade.routes[i]["direction"]=="buy":oil_buy+=delivered
+		else:oil_sell+=delivered
 	_bind_foreign_council_settlement()
 	_settle_council_advice()
 	ai.advance(self)
@@ -156,6 +164,8 @@ func advance() -> bool:
 	naval.recover_crews()
 	var finished: Array[Dictionary] = naval.finish_orders(turn,ports)
 	var record := {"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep,"port_report":_port_turn_report(watch)}
+	var oil_net:int=int(record["after"]["oil"])-int(before["oil"])
+	record["oil_flow"]={"domestic":oil_domestic,"buy":oil_buy,"sell":oil_sell,"other":oil_net-oil_domestic-oil_buy+oil_sell,"net":oil_net}
 	record["goals_before"]=goals_before
 	if not staff_departures.is_empty():record["staff_departures"]=staff_departures
 	if not active_economic_policy.is_empty():
@@ -895,6 +905,32 @@ func regular_quarter_review() -> Dictionary:
 		"baseline":baseline.get(focus,{}),"baseline_turn":baseline_turn,"baseline_phase":baseline_phase,
 		"changes":changes}
 
+# Validated optional evidence, without guessing missing old save flows.
+func oil_month_report(record: Dictionary) -> Dictionary:
+	var raw: Variant=record.get("oil_flow")
+	if not raw is Dictionary or not record.get("after") is Dictionary or not record.get("before") is Dictionary:return {}
+	var values:Dictionary={}
+	for key:String in ["domestic","buy","sell","other","net"]:
+		var val:Variant=raw.get(key)
+		if not (val is int or val is float) or not is_finite(float(val)) or val!=floorf(float(val)) or absf(float(val))>9999:return {}
+		values[key]=int(val)
+	if mini(values["domestic"],mini(values["buy"],values["sell"]))<0 or values["domestic"]+values["buy"]-values["sell"]+values["other"]!=values["net"]:return {}
+	if values["net"]!=int(record["after"].get("oil",-1))-int(record["before"].get("oil",-1)):return {}
+	return values
+
+# Read-only warning using actual current board legality, with no order issued.
+func current_port_alerts() -> Array[int]:
+	var result:Array[int]=[]
+	if side.is_empty() or battle_active:return result
+	for fleet:Dictionary in naval.fleets:
+		var peer:String=fleet["side"]
+		if peer==side or not ai.economies.has(peer) or diplomacy.relation(side,peer)!="war":continue
+		for id:int in ai.adjacent_ports(int(fleet["port"])):
+			if ports[id]["owner"]!=side or id in result:continue
+			if combat.capture_blocker(int(fleet["id"]),id,peer,turn,ports,naval,diplomacy,ai.economies[peer]).is_empty():result.append(id)
+	result.sort()
+	return result
+
 func last_settlement_record() -> Dictionary:
 	if chronicle.is_empty() or int(chronicle.back().get("turn",0))!=turn:
 		return {}
@@ -925,8 +961,8 @@ func _port_turn_report(before: Array[Dictionary]) -> Dictionary:
 		var region_change: bool = a["covered"]!=b["covered"]
 		if not own_change and not region_change:
 			continue
-		var captured: bool = ai.last_actions.any(func(action):
-			return action.get("action","")=="capture" and int(action.get("port",-1))==i and action.get("side","")==b["owner"])
+		var captured: bool = a["owner"]!=b["owner"] and combat.reports.any(func(action):
+			return action.get("action","")=="capture" and int(action.get("turn",-1))==turn-1 and int(action.get("port",-1))==i and action.get("side","")==b["owner"] and action.get("previous_owner","")==a["owner"])
 		events.append({"port":i,"from":a["owner"],"to":b["owner"],"own":own_change,"region":int(b["covered"])-int(a["covered"]),"captured":captured})
 	return {"region_before":old_region,"region_after":new_region,"events":events}
 

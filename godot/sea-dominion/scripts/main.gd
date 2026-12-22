@@ -295,6 +295,8 @@ var battle_review_clear: Button
 var battle_review_port := -1
 var battle_review_attacker := -1
 var battle_review_campaign := 0
+var battle_map_result_button: Button
+var battle_map_receipt: Dictionary = {}
 var battle_outcome_port := -1
 var battle_outcome_owner := ""
 var ship_choice: OptionButton
@@ -331,6 +333,9 @@ var development_art_button: Button
 var partner_choice: OptionButton
 var person_choice: OptionButton
 var staff_role: OptionButton
+var compact_game_dock: PanelContainer
+var compact_turn_button: Button
+var map_battle_review: Button
 var government_appoint_button: Button
 var government_remove_button: Button
 var government_person_info: Button
@@ -722,6 +727,9 @@ func _build_campaign_controls() -> void:
 	_mark(_button(quick_panel,"항구 함대",_open_port_fleet),"anchor")
 	_mark(_button(quick_panel,"항구 내정",_open_port_economy),"port")
 	_mark(_button(quick_panel,"다음 함대",_next_fleet),"next",true)
+	map_battle_review=_button(quick_panel,"선택 항구 교전 검토",_open_map_battle_review)
+	map_battle_review.name="MapBattleReview"
+	map_battle_review.disabled=true
 	quick_panel.hide()
 	quick_status.hide()
 	navigation = _row(panel)
@@ -773,6 +781,7 @@ func _build_campaign_controls() -> void:
 	_build_economy_tab(_tab("내정·교역"))
 	_build_government_tab(_tab("외교·정보국"))
 	_build_battle_tab(_tab("전투"))
+	_build_compact_game_dock()
 	logs = _label(_game_section(_tab("작전 기록"),"최근 보고","가장 최근에 발생한 정산·작전·정보 보고입니다."))
 	game_panel.hide()
 	_pick_chart_filter("all")
@@ -806,7 +815,7 @@ func _preview() -> void:
 		manual_participants.push_front(chosen_side)
 	var preview_ports: Array = WORLD.data["ports"].duplicate(true)
 	campaign.scenario.owners(preview_ports, CampaignState.YEARS[chosen_year])
-	if playtest_session and not history_choice.button_pressed:
+	if not history_choice.button_pressed:
 		var selected_year: int = CampaignState.YEARS[chosen_year]
 		HistoricOpening.adjust_ports(preview_ports,selected_year,campaign.scenario.month(selected_year))
 	var active: Array = _active_participants()
@@ -878,7 +887,7 @@ func _start_campaign() -> void:
 		strategy_trial.seed_review(campaign)
 		strategy_trial.offer_directive(campaign)
 	else:
-		HistoricOpening.apply_resources(campaign,true)
+		HistoricOpening.configure_regular(campaign)
 		campaign.enable_staff_council()
 	_show_game()
 	_refresh_campaign()
@@ -909,7 +918,41 @@ func _new_campaign() -> void:
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered()
 
+# Always reachable mobile commands. Existing menus and old save controls are
+# unchanged; this dock never issues a command without the existing confirmation.
+func _build_compact_game_dock() -> void:
+	compact_game_dock=PanelContainer.new()
+	compact_game_dock.name="CompactGameDock"
+	add_child(compact_game_dock)
+	compact_game_dock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	compact_game_dock.offset_top=-55
+	compact_game_dock.offset_bottom=0
+	compact_game_dock.add_theme_stylebox_override("panel",_command_style(Color("#172b37"),Color("#71827b")))
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",3)
+	compact_game_dock.add_child(row)
+	for item:Array in [["회의",_toggle_advisors],["지도",_return_to_chart],["메뉴",_compact_open_menu],["턴 종료",_confirm_turn]]:
+		var button:=_button(row,item[0],item[1])
+		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size",16)
+		if item[0]=="턴 종료":compact_turn_button=button
+	compact_game_dock.hide()
+
+func _compact_open_menu() -> void:
+	_scroll_top()
+	if not navigation_expanded:_toggle_navigation_menu()
+
 func _show_game() -> void:
+	selected_port=-1
+	chart_art_id=-1
+	chart_art_button.disabled=true
+	map_battle_review.disabled=true
+	_unselect_option(build_port)
+	_unselect_option(build_ship)
+	_unselect_option(port_choice)
+	_select_value(development_region,-1)
+	_unselect_option(ship_choice)
+	battle_review_port=-1
 	council_workspace_return.clear()
 	council_resume_button.hide()
 	advisor_read_agendas.clear()
@@ -917,6 +960,8 @@ func _show_game() -> void:
 	_unselect_option(fleet_choice)
 	_unselect_option(enemy_choice)
 	battle_result.hide()
+	battle_map_receipt.clear()
+	battle_map_result_button.hide()
 	battle_log_result_button.hide()
 	battle_log_campaign = 0
 	_close_battle_log()
@@ -942,6 +987,7 @@ func _show_game() -> void:
 	map_view.reset_view()
 	_setup_columns()
 	game_panel.show()
+	_setup_columns()
 	call_deferred("_scroll_top")
 	quick_panel.show()
 	quick_status.show()
@@ -963,12 +1009,16 @@ func _confirm_turn() -> void:
 			available += 1
 	var deferred: Dictionary = campaign.council_deferred_move if not playtest_session else {}
 	var due: bool = deferred.get("due",-1)==campaign.turn
-	if available == 0 and not due:
+	var alerts:Array[int]=campaign.current_port_alerts()
+	for warning:Dictionary in _council_opening_port_warnings():
+		if int(warning["port"]) not in alerts:alerts.append(int(warning["port"]))
+	if available == 0 and not due and alerts.is_empty():
 		_advance_turn()
 		return
 	var dialog := ConfirmationDialog.new()
 	if due:
 		dialog.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialog.name = "TurnEndConfirmation"
 	dialog.title = "턴 종료"
 	dialog.ok_button_text = "다음 달로"
 	dialog.get_cancel_button().text = "취소"
@@ -988,10 +1038,19 @@ func _confirm_turn() -> void:
 			var card := advisor_details.find_child("DeferredCouncilMove",true,false) as Control
 			if card!=null:
 				_scroll_to_council_priority_warning.call_deferred(card))
+	if not alerts.is_empty():
+		dialog.get_label().autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		dialog.dialog_text+="\n\n항구 경보 · "+_council_month_port_names(alerts)+" · 이번 월말 소유권 변동 위험. 지금 회의 또는 지도를 검토할 수 있습니다."
+		dialog.add_button("경보 검토",true,"port_alert_review")
+		dialog.custom_action.connect(func(action):
+			if action!="port_alert_review":return
+			dialog.hide();dialog.queue_free()
+			if not advisor_dialog.visible:_toggle_advisors()
+			_choose_advisor_category("priority"))
 	add_child(dialog)
 	dialog.confirmed.connect(func(): dialog.hide(); dialog.queue_free(); _advance_turn())
 	dialog.canceled.connect(dialog.queue_free)
-	if due:
+	if due or not alerts.is_empty():
 		dialog.popup_centered(Vector2i(int(minf(480,get_viewport_rect().size.x-16)),0))
 	else:
 		dialog.popup_centered()
@@ -1258,6 +1317,8 @@ func _refresh_campaign() -> void:
 		goal_label.text = "미션 실패 | " + str(campaign.outcome["failure_reason"])
 	end_turn.disabled = campaign.battle_active or campaign.outcome.get("win",false) or campaign.outcome.get("defeat",false)
 	mobile_turn.disabled = end_turn.disabled
+	compact_turn_button.disabled=end_turn.disabled
+	if is_instance_valid(battle_map_result_button) and battle_map_receipt.get("turn",-1)!=campaign.turn:battle_map_result_button.hide()
 	_refresh_fleets()
 	_refresh_economy()
 	_refresh_government()
@@ -1293,6 +1354,9 @@ func _sync_game_page() -> void:
 	if not game_panel.visible or campaign.side.is_empty():
 		return
 	var chart := active_game_page < 0
+	if is_instance_valid(map_battle_review):
+		var selected_fleet:Dictionary=campaign.naval.find_fleet(int(_selected(fleet_choice,-1)))
+		map_battle_review.disabled=selected_port<0 or not _action_allowed() or _battle_review_opponents(selected_fleet,selected_port).is_empty()
 	for view in [map_view,map_tools,map_legend,quick_panel,quick_status,port_info,goal_label,regional_focus]:
 		view.visible = chart
 	chart_options.visible = chart
@@ -1643,6 +1707,19 @@ func _map_port(id: int) -> void:
 			quick_status.text=_fleet_destination_preview(fleet,id)["detail"]
 		else:
 			quick_status.text="이동 불가 · 선택한 함대의 인접 목적지가 아닙니다."
+		map_battle_review.disabled=not _action_allowed() or _battle_review_opponents(fleet,id).is_empty()
+
+func _open_map_battle_review() -> void:
+	if selected_port<0 or not _action_allowed():return
+	var id:int=int(_selected(fleet_choice,-1))
+	var fleet:Dictionary=campaign.naval.find_fleet(id)
+	if _battle_review_opponents(fleet,selected_port).is_empty():return
+	battle_review_port=selected_port
+	battle_review_attacker=id
+	battle_review_campaign=campaign.get_instance_id()
+	_unselect_option(enemy_choice)
+	_open_tab(3)
+	_focus_fleet_battle_review.call_deferred()
 
 func _show_port(id: int) -> void:
 	var ports: Array = map_view.current_ports
@@ -2209,6 +2286,7 @@ func _fleet_details() -> void:
 	_clear_option(ship_choice)
 	_clear_option(transfer_choice)
 	if fleet.is_empty():
+		map_battle_review.disabled=true
 		_refresh_ship_art()
 		map_view.set_fleets(campaign.naval.fleets,campaign.naval.ships,-1,[])
 		fleet_info.text = "작전 가능한 함대 없음"
@@ -4170,6 +4248,9 @@ func _build_battle_tab(panel: VBoxContainer) -> void:
 	battle_result = _label(readiness)
 	battle_result.name="BattleOutcomeSummary"
 	battle_result.hide()
+	battle_map_result_button=_button(readiness,"교전 결과를 지도에서 보기",_open_battle_result_map)
+	battle_map_result_button.name="BattleResultMap"
+	battle_map_result_button.hide()
 	battle_log_result_button = _button(readiness,"지난 직접전투 기록 보기",_toggle_battle_log)
 	battle_log_result_button.name = "BattleLogResult"
 	battle_log_result_button.hide()
@@ -4329,6 +4410,8 @@ func _apply_battle(a: int, b: int, posture: String) -> void:
 		battle_outcome_port=port
 		battle_outcome_owner=owner
 		battle_result.hide()
+		battle_map_receipt.clear()
+		battle_map_result_button.hide()
 		battle_log_result_button.hide()
 		battle_log_campaign = campaign.get_instance_id()
 		_close_battle_log()
@@ -4337,6 +4420,7 @@ func _apply_battle(a: int, b: int, posture: String) -> void:
 		battle_panel.show()
 		end_turn.disabled = true
 		mobile_turn.disabled = true
+		compact_turn_button.disabled=true
 		selected_unit = ""
 		selected_battle_target = ""
 		battle_notice = ""
@@ -4393,9 +4477,25 @@ func _apply_auto_battle(a: int, b: int, loss_cap: int = 0) -> void:
 			outcome = "상대 함대 전투 불능"
 		battle_result.text = "자동전투 결과 · %s\n총 내구도 피해: 아군 %d · 상대 %d\n전투 가능 함정: 아군 %d척 · 상대 %d척. 항구는 자동 점령되지 않습니다." % [outcome,own_before["hp"]-own_after["hp"],other_before["hp"]-other_after["hp"],own_after["ships"],other_after["ships"]]
 	battle_result.text+=_battle_port_result_line(port,owner)
+	_remember_battle_map_result(port)
 	battle_result.show()
 	action_feedback.text = battle_result.text.get_slice("\n",0)
 	_focus_tactical_result.call_deferred()
+
+func _remember_battle_map_result(port:int) -> void:
+	battle_map_receipt.clear()
+	if port>=0 and port<campaign.ports.size():
+		battle_map_receipt={"campaign":campaign.get_instance_id(),"turn":campaign.turn,"port":port,"headline":battle_result.text.get_slice("\n",0)}
+	battle_map_result_button.visible=not battle_map_receipt.is_empty()
+
+func _open_battle_result_map() -> void:
+	if battle_map_receipt.get("campaign",-1)!=campaign.get_instance_id() or battle_map_receipt.get("turn",-1)!=campaign.turn or campaign.battle_active:
+		battle_map_result_button.hide();return
+	var port:int=int(battle_map_receipt["port"])
+	_return_to_chart()
+	_map_port(port)
+	map_view.focus_port(port)
+	quick_status.text="%s · %s · 현재 소유 %s" % [_port_name(port),battle_map_receipt["headline"],_nation_name(campaign.ports[port]["owner"])]
 
 func _battle_port_owner(port: int) -> String:
 	return str(campaign.ports[port]["owner"]) if port>=0 and port<campaign.ports.size() else ""
@@ -4648,6 +4748,7 @@ func _complete_tactical_battle(retreat: bool) -> void:
 	var result := "후퇴" if retreat else ("승리" if victor==campaign.side else ("양측 전투 불능" if own_after["ships"]==0 and foe_after["ships"]==0 else "패배"))
 	battle_result.text = "직접전투 결과 · %s\n아군 내구도 %d → %d · 전투 불능 %d척\n상대 내구도 %d → %d · 전투 불능 %d척\n항구는 자동 점령되지 않습니다." % [result,own_before["hp"],own_after["hp"],own_before["ships"]-own_after["ships"],foe_before["hp"],foe_after["hp"],foe_before["ships"]-foe_after["ships"]]
 	battle_result.text+=_battle_port_result_line(battle_outcome_port,battle_outcome_owner)
+	_remember_battle_map_result(battle_outcome_port)
 	battle_outcome_port=-1
 	battle_outcome_owner=""
 	battle_result.show()
@@ -4674,7 +4775,7 @@ func _monthly_port_lines(record: Dictionary, limit: int) -> PackedStringArray:
 	for event: Dictionary in review["events"].slice(0,limit):
 		var change: String = "상실" if event["from"]==campaign.side and event["own"] else ("확보" if event["own"] else "목표 해역 변동")
 		var to := "중립" if event["to"]=="neutral" else _nation_name(event["to"])
-		var cause := (" · "+to+" 점령") if event["captured"] else (" · 현재 "+to+" 소유" if event["from"]!=event["to"] else " · 외교 상태 변경")
+		var cause := (" · "+to+" 점령") if event["captured"] and event["from"]!=event["to"] else (" · 현재 "+to+" 소유" if event["from"]!=event["to"] else " · 외교 상태 변경")
 		lines.append("%s %s%s" % [_port_name(event["port"]),change,cause])
 	if review["events"].size()>limit:
 		lines.append("외 %d건 · 작전 기록에서 모두 보기" % (review["events"].size()-limit))
@@ -4718,6 +4819,9 @@ func _refresh_settlement() -> void:
 	var date: Array = CampaignState.date_for_turn(campaign.year,campaign.start_month,int(record["turn"])-1)
 	settlement_cash.text = "확정 · %d년 %02d월 %s" % [date[0],date[1],_settlement_cash_summary(record)]
 	settlement_goods.text = _settlement_goods_summary(record)
+	var oil:Dictionary=campaign.oil_month_report(record)
+	if not oil.is_empty():
+		settlement_goods.text+="\n석유 정산 · 국내 입고 %s · 수입 %s · 수출 %s · 기타 증감 %s → 순증감 %s" % [_tonnes(oil["domestic"]),_tonnes(oil["buy"]),_tonnes(oil["sell"]),_tonnes(oil["other"],true),_tonnes(oil["net"],true)]
 	var storage_note := _settlement_storage_note()
 	if not storage_note.is_empty():
 		settlement_goods.text += "\n"+storage_note
@@ -5894,19 +5998,19 @@ func _brief_preview() -> void:
 	var brief: Dictionary = WebBrief.country(side,y,campaign.scenario.month(y))
 	var badge := _row(brief_body)
 	var flag := TextureRect.new()
-	flag.custom_minimum_size = Vector2(40,26)
+	flag.custom_minimum_size = Vector2(56,36)
 	flag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	flag.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	flag.texture = WebBrief.flag(side,y,campaign.scenario.month(y))
 	badge.add_child(flag)
 	var name_label := _label(badge,str(brief.get("title",_nation_name(side))))
-	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_display_heading(name_label,UI_SECTION_SIZE)
 	var ensign_caption := _label(brief_body,"당시 해군기 · 국가 대표 국기와 다를 수 있습니다.")
 	ensign_caption.name = "HistoricalEnsignCaption"
 	ensign_caption.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
 	if side in ["uk","ca","au","nz"]:
-		ensign_caption.text = "당시 해군기 · 영국·캐나다·호주·뉴질랜드의 함정은 같은 White Ensign 도안을 사용했습니다."
+		ensign_caption.text = _nation_name(side)+" · 해군기(국기 아님) · 영국·캐나다·호주·뉴질랜드 함정의 공통 White Ensign 도안"
 	var ensign_note: String = str(brief.get("flag_note",""))
 	if not ensign_note.is_empty():
 		_label(brief_body,ensign_note).add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
@@ -5940,7 +6044,7 @@ func _brief_preview() -> void:
 			starting_profile = HistoricOpening.configure(trial)
 			network = OpeningNetwork.seed(trial,preload("res://scripts/core/council_strategy.gd").new())
 		else:
-			starting_profile = HistoricOpening.apply_resources(trial,true)
+			starting_profile = HistoricOpening.configure_regular(trial)
 		var strength := _paper(brief_body,Color("#263c44"),true)
 		_brief_heading(strength,"시작 전력")
 		_label(strength,_opening_balance(trial))
@@ -6582,7 +6686,9 @@ func _setup_columns() -> void:
 	setup_tabs_dock.offset_left = padding
 	setup_tabs_dock.offset_right = -padding
 	$Center.offset_top = 50.0 if docked else 0.0
-	$Center.offset_bottom = -(SETUP_FOOTER_HEIGHT+2.0) if is_setup else 0.0
+	var game_docked:bool=is_instance_valid(compact_game_dock) and game_panel.visible and not is_setup and not home_screen.visible and width<700.0
+	if is_instance_valid(compact_game_dock):compact_game_dock.visible=game_docked
+	$Center.offset_bottom = -(SETUP_FOOTER_HEIGHT+2.0) if is_setup else (-57.0 if game_docked else 0.0)
 	$Center.scroll_deadzone = 8 if is_setup and width < 700.0 else 0
 	call_deferred("_refresh_setup_scroll_shortcut")
 	setup_footer.offset_left = padding
