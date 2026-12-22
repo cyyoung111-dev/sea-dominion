@@ -7617,7 +7617,7 @@ func _advisor_card(voice: String, detail: String, role: String, proposal: Dictio
 	pick.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
 
-func _open_advisor_role(role: String, detail: Dictionary = {}, reviewed_counteroffer: bool = false, deferred_note: Dictionary = {}) -> void:
+func _open_advisor_role(role: String, detail: Dictionary = {}, reviewed_counteroffer: bool = false, deferred_note: Dictionary = {}, goal_focus: Dictionary = {}) -> void:
 	var p: Dictionary = detail if not detail.is_empty() and (playtest_session or reviewed_counteroffer) else _staff_proposals().get(role,{})
 	if not advisor_dialog.visible or not advisor_details_open or p.is_empty():
 		return
@@ -7629,6 +7629,7 @@ func _open_advisor_role(role: String, detail: Dictionary = {}, reviewed_countero
 	advisor_terms = {"role":role,"proposal":p,"turn":campaign.turn,"side":campaign.side,"gold":campaign.economy.gold,"oil":campaign.economy.resources["oil"],"parts":campaign.economy.resources["parts"],"steel":campaign.economy.resources["steel"]}
 	if not deferred_note.is_empty():
 		advisor_terms["deferred_note"] = deferred_note.duplicate(true)
+	if not goal_focus.is_empty() and not playtest_session:advisor_terms["goal_focus"]=goal_focus.duplicate(true)
 	_refresh_first_turn()
 	advisor_scroll.set_deferred("scroll_vertical",0)
 
@@ -8264,7 +8265,7 @@ func _choose_motion_alternative(plan: Dictionary, by_player: bool, note: String 
 		return
 	var original := advisor_terms.duplicate(true)
 	var origin_scroll := advisor_return_scroll
-	_open_advisor_role(str(plan["role"]),plan["proposal"],true)
+	_open_advisor_role(str(plan["role"]),plan["proposal"],true,{},original.get("goal_focus",{}))
 	advisor_return_scroll = origin_scroll
 	advisor_terms["motion_origin"] = original
 	advisor_terms["motion_author"] = "player" if by_player else str(plan["author"])
@@ -8852,13 +8853,33 @@ func _council_goal_changes(before: Array, after: Array) -> Array[Dictionary]:
 			break
 	return changes
 
+func _focused_goal_row(name:String,rows:Array) -> Dictionary:
+	for row:Dictionary in rows:
+		if row["name"]==name:return {"name":name,"actual":int(row["actual"]),"target":int(row["target"])}
+	return {}
+
+func _open_national_goal_role(role:String,focus:String,scope:String) -> void:
+	if playtest_session or scope!=_national_story_scope() or not advisor_terms.is_empty() or not _action_allowed():return
+	var proposals:=_staff_proposals()
+	var story:=_national_story_context(proposals)
+	if story.get("focus")!=focus or not role in story.get("roles",[]):return
+	var selected:=_focused_goal_row(focus,campaign.victory.council_progress(campaign)["rows"])
+	if selected.is_empty() or focus=="경과 턴":return
+	_open_advisor_role(role,{},false,{},selected)
+
+func _focused_goal_line(focus:Dictionary) -> String:
+	return "%s · %d → %d / 목표 %d%s" % [focus["name"],focus["before"],focus["after"],focus["target"]," · 즉시 변화 없음" if focus["before"]==focus["after"] else ""]
+
 func _render_dispatch_goal_changes(parent: VBoxContainer, entry: Dictionary) -> void:
 	var receipt: Dictionary = entry.get("review",{})
+	var focused:=campaign.council_focused_goal_receipt(entry)
+	if not focused.is_empty():_label(parent,"선택 목표 · 실제 "+_focused_goal_line(focused)).name="CouncilFocusedGoalReceipt"
 	if not receipt.has("goals"):
-		if bool(receipt.get("goal_checked",false)):
+		if bool(receipt.get("goal_checked",false)) and focused.is_empty():
 			_label(parent,"승리 조건 · 이 명령 직후 수치 변화 없음")
 		return
 	for row: Dictionary in receipt["goals"]:
+		if not focused.is_empty() and row["name"]==focused["name"]:continue
 		var before := int(row["before"])
 		var after := int(row["after"])
 		var target := int(row["target"])
@@ -8888,6 +8909,8 @@ func _render_council_outcome_summary(parent: VBoxContainer, role: String, propos
 			immediate = "승인·성공 시: "+immediate if playtest_session else "성공 시: "+immediate
 	_label(parent,immediate).name = "CouncilOutcomeImmediate"
 	if not playtest_session:
+		var selected:Dictionary=advisor_terms.get("goal_focus",{})
+		if not selected.is_empty():_label(parent,"검토 목표 · %s 현재 %d / 목표 %d · 결과는 집행 뒤 확인" % [selected["name"],selected["actual"],selected["target"]]).name="CouncilFocusedGoalReview"
 		var focus: String = str(advisor_terms.get("scenario_focus",""))
 		if not focus.is_empty():
 			_label(parent,"이번 시나리오 쟁점 · "+focus)
@@ -9074,6 +9097,10 @@ func _render_dispatch_comparison(parent: VBoxContainer, entry: Dictionary, settl
 	if not settled:
 		return
 	var actual: Dictionary = campaign.council_dispatch_settlement(int(entry["turn"]))
+	var focused_month:=campaign.council_focused_goal_followup(entry)
+	if not focused_month.is_empty():
+		_label(parent,"선택 목표 월말 실제 · %s %d → %d / 목표 %d · 다른 명령·타국 변동·정산 포함" % [focused_month["name"],focused_month["immediate"],focused_month["monthly"],focused_month["target"]]).name="CouncilFocusedGoalMonthly"
+	elif not receipt.get("goal_focus",{}).is_empty():_label(parent,"선택 목표 월말 비교 · 확인 가능한 동일 목표 기록 없음")
 	if actual.is_empty():
 		return
 	if receipt.has("economic_policy"):
@@ -9352,8 +9379,10 @@ func _execute_advice(authorized: bool = false) -> bool:
 		current = _victory_home_offer()
 	elif direct:
 		current = _direct_commerce(BudgetPlan.forecast(campaign))
+	var selected_goal:Dictionary=entry.get("goal_focus",{})
+	var stale_goal:bool=not selected_goal.is_empty() and selected_goal!=_focused_goal_row(str(selected_goal.get("name","")),campaign.victory.council_progress(campaign)["rows"])
 	var points := _advisor_points(role,p)
-	if not _action_allowed() or entry["turn"] != campaign.turn or entry["side"] != campaign.side or entry["gold"] != campaign.economy.gold or entry["oil"] != r["oil"] or entry["parts"] != r["parts"] or entry["steel"] != r["steel"] or p != current or (playtest_session and strategy_trial.posting(campaign,role).is_empty() and not direct and not (alternative and entry["motion_author"]=="player")) or points>strategy_trial.remaining():
+	if stale_goal or not _action_allowed() or entry["turn"] != campaign.turn or entry["side"] != campaign.side or entry["gold"] != campaign.economy.gold or entry["oil"] != r["oil"] or entry["parts"] != r["parts"] or entry["steel"] != r["steel"] or p != current or (playtest_session and strategy_trial.posting(campaign,role).is_empty() and not direct and not (alternative and entry["motion_author"]=="player")) or points>strategy_trial.remaining():
 		advisor_result = "조건이 바뀌었습니다. 새 제안을 검토하세요."
 		_refresh_first_turn()
 		return false
@@ -9399,6 +9428,10 @@ func _execute_advice(authorized: bool = false) -> bool:
 		var after_goal: Array = campaign.victory.council_progress(campaign)["rows"]
 		var receipt := {"expected":expected_now,"role":role,"port":int(p.get("port",-1)),"origin":int(p.get("origin",-1)),
 			"goal_checked":true,"goals":_council_goal_changes(before_goal,after_goal)}
+		if not selected_goal.is_empty():
+			var after_focus:=_focused_goal_row(str(selected_goal["name"]),after_goal)
+			if after_focus.get("target")==selected_goal["target"]:
+				receipt["goal_focus"]={"name":selected_goal["name"],"before":selected_goal["actual"],"after":after_focus["actual"],"target":selected_goal["target"]}
 		if not projected.is_empty():
 			receipt["projected_gold"] = int(projected["cash_due"])
 			for key: String in ["steel","food","oil","parts"]:
@@ -11753,6 +11786,11 @@ func _render_national_story(proposals:Dictionary) -> void:
 			var receipt:Dictionary=order[index]
 			var parent:=visible_results if index<3 else extra_results
 			_label(parent,str(receipt["title"])+" · "+_council_dispatch_effect(receipt)).name="NationalStoryResult_%d" % index
+			var focused:=campaign.council_focused_goal_receipt(receipt)
+			if not focused.is_empty():
+				_label(parent,"선택 목표 · "+_focused_goal_line(focused)).name="NationalStoryFocusedGoal_%d" % index
+				var monthly:=campaign.council_focused_goal_followup(receipt)
+				if not monthly.is_empty():_label(parent,"월말 실제 %d → %d / 목표 %d · 전체 정산" % [monthly["immediate"],monthly["monthly"],monthly["target"]]).name="NationalStoryFocusedMonth_%d" % index
 			var comparison:=_button(parent,"예상·월말 결과 비교",func():pass)
 			comparison.name="NationalStoryResultCompare_%d" % index
 			comparison.custom_minimum_size.y=44
@@ -11833,7 +11871,7 @@ func _render_national_story(proposals:Dictionary) -> void:
 		var speaker:=_council_speaker(role,offer)
 		_label(panel,str(speaker.get("name",COUNCIL_OFFICES[role]+" 대행"))+" · "+_council_choice_title(role,offer))
 		_label(panel,_review_consequence(role,offer)+" · "+_council_goal_link(role,offer))
-		var button:=_button(panel,"비교·토론 · "+COUNCIL_OFFICES[role],_open_advisor_role.bind(role))
+		var button:=_button(panel,"비교·토론 · "+COUNCIL_OFFICES[role],_open_national_goal_role.bind(role,story["focus"],story["scope"]))
 		button.name="NationalStoryChoice_"+role
 		button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		button.custom_minimum_size.y=44

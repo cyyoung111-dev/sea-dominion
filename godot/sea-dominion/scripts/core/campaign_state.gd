@@ -1009,6 +1009,17 @@ func _council_dispatch_review(raw: Variant) -> Dictionary:
 			seen[row["name"]] = true
 		if not rows.is_empty():
 			clean["goals"] = rows
+	# A chosen goal is presentation evidence only, never an input to victory.
+	# Keep the immediate comparison even when there was no numeric change.
+	var focused:Variant=raw.get("goal_focus")
+	if focused is Dictionary and focused.get("name") in ["본토 유지","자국 항구","해역 확보","보유 자금","본토 상업","국가 발전 과제","비교전 상태"]:
+		var name:String=focused["name"]
+		var low:int=-1000000000 if name=="보유 자금" else 0
+		if _plan_int(focused.get("before"),low,1000000000) and _plan_int(focused.get("after"),low,1000000000) and _plan_int(focused.get("target"),1,1000000000):
+			var row:Dictionary={"name":name,"before":int(focused["before"]),"after":int(focused["after"]),"target":int(focused["target"])}
+			var matching:Array=clean.get("goals",[]).filter(func(x):return x.get("name")==name)
+			if (row["before"]==row["after"] and matching.is_empty()) or (matching.size()==1 and matching[0]==row):
+				if clean.get("goal_checked",false):clean["goal_focus"]=row
 	var policy_change: Variant = raw.get("economic_policy")
 	if policy_change is Dictionary and clean.get("role")=="finance" and economy.POLICY_LABELS.has(policy_change.get("from","")) and economy.POLICY_LABELS.has(policy_change.get("to","")) and policy_change["from"]!=policy_change["to"] and policy_change.get("adviser") is String and _civil_review_person(policy_change["adviser"]):
 		clean["economic_policy"]={"from":policy_change["from"],"to":policy_change["to"],"adviser":policy_change["adviser"]}
@@ -1282,6 +1293,26 @@ func council_dispatch_settlement(order_turn: int) -> Dictionary:
 	return {}
 
 # Only resolved prior decisions, newest first; this is a read-only view of the bounded history.
+# A monthly comparison is computed from the actual saved settlement journal.
+# Do not fall back to current values or attribute other events to this action.
+func council_focused_goal_receipt(entry:Dictionary) -> Dictionary:
+	var focus:Dictionary=entry.get("review",{}).get("goal_focus",{})
+	if focus.is_empty():return {}
+	var current:Dictionary=_council_goal_snapshot().get(str(focus.get("name","")),{})
+	return focus if current.get("target")==focus.get("target") else {}
+
+func council_focused_goal_followup(entry:Dictionary) -> Dictionary:
+	var focus:=council_focused_goal_receipt(entry)
+	if focus.is_empty():return {}
+	var order_turn:int=int(entry.get("turn",0))
+	var record:=council_dispatch_settlement(order_turn)
+	if record.is_empty():return {}
+	var current:=_council_goal_snapshot()
+	var end:=_read_council_goal_snapshot(record,"after",order_turn+1,current)
+	var name:String=str(focus.get("name",""))
+	if not end.has(name) or end[name]["target"]!=focus.get("target"):return {}
+	return {"name":name,"immediate":int(focus["after"]),"monthly":int(end[name]["actual"]),"target":int(focus["target"])}
+
 func previous_office_dispatches(role: String) -> Array[Dictionary]:
 	var records: Array[Dictionary] = []
 	for i in range(council_dispatches.size()-1,-1,-1):
