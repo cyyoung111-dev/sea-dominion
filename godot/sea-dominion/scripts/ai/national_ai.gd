@@ -9,6 +9,10 @@ var last_actions: Array = []
 var adjacency: Dictionary = {}
 const OPENING_CAPTURE_CAPS := [3,4,5]
 var opening_capture_pacing := false
+const NationalStaff = preload("res://scripts/core/national_staff.gd")
+var staff_enabled := false
+var staff_cabinets: Dictionary = {}
+var staff_results: Dictionary = {}
 
 func opening_capture_cap(turn: int) -> int:
 	if not opening_capture_pacing or difficulty!="easy" or turn<1 or turn>OPENING_CAPTURE_CAPS.size():
@@ -17,6 +21,9 @@ func opening_capture_cap(turn: int) -> int:
 
 func initialize(nations: Array, player: String, ports: Array) -> void:
 	economies.clear()
+	staff_enabled=false
+	staff_cabinets.clear()
+	staff_results.clear()
 	opening_capture_pacing = false
 	last_actions.clear()
 	adjacency.clear()
@@ -34,6 +41,87 @@ func initialize(nations: Array, player: String, ports: Array) -> void:
 		economy.nation = side
 		economies[side] = economy
 
+func enable_staff(game) -> void:
+	staff_enabled=true
+	for side:String in economies:
+		staff_cabinets[side]=NationalStaff.opening(side,game.current_date())
+		staff_results[side]={"author":"","losses":0}
+		var e=economies[side]
+		e.policy_tradeoffs=game.economy.policy_tradeoffs and e.material_storage_balance
+
+func staff_snapshot() -> Dictionary:
+	return {"cabinets":staff_cabinets,"results":staff_results}.duplicate(true) if staff_enabled else {}
+
+func restore_staff(game, raw: Variant) -> void:
+	staff_enabled=game.staff_council_enabled
+	staff_cabinets.clear();staff_results.clear()
+	if not staff_enabled:return
+	var source:Dictionary=raw if raw is Dictionary else {}
+	var cabinets:Dictionary=source.get("cabinets",{}) if source.get("cabinets",{}) is Dictionary else {}
+	var results:Dictionary=source.get("results",{}) if source.get("results",{}) is Dictionary else {}
+	for side:String in economies:
+		var last_date:Array=game.date_for_turn(game.year,game.start_month,maxi(1,game.turn-1))
+		staff_cabinets[side]=NationalStaff.sanitize(cabinets.get(side,{}),side,last_date)
+		var result:Variant=results.get(side,{})
+		var author:String=str(result.get("author","")) if result is Dictionary else ""
+		var losses:Variant=result.get("losses",0) if result is Dictionary else 0
+		if not (losses is int or losses is float) or not is_finite(float(losses)) or losses!=int(losses) or losses<0 or losses>3:losses=0
+		staff_results[side]={"author":author if author==staff_cabinets[side].get("finance","") else "","losses":int(losses) if author==staff_cabinets[side].get("finance","") else 0}
+		var e=economies[side]
+		e.policy_tradeoffs=game.economy.policy_tradeoffs and e.material_storage_balance
+
+func _staff_plan(game, side: String, economy) -> void:
+	var date:Array=game.current_date()
+	var cabinet:Dictionary=staff_cabinets.get(side,{})
+	var results:Dictionary=staff_results.get(side,{})
+	var quarter:bool=(game.turn-1)%3==0
+	# Historical availability is checked monthly; a vacancy or expired person
+	# never stays as a named decision maker. A policy defeat can trigger one
+	# simulated change at the next quarter, not an invented historical event.
+	for role:String in NationalStaff.ROLES:
+		var old:String=cabinet.get(role,"")
+		var invalid:bool=not old.is_empty() and not NationalStaff.allowed(old,side,date,role)
+		var prior_date:Array=game.date_for_turn(game.year,game.start_month,maxi(1,game.turn-1))
+		var documented:String=str(NationalStaff.historical(side,date,role).get("person",""))
+		var former:String=str(NationalStaff.historical(side,prior_date,role).get("person",""))
+		var transition:bool=not documented.is_empty() and documented!=old and former==old and NationalStaff.allowed(documented,side,date,role)
+		var performance:bool=quarter and role=="finance" and not old.is_empty() and results.get("author","")==old and int(results.get("losses",0))>=2
+		if transition or invalid or performance or (quarter and old.is_empty()):
+			if transition:
+				for other:String in cabinet.keys():
+					if other!=role and cabinet[other]==documented:cabinet.erase(other)
+			var candidate:=documented if transition else NationalStaff.pick(side,date,role,cabinet.values(),old)
+			if invalid or not candidate.is_empty():
+				if candidate.is_empty():cabinet.erase(role)
+				else:cabinet[role]=candidate
+				if candidate!=old:
+					last_actions.append({"side":side,"action":"staff_change","role":role,"from":old,"to":candidate,"reason":"historical_transition" if transition else ("availability" if invalid else ("performance" if performance else "vacancy"))})
+					if role=="finance":results={"author":candidate,"losses":0}
+	staff_cabinets[side]=cabinet;staff_results[side]=results
+	# These are abstract in-game civilian economic decisions. The existing AI
+	# naval rules remain unchanged. Policy choices use this country's own state.
+	if not quarter:return
+	var choice:="balanced"
+	var peaceful:bool=game.participants.any(func(peer):return peer!=side and game.diplomacy.relation(side,peer) in ["ally","peace","truce"])
+	if economy.gold<maxi(100,int(economy.last_upkeep)*2) and peaceful:choice="trade"
+	elif int(economy.resources["food"])<45:choice="security"
+	elif mini(int(economy.resources["steel"]),int(economy.resources["parts"]))<40 and economy.gold>=100:choice="industry"
+	if economy.policy!=choice:
+		last_actions.append({"side":side,"action":"staff_policy","from":economy.policy,"to":choice,"person":cabinet.get("finance","")})
+		economy.policy=choice
+
+func _staff_settlement(side:String, economy, before: int, resources: Dictionary) -> void:
+	var author:String=staff_cabinets.get(side,{}).get("finance","")
+	var prior:Dictionary=staff_results.get(side,{})
+	var losses:int=int(prior.get("losses",0)) if author==prior.get("author","") else 0
+	var failed:bool=false
+	match economy.policy:
+		"trade":failed=economy.gold<before
+		"security":failed=int(economy.resources["food"])<int(resources["food"])
+		"industry":failed=int(economy.resources["steel"])+int(economy.resources["parts"])<int(resources["steel"])+int(resources["parts"])
+		_:failed=economy.gold<before and economy.gold<100
+	staff_results[side]={"author":author,"losses":mini(3,losses+1) if failed and not author.is_empty() else 0}
+
 func advance(game) -> void:
 	last_actions.clear()
 	var policy: Dictionary = LEVELS.data.get(difficulty, LEVELS.data["normal"])
@@ -43,7 +131,11 @@ func advance(game) -> void:
 	var player_captures := 0
 	for side in economies:
 		var economy = economies[side]
+		if staff_enabled:_staff_plan(game,side,economy)
+		var before_cash:int=economy.gold
+		var before_resources:Dictionary=economy.resources.duplicate() if staff_enabled else {}
 		economy.settle(game.ports, side, game.naval.lengths(side), 0.8 if int(game.government.cabinet.get(side, 0)) > game.turn else 1.0)
+		if staff_enabled:_staff_settlement(side,economy,before_cash,before_resources)
 		var acted: int = 0
 		for fleet in game.naval.fleets:
 			if fleet["side"] != side or acted >= int(policy["actorCap"]) or fleet["used"] == game.turn or game.naval.crew_summary(fleet)["count"] == 0:

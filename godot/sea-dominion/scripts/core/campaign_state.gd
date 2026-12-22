@@ -2,6 +2,8 @@ extends RefCounted
 const WORLD = preload("res://data/world_registry.json")
 const GOALS = preload("res://data/national_goals.json")
 const Hull = preload("res://scripts/naval/hull_identity.gd")
+const NationalStaff = preload("res://scripts/core/national_staff.gd")
+var staff_council_enabled := false
 const YEARS = [1939, 1940, 1941, 1942, 1943, 1944]
 var scenario = preload("res://scripts/core/scenario_state.gd").new()
 var start_month: int = 1
@@ -58,6 +60,7 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	scenario.owners(ports, year, legacy)
 	economy.initialize(ports, side)
 	government.reset()
+	staff_council_enabled=false
 	chronicle.clear()
 	council_dispatches.clear()
 	council_reputation.clear()
@@ -85,6 +88,19 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	victory.initialize(self)
 	outcome = victory.evaluate(self)
 	return true
+
+# Invoked only for a newly started regular campaign. Restore never re-seeds.
+func enable_staff_council() -> void:
+	if turn!=1 or staff_council_enabled:return
+	staff_council_enabled=true
+	government.appointments=NationalStaff.opening(side,current_date())
+	ai.enable_staff(self)
+
+func staff_offices() -> Array[Dictionary]:
+	var rows:Array[Dictionary]=[]
+	for role:String in NationalStaff.ROLES:
+		rows.append(NationalStaff.office_row(side,current_date(),role,str(government.appointments.get(role,""))))
+	return rows
 
 func current_date() -> Array:
 	return date_for_turn(year,start_month,turn)
@@ -119,6 +135,13 @@ func advance() -> bool:
 	neutral_harbor.settle(self)
 	_settle_council_civil()
 	turn += 1
+	var staff_departures:Array[Dictionary]=[]
+	if staff_council_enabled:
+		for role:String in government.appointments.keys():
+			var person:String=government.appointments[role]
+			if not NationalStaff.allowed(person,side,current_date(),role):
+				staff_departures.append({"role":role,"person":person})
+				government.appointments.erase(role)
 	if not council_deferred_move.is_empty() and int(council_deferred_move["due"])<turn:
 		council_deferred_move.clear()
 	for row in council_dispatches:
@@ -134,6 +157,7 @@ func advance() -> bool:
 	var finished: Array[Dictionary] = naval.finish_orders(turn,ports)
 	var record := {"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep,"port_report":_port_turn_report(watch)}
 	record["goals_before"]=goals_before
+	if not staff_departures.is_empty():record["staff_departures"]=staff_departures
 	if not active_economic_policy.is_empty():
 		record["economic_policy"]={"policy":active_economic_policy,"cost":int(active_policy_terms["cost"]),"income":int(active_policy_terms["income"]),"direct":policy_effect}
 	if not due.is_empty():

@@ -875,6 +875,7 @@ func _start_campaign() -> void:
 		strategy_trial.offer_directive(campaign)
 	else:
 		HistoricOpening.apply_resources(campaign,true)
+		campaign.enable_staff_council()
 	_show_game()
 	_refresh_campaign()
 	message.text = "" if campaign.turn == 1 else "함대를 선택해 작전을 시작하세요."
@@ -3589,7 +3590,12 @@ func _review_incoming_civic() -> void:
 	var offer: Dictionary = campaign.government.incoming_offer(campaign)
 	if offer.is_empty():
 		return
-	_open_civic_review("상대국 제안 · "+_nation_name(offer["partner"]),"%s\n비용 %d백만 · 집행 후 %d백만 · 예비금 %d백만\n취소 시 차감 없음" % ["평화 협정" if offer["kind"]=="peace" else "통상협정",offer["cost"],offer["balance"],offer["reserve"]],
+	var context:Dictionary=offer.get("staff_context",{})
+	var context_line:=""
+	if not context.is_empty():
+		var person:Dictionary=campaign.NationalStaff.entry(str(context["person"]),str(offer["partner"]),campaign.current_date()[0],campaign.current_date()[1])
+		context_line="\n교역 방침을 채택한 상대국의 외교 참모 "+str(person.get("name","대행"))+"가 제안을 검토했습니다."
+	_open_civic_review("상대국 제안 · "+_nation_name(offer["partner"]),"%s\n비용 %d백만 · 집행 후 %d백만 · 예비금 %d백만\n취소 시 차감 없음" % ["평화 협정" if offer["kind"]=="peace" else "통상협정",offer["cost"],offer["balance"],offer["reserve"]]+context_line,
 		func(): return campaign.government.answer_incoming(campaign,offer,true))
 	if is_instance_valid(civic_review):
 		civic_review.get_cancel_button().text = "나중에"
@@ -3660,7 +3666,7 @@ func _education_status() -> String:
 func _add_council_personnel_controls(parent: VBoxContainer) -> void:
 	var card := _paper(parent,Color("#263a49"),true)
 	card.name = "CouncilPersonnel"
-	_display_heading(_label(card,"재정·외교 참모"),16)
+	_display_heading(_label(card,"재정·외교·내정·조선 참모"),16)
 	_label(card,"건의 결과가 다음 회의의 판단에 남습니다. 발령은 무료이며 중앙 참모 발령은 턴당 1회입니다.")
 	var office := _roomy_option(card,"보직 선택")
 	var who := _roomy_option(card,"인물 선택")
@@ -3668,7 +3674,7 @@ func _add_council_personnel_controls(parent: VBoxContainer) -> void:
 	var apply := _button(card,"발령 확정",func(): pass)
 	var token = campaign
 	var stamp: int = campaign.turn
-	for role in ["finance","diplomacy"]:
+	for role in ["finance","diplomacy","administration","shipyard"]:
 		_item(office,COUNCIL_OFFICES[role],role)
 	office.select(0)
 	var refresh := func():
@@ -3677,9 +3683,9 @@ func _add_council_personnel_controls(parent: VBoxContainer) -> void:
 		_clear_option(who)
 		_item(who,"공석으로 두기","")
 		var roster := []
-		for entry in ROSTER.data["people"]:
+		for entry in campaign.NationalStaff.candidates(campaign.side,campaign.current_date()):
 			var key := str(entry["en"])
-			if campaign.government.person_entry(key,campaign.side,campaign.current_date()[0]).is_empty() or campaign.government._field_occupied(campaign,key):
+			if not campaign.NationalStaff.allowed(key,campaign.side,campaign.current_date(),role) or campaign.government._field_occupied(campaign,key):
 				continue
 			if key!=assigned and key in campaign.government.appointments.values():
 				continue
@@ -4670,7 +4676,7 @@ func _refresh_logs() -> void:
 			lines.append_array(_monthly_port_lines(record,campaign.ports.size()))
 		lines.append("")
 	for action in campaign.ai.last_actions:
-		lines.append("상대국 %s · %s%s" % [_nation_name(action["side"]),{"resupply":"보급","rest":"휴식","repair":"함정 수리","engage":"교전","capture":"점령","move":"항로 이동","build":"건조","withdraw":"철수","port_repair":"항구 복구","develop":"항구 개발"}.get(action["action"],action["action"]),(" · "+_port_name(int(action["port"]))) if action.has("port") else ""])
+		lines.append("상대국 %s · %s%s" % [_nation_name(action["side"]),{"resupply":"보급","rest":"휴식","repair":"함정 수리","engage":"교전","capture":"점령","move":"항로 이동","build":"건조","withdraw":"철수","port_repair":"항구 복구","develop":"항구 개발","staff_change":"참모 인사","staff_policy":"경제 방침"}.get(action["action"],action["action"]),(" · "+_port_name(int(action["port"]))) if action.has("port") else ""])
 	for order in campaign.naval.construction:
 		lines.append("건조 중: %s · %s · %d턴 완료" % [Hull.caption(order["key"]),_port_name(order["port"]),order["ready"]])
 	if not campaign.combat.reports.is_empty():
@@ -7547,17 +7553,17 @@ func _advisor_office(role: String) -> String:
 	var entry := strategy_trial.person_entry(campaign,str(campaign.government.appointments.get(role,""))) if playtest_session else _council_person(role)
 	if not entry.is_empty():
 		name += " · "+(OpeningNetwork.display_name(str(entry["en"]),str(entry["name"])) if playtest_session else str(entry["name"]))
-	elif playtest_session:
-		name += " · 임시 대행"
+	else:
+		name += " · 대행"
 	return name
 
 func _council_person(role: String) -> Dictionary:
-	return campaign.government.person_entry(str(campaign.government.appointments.get(role,"")),campaign.side,campaign.current_date()[0])
+	return campaign.government.person_entry(str(campaign.government.appointments.get(role,"")),campaign.side,campaign.current_date()[0],campaign.current_date()[1])
 
 func _council_quality(role: String, person: Dictionary) -> int:
 	if person.is_empty():
 		return 55 # unnamed office holder; not a historical score
-	var keys: Array = COUNCIL_SKILLS[role]
+	var keys: Array = campaign.NationalStaff.SKILLS.get(role,COUNCIL_SKILLS[role]) if campaign.staff_council_enabled and not playtest_session else COUNCIL_SKILLS[role]
 	return roundi(0.7*int(person.get(keys[0],50))+0.3*int(person.get(keys[1],50)))
 
 func _office_heading(parent: Control, role: String, proposal: Dictionary = {}) -> void:
@@ -7868,7 +7874,7 @@ func _council_speaker(role: String, proposal: Dictionary = {}) -> Dictionary:
 				field_title = ""
 	if key.is_empty():
 		return {}
-	var entry: Dictionary = strategy_trial.person_entry(campaign,key) if playtest_session else campaign.government.person_entry(key,campaign.side,campaign.current_date()[0])
+	var entry: Dictionary = strategy_trial.person_entry(campaign,key) if playtest_session else campaign.government.person_entry(key,campaign.side,campaign.current_date()[0],campaign.current_date()[1])
 	if entry.is_empty():
 		return {}
 	var civilian: bool = bool(entry.get("civilian", entry.get("expertise","") in ["finance","administration","diplomacy"]))
@@ -11610,12 +11616,91 @@ func _render_regular_headquarters_brief() -> void:
 		more.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	_label(card,"국가 목표의 실제 진행을 보여줍니다. 이 방침 자체는 명령을 집행하거나 비용을 차감하지 않습니다.")
 
+func _national_story_context(proposals:Dictionary) -> Dictionary:
+	if playtest_session or not campaign.staff_council_enabled:return {}
+	var goal:Dictionary=campaign.victory.council_progress(campaign)
+	var current:Dictionary={}
+	for row:Dictionary in goal["rows"]:current[row["name"]]=row
+	var start:int=campaign.turn-(campaign.turn-1)%3
+	var focus:String=campaign.regular_quarter_focus(int((start-1)/3.0),current)
+	if int(current["본토 유지"]["missing"])>0:focus="본토 유지"
+	elif not current.has(focus) or int(current[focus]["missing"])==0:
+		for name:String in ["국가 발전 과제","보유 자금","본토 상업","비교전 상태","자국 항구","해역 확보","본토 유지"]:
+			if current.has(name) and int(current[name]["missing"])>0:focus=name;break
+	var choices:Dictionary={"보유 자금":["finance","administration","diplomacy"],"국가 발전 과제":["administration","diplomacy","finance"],"본토 상업":["administration","finance","diplomacy"],"비교전 상태":["diplomacy","finance","administration"],"본토 유지":["logistics","administration","operations"],"자국 항구":["operations","logistics","diplomacy"],"해역 확보":["diplomacy","operations","logistics"]}
+	var roles:Array=choices.get(focus,["finance","administration","diplomacy"])
+	var specialty:Array=campaign.economy.SPECIALIZATIONS.data[campaign.side]
+	var headline:String="%s · %s" % [_nation_name(campaign.side),focus]
+	var previous:Dictionary=campaign.last_settlement_record()
+	var before:Dictionary=campaign._read_council_goal_snapshot(previous,"before",campaign.turn,current)
+	var after:Dictionary=campaign._read_council_goal_snapshot(previous,"after",campaign.turn,current)
+	var change:Dictionary={}
+	if before.has(focus) and after.has(focus):
+		var change_before:Dictionary=before[focus];var change_after:Dictionary=after[focus]
+		if change_before.get("target")==current.get(focus,{}).get("target") and change_after.get("target")==current.get(focus,{}).get("target"):
+			change={"before":int(change_before["actual"]),"after":int(change_after["actual"])}
+	return {"title":headline,"goal":current.get(focus,{}),"focus":focus,"roles":_scenario_choice_roles(roles,proposals),"specialty":str(specialty[0]),"scenario":str(campaign.scenario.TITLES.get(campaign.year,"")),"change":change}
+
+func _render_national_story(proposals:Dictionary) -> void:
+	var story:=_national_story_context(proposals)
+	if story.is_empty():return
+	var panel:=_paper(advisor_details,Color("#293f48"),true)
+	panel.name="NationalStoryCouncil"
+	_display_heading(_label(panel,"국가 전략 회의 · "+story["title"]),16)
+	_label(panel,"%s · %s · %d턴" % [story["scenario"],story["specialty"],campaign.turn])
+	for office:Dictionary in campaign.staff_offices():
+		var role:String=office["role"]
+		var suffix:String=" · 확인된 재임: "+str(office["office"]) if office["basis"]=="historical" else (" · 당시 전문 분야" if office["basis"]=="specialist" else (" · 게임상 보직" if office["basis"]=="game" else (" · 활동기간 미확인·게임 배치" if office["basis"]=="period_unverified" else "")))
+		var line:=_label(panel,COUNCIL_OFFICES[role]+" · "+office["name"]+suffix)
+		line.name="NationalStaff_"+role
+		var source:Variant=office.get("source","")
+		if source is Array and source.size()>=2:line.tooltip_text=str(source[0])+"\n"+str(source[1])
+		elif source is String:line.tooltip_text=source
+	var goal:Dictionary=story["goal"]
+	if not goal.is_empty():_label(panel,"이번 선택이 연결되는 목표 · "+_regular_goal_progress_line(goal)).name="NationalStoryGoal"
+	var change:Dictionary=story["change"]
+	if not change.is_empty():_label(panel,"지난 월말 실제 %d → %d (%+d) · 같은 조건으로 다시 비교합니다." % [change["before"],change["after"],int(change["after"])-int(change["before"])]).name="NationalStoryActual"
+	var last:Dictionary=campaign.last_settlement_record()
+	var receipts:Array=campaign.last_council_dispatches()
+	if not receipts.is_empty():
+		var receipt:Dictionary=receipts.back()
+		_label(panel,"지난 회의 집행 · "+str(receipt["title"])+" · "+str(receipt["result"])).name="NationalStoryPriorDecision"
+		_render_dispatch_goal_changes(panel,receipt)
+	elif campaign.turn>1:_label(panel,"지난 회의 기록된 집행 명령 없음 · 실제 월말 변화로 다음 선택을 재검토합니다.")
+	for departure:Dictionary in last.get("staff_departures",[]):
+		_label(panel,"보직 공석 · "+str(COUNCIL_OFFICES.get(departure.get("role",""),"참모"))+" · 활동 기간 종료, 인사 화면에서 후임 검토")
+	var incident_count:=0
+	for event:Dictionary in campaign.ai.last_actions:
+		if event.get("action","") not in ["staff_change","staff_policy"] or incident_count>=3:continue
+		var partner:String=str(event.get("side",""))
+		if partner.is_empty() or not campaign.participants.has(partner) or partner==campaign.side:continue
+		if event["action"]=="staff_change":
+			var person:String=str(event.get("to",""));var p:Dictionary=campaign.NationalStaff.entry(person,partner,campaign.current_date()[0],campaign.current_date()[1])
+			_label(panel,"타국 소식 · %s · %s %s (게임 내 인사)" % [_nation_name(partner),COUNCIL_OFFICES.get(event.get("role",""),"참모"),p.get("name","대행")])
+		else:_label(panel,"타국 소식 · %s · 경제 정책 %s (게임 내 결정)" % [_nation_name(partner),campaign.economy.POLICY_LABELS.get(event.get("to",""),"")])
+		incident_count+=1
+	for role:String in story["roles"]:
+		var offer:Dictionary=proposals[role]
+		var speaker:=_council_speaker(role,offer)
+		_label(panel,str(speaker.get("name",COUNCIL_OFFICES[role]+" 대행"))+" · "+_council_choice_title(role,offer))
+		_label(panel,_review_consequence(role,offer)+" · "+_council_goal_link(role,offer))
+		var button:=_button(panel,"비교·토론 · "+COUNCIL_OFFICES[role],_open_advisor_role.bind(role))
+		button.name="NationalStoryChoice_"+role
+		button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		button.custom_minimum_size.y=44
+	var agenda:=_compact_victory_agenda(story["focus"])
+	if not agenda.is_empty():
+		var action:Callable=_council_home_map if agenda["kind"]=="map" else _choose_advisor_category.bind(agenda["kind"])
+		_button(panel,agenda["label"],action).name="NationalStoryGoalLink"
+	_button(panel,"이번 회의 보류",_hold_scenario_choices.bind(campaign.turn)).name="NationalStoryHold"
+
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	# An immediately executed order keeps its verified receipt above forecasts.
 	if advisor_result.begins_with("명령 집행 완료"):
 		_render_council_latest_receipt()
 	_render_regular_headquarters_brief()
 	_render_regular_council_priority(proposals)
+	_render_national_story(proposals)
 	_render_reserve_followup(advisor_details,proposals)
 	_render_program_council(advisor_details)
 	_render_policy_followup(advisor_details)
