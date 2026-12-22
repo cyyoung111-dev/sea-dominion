@@ -199,6 +199,9 @@ func _run() -> void:
 	var muse_p0p1_suite=preload("res://scripts/tests/muse_p0p1_suite.gd").new()
 	await muse_p0p1_suite.run(ui,saver)
 	n+=muse_p0p1_suite.n;failures+=muse_p0p1_suite.failures
+	var month_suite=preload("res://scripts/tests/muse_month_review_suite.gd").new()
+	await month_suite.run(ui,saver)
+	n+=month_suite.n;failures+=month_suite.failures
 	await _staff_rollover_and_results(ui,saver)
 	await _many_council_receipts(ui,saver)
 	await _government_personnel_paths(ui,saver)

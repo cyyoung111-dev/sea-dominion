@@ -175,6 +175,9 @@ var settlement_goods: Label
 var settlement_outlook: Label
 var settlement_brief: Label
 var settlement_detail_button: Button
+var settlement_council_button: Button
+var month_review_expanded := false
+var month_review_scope := ""
 var settlement_details_expanded := false
 var settlement_report_key := ""
 var resource_strip: VBoxContainer
@@ -705,6 +708,10 @@ func _build_campaign_controls() -> void:
 	settlement_detail_button = _button(settlement,"월말 상세 보기",_toggle_settlement_details)
 	settlement_detail_button.name = "MonthlyDetailToggle"
 	settlement_detail_button.custom_minimum_size.y=44
+	settlement_council_button = _button(settlement,"월말 결과 · 후속 회의",_open_month_review_from_report)
+	settlement_council_button.name="MonthlyCouncilFollowup"
+	settlement_council_button.custom_minimum_size.y=44
+	settlement_council_button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	settlement_goods = _label(settlement)
 	settlement_ports = _label(settlement)
 	settlement_ports.name = "MonthlyTerritoryReport"
@@ -5030,6 +5037,8 @@ func _refresh_settlement() -> void:
 			elif str(event.get("to",""))==campaign.side and str(event.get("from",""))!=campaign.side:
 				gained+=1
 	settlement_brief.text="항구 확보 %d · 상실 %d | 석유 %s" % [gained,lost,_tonnes(int(record["after"]["oil"])-int(record["before"]["oil"]),true)]
+	settlement_council_button.visible=not playtest_session and campaign.staff_council_enabled and not campaign.last_settlement_record().is_empty()
+	settlement_council_button.disabled=not _action_allowed()
 	_sync_settlement_details()
 
 func _sync_settlement_details() -> void:
@@ -13001,6 +13010,139 @@ func _render_priority_policy_actual(parent:VBoxContainer) -> void:
 	var row:Dictionary=_regular_headquarters_brief().get("row",{})
 	if not row.is_empty():_label(parent,"상부 실제 목표 · "+_regular_goal_progress_line(row))
 
+# Evidence only: compare the victory evaluator snapshots stored by advance().
+# No guessed effect is attributed to a previous order or to an AI country.
+func _month_goal_evidence() -> Array[Dictionary]:
+	var rows:Array[Dictionary]=[]
+	if campaign.turn<=1:return rows
+	var record:Dictionary=campaign.last_settlement_record()
+	var current:Dictionary=campaign._council_goal_snapshot()
+	var before:Dictionary=campaign._read_council_goal_snapshot(record,"before",campaign.turn,current)
+	var after:Dictionary=campaign._read_council_goal_snapshot(record,"after",campaign.turn,current)
+	if before.is_empty() or after.is_empty():return rows
+	var previous:Dictionary={}
+	if campaign.chronicle.size()>=2:
+		previous=campaign._read_council_goal_snapshot(campaign.chronicle[-2],"after",campaign.turn-1,current)
+	var ports:Dictionary=campaign.port_month_review(record)
+	for name:String in current:
+		if name=="경과 턴":continue
+		var b:int=before[name]["actual"]
+		var a:int=after[name]["actual"]
+		var opening:int=int(previous.get(name,{}).get("actual",b))
+		if opening==b and b==a:continue
+		var events:Array[Dictionary]=[]
+		if not ports.is_empty():
+			var expected:int=0
+			for event:Dictionary in ports["events"]:
+				var id:int=event["port"]
+				var d:int=0
+				match name:
+					"해역 확보":d=int(event["region"])
+					"자국 항구":d=int(event["to"]==campaign.side)-int(event["from"]==campaign.side)
+					"본토 유지":
+						if id==int(campaign.goal["home"]):d=int(event["to"]==campaign.side)-int(event["from"]==campaign.side)
+				if d!=0:
+					expected+=d
+					events.append(event)
+			if expected!=a-b:events.clear() # incomplete or ambiguous evidence
+		var context_note:String=""
+		if name=="보유 자금" and b!=a:
+			context_note=_settlement_cash_summary(record)
+		elif name=="국가 발전 과제":
+			var report:Dictionary=campaign.program_month_followup()
+			var labels:=PackedStringArray()
+			for change:Dictionary in report.get("changes",[]):
+				labels.append(str(campaign.victory.PROGRAM_LABELS[change["category"]])+(" 충족" if change["met"] else " 상실"))
+			if not labels.is_empty():context_note="기록된 발전 과제 · "+", ".join(labels)
+		rows.append({"name":name,"opening":opening,"opening_verified":previous.has(name),"before":b,"after":a,"current":int(current[name]["actual"]),"target":int(after[name]["target"]),"events":events,"context":context_note})
+	rows.sort_custom(func(a,b):
+		var rank_a:int=(100 if a["name"]=="본토 유지" and a["after"]<a["opening"] else (80 if a["after"]<a["opening"] and a["after"]<a["target"] else (50 if a["after"]<a["opening"] else 20)))
+		var rank_b:int=(100 if b["name"]=="본토 유지" and b["after"]<b["opening"] else (80 if b["after"]<b["opening"] and b["after"]<b["target"] else (50 if b["after"]<b["opening"] else 20)))
+		return rank_a>rank_b if rank_a!=rank_b else str(a["name"])<str(b["name"]))
+	return rows
+
+func _month_review_event_text(event:Dictionary) -> String:
+	var a:String="중립" if event["from"]=="neutral" else _nation_name(event["from"])
+	var b:String="중립" if event["to"]=="neutral" else _nation_name(event["to"])
+	var line:String=_port_name(event["port"])+" · "+a+" → "+b if a!=b else _port_name(event["port"])+" · "+a
+	line+=" · 점령 기록 확인" if event["captured"] else (" · 외교 상태로 해역 산정 변경" if a==b else " · 소유권 변경 기록")
+	if int(event["region"])!=0:line+=" · 목표 해역 %+d" % int(event["region"])
+	return line
+
+func _open_month_review_from_report() -> void:
+	if playtest_session or not campaign.staff_council_enabled or campaign.last_settlement_record().is_empty() or not _action_allowed():return
+	if advisor_dialog.visible and not advisor_terms.is_empty():return
+	if not advisor_dialog.visible:_toggle_advisors()
+	if not advisor_dialog.visible:return
+	if advisor_category!="priority":_choose_advisor_category("priority")
+	council_scroll_revision+=1
+	_jump_council_section("MonthlyGoalReview",campaign.turn)
+
+func _review_month_goal(name:String,stamp:int,game_id:int) -> void:
+	if not _program_context(stamp) or advisor_category!="priority" or game_id!=campaign.get_instance_id():return
+	if not _month_goal_evidence().any(func(row):return row["name"]==name):return
+	_choose_national_story_focus(name,_national_story_scope())
+	council_scroll_revision+=1
+	_jump_council_section("PriorityBrief",campaign.turn)
+
+func _toggle_month_review(stamp:int,game_id:int) -> void:
+	if not _program_context(stamp) or advisor_category!="priority" or game_id!=campaign.get_instance_id():return
+	month_review_expanded=not month_review_expanded
+	var y:=advisor_scroll.scroll_vertical
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",y)
+
+func _render_month_goal_review(parent:VBoxContainer,story:Dictionary) -> void:
+	if campaign.last_settlement_record().is_empty():return
+	var scope:=_national_story_scope()
+	if month_review_scope!=scope:month_review_scope=scope;month_review_expanded=false
+	var box:=_paper(parent,Color("#2e464b"),true)
+	box.name="MonthlyGoalReview"
+	_display_heading(_label(box,"월말 실제 결과 → 이번 회의"),16)
+	_label(box,"상부 지시 · "+str(story.get("upper",""))+" · 분기 방침과 별도로 이번 달 목표를 검토할 수 있습니다.")
+	var rows:=_month_goal_evidence()
+	var visible_count:int=rows.size() if month_review_expanded else mini(2,rows.size())
+	for i:int in range(visible_count):
+		var row:Dictionary=rows[i]
+		var status:String="악화" if row["after"]<row["opening"] else ("개선" if row["after"]>row["opening"] else "상쇄")
+		var heading:=_label(box,"%s · %s · %d → %d (목표 %d)" % [row["name"],status,row["opening"],row["after"],row["target"]])
+		heading.name="MonthlyGoalChange_%d" % i
+		heading.add_theme_color_override("font_color",Color("#ffd6a8") if status=="악화" else Color("#d2e7df"))
+		_label(box,("전월 말 → 정산 직전 → 정산 후 · %d → %d → %d" % [row["opening"],row["before"],row["after"]]) if row["opening_verified"] else "정산 직전 → 정산 후 · 전월 말 증빙 없음")
+		if row["after"]!=row["current"]:_label(box,"현재 %d · 정산 후 추가 변경" % row["current"])
+		if not row["context"].is_empty():_label(box,row["context"])
+		for event:Dictionary in row["events"].slice(0,3):
+			_label(box,_month_review_event_text(event))
+		if row["events"].size()>3:_label(box,"외 %d건 · 월말 항구 상세와 기록에서 확인" % (row["events"].size()-3))
+		if row["context"].is_empty() and row["events"].is_empty():_label(box,"직접 귀속할 사건 증빙 없음 · 수치 변화만 확인")
+		var b:=_button(box,row["name"]+" · 관련 안건 비교",_review_month_goal.bind(row["name"],campaign.turn,campaign.get_instance_id()))
+		b.name="MonthlyGoalReview_%d" % i;b.custom_minimum_size.y=44;b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	if rows.is_empty():
+		var record:=campaign.last_settlement_record()
+		var current:=campaign._council_goal_snapshot()
+		var verified:=not campaign._read_council_goal_snapshot(record,"before",campaign.turn,current).is_empty() and not campaign._read_council_goal_snapshot(record,"after",campaign.turn,current).is_empty()
+		_label(box,"기록된 비시간 목표 변화 없음 · 기존 방침 유지도 선택" if verified else "이전 저장의 목표 증빙 부족 · 변화량 추정하지 않음")
+	if rows.size()>2:
+		var more:=_button(box,"목표 변화 접기" if month_review_expanded else "나머지 목표 변화 %d개" % (rows.size()-2),_toggle_month_review.bind(campaign.turn,campaign.get_instance_id()))
+		more.name="MonthlyGoalMore";more.custom_minimum_size.y=44
+	var port_review:Dictionary=campaign.port_month_review(campaign.last_settlement_record())
+	if not port_review.get("events",[]).is_empty():
+		# Include equal exchanges even if the victory total did not change.
+		var changes:Dictionary=_council_month_ports()
+		if not changes.is_empty():_label(box,"항구 사건 · "+_council_month_port_counts(changes)).name="MonthlyGoalPortEvents"
+		else:_label(box,"목표 해역 내 개별 변화 · 순변화 0").name="MonthlyGoalPortEvents"
+		for event:Dictionary in port_review["events"].slice(0,2):_label(box,_month_review_event_text(event))
+		var review:=_button(box,"항구 변동 상세 및 후속 검토",_jump_council_section.bind("HeadquartersPortFollowup",campaign.turn))
+		review.name="MonthlyPortReview";review.custom_minimum_size.y=44
+		review.disabled=changes.is_empty()
+	var foreign:Array[Dictionary]=campaign.headquarters_foreign_followups()
+	if not foreign.is_empty():
+		var follow:Dictionary=foreign[0]
+		_label(box,"대외 실제 결과 · "+_nation_name(follow["partner"])+" · "+_foreign_council_title(follow["action"]))
+		var peer:=_button(box,"해당국 후속 협의",_open_headquarters_followup.bind(follow.duplicate(true),campaign.turn))
+		peer.name="MonthlyForeignReview";peer.custom_minimum_size.y=44
+	_label(box,"실제 월말 기록입니다. 특정 건의의 효과로 단정하지 않으며 검토만으로 명령·비용·상부 지시는 변경하지 않습니다.")
+
 func _render_priority_brief(proposals:Dictionary) -> void:
 	var story:=_national_story_context(proposals)
 	var held:=BudgetPlan.forecast(campaign)
@@ -13027,6 +13169,7 @@ func _render_priority_brief(proposals:Dictionary) -> void:
 		var movements:=_monthly_port_lines(previous,3)
 		if not movements.is_empty():_label(card,"\n".join(movements)).name="PriorityActualPortCauses"
 		_render_priority_policy_actual(card)
+	_render_month_goal_review(card,story)
 	_label(card,"보류 시 월말 예상 자금 %d백만 · 석유 %s · 부품 %s" % [held["cash_due"],_tonnes(held["resources"]["oil"]),_tonnes(held["resources"]["parts"])]).name="PriorityBriefHoldForecast"
 	var last_alliance:Dictionary=campaign.alliance_followup()
 	if not last_alliance.is_empty():
@@ -13092,6 +13235,7 @@ func _render_priority_brief(proposals:Dictionary) -> void:
 				var role:String=row["role"]
 				var proposal:Dictionary=row["proposal"]
 				_label(summary,"%d. %s · %s" % [i+1,COUNCIL_OFFICES[role],_advisor_title(role,proposal).get_slice(" · ",0)])
+				_label(summary,"우선 이유 · "+("만료 임박·현재 부족" if int(row["rank"])==90 else "선택된 목표 관련 안건")+" · 지휘점 %d (보류 0)" % _advisor_points(role,proposal)).name="PriorityChoiceReason_%d" % i
 				_label(summary,_review_consequence(role,proposal))
 				var projected:=BudgetPlan.alternatives(campaign,role,proposal)
 				_label(summary,_priority_budget_delta(held,projected))
