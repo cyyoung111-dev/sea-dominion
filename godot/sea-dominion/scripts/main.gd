@@ -282,6 +282,14 @@ var battle_attacker_displayed := -1
 var destination_choice: OptionButton
 var fleet_destination_note: Label
 var fleet_movement_button: Button
+var fleet_battle_review_button: Button
+var battle_review_notice: Label
+var battle_review_clear: Button
+var battle_review_port := -1
+var battle_review_attacker := -1
+var battle_review_campaign := 0
+var battle_outcome_port := -1
+var battle_outcome_owner := ""
 var ship_choice: OptionButton
 var transfer_choice: OptionButton
 var build_port: OptionButton
@@ -1930,6 +1938,11 @@ func _build_fleet_tab(panel: VBoxContainer) -> void:
 	destination_choice = _roomy_option(commands, "인접 항구")
 	fleet_destination_note = _label(commands,"함대와 목적지를 선택하세요.")
 	fleet_destination_note.name="FleetDestinationNote"
+	fleet_battle_review_button=_button(commands,"선택 항구 전투 검토",_open_fleet_battle_review)
+	fleet_battle_review_button.name="FleetBattleReview"
+	fleet_battle_review_button.custom_minimum_size.y=44
+	fleet_battle_review_button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	fleet_battle_review_button.hide()
 	var row := _row(commands)
 	var move_button := _cost_button(row, "이동 · 석유 200톤", _fleet_command.bind("move"))
 	fleet_movement_button=move_button
@@ -2064,21 +2077,67 @@ func _refresh_battle_readiness() -> void:
 	enemy_choice.disabled = enemy_choice.item_count==0 or campaign.battle_active
 	_sync_battle_fleet_selection()
 
+# Same range, relation and strength checks as the ordinary battle selector.
+# Navigation is not an order and does not choose an opposing fleet for the player.
+func _battle_review_opponents(fleet: Dictionary, port: int = -1) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if fleet.is_empty():
+		return result
+	for opponent: Dictionary in campaign.naval.fleets:
+		if (port>=0 and int(opponent["port"])!=port) or opponent["side"]==campaign.side or campaign.diplomacy.relation(campaign.side,opponent["side"])!="war" or campaign.combat.strength(opponent,campaign.naval.ships)<=0:
+			continue
+		if campaign.combat.in_battle_range(int(fleet["port"]),int(opponent["port"])):
+			result.append(opponent)
+	return result
+
+func _leave_targeted_battle_review() -> void:
+	if campaign.battle_active:
+		return
+	battle_review_port=-1
+	_unselect_option(enemy_choice)
+	_refresh_battle_opponents(campaign.naval.find_fleet(int(_selected(fleet_choice,-1))))
+
+func _open_fleet_battle_review() -> void:
+	if campaign.battle_active or not _action_allowed():
+		return
+	var id:=int(_selected(fleet_choice,-1))
+	var port:=int(_selected(destination_choice,-1))
+	var fleet: Dictionary=campaign.naval.find_fleet(id)
+	if port<0 or port>=campaign.ports.size() or fleet.is_empty() or port==int(fleet["port"]) or _battle_review_opponents(fleet,port).is_empty():
+		_refresh_fleet_destination_note()
+		return
+	battle_review_port=port
+	battle_review_attacker=id
+	battle_review_campaign=campaign.get_instance_id()
+	_unselect_option(enemy_choice)
+	_open_tab(3)
+	_focus_fleet_battle_review.call_deferred()
+
+func _focus_fleet_battle_review() -> void:
+	await get_tree().process_frame
+	if battle_review_port>=0 and tabs.current_tab==3 and not campaign.battle_active:
+		_align_tactical_view(battle_preparation)
+
 func _refresh_battle_opponents(fleet: Dictionary) -> void:
 	var active_id: int = int(fleet.get("id",-1))
+	var reviewing:=battle_review_port>=0 and battle_review_attacker==active_id and battle_review_campaign==campaign.get_instance_id()
+	if not reviewing:
+		battle_review_port=-1
 	var previous = _selected(enemy_choice,-1) if active_id==battle_attacker_displayed else -1
 	battle_attacker_displayed = active_id
 	_clear_option(enemy_choice)
-	if not fleet.is_empty():
-		for opponent: Dictionary in campaign.naval.fleets:
-			if opponent["side"] == campaign.side or campaign.diplomacy.relation(campaign.side,opponent["side"]) != "war" or campaign.combat.strength(opponent,campaign.naval.ships) <= 0:
-				continue
-			if campaign.combat.in_battle_range(int(fleet["port"]),int(opponent["port"])):
-				_item(enemy_choice,"%s #%s · %s" % [_nation_name(opponent["side"]),opponent["id"],_port_name(opponent["port"])],int(opponent["id"]))
+	var opponents:=_battle_review_opponents(fleet,battle_review_port)
+	for opponent: Dictionary in opponents:
+		_item(enemy_choice,"%s #%s · %s" % [_nation_name(opponent["side"]),opponent["id"],_port_name(opponent["port"])],int(opponent["id"]))
 	if not _select_value(enemy_choice,previous):
 		_unselect_option(enemy_choice)
 	enemy_choice.disabled = enemy_choice.item_count==0
 	enemy_choice.tooltip_text = "현재 함대 위치에서 교전 가능한 상대가 없습니다." if enemy_choice.disabled else "같은 항구 또는 인접 항로의 교전 함대만 표시합니다."
+	if is_instance_valid(battle_review_notice):
+		battle_review_notice.visible=reviewing
+		battle_review_clear.visible=reviewing
+		if reviewing:
+			battle_review_notice.text="%s · 검토할 상대 %d개 함대. 열어 보는 것만으로 행동이나 석유를 쓰지 않습니다." % [_port_name(battle_review_port),opponents.size()]
 	_refresh_battle_readiness()
 
 func _distinct_destination_ids(ids: Array) -> Array[int]:
@@ -2120,9 +2179,14 @@ func _refresh_fleet_destination_note() -> void:
 	if not is_instance_valid(fleet_movement_button) or not is_instance_valid(fleet_choice):
 		return
 	var fleet: Dictionary=campaign.naval.find_fleet(int(_selected(fleet_choice,-1)))
-	var preview := _fleet_destination_preview(fleet,int(_selected(destination_choice,-1)))
+	var port:=int(_selected(destination_choice,-1))
+	var preview := _fleet_destination_preview(fleet,port)
 	fleet_destination_note.text=preview["detail"]
 	fleet_movement_button.disabled=not preview["can_move"]
+	if is_instance_valid(fleet_battle_review_button):
+		fleet_battle_review_button.visible=not campaign.battle_active and _action_allowed() and port>=0 and not fleet.is_empty() and int(fleet["port"])!=port and not _battle_review_opponents(fleet,port).is_empty()
+		if fleet_battle_review_button.visible:
+			fleet_battle_review_button.text=_port_name(port)+" 전투 검토"
 
 func _fleet_details() -> void:
 	var fleet: Dictionary = campaign.naval.find_fleet(int(_selected(fleet_choice,-1)))
@@ -3712,6 +3776,13 @@ func _open_blocked_capture_review() -> void:
 func _build_battle_tab(panel: VBoxContainer) -> void:
 	var readiness := _game_section(panel,"전투 준비","아군 함대를 확인하고 교전할 상대를 직접 선택하세요.")
 	battle_preparation = readiness
+	battle_review_notice=_label(readiness)
+	battle_review_notice.name="BattleReviewPort"
+	battle_review_notice.hide()
+	battle_review_clear=_button(readiness,"모든 인접 상대 보기",_leave_targeted_battle_review)
+	battle_review_clear.name="BattleReviewClear"
+	battle_review_clear.custom_minimum_size.y=44
+	battle_review_clear.hide()
 	battle_fleet_choice = _roomy_option(readiness,"아군 함대")
 	battle_fleet_choice.name = "BattleFriendlyFleet"
 	battle_fleet_choice.item_selected.connect(_select_battle_fleet)
@@ -3739,6 +3810,7 @@ func _build_battle_tab(panel: VBoxContainer) -> void:
 	battle_choice_note = _label(readiness)
 	battle_choice_note.hide()
 	battle_result = _label(readiness)
+	battle_result.name="BattleOutcomeSummary"
 	battle_result.hide()
 	battle_log_result_button = _button(readiness,"지난 직접전투 기록 보기",_toggle_battle_log)
 	battle_log_result_button.name = "BattleLogResult"
@@ -3893,7 +3965,11 @@ func _apply_battle(a: int, b: int, posture: String) -> void:
 	if not reason.is_empty():
 		_finish_command(false,"직접전투",reason)
 		return
+	var port:=int(campaign.naval.find_fleet(b).get("port",-1))
+	var owner:=_battle_port_owner(port)
 	if campaign.begin_battle(a,b,[Vector2i(5,4),Vector2i(5,5),Vector2i(6,5)]):
+		battle_outcome_port=port
+		battle_outcome_owner=owner
 		battle_result.hide()
 		battle_log_result_button.hide()
 		battle_log_campaign = campaign.get_instance_id()
@@ -3940,6 +4016,8 @@ func _apply_auto_battle(a: int, b: int, loss_cap: int = 0) -> void:
 	_close_battle_log()
 	var own_before := _battle_fleet_totals(a)
 	var other_before := _battle_fleet_totals(b)
+	var port:=int(campaign.naval.find_fleet(b).get("port",-1))
+	var owner:=_battle_port_owner(port)
 	var report: Dictionary = campaign.combat.engage(a,b,campaign.side,campaign.turn,campaign.naval,campaign.diplomacy,campaign.economy,loss_cap if playtest_session else 0)
 	_finish_command(not report.is_empty(),"자동전투")
 	if report.is_empty():
@@ -3956,8 +4034,19 @@ func _apply_auto_battle(a: int, b: int, loss_cap: int = 0) -> void:
 		elif other_after["ships"] == 0:
 			outcome = "상대 함대 전투 불능"
 		battle_result.text = "자동전투 결과 · %s\n총 내구도 피해: 아군 %d · 상대 %d\n전투 가능 함정: 아군 %d척 · 상대 %d척. 항구는 자동 점령되지 않습니다." % [outcome,own_before["hp"]-own_after["hp"],other_before["hp"]-other_after["hp"],own_after["ships"],other_after["ships"]]
+	battle_result.text+=_battle_port_result_line(port,owner)
 	battle_result.show()
 	action_feedback.text = battle_result.text.get_slice("\n",0)
+	_focus_tactical_result.call_deferred()
+
+func _battle_port_owner(port: int) -> String:
+	return str(campaign.ports[port]["owner"]) if port>=0 and port<campaign.ports.size() else ""
+
+func _battle_port_result_line(port: int, before: String) -> String:
+	var after:=_battle_port_owner(port)
+	if after.is_empty():
+		return ""
+	return "\n교전지 · %s | 현재 소유 · %s%s" % [_port_name(port),_nation_name(after)," (유지)" if before==after else ""]
 
 func _battle_fleet_totals(id: int) -> Dictionary:
 	var totals := {"hp":0,"ships":0}
@@ -4200,6 +4289,9 @@ func _complete_tactical_battle(retreat: bool) -> void:
 	_finish_command(true,"직접전투")
 	var result := "후퇴" if retreat else ("승리" if victor==campaign.side else ("양측 전투 불능" if own_after["ships"]==0 and foe_after["ships"]==0 else "패배"))
 	battle_result.text = "직접전투 결과 · %s\n아군 내구도 %d → %d · 전투 불능 %d척\n상대 내구도 %d → %d · 전투 불능 %d척\n항구는 자동 점령되지 않습니다." % [result,own_before["hp"],own_after["hp"],own_before["ships"]-own_after["ships"],foe_before["hp"],foe_after["hp"],foe_before["ships"]-foe_after["ships"]]
+	battle_result.text+=_battle_port_result_line(battle_outcome_port,battle_outcome_owner)
+	battle_outcome_port=-1
+	battle_outcome_owner=""
 	battle_result.show()
 	battle_log_result_button.visible = battle_log_campaign==campaign.get_instance_id() and not campaign.tactical.history_events.is_empty()
 	if battle_log_dialog!=null and battle_log_dialog.visible:

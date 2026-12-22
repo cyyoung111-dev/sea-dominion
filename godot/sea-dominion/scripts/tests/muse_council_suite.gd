@@ -199,6 +199,7 @@ func _run() -> void:
 	check(cloud._server_save_time("bad").is_empty() and cloud._server_status(2,"").contains("시각 미확인"),"Unknown server save time is not synthesized")
 	cloud.free()
 	await _month_port_change_followup(ui,saver)
+	await _fleet_battle_review_and_receipt(ui,saver)
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
@@ -2304,6 +2305,7 @@ func _battle_board(ui) -> void:
 	log_button.pressed.emit()
 	ui._complete_tactical_battle(true)
 	check(ui.battle_result.visible and ui.battle_result.text.contains("후퇴"),"Published retreat result is unchanged")
+	check(ui.battle_result.text.contains(ui._port_name(int(own["port"]))) and ui.battle_result.text.contains("현재 소유"),"Actual tactical retreat names the engagement port and current ownership")
 	check(ui.battle_log_result_button.visible,"Result links back to completed battle history")
 	ui.battle_log_result_button.pressed.emit()
 	check(ui.battle_log_dialog.visible and ui.battle_log.text.contains("46라운드"),"Post-battle reopening keeps current engagement's initial retained records")
@@ -3138,6 +3140,72 @@ func _month_port_change_followup(ui,saver) -> void:
 		ui._close_council()
 	ui.campaign=previous
 	root.size=original_size
+	ui._show_game()
+	ui._refresh_campaign()
+	await process_frame
+
+func _fleet_battle_review_and_receipt(ui,saver) -> void:
+	var original=ui.campaign
+	var old_size:=root.size
+	for width: int in [360,412]:
+		var g:=Game.new()
+		check(g.start("jp",2,["jp","us","uk","cn"]),"Ordinary 1941 campaign supports the fleet-to-battle flow")
+		ui.campaign=g
+		ui.playtest_session=false
+		ui._show_game()
+		ui._refresh_campaign()
+		root.size=Vector2i(width,740)
+		var own: Array=g.naval.fleets.filter(func(f):return f["side"]=="jp")
+		var enemy: Array=g.naval.fleets.filter(func(f):return f["side"]=="us")
+		check(not own.is_empty() and enemy.size()>=2,"Fixture has two enemy fleets")
+		if own.is_empty() or enemy.size()<2: continue
+		var fleet: Dictionary=own[0]
+		var origin: int=fleet["port"]
+		var near: Array=g.ai.adjacent_ports(origin)
+		check(not near.is_empty(),"Fixture has a distinct adjacent destination")
+		if near.is_empty(): continue
+		var port: int=near[0]
+		var far: int=g.ports.find_custom(func(p):return not g.combat.in_battle_range(origin,int(p["id"])))
+		check(far>=0,"Fixture also has a route outside battle range")
+		if far<0: continue
+		g.diplomacy.change("jp","us","war")
+		g.ports[port]["owner"]="us"
+		for f: Dictionary in enemy: f["port"]=far
+		enemy[0]["port"]=port
+		enemy[1]["port"]=origin
+		ui._open_tab(0)
+		ui._select_value(ui.fleet_choice,int(fleet["id"]))
+		ui.fleet_choice.item_selected.emit(ui.fleet_choice.selected)
+		ui._map_port(port)
+		await process_frame
+		await process_frame
+		var review: Button=ui.fleet_battle_review_button
+		check(review.is_visible_in_tree() and review.text.contains(ui._port_name(port)) and review.size.y>=44 and review.get_global_rect().end.x<=ui.get_viewport().get_visible_rect().end.x+1,"Destination offers a visible touch-size battle review")
+		var before: Dictionary=saver.snapshot(g)
+		review.pressed.emit()
+		await process_frame
+		check(ui.tabs.current_tab==3 and ui.battle_review_port==port and ui.battle_review_notice.text.contains(ui._port_name(port)),"Shortcut opens the exact port in the battle tab")
+		check(ui.enemy_choice.item_count==1 and ui.enemy_choice.get_item_metadata(0)==enemy[0]["id"],"Only the selected port's hostile fleet is offered")
+		check(ui.enemy_choice.selected==-1 and ui.battle_direct_button.disabled and ui.battle_auto_button.disabled and saver.snapshot(g)==before,"No target is armed and preview doesn't spend fuel, action or change ownership")
+		ui.battle_review_clear.pressed.emit()
+		check(ui.battle_review_port==-1 and ui.enemy_choice.item_count>=2 and saver.snapshot(g)==before,"All nearby opponents can be viewed without acting")
+		ui._open_tab(0)
+		g.diplomacy.change("jp","us","peace")
+		var peaceful: Dictionary=saver.snapshot(g)
+		ui._open_fleet_battle_review()
+		check(ui.tabs.current_tab==0 and saver.snapshot(g)==peaceful,"A stale shortcut does not cross a changed diplomatic relation")
+		g.diplomacy.change("jp","us","war")
+		ui._map_port(port)
+		ui._open_fleet_battle_review()
+		check(ui._select_value(ui.enemy_choice,enemy[0]["id"]),"Player can explicitly select the one defender")
+		ui.enemy_choice.item_selected.emit(ui.enemy_choice.selected)
+		var current_oil: int=g.economy.resources["oil"]
+		ui._apply_auto_battle(fleet["id"],enemy[0]["id"])
+		check(g.economy.resources["oil"]==current_oil-2 and fleet["used"]==g.turn,"Only actual battle consumes 200 tonnes and the action")
+		check(ui.battle_result.text.contains("자동전투 결과") and ui.battle_result.text.contains("현재 소유 · "+ui._nation_name("us")) and ui.battle_result.text.contains(ui._port_name(port)) and g.ports[port]["owner"]=="us","Actual result identifies the battlefield and unchanged ownership")
+		ui._open_tab(0)
+	ui.campaign=original
+	root.size=old_size
 	ui._show_game()
 	ui._refresh_campaign()
 	await process_frame
