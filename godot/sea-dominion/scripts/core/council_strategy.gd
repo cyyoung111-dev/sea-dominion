@@ -74,7 +74,7 @@ func people_for(game) -> Array:
 	return eligible
 
 func person_entry(game, name: String) -> Dictionary:
-	var regular: Dictionary = game.government.person_entry(name,game.side,game.current_date()[0])
+	var regular: Dictionary = game.government.person_entry(name,game.side,game.current_date()[0],game.current_date()[1])
 	if not regular.is_empty():
 		return regular
 	for person: Dictionary in people_for(game):

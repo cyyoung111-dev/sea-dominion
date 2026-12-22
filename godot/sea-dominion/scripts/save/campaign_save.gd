@@ -4,6 +4,7 @@ const HistoricOpening = preload("res://scripts/core/historic_opening.gd")
 const SCHEMA: int = 1
 const PATH: String = "user://sea_dominion_campaign.json"
 const WORLD = preload("res://data/world_registry.json")
+const NationalStaff = preload("res://scripts/core/national_staff.gd")
 const ROSTER = preload("res://data/naval_roster.json")
 const GOALS = preload("res://data/national_goals.json")
 # Campaign-slot migration only: replacement names are not historical aliases.
@@ -25,6 +26,9 @@ func snapshot(game) -> Dictionary:
 		var e = game.ai.economies[side]
 		ai_economies[side] = {"gold": e.gold, "resources": e.resources, "policy": e.policy}
 	var saved: Dictionary = {"schema": SCHEMA, "chronicle": game.chronicle, "council_dispatches": game.council_dispatches, "council_deferred_move": game.council_deferred_move, "council_plan": game.council_plan, "major_council_order": game.major_council_order, "foreign_council_cases": game.foreign_council_cases, "economic_council_choices":game.economic_council_choices, "foreign_civil_cases": game.foreign_civil_cases, "neutral_harbor": {"pending":game.neutral_harbor.pending,"report":game.neutral_harbor.report,"mediation_pending":game.neutral_harbor.mediation_pending,"mediation_result":game.neutral_harbor.mediation_result,"follow":game.neutral_harbor.follow,"history":game.neutral_harbor.history}, "alternate_history": game.alternate_history, "government": game.government.snapshot(), "side": game.side, "year": game.year, "start_month": game.start_month, "turn": game.turn, "participants": game.participants, "ports": game.ports, "goal": game.goal, "targets": game.victory.targets, "baseline": game.victory.baseline, "outcome": game.outcome, "economy": {"gold": game.economy.gold, "resources": game.economy.resources, "policy": game.economy.policy, "last_income": game.economy.last_income, "last_upkeep": game.economy.last_upkeep,"infrastructure":game.economy.infrastructure_snapshot(),"civil_research":game.economy.research.snapshot()}, "relations": game.diplomacy.relations, "trade": {"routes": game.trade.routes, "policy": game.trade.policy, "cash_reserve": game.trade.cash_reserve, "foreign": game.trade.foreign, "treasury": game.trade.treasury, "last": game.trade.last,"oil_buyer_links":game.trade.oil_buyer_links}, "naval": {"ships": game.naval.ships, "fleets": game.naval.fleets, "construction": game.naval.construction, "next_id": game.naval.next_id}, "difficulty": game.ai.difficulty, "ai_economies": ai_economies, "combat_reports": game.combat.reports, "ai_actions": game.ai.last_actions}.duplicate(true)
+	if game.staff_council_enabled:
+		saved["staff_council_enabled"]=true
+		saved["ai_staff"]=game.ai.staff_snapshot()
 	if not game.council_reputation.is_empty():
 		saved["council_reputation"] = game.council_reputation.duplicate(true)
 	if game.ai.opening_capture_pacing and game.ai.difficulty=="easy" and not game.alternate_history:
@@ -223,14 +227,9 @@ func _valid_snapshot(data) -> bool:
 	var appointed: Array = []
 	for role in gov.get("appointments",{}):
 		var person = _replace_personnel_ids(gov["appointments"][role])
-		if not role in ["operations","logistics","intelligence","finance","diplomacy"] or not person is String or appointed.has(person):
+		if not NationalStaff.ROLES.has(role) or not person is String or appointed.has(person):
 			return false
-		var exists: bool = false
-		for entry in preload("res://data/naval_roster.json").data["people"]:
-			if entry["en"] == person and entry["side"] == data["side"]:
-				exists = true
-				break
-		if not exists:
+		if not NationalStaff.known(person,str(data["side"])):
 			return false
 		appointed.append(person)
 	for peer in gov.get("armistices",{}):
@@ -344,6 +343,10 @@ func restore(game, data: Dictionary) -> bool:
 	game.combat.reports = data["combat_reports"].duplicate(true)
 	game.ai.last_actions = data.get("ai_actions",[]).duplicate(true)
 	game.government.restore(data.get("government", {}))
+	game.staff_council_enabled=data.get("staff_council_enabled",false)==true
+	if game.staff_council_enabled:
+		game.government.appointments=NationalStaff.sanitize(game.government.appointments,game.side,game.current_date())
+	game.ai.restore_staff(game,data.get("ai_staff",{}))
 	game.government.restore_field_personnel(game,data.get("government",{}).get("personnel",{}))
 	game.government.restore_civil_access(game,data.get("government",{}).get("civil_access",{}))
 	game.outcome = game.victory.evaluate(game)

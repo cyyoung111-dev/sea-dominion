@@ -3,7 +3,8 @@ var treaties: Array = []
 var civil: Array = []
 const ROSTER = preload("res://data/naval_roster.json")
 const ROLES = {"operations":"command", "logistics":"logistics", "intelligence":"intel"}
-const ADVISORY_ROLES := ["finance","diplomacy"]
+const ADVISORY_ROLES := ["finance","diplomacy","administration","shipyard"]
+const NationalStaff = preload("res://scripts/core/national_staff.gd")
 var appointments: Dictionary = {}
 var staff: Dictionary = {}
 var intelligence: Array = []
@@ -263,15 +264,8 @@ func treaty(game, partner: String) -> bool:
 	return true
 
 # Historical availability uses the source roster's exclusive end year.
-static func person_entry(person: String, side: String, year: int) -> Dictionary:
-	for entry in ROSTER.data["people"]:
-		if entry["en"] != person or entry["side"] != side:
-			continue
-		var born: int = int(ROSTER.data["birth_years"].get(person, 0))
-		var dates: Array = ROSTER.data["person_dates"].get(person,[born,9999])
-		if year >= maxi(int(dates[0]), born + 18) and year < int(dates[1]):
-			return entry
-	return {}
+static func person_entry(person: String, side: String, year: int, month: int = 0) -> Dictionary:
+	return NationalStaff.entry(person,side,year,month)
 
 # Field assignments are regular-campaign slots, separate from the unsaved trial.
 func field_role(game, slot: String) -> String:
@@ -289,7 +283,7 @@ func field_role(game, slot: String) -> String:
 
 func field_candidate(game, slot: String, person: String) -> bool:
 	var role := field_role(game,slot)
-	var entry := person_entry(person,game.side,game.current_date()[0])
+	var entry := person_entry(person,game.side,game.current_date()[0],game.current_date()[1])
 	return not entry.is_empty() and role!="" and (role=="administrator" or not bool(entry.get("civilian",entry.get("expertise","") in ["finance","administration","diplomacy"])))
 
 func field_person(game, slot: String) -> String:
@@ -388,8 +382,17 @@ func incoming_offer(game) -> Dictionary:
 			var terms := settlement_quote(game,partner,"peace")
 			if not terms.has("error"):
 				offer={"kind":"peace","cost":terms["cost"],"terms":terms,"score":100+int(terms["response"])}
-		elif relation in ["ally","peace"] and not treaties.has(partner) and civil_affinity(game,partner)>=10:
-			offer={"kind":"trade","cost":30,"score":civil_affinity(game,partner)}
+		elif relation in ["ally","peace"] and not treaties.has(partner):
+			var affinity:int=civil_affinity(game,partner)
+			var diplomatic_bonus:=0
+			var adviser:=""
+			if game.staff_council_enabled and game.ai.staff_enabled and game.ai.economies.has(partner):
+				adviser=str(game.ai.staff_cabinets.get(partner,{}).get("diplomacy",""))
+				if game.ai.economies[partner].policy=="trade" and NationalStaff.allowed(adviser,partner,game.current_date(),"diplomacy"):
+					diplomatic_bonus=3 # Game policy preference, not a historical affinity claim.
+			if affinity+diplomatic_bonus>=10:
+				offer={"kind":"trade","cost":30,"score":affinity+diplomatic_bonus}
+				if diplomatic_bonus>0:offer["staff_context"]={"person":adviser,"policy":"trade"}
 		if offer.is_empty():
 			continue
 		if best.is_empty() or offer["score"]>best["score"] or (offer["score"]==best["score"] and partner<best["partner"]):
@@ -462,7 +465,7 @@ func assign(game, person: String, role: String) -> bool:
 			return false
 		appointments.erase(role)
 	else:
-		if person_entry(person,game.side,game.current_date()[0]).is_empty() or appointments.get(role,"") == person or _field_occupied(game,person):
+		if not NationalStaff.allowed(person,game.side,game.current_date(),role) or appointments.get(role,"") == person or _field_occupied(game,person):
 			return false
 		for existing in appointments.keys():
 			if appointments[existing] == person:

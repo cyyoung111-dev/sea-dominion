@@ -180,6 +180,7 @@ func _run() -> void:
 	await _multi_headquarters_paths(ui,saver)
 	await _quarter_headquarters_paths(ui,saver)
 	_dynamic_quarter_paths(saver)
+	await _staff_narrative_all_campaigns(ui,saver)
 	_steel_two_meetings(ui,saver)
 	await _multiturn_economic_council(ui,saver)
 	await _trade_scene_followup(ui,saver)
@@ -3040,6 +3041,99 @@ func _dynamic_quarter_paths(saver) -> void:
 	backup["chronicle"].back().erase("quarter_focus_version")
 	var legacy:=Game.new()
 	check(saver.restore(legacy,backup) and legacy.regular_quarter_directive(1).get("reason")=="legacy","Old saved fixed sequence is preserved until next real opening")
+
+func _staff_narrative_all_campaigns(ui,saver) -> void:
+	var previous=ui.campaign
+	var previous_size:=root.size
+	var nationals:Array=Game.GOALS.data.keys()
+	var years:Array=Game.YEARS
+	var scene_count:=0
+	var seeded_count:=0
+	for index:int in range(years.size()):
+		for nation:String in nationals:
+			var g:=Game.new()
+			var peers:Array=g.scenario.ANCHORS.data[str(years[index])]["defaults"][nation]["4"].duplicate()
+			check(g.start(nation,index,peers),"Staff matrix actual country start "+nation)
+			Historic.apply_resources(g,true)
+			var gold:int=g.economy.gold
+			var targets:Dictionary=g.victory.targets.duplicate(true)
+			var before_resources:Dictionary=g.economy.resources.duplicate()
+			var old:Dictionary=saver.snapshot(g)
+			g.enable_staff_council()
+			var assigned:Array=g.government.appointments.values()
+			check(assigned.size()>0 and assigned.size()<=7 and g.staff_offices().size()==7,"Real staff or transparent acting office "+nation)
+			seeded_count+=int(not assigned.is_empty())
+			check(g.economy.gold==gold and g.economy.resources==before_resources and g.victory.targets==targets and g.government.used.is_empty(),"Initial posts consume no order or cash "+nation)
+			var unique:Dictionary={}
+			for role:String in g.government.appointments:
+				var person:String=g.government.appointments[role]
+				check(not unique.has(person) and g.NationalStaff.allowed(person,nation,g.current_date(),role),"Historically available unique appointee "+nation+role)
+				unique[person]=true
+			for side:String in g.ai.staff_cabinets:
+				var c:Dictionary=g.ai.staff_cabinets[side]
+				check(side!=nation and g.NationalStaff.sanitize(c,side,g.current_date())==c and not c.is_empty(),"AI has its own sourced cabinet "+side)
+			ui.campaign=g;ui.playtest_session=false
+			var snap:Dictionary=saver.snapshot(g)
+			var proposals:Dictionary=ui._staff_proposals()
+			var story:Dictionary=ui._national_story_context(proposals)
+			check(not story.is_empty() and not story.get("goal",{}).is_empty() and not story.get("roles",[]).is_empty() and snap==saver.snapshot(g),"Real national narrative choices and no mutation "+nation)
+			# Six representative actual scene paths at desktop/mobile logical widths.
+			if nation==["uk","it","jp","us","br","no"][index]:
+				ui._close_council();ui._show_game();ui._refresh_campaign();root.size=Vector2i(360 if index%2==0 else 1280,800);await process_frame
+				ui._toggle_advisors();ui._choose_advisor_category("priority");await process_frame
+				var panel:Control=ui.advisor_details.find_child("NationalStoryCouncil",true,false)
+				var role:String=story["roles"][0]
+				var choice:Button=panel.find_child("NationalStoryChoice_"+role,true,false) if panel!=null else null
+				check(panel!=null and panel.find_child("NationalStoryGoalLink",true,false)!=null and panel.find_child("NationalStaff_operations",true,false)!=null and choice!=null,"New connected council and role display "+nation)
+				if choice!=null:
+					var held:Dictionary=saver.snapshot(g)
+					choice.pressed.emit()
+					check(not ui.advisor_terms.is_empty() and held==saver.snapshot(g),"Actual review opens without consuming command "+nation)
+				ui._close_council();scene_count+=1
+			for month:int in range(3):check(g.advance(),"Actual 3-month staff campaign settlement "+nation)
+			var restored:=Game.new()
+			check(saver.restore(restored,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and restored.staff_council_enabled and restored.government.appointments==g.government.appointments and restored.ai.staff_snapshot()==g.ai.staff_snapshot() and restored.regular_quarter_review()==g.regular_quarter_review(),"Real staff state and quarter outcome survive save "+nation)
+			ui.campaign=g
+			var follow:Dictionary=ui._national_story_context(ui._staff_proposals())
+			check(not follow.is_empty() and not follow.get("goal",{}).is_empty() and not follow.get("change",{}).is_empty(),"Next quarter story has actual history "+nation)
+			if index==0 and nation=="uk":
+				var legacy:=Game.new()
+				check(saver.restore(legacy,old) and not legacy.staff_council_enabled and legacy.government.appointments.is_empty() and legacy.ai.staff_cabinets.is_empty(),"Old save does not invent appointments")
+	check(seeded_count==162 and scene_count==6,"All 162 campaign combinations and six UI samples")
+	var fixture:=Game.new()
+	check(fixture.start("jp",2,["jp","us","uk","pt"]),"Exact historical roster fixture")
+	Historic.apply_resources(fixture,true);fixture.enable_staff_council()
+	check(fixture.government.appointments.get("operations")=="Osami Nagano" and fixture.government.appointments.get("finance")=="Okinori Kaya","Japanese documented 1941 office incumbents")
+	check(fixture.ai.staff_cabinets["us"].get("operations")=="Harold Stark" and fixture.ai.staff_cabinets["us"].get("finance")=="Henry Morgenthau Jr.","AI American documented 1941 office incumbents")
+	fixture.diplomacy.change("jp","us","peace")
+	fixture.ai.economies["us"].gold=50
+	check(fixture.advance() and fixture.ai.economies["us"].policy=="trade" and fixture.ai.last_actions.any(func(x):return x.get("side")=="us" and x.get("action")=="staff_policy"),"AI civilian policy uses its own budget and diplomatic relation")
+	check(fixture.advance(),"Second month actually settles")
+	var offered:Dictionary=fixture.government.incoming_offer(fixture)
+	if not offered.is_empty() and offered.get("partner")=="us":
+		check(offered.get("staff_context",{}).get("policy")=="trade","AI staffed trade policy changes actual invitation context")
+	check(fixture.advance(),"First quarter actually settles")
+	var former:String=fixture.ai.staff_cabinets["us"].get("finance","")
+	fixture.ai.staff_results["us"]={"author":former,"losses":2}
+	check(fixture.advance() and fixture.ai.staff_cabinets["us"].get("finance","")!=former and fixture.ai.last_actions.any(func(x):return x.get("side")=="us" and x.get("action")=="staff_change" and x.get("reason")=="performance"),"Repeated negative simulated results trigger actual AI quarterly appointment")
+	var dialogue:=Game.new()
+	check(dialogue.start("uk",0,["uk","us"]),"Staffed foreign negotiation fixture")
+	Historic.apply_resources(dialogue,true);dialogue.enable_staff_council()
+	dialogue.diplomacy.change("uk","us","peace");dialogue.ai.economies["us"].gold=50
+	check(dialogue.advance() and dialogue.advance(),"Actual AI economic decision precedes third-turn diplomacy")
+	var inquiry:Dictionary=dialogue.government.incoming_offer(dialogue)
+	check(inquiry.get("partner")=="us" and inquiry.get("staff_context",{}).get("policy")=="trade","Staffed AI trade policy modifies a real incoming negotiation")
+	var funds:int=dialogue.economy.gold
+	dialogue.ai.economies["us"].policy="balanced"
+	check(not dialogue.government.answer_incoming(dialogue,inquiry,true) and dialogue.economy.gold==funds,"Changed opponent policy rejects stale consent without spending")
+	dialogue.ai.economies["us"].policy="trade"
+	check(dialogue.government.answer_incoming(dialogue,inquiry,true) and dialogue.government.treaties.has("us") and dialogue.economy.gold==funds-int(inquiry.get("cost",0)),"Exact accepted negotiation changes existing treaty and finances once")
+	var historic_uk:=Game.new()
+	check(historic_uk.start("uk",5,["uk","us","de"]),"1944 documented office fixture")
+	Historic.apply_resources(historic_uk,true);historic_uk.enable_staff_council()
+	check(historic_uk.government.appointments.get("operations")=="Andrew Cunningham" and historic_uk.ai.staff_cabinets["us"].get("operations")=="Ernest King" and historic_uk.ai.staff_cabinets["de"].get("operations")=="Karl Dönitz","1944 verified national appointments reflect actual offices")
+	check(historic_uk.NationalStaff.entry("Dudley Pound","uk",1944,1).is_empty(),"Documented deceased incumbent does not reappear")
+	ui._close_council();ui.campaign=previous;root.size=previous_size;ui._show_game();ui._refresh_campaign();await process_frame
 
 func _multi_headquarters_paths(ui,saver) -> void:
 	var multiple:=Game.new()
