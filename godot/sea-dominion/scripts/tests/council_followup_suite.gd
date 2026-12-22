@@ -41,6 +41,8 @@ func _settlement_lookahead(chart,saver) -> void:
 	var lost: Array=g.port_month_review(settled)["events"].filter(func(event): return event["own"] and event["from"]=="jp")
 	check(lost.size()==5 and int(settled["after"]["gold"])-int(settled["before"]["gold"])==130 and current["cash_delta"]==114,"Real August port loss changes expected September cash")
 	check(chart.settlement_cash.text.begins_with("확정 · 1942년 08월") and chart.settlement_cash.text.contains("자금 +130백만") and chart.settlement_goods.text.contains("3,700톤"),"The map report labels actual cash and goods with their August date")
+	check(not chart.settlement_outlook.visible and chart.settlement_brief.visible,"Monthly summary defaults to compact without hiding essential outcome")
+	chart.settlement_detail_button.pressed.emit()
 	check(chart.settlement_outlook.visible and chart.settlement_outlook.text.contains("1942년 09월") and chart.settlement_outlook.text.contains("자금 +114백만") and chart.settlement_outlook.text.contains("2,600톤"),"The map separately labels September cash and goods as a current forecast")
 	check(chart.settlement_goods.text.contains("항구 수가 같아도") and chart.settlement_ports.text.contains("다음 달 정산부터 반영"),"Stockpile effects and ownership timing are separately explained")
 	chart._toggle_advisors()

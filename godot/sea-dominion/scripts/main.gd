@@ -166,6 +166,10 @@ var settlement_ports: Label
 var settlement_cash: Label
 var settlement_goods: Label
 var settlement_outlook: Label
+var settlement_brief: Label
+var settlement_detail_button: Button
+var settlement_details_expanded := false
+var settlement_report_key := ""
 var resource_strip: VBoxContainer
 var mobile_resource_detail: AcceptDialog
 const RESOURCE_KEYS := ["gold","steel","food","oil","parts"]
@@ -294,6 +298,8 @@ var battle_attacker_displayed := -1
 var destination_choice: OptionButton
 var fleet_destination_note: Label
 var fleet_movement_button: Button
+var fleet_capture_button: Button
+var fleet_foreign_button: Button
 var fleet_battle_review_button: Button
 var battle_review_notice: Label
 var battle_review_clear: Button
@@ -340,6 +346,7 @@ var person_choice: OptionButton
 var staff_role: OptionButton
 var compact_game_dock: PanelContainer
 var compact_turn_button: Button
+var game_dock_wide_buttons: Array[Button] = []
 var map_battle_review: Button
 var government_appoint_button: Button
 var government_remove_button: Button
@@ -685,6 +692,12 @@ func _build_campaign_controls() -> void:
 	settlement_panel = settlement.get_parent()
 	settlement_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	settlement_cash = _label(settlement)
+	settlement_brief = _label(settlement)
+	settlement_brief.name = "MonthlyQuickSummary"
+	settlement_brief.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
+	settlement_detail_button = _button(settlement,"월말 상세 보기",_toggle_settlement_details)
+	settlement_detail_button.name = "MonthlyDetailToggle"
+	settlement_detail_button.custom_minimum_size.y=44
 	settlement_goods = _label(settlement)
 	settlement_ports = _label(settlement)
 	settlement_ports.name = "MonthlyTerritoryReport"
@@ -936,10 +949,14 @@ func _build_compact_game_dock() -> void:
 	var row:=HBoxContainer.new()
 	row.add_theme_constant_override("separation",3)
 	compact_game_dock.add_child(row)
-	for item:Array in [["회의",_toggle_advisors],["지도",_return_to_chart],["메뉴",_compact_open_menu],["턴 종료",_confirm_turn]]:
+	for item:Array in [["회의",_toggle_advisors],["지도",_return_to_chart],["함대",_open_tab.bind(0)],["내정",_open_tab.bind(1)],["외교",_open_tab.bind(2)],["기록",_open_tab.bind(4)],["메뉴",_compact_open_menu],["턴 종료",_confirm_turn]]:
 		var button:=_button(row,item[0],item[1])
 		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size",16)
+		button.custom_minimum_size.y=44
+		if item[0] in ["함대","내정","외교","기록"]:
+			game_dock_wide_buttons.append(button)
+			button.hide()
 		if item[0]=="턴 종료":compact_turn_button=button
 	compact_game_dock.hide()
 
@@ -949,6 +966,8 @@ func _compact_open_menu() -> void:
 
 func _show_game() -> void:
 	selected_port=-1
+	settlement_report_key=""
+	settlement_details_expanded=false
 	chart_art_id=-1
 	chart_art_button.disabled=true
 	map_battle_review.disabled=true
@@ -2054,9 +2073,15 @@ func _build_fleet_tab(panel: VBoxContainer) -> void:
 	fleet_movement_button.disabled=true
 	_mark(move_button,"next",true)
 	var occupy_button := _cost_button(row, "점령 (석유 300톤)", _fleet_command.bind("capture"))
+	fleet_capture_button=occupy_button
+	fleet_capture_button.name="FleetCaptureAction"
+	fleet_capture_button.disabled=true
 	var supply_button := _cost_button(row, "보급 (부품 200톤)", _fleet_command.bind("supply"))
 	for command: Button in [move_button,occupy_button,supply_button]:
 		command.autowrap_mode = TextServer.AUTOWRAP_OFF
+	fleet_foreign_button=_button(commands,"선택 목적지 국가의 외교 보기",_open_fleet_foreign)
+	fleet_foreign_button.name="FleetForeignPartner"
+	fleet_foreign_button.hide()
 	_label(commands,"자국 항구에서는 이동을 마친 뒤에도 보급할 수 있습니다. 보급은 함대 행동을 쓰지 않습니다.")
 	fleet_info = _label(commands)
 	_button(commands,"본거지 경로·함대 재편",_open_recovery_review)
@@ -2287,11 +2312,47 @@ func _refresh_fleet_destination_note() -> void:
 	var port:=int(_selected(destination_choice,-1))
 	var preview := _fleet_destination_preview(fleet,port)
 	fleet_destination_note.text=preview["detail"]
-	fleet_movement_button.disabled=not preview["can_move"]
+	fleet_movement_button.disabled=not _action_allowed() or not preview["can_move"]
+	var selected_owner:String=""
+	if port>=0 and port<campaign.ports.size():
+		selected_owner=str(campaign.ports[port]["owner"])
+	var capture_ok:bool=_action_allowed() and preview["label"]=="점령 검토"
+	if is_instance_valid(fleet_capture_button):
+		fleet_capture_button.disabled=not capture_ok
+		var why:String=str(preview["detail"])
+		if selected_owner==campaign.side and not selected_owner.is_empty():
+			why="이미 자국 항구입니다. 점령할 필요가 없습니다."
+			fleet_destination_note.text+="\n"+why
+		elif not _action_allowed():
+			why="현재는 새 명령을 집행할 수 없습니다."
+		elif capture_ok:
+			why="현재 점령 명령을 검토할 수 있습니다. 비용은 화면에 표시됩니다."
+		elif preview["label"]=="이동 가능":
+			why="자국·동맹 항구는 점령 대상이 아닙니다."
+		fleet_capture_button.tooltip_text=why
+		fleet_capture_button.accessibility_description=why
+	if is_instance_valid(fleet_foreign_button):
+		var foreign:bool=not selected_owner.is_empty() and selected_owner not in [campaign.side,"neutral"]
+		fleet_foreign_button.visible=foreign and selected_owner in campaign.participants and _action_allowed()
+		if fleet_foreign_button.visible:
+			fleet_foreign_button.text=_nation_name(selected_owner)+" 외교 보기"
+		elif foreign and selected_owner not in campaign.participants:
+			fleet_destination_note.text+="\n이 항구 소유국은 현재 참가국에 없어 외교 대상 목록에 없습니다. 새 게임의 참가국 설정에서 포함할 수 있습니다."
 	if is_instance_valid(fleet_battle_review_button):
 		fleet_battle_review_button.visible=not campaign.battle_active and _action_allowed() and port>=0 and not fleet.is_empty() and int(fleet["port"])!=port and not _battle_review_opponents(fleet,port).is_empty()
 		if fleet_battle_review_button.visible:
 			fleet_battle_review_button.text=_port_name(port)+" 전투 검토"
+
+func _open_fleet_foreign() -> void:
+	var target:int=int(_selected(destination_choice,-1))
+	if not _action_allowed() or target<0 or target>=campaign.ports.size():
+		return
+	var owner:String=str(campaign.ports[target]["owner"])
+	if owner==campaign.side or owner not in campaign.participants:
+		return
+	_open_tab(2)
+	if _select_value(partner_choice,owner):
+		action_feedback.text=_nation_name(owner)+" · 외교 명령 검토 (아직 집행하지 않음)"
 
 func _fleet_details() -> void:
 	var fleet: Dictionary = campaign.naval.find_fleet(int(_selected(fleet_choice,-1)))
@@ -2307,6 +2368,7 @@ func _fleet_details() -> void:
 		_refresh_ship_art()
 		map_view.set_fleets(campaign.naval.fleets,campaign.naval.ships,-1,[])
 		fleet_info.text = "작전 가능한 함대 없음"
+		_refresh_fleet_destination_note()
 		return
 	var destinations := _distinct_destination_ids(campaign.ai.adjacent_ports(int(fleet["port"])))
 	for id in destinations:
@@ -3648,7 +3710,7 @@ func _render_policy_month_result(parent: VBoxContainer, record: Dictionary) -> v
 
 
 func _build_government_tab(panel: VBoxContainer) -> void:
-	var diplomacy_actions := _game_section(panel,"외교·정보 작전","상대국을 먼저 고른 뒤 명령을 선택하세요.")
+	var diplomacy_actions := _game_section(panel,"외교·정보 작전","상대국을 먼저 고른 뒤 명령을 선택하세요. 목록에는 현재 캠페인 참가국만 표시됩니다. 다른 국가를 포함하려면 새 캠페인의 참가국 설정을 사용하세요.")
 	var row := _row(diplomacy_actions)
 	partner_choice = _option(row,"상대국")
 	command_choice = _option(row,"외교·정보 작전")
@@ -4880,6 +4942,9 @@ func _settlement_outlook_text() -> String:
 func _refresh_settlement() -> void:
 	settlement_panel.visible = not campaign.chronicle.is_empty()
 	if not settlement_panel.visible:
+		settlement_report_key=""
+		settlement_details_expanded=false
+		settlement_brief.text=""
 		settlement_cash.text = ""
 		settlement_goods.text = ""
 		settlement_ports.hide()
@@ -4887,6 +4952,10 @@ func _refresh_settlement() -> void:
 		settlement_outlook.hide()
 		return
 	var record: Dictionary = campaign.chronicle.back()
+	var report_key:String="%d:%d" % [campaign.get_instance_id(),int(record["turn"])]
+	if report_key!=settlement_report_key:
+		settlement_report_key=report_key
+		settlement_details_expanded=false
 	var date: Array = CampaignState.date_for_turn(campaign.year,campaign.start_month,int(record["turn"])-1)
 	settlement_cash.text = "확정 · %d년 %02d월 %s" % [date[0],date[1],_settlement_cash_summary(record)]
 	settlement_goods.text = _settlement_goods_summary(record)
@@ -4900,7 +4969,29 @@ func _refresh_settlement() -> void:
 	settlement_ports.text = "\n".join(port_lines)
 	settlement_ports.visible = not port_lines.is_empty()
 	settlement_outlook.text = _settlement_outlook_text()
-	settlement_outlook.visible = not settlement_outlook.text.is_empty()
+	var changes:Dictionary=campaign.port_month_review(record)
+	var lost:int=0
+	var gained:int=0
+	for event:Dictionary in changes.get("events",[]):
+		if bool(event.get("own",false)):
+			if str(event.get("from",""))==campaign.side and str(event.get("to",""))!=campaign.side:
+				lost+=1
+			elif str(event.get("to",""))==campaign.side and str(event.get("from",""))!=campaign.side:
+				gained+=1
+	settlement_brief.text="항구 확보 %d · 상실 %d | 석유 %s" % [gained,lost,_tonnes(int(record["after"]["oil"])-int(record["before"]["oil"]),true)]
+	_sync_settlement_details()
+
+func _sync_settlement_details() -> void:
+	settlement_detail_button.text="월말 상세 접기" if settlement_details_expanded else "월말 상세 보기"
+	settlement_goods.visible=settlement_details_expanded
+	settlement_ports.visible=settlement_details_expanded and not settlement_ports.text.is_empty()
+	settlement_outlook.visible=settlement_details_expanded and not settlement_outlook.text.is_empty()
+
+func _toggle_settlement_details() -> void:
+	if campaign.chronicle.is_empty():
+		return
+	settlement_details_expanded=not settlement_details_expanded
+	_sync_settlement_details()
 
 func _refresh_logs() -> void:
 	var lines: PackedStringArray = []
@@ -6767,8 +6858,11 @@ func _setup_columns() -> void:
 	setup_tabs_dock.offset_left = padding
 	setup_tabs_dock.offset_right = -padding
 	$Center.offset_top = 50.0 if docked else 0.0
-	var game_docked:bool=is_instance_valid(compact_game_dock) and game_panel.visible and not is_setup and not home_screen.visible and width<700.0
-	if is_instance_valid(compact_game_dock):compact_game_dock.visible=game_docked
+	var game_docked:bool=is_instance_valid(compact_game_dock) and game_panel.visible and not is_setup and not home_screen.visible
+	if is_instance_valid(compact_game_dock):
+		compact_game_dock.visible=game_docked
+		for shortcut:Button in game_dock_wide_buttons:
+			shortcut.visible=width>=700.0
 	$Center.offset_bottom = -(SETUP_FOOTER_HEIGHT+2.0) if is_setup else (-57.0 if game_docked else 0.0)
 	$Center.scroll_deadzone = 8 if is_setup and width < 700.0 else 0
 	call_deferred("_refresh_setup_scroll_shortcut")
@@ -9854,6 +9948,8 @@ func _refresh_first_turn() -> void:
 			strategy_resources.text += "\n해임 경고 · 다음 월말에 재심사"
 	var lane_title: String = {"priority":"우선 과제","fleets":"함대·군수","home":"내정·재정","foreign":"외교·정보"}.get(advisor_category,"참모회의")
 	advisor_note.text = ["1. 제안 · 아직 집행 전","2. 토론 · 참모들의 판단","3. 결정 · 집행 또는 보류"][advisor_scene_step] if debating else ("%s · 현재 안건 %d건" % [lane_title,count] if advisor_result.is_empty() else advisor_result+"\n현재 안건 %d건" % count)
+	if not debating and not playtest_session:
+		advisor_note.text+="\n상설 보직 7개 중 이번 달 검토할 안건 수입니다. 보직과 안건의 수는 같지 않을 수 있습니다."
 	advisor_decision.visible = debating
 	advisor_repeat_button.hide()
 	advisor_rehear_button.hide()
