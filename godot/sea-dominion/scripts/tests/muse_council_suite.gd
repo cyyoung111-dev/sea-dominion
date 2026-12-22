@@ -141,6 +141,12 @@ func _run() -> void:
 		var month: int = france.scenario.month(year)
 		for side: String in all:
 			check(WebBrief.flag(side,year,month)!=null,"A naval ensign asset loads for each country/date "+side+str(year))
+		var identities: Array = []
+		for side: String in ["uk","au","ca","nz","za"]:
+			var icon := WebBrief.identity(side,year,month)
+			check(icon!=null and icon!=WebBrief.flag(side,year,month) and not WebBrief.identity_note(side).is_empty(),"National identity separate from ensign "+side+str(year))
+			if icon!=null:identities.append(icon.resource_path)
+		check(identities.size()==5 and identities.duplicate().all(func(x):return identities.count(x)==1),"Five visually separate national identity assets "+str(year))
 		for family: String in families:
 			for peer: String in families[family]:
 				var common := WebBrief.flag(family,year,month)==WebBrief.flag(peer,year,month)
@@ -4007,6 +4013,7 @@ func _review_opening_economy_and_dock(ui,saver) -> void:
 	var previous_size:=root.size
 	var results:Dictionary={}
 	var positive:Array[String]=[]
+	var date_profiles:Dictionary={}
 	for side:String in Game.GOALS.data.keys():
 		var unique:Array=[]
 		for index:int in range(Game.YEARS.size()):
@@ -4015,6 +4022,13 @@ func _review_opening_economy_and_dock(ui,saver) -> void:
 			check(g.start(side,index,peers),"Regular MUSE opening "+side)
 			var profile:Dictionary=Historic.configure_regular(g);g.enable_staff_council()
 			check(not profile.is_empty() and g.economy.resources["oil"]==profile["oil"],"Actual dated resources "+side)
+			check(not str(profile.get("national_focus","")).is_empty() and not str(profile.get("national_priority","")).is_empty(),"All opening scenarios have country-specific economic guidance "+side)
+			check(g.economy.gold==profile["gold"] and g.economy.resources.keys().all(func(key):return g.economy.resources[key]==profile[key]),"Actual starting assets match national profile "+side)
+			if not date_profiles.has(index):date_profiles[index]=[]
+			var signature:=str([g.economy.gold,g.economy.resources])
+			date_profiles[index].append(signature)
+			var opening_restore:=Game.new()
+			check(saver.restore(opening_restore,saver.snapshot(g)) and opening_restore.economy.gold==g.economy.gold and opening_restore.economy.resources==g.economy.resources,"Opening save retains differentiated assets "+side)
 			var opening:Array=[g.economy.gold,g.economy.resources.duplicate(true),g.owned_count()]
 			if opening not in unique:unique.append(opening)
 			var own_fleets:Array=g.naval.fleets.filter(func(f):return f["side"]==side)
@@ -4042,6 +4056,11 @@ func _review_opening_economy_and_dock(ui,saver) -> void:
 			check(valid,"No self capture claim "+side)
 		results[side]=unique.size()
 		check(unique.size()>1,"Country varies across opening dates "+side)
+	for index:int in date_profiles:
+		var distinct:Array=[]
+		for signature:String in date_profiles[index]:
+			if signature not in distinct:distinct.append(signature)
+		check(distinct.size()>=24,"At least 24 distinct national asset profiles at each date "+str(index))
 	check(results.size()==27 and positive.has("us") and positive.has("su") and positive.has("ro"),"162 openings and three major modeled domestic oil producers")
 	print("MUSE_REGULAR_OPENINGS ",JSON.stringify(results)," POSITIVE ",positive)
 	var fixture:=Game.new()

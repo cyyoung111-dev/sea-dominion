@@ -3,6 +3,7 @@ const PORTS = preload("res://data/historic_opening_ports.json")
 const PROFILES = preload("res://data/historic_opening_profiles.json")
 const SCENARIO = preload("res://scripts/core/scenario_state.gd")
 const SPECIALIZATIONS = preload("res://data/economic_specializations.json")
+const NATIONAL_BALANCE = preload("res://data/national_opening_balance.json")
 const START_STOCK := {"steel":90,"food":100,"oil":45,"parts":60}
 
 static func profile(game) -> Dictionary:
@@ -61,18 +62,27 @@ static func sector_rate(side: String, year: int) -> int:
 
 static func _regular_profile(side: String, year: int, month: int, ports: Array, economy) -> Dictionary:
 	var result := _opening_profile(side,year,month,ports,economy).duplicate(true)
-	if not bool(result.get("modeled",false)):
-		return result
-	# Fallbacks combine actual owned-port scale and dated game pressure.
-	var owned: int = ports.filter(func(p):return p["owner"]==side).size()
-	var phase: int = SCENARIO.YEARS.find(year)
-	var scale: int = clampi(owned-4,-3,11)
-	var pressure: int = clampi(phase-2,-2,3)
-	for material: String in ["steel","food","parts"]:
-		result[material] = maxi(20,int(result[material])+scale*2+pressure)
-	result["oil"] = maxi(12,int(result["oil"])+int(economy.oil_sector_rate)*2+scale-pressure*2)
-	result["gold"] = maxi(100,int(result["gold"])+scale*5+phase*4)
-	result["challenge"] = "항만 생산, 국내 공급 기반, 국가 규모와 연월을 반영한 게임 시작 배정입니다. 수입은 계약과 실제 입고를 따로 확인하세요."
+	# Bounded game-design offsets, not archival statistics. Previously reviewed
+	# profiles keep their exact starting stocks and historical station data.
+	var national: Dictionary = NATIONAL_BALANCE.data.get(side,{})
+	if bool(result.get("modeled",false)):
+		var owned: int = ports.filter(func(p):return p["owner"]==side).size()
+		var phase: int = SCENARIO.YEARS.find(year)
+		var scale: int = clampi(owned-4,-3,11)
+		var pressure: int = clampi(phase-2,-2,3)
+		var offsets: Array = national.get("offset",[0,0,0,0,0])
+		for i: int in range(4):
+			var material: String = ["steel","food","oil","parts"][i]
+			var base: int = int(result[material])+int(offsets[i+1])
+			if material=="oil":
+				base += int(economy.oil_sector_rate)*2+scale-pressure*2
+			else:
+				base += scale*2+pressure
+			result[material] = clampi(base,20 if material!="oil" else 12,180)
+		result["gold"] = maxi(100,int(result["gold"])+scale*5+phase*4+int(offsets[0]))
+	if not national.is_empty():
+		result["national_focus"] = str(national["focus"])
+		result["national_priority"] = str(national["priority"])
 	return result
 
 static func configure_regular(game) -> Dictionary:
