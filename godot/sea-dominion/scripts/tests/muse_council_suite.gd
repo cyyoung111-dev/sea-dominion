@@ -108,6 +108,8 @@ func _run() -> void:
 	ui.campaign.turn=1
 	check(ui.advisor_dialog.visible and ui.advisor_priority_button.visible and panel!=null,"Priority comparison reachable in ordinary campaign at 360px")
 	if panel!=null:
+		var folded:Button=ui.advisor_details.find_child("PriorityGroupToggle_compare",true,false)
+		if folded!=null and not panel.is_visible_in_tree():folded.pressed.emit();await process_frame
 		var operations=panel.find_child("Compare_operations",true,false)
 		check(is_instance_valid(operations) and operations.is_visible_in_tree(),"Actual movement proposal can be opened")
 		if is_instance_valid(operations):
@@ -228,6 +230,9 @@ func _run() -> void:
 	await p0_suite.run(ui,saver)
 	n+=p0_suite.n;failures+=p0_suite.failures
 
+	var priority_brief_suite=preload("res://scripts/tests/priority_brief_suite.gd").new()
+	await priority_brief_suite.run(ui,saver)
+	n+=priority_brief_suite.n;failures+=priority_brief_suite.failures
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
 
@@ -2052,15 +2057,15 @@ func _fixed_council_jump(ui,saver) -> void:
 		var choices:Control=panel.find_child("NationalStoryChoices",true,false) if panel!=null else null
 		var report:Control=panel.find_child("NationalStoryActual",true,false) if panel!=null else null
 		check(choices!=null and (report==null or choices.get_index()<report.get_index()),"Choices above last results "+str(width))
-		discussion.pressed.emit();await process_frame
+		discussion.pressed.emit();await process_frame;await process_frame
 		check(ui.advisor_scroll.scroll_vertical>0 and quick.get_global_rect().position==bounds.position,"Discussion jumps without moving fixed bar "+str(width))
-		compare.pressed.emit();await process_frame
+		compare.pressed.emit();await process_frame;await process_frame
 		var sheet:Control=ui.advisor_details.find_child("RegularCouncilComparison",true,false)
 		check(sheet!=null and sheet.get_global_rect().intersects(ui.advisor_scroll.get_global_rect()) and quick.get_global_rect().position==bounds.position,"Comparison jumps to visible section "+str(width))
-		results.pressed.emit();await process_frame
+		results.pressed.emit();await process_frame;await process_frame
 		var previous_report:Control=ui.advisor_details.find_child("CouncilLastDispatch",true,false)
 		check(previous_report!=null and previous_report.get_global_rect().intersects(ui.advisor_scroll.get_global_rect()),"Last results directly visible "+str(width))
-		top.pressed.emit();await process_frame
+		top.pressed.emit();await process_frame;await process_frame
 		var upper:Control=ui.advisor_details.find_child("RegularCouncilHeadquartersBrief",true,false)
 		check(upper!=null and upper.get_global_rect().intersects(ui.advisor_scroll.get_global_rect()) and saver.snapshot(game)==snap,"Returning to upper directive spends nothing "+str(width))
 		var story:Dictionary=ui._national_story_context(ui._staff_proposals())
