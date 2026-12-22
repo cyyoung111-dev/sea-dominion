@@ -196,6 +196,7 @@ func _run() -> void:
 	await _battle_readiness_interface(ui,saver)
 	await _fleet_touch_scroll(ui,saver)
 	await _monthly_report_touch_scroll(ui,saver)
+	await _fixed_council_jump(ui,saver)
 	await _workspace_and_foreign_input(ui,saver)
 	_council_adviser_evidence(ui,saver)
 	_ordinary_reserve_commitment(ui,saver)
@@ -1995,6 +1996,65 @@ func _fleet_touch_scroll(ui,saver) -> void:
 	ui._show_game()
 	ui._refresh_campaign()
 	await process_frame
+
+func _fixed_council_jump(ui,saver) -> void:
+	var previous = ui.campaign
+	var original_size := root.size
+	var game:=Game.new()
+	check(game.start("ca",2,["ca","uk","us","de"]),"Fixed council shortcuts fixture")
+	Historic.configure_regular(game)
+	game.enable_staff_council()
+	ui.campaign=game;ui.playtest_session=false
+	ui._close_council();ui._show_game();ui._refresh_campaign()
+	ui._toggle_advisors();ui._choose_advisor_category("priority");await process_frame
+	var results:Button=ui.advisor_dialog.find_child("CouncilJumpResults",true,false)
+	check(results!=null and results.disabled,"First-turn result shortcut disabled until there is a report")
+	ui._close_council()
+	check(game.advance(),"Actual monthly settlement available for shortcut test")
+	ui._refresh_campaign()
+	for width:int in [320,360,412,1280]:
+		root.size=Vector2i(width,800 if width==1280 else 740)
+		ui._toggle_advisors();ui._choose_advisor_category("priority")
+		await process_frame
+		await process_frame
+		var snap:Dictionary=saver.snapshot(game)
+		var quick:Control=ui.advisor_dialog.find_child("CouncilQuickSections",true,false)
+		check(quick!=null and quick.is_visible_in_tree() and not ui.advisor_scroll.is_ancestor_of(quick),"Fixed accessible row outside scrolling body "+str(width))
+		if quick==null:continue
+		var bounds:Rect2=quick.get_global_rect()
+		check(bounds.size.x>0 and bounds.position.x>=0 and bounds.end.x<=ui.advisor_dialog.size.x+2 and ui.advisor_scroll.size.y>50,"Shortcut bar fits and preserves scroll space "+str(width))
+		var top:Button=quick.find_child("CouncilJumpUpper",true,false)
+		var discussion:Button=quick.find_child("CouncilJumpDiscussion",true,false)
+		var compare:Button=quick.find_child("CouncilJumpCompare",true,false)
+		results=quick.find_child("CouncilJumpResults",true,false)
+		var button_widths:=true
+		for button:Button in quick.get_children():
+			button_widths=button_widths and button.size.x>=44 and button.size.y>=44
+		check(button_widths and not results.disabled,"Every shortcut has touch-sized target and real report "+str(width))
+		var panel:Control=ui.advisor_details.find_child("NationalStoryCouncil",true,false)
+		var choices:Control=panel.find_child("NationalStoryChoices",true,false) if panel!=null else null
+		var report:Control=panel.find_child("NationalStoryActual",true,false) if panel!=null else null
+		check(choices!=null and (report==null or choices.get_index()<report.get_index()),"Choices above last results "+str(width))
+		discussion.pressed.emit();await process_frame
+		check(ui.advisor_scroll.scroll_vertical>0 and quick.get_global_rect().position==bounds.position,"Discussion jumps without moving fixed bar "+str(width))
+		compare.pressed.emit();await process_frame
+		var sheet:Control=ui.advisor_details.find_child("RegularCouncilComparison",true,false)
+		check(sheet!=null and sheet.get_global_rect().intersects(ui.advisor_scroll.get_global_rect()) and quick.get_global_rect().position==bounds.position,"Comparison jumps to visible section "+str(width))
+		results.pressed.emit();await process_frame
+		var previous_report:Control=ui.advisor_details.find_child("CouncilLastDispatch",true,false)
+		check(previous_report!=null and previous_report.get_global_rect().intersects(ui.advisor_scroll.get_global_rect()),"Last results directly visible "+str(width))
+		top.pressed.emit();await process_frame
+		var upper:Control=ui.advisor_details.find_child("RegularCouncilHeadquartersBrief",true,false)
+		check(upper!=null and upper.get_global_rect().intersects(ui.advisor_scroll.get_global_rect()) and saver.snapshot(game)==snap,"Returning to upper directive spends nothing "+str(width))
+		var story:Dictionary=ui._national_story_context(ui._staff_proposals())
+		if not story.get("roles",[]).is_empty():
+			var role:String=story["roles"][0]
+			var choice:Button=panel.find_child("NationalStoryChoice_"+role,true,false)
+			if choice!=null:
+				choice.pressed.emit()
+				check(not quick.visible and saver.snapshot(game)==snap,"Shortcuts hidden during decision and no accidental order "+str(width))
+		ui._close_council()
+	root.size=original_size;ui.campaign=previous;ui._show_game();ui._refresh_campaign();await process_frame
 
 func _monthly_report_touch_scroll(ui,saver) -> void:
 	var previous = ui.campaign

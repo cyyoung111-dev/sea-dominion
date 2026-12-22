@@ -61,6 +61,8 @@ const AFFILIATED_REGION_GOAL := "목표 해역 내 자국·동맹 항구"
 var advisor_has_debaters := false
 var advisor_back_button: Button
 var advisor_priority_button: Button
+var advisor_quick_sections: HBoxContainer
+var advisor_quick_results: Button
 var council_month_result := ""
 var council_victory_expanded := false
 var council_choices := preload("res://scripts/core/council_choices.gd").new()
@@ -7235,6 +7237,25 @@ func _build_first_turn(parent: Control) -> void:
 	for tab: Button in lanes.get_children():
 		tab.add_theme_stylebox_override("pressed",_command_style(Color("#316560"),Color("#a1d5c4")))
 		tab.add_theme_color_override("font_pressed_color",Color("#ffffff"))
+	# Window-owned navigation stays accessible while the report scrolls.
+	advisor_quick_sections = HBoxContainer.new()
+	advisor_quick_sections.name = "CouncilQuickSections"
+	advisor_quick_sections.add_theme_constant_override("separation",4)
+	council.add_child(advisor_quick_sections)
+	for item: Array in [["상부","CouncilJumpUpper","RegularCouncilHeadquartersBrief","상부 지시·분기 보고"],
+		["토론","CouncilJumpDiscussion","NationalStoryChoices","현재 국가 전략 선택지"],
+		["비교","CouncilJumpCompare","RegularCouncilComparison","이번 달 안건 비교"],
+		["결과","CouncilJumpResults","CouncilLastDispatch","지난 정산 및 집행 보고"]]:
+		var jump := _button(advisor_quick_sections,str(item[0]),_jump_fixed_council_section.bind(str(item[2])))
+		jump.name = str(item[1])
+		jump.tooltip_text = str(item[3])
+		jump.accessibility_name = str(item[3])
+		jump.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		jump.clip_text = true
+		_compact_setup_button(jump,44,UI_CONTROL_SIZE)
+		if item[1]=="CouncilJumpResults":
+			advisor_quick_results = jump
+	advisor_quick_sections.hide()
 	advisor_scroll = CouncilTouchScroll.new()
 	advisor_scroll.set("on_review_key",_on_council_window_input)
 	_configure_meeting_scroll(advisor_scroll)
@@ -9745,6 +9766,11 @@ func _refresh_first_turn() -> void:
 		return
 	advisor_dialog.title = "%d턴 해군 참모회의" % campaign.turn if playtest_session else "%d턴 참모회의 · 상설 7개 보직" % campaign.turn
 	var debating := not advisor_terms.is_empty()
+	advisor_quick_sections.visible = not playtest_session and not debating and advisor_category=="priority"
+	var current_receipt: bool = campaign.council_dispatches.any(func(row):return int(row["turn"])==campaign.turn)
+	advisor_quick_results.disabled = campaign.turn<=1 and not current_receipt
+	advisor_quick_results.tooltip_text = "지난 정산 및 집행 보고" if campaign.turn>1 else "이번 달 실제 집행 기록"
+	advisor_quick_results.accessibility_name = advisor_quick_results.tooltip_text
 	regular_council_personnel.visible = not playtest_session and not debating
 	strategy_resources.visible = playtest_session
 	trial_office_button.get_parent().visible = playtest_session and not debating
@@ -11623,11 +11649,21 @@ func _render_major_council(proposals: Dictionary) -> void:
 		_label(block,"지금 집행 가능한 후속 안이 없습니다. 다른 안건을 보거나 이번 달은 보류할 수 있습니다.")
 	_button(block,"이번 회의에서 추가 집행하지 않기",_council_plan_hold.bind(campaign.turn)).name = "MajorCouncilHold"
 
+func _jump_fixed_council_section(section: String) -> void:
+	if not advisor_quick_sections.visible or playtest_session or not advisor_dialog.visible or not advisor_terms.is_empty() or advisor_category!="priority":
+		return
+	var destination := section
+	if section=="NationalStoryChoices" and advisor_details.find_child(section,true,false)==null:
+		destination = "CouncilTurnPriority" # legacy campaign without a staffed narrative
+	if section=="CouncilLastDispatch" and campaign.turn<=1:
+		destination = "CurrentCouncilDispatch"
+	_jump_council_section(destination,campaign.turn)
+
 func _jump_council_section(section: String, expected_turn: int) -> void:
 	if not advisor_dialog.visible or not advisor_terms.is_empty() or advisor_category!="priority" or campaign.turn!=expected_turn:
 		return
 	var target := advisor_details.find_child(section,true,false) as Control
-	if target!=null:
+	if target!=null and target.is_visible_in_tree():
 		var offset := target.get_global_rect().position.y-advisor_scroll.get_global_rect().position.y
 		advisor_scroll.scroll_vertical = maxi(0,advisor_scroll.scroll_vertical+floori(offset))
 
@@ -12062,6 +12098,25 @@ func _render_national_story(proposals:Dictionary) -> void:
 	if story["maintenance"]:
 		_label(panel,"유지 전략 · 행동 목표가 모두 충족됐습니다. 경과 %d턴만 남았으니 불필요한 지출 없이 상태를 유지하고 다음 월말을 확인하세요." % story["time_remaining"]).name="NationalStoryMaintenance"
 
+	var choice_heading := _label(panel,"이번 회의 · 선택지와 집행 전 비교")
+	choice_heading.name="NationalStoryChoices"
+	_display_heading(choice_heading,16)
+	for role:String in story["roles"]:
+		var offer:Dictionary=proposals[role]
+		var speaker:=_council_speaker(role,offer)
+		_label(panel,str(speaker.get("name",COUNCIL_OFFICES[role]+" 대행"))+" · "+_council_choice_title(role,offer))
+		_label(panel,_review_consequence(role,offer)+" · "+_council_goal_link(role,offer))
+		var button:=_button(panel,"비교·토론 · "+COUNCIL_OFFICES[role],_open_national_goal_role.bind(role,story["focus"],story["scope"]))
+		button.name="NationalStoryChoice_"+role
+		button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		button.custom_minimum_size.y=44
+	var agenda:=_compact_victory_agenda(story["focus"])
+	if not agenda.is_empty():
+		var action:Callable=_council_home_map if agenda["kind"]=="map" else _choose_advisor_category.bind(agenda["kind"])
+		_button(panel,agenda["label"],action).name="NationalStoryGoalLink"
+	elif story["focus"]=="경과 턴":
+		_button(panel,"달성 상태 유지 조건 확인",_toggle_national_story_goals).name="NationalStoryGoalLink"
+	_button(panel,"무지출 유지 · 이번 회의 보류" if story["maintenance"] else "이번 회의 보류",_hold_scenario_choices.bind(campaign.turn)).name="NationalStoryHold"
 	var change:Dictionary=story["change"]
 	if not change.is_empty():_label(panel,"지난 월말 실제 %d → %d (%+d) · 같은 조건으로 다시 비교합니다." % [change["before"],change["after"],int(change["after"])-int(change["before"])]).name="NationalStoryActual"
 	var last:Dictionary=campaign.last_settlement_record()
@@ -12160,22 +12215,6 @@ func _render_national_story(proposals:Dictionary) -> void:
 				extra_incidents.visible=not extra_incidents.visible
 				more_incidents.text="추가 타국 변동 접기" if extra_incidents.visible else "나머지 타국 변동 %d건" % (incidents.size()-3))
 		else:extra_incidents.free()
-	for role:String in story["roles"]:
-		var offer:Dictionary=proposals[role]
-		var speaker:=_council_speaker(role,offer)
-		_label(panel,str(speaker.get("name",COUNCIL_OFFICES[role]+" 대행"))+" · "+_council_choice_title(role,offer))
-		_label(panel,_review_consequence(role,offer)+" · "+_council_goal_link(role,offer))
-		var button:=_button(panel,"비교·토론 · "+COUNCIL_OFFICES[role],_open_national_goal_role.bind(role,story["focus"],story["scope"]))
-		button.name="NationalStoryChoice_"+role
-		button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		button.custom_minimum_size.y=44
-	var agenda:=_compact_victory_agenda(story["focus"])
-	if not agenda.is_empty():
-		var action:Callable=_council_home_map if agenda["kind"]=="map" else _choose_advisor_category.bind(agenda["kind"])
-		_button(panel,agenda["label"],action).name="NationalStoryGoalLink"
-	elif story["focus"]=="경과 턴":
-		_button(panel,"달성 상태 유지 조건 확인",_toggle_national_story_goals).name="NationalStoryGoalLink"
-	_button(panel,"무지출 유지 · 이번 회의 보류" if story["maintenance"] else "이번 회의 보류",_hold_scenario_choices.bind(campaign.turn)).name="NationalStoryHold"
 	var toggle:=_button(panel,"참모 7인 · 재임 근거 펼치기",func():pass)
 	toggle.name="NationalStaffToggle"
 	toggle.custom_minimum_size.y=44
@@ -12213,16 +12252,6 @@ func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	_render_reserve_followup(advisor_details,proposals)
 	_render_program_council(advisor_details)
 	_render_policy_followup(advisor_details)
-	var shortcuts := HBoxContainer.new()
-	shortcuts.name = "CouncilQuickSections"
-	advisor_details.add_child(shortcuts)
-	var compare_button := _button(shortcuts,"안건 비교",_jump_council_section.bind("RegularCouncilComparison",campaign.turn))
-	compare_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	compare_button.name = "CouncilJumpCompare"
-	if campaign.turn>1:
-		var report_button := _button(shortcuts,"지난 결과",_jump_council_section.bind("CouncilLastDispatch",campaign.turn))
-		report_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		report_button.name = "CouncilJumpResults"
 	_render_major_council(proposals)
 	_render_long_council_plan(proposals)
 	_render_opening_debate_reunion()
@@ -12714,6 +12743,8 @@ func _fit_advisor_frame() -> void:
 		button.custom_minimum_size.y = (maxf(46,touch_min) if button==advisor_execute_button else 46) if compact_mobile else 54
 	for button: Button in advisor_priority_button.get_parent().get_children():
 		button.custom_minimum_size.y = 44 if compact_mobile else UI_TAP_HEIGHT
+	for button: Button in advisor_quick_sections.get_children():
+		button.custom_minimum_size.y = maxf(44,touch_min) if compact_mobile else maxi(44,UI_TAP_HEIGHT)
 	for button in [trial_office_button,council_budget_button]:
 		button.custom_minimum_size.y = 44 if compact_mobile else 46
 	if compact_mobile:
