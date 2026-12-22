@@ -174,6 +174,9 @@ func advance() -> bool:
 	naval.recover_crews()
 	var finished: Array[Dictionary] = naval.finish_orders(turn,ports)
 	var record := {"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep,"port_report":_port_turn_report(watch)}
+	if staff_council_enabled:
+		var delivered:Array[Dictionary]=ai.civil_receipts(self,ai.last_actions,turn-1)
+		if not delivered.is_empty():record["civil_exchanges"]=delivered
 	if not world_before.is_empty():
 		record["international_before"]=world_before
 		record["international_after"]=CouncilWorld.capture(self)
