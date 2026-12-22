@@ -40,6 +40,9 @@ var advisor_rehear_button: Button
 var advisor_repeat_expected: Dictionary = {}
 var advisor_repeat_epoch := -1
 var regular_capital_open := false
+var council_civil_open := false
+var council_civil_kind := "commerce"
+var council_civil_more := false
 var capital_preferred_hull := ""
 var capital_debate_open := false
 var capital_heard_role := ""
@@ -6993,6 +6996,9 @@ func _close_council() -> void:
 	warning_partner_port = -1
 	warning_port_page = 0
 	regular_capital_open = false
+	council_civil_open = false
+	council_civil_kind = "commerce"
+	council_civil_more = false
 	capital_preferred_hull = ""
 	capital_debate_open = false
 	capital_heard_role = ""
@@ -9230,6 +9236,8 @@ func _refresh_first_turn() -> void:
 		_render_council_latest_receipt()
 	if advisor_category=="foreign":
 		_render_foreign_council_link()
+	if not playtest_session and advisor_category=="home":
+		_render_council_civil_toggle(advisor_details,BudgetPlan.forecast(campaign))
 	_render_scheduled_move()
 	if not playtest_session:
 		_render_last_council_dispatch()
@@ -11319,6 +11327,7 @@ func _render_regular_council_comparison(proposals: Dictionary) -> void:
 	compare_capital.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if regular_capital_open:
 		_render_capital_review(sheet,held)
+	_render_council_civil_toggle(sheet,held)
 	var shown := 0
 	for role: String in ["operations","logistics","administration","shipyard","finance","diplomacy","intelligence"]:
 		var plan: Dictionary = proposals.get(role,{})
@@ -11347,6 +11356,125 @@ func _render_regular_council_comparison(proposals: Dictionary) -> void:
 		decide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if shown==0:
 		_label(sheet,"지금 검토할 수 있는 안건이 없습니다.")
+
+# Existing civilian terms and settlement evaluator, used from the council.
+# Comparing or cancelling does not issue any investment or create a receipt.
+func _council_civil_context(turn_id: int) -> bool:
+	return not playtest_session and advisor_dialog.visible and advisor_details_open and advisor_category in ["priority","home"] and advisor_terms.is_empty() and campaign.turn==turn_id and _action_allowed()
+
+func _render_council_civil_toggle(parent: VBoxContainer, held: Dictionary) -> void:
+	var civic := _button(parent,"민간 투자 대안 "+("접기" if council_civil_open else "비교"),_toggle_council_civil)
+	civic.name = "CouncilCivilInvestmentToggle"
+	civic.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if council_civil_open:
+		_render_council_civil_investment(parent,held)
+
+func _toggle_council_civil() -> void:
+	if not _council_civil_context(campaign.turn):
+		return
+	var y := advisor_scroll.scroll_vertical
+	council_civil_open = not council_civil_open
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",y)
+
+func _pick_council_civil_kind(kind: String, turn_id: int) -> void:
+	if not _council_civil_context(turn_id) or not council_civil_open or not campaign.government.CIVIL_INVESTMENTS.has(kind):
+		return
+	var y := advisor_scroll.scroll_vertical
+	council_civil_kind = kind
+	council_civil_more = false
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",y)
+
+func _more_council_civil(turn_id: int) -> void:
+	if not _council_civil_context(turn_id) or not council_civil_open:
+		return
+	var y := advisor_scroll.scroll_vertical
+	council_civil_more = true
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",y)
+
+func _render_council_civil_investment(parent: VBoxContainer, held: Dictionary) -> void:
+	var panel := _paper(parent,Color("#233847"),true)
+	panel.name = "CouncilCivilInvestment"
+	_display_heading(_label(panel,"내정·재정 투자 회의"),15)
+	_label(panel,"보류 · 월말 자금 %d백만 / 추가 지출 없음" % int(held["cash_due"]))
+	_label(panel,"자국 항구의 상업·산업·민간 시설 복구를 비교합니다. 항구당 턴 1회만 가능하며, 집행 전 다시 확인합니다.")
+	for kind: String in campaign.government.CIVIL_INVESTMENTS:
+		var b := _button(panel,campaign.government.CIVIL_INVESTMENTS[kind]+(" · 선택" if kind==council_civil_kind else ""),_pick_council_civil_kind.bind(kind,campaign.turn))
+		b.name = "CouncilCivilKind_"+kind
+		b.disabled = kind==council_civil_kind
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var holding := _button(panel,"이번에는 보류 · 지출 없음",_council_plan_hold.bind(campaign.turn))
+	holding.name = "CouncilCivilHold"
+	var plans := BudgetPlan.civilian_candidates(campaign,council_civil_kind)
+	if plans.is_empty():
+		_label(panel,"현재 예비금·부품·항구 상태로 집행할 수 있는 후보가 없습니다.")
+		return
+	var limit := mini(plans.size(),12 if council_civil_more else 3)
+	_label(panel,"후보 %d곳 중 %d곳 · 현재 예상 효과순" % [plans.size(),limit])
+	for i in range(limit):
+		var row: Dictionary = plans[i]
+		var q: Dictionary = row["quote"]
+		var effect := PackedStringArray()
+		if int(row["cash_effect"]["net"])!=0 or q["kind"]=="commerce":
+			effect.append("월 순증 %+d백만" % int(row["cash_effect"]["net"]))
+		for resource: String in ["steel","food","oil","parts"]:
+			if int(row["resources"][resource])!=0:
+				effect.append(RES[resource]+" "+_tonnes(int(row["resources"][resource]),true))
+		var b := _button(panel,"%s · %d백만 / 부품 %s · %s" % [_port_name(int(q["id"])),q["cash"],_tonnes(int(q["parts"]))," · ".join(effect) if not effect.is_empty() else "다음 달 생산 증가 미확정"],_review_council_civil.bind(row.duplicate(true),campaign.turn))
+		b.name = "CouncilCivilCandidate_%d" % int(q["id"])
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if plans.size()>limit and not council_civil_more:
+		_button(panel,"다른 항구 후보 더 보기",_more_council_civil.bind(campaign.turn)).name = "CouncilCivilMore"
+
+func _council_civil_description(q: Dictionary) -> String:
+	return "시설 피해 %d%% → %d%%" % [q["was"],q["next"]] if q["kind"]=="repair" else "개발 수준 %d → %d" % [q["was"],q["next"]]
+
+func _review_council_civil(row: Dictionary, turn_id: int) -> void:
+	if not _council_civil_context(turn_id) or not council_civil_open:
+		return
+	var q: Dictionary = row.get("quote",{})
+	if q.is_empty() or q.get("kind","")!=council_civil_kind or campaign.government.civil_investment_quote(campaign,int(q["id"]),str(q["kind"]))!=q:
+		_show_blocker("내정 투자","항구 상태 또는 비용이 바뀌었습니다. 다시 비교하세요.")
+		return
+	var held := BudgetPlan.forecast(campaign)
+	var plan := BudgetPlan.forecast(campaign,{},{ "role":"civil_investment","quote":q})
+	if plan.is_empty():
+		return
+	var effect := BudgetPlan.recurring_cash_effect(held,plan,int(q["cash"]))
+	var civil := _council_speaker("administration")
+	var finance := _council_speaker("finance")
+	var civil_name := str(civil.get("name","내정 담당"))
+	var finance_name := str(finance.get("name","재정 담당"))
+	var benefit := _investment_cash_caption(effect)
+	var gap := int(plan["cash_due"])-int(q["reserve"])
+	var terms := "%s\n비용 %d백만 / 부품 %s · 집행 후 자금 %d백만\n%s: %s\n%s: 월말 %d백만 / 예비금 %d백만. %s\n보류 대비 예상 · %s\n취소 시 차감 없음" % [_council_civil_description(q),q["cash"],_tonnes(int(q["parts"])),q["balance"],civil_name,benefit,finance_name,plan["cash_due"],q["reserve"],"예비금이 %d백만 부족할 전망입니다." % -gap if gap<0 else "현재 예상으로는 예비금을 지킵니다.",_forecast_delta(held,plan)]
+	_open_civic_review(_port_name(int(q["id"]))+" · "+campaign.government.CIVIL_INVESTMENTS[q["kind"]],terms,_execute_council_civil.bind(q.duplicate(true),held.duplicate(true),plan.duplicate(true),turn_id),advisor_dialog)
+
+func _execute_council_civil(q: Dictionary, held: Dictionary, plan: Dictionary, turn_id: int) -> bool:
+	if not _council_civil_context(turn_id) or not council_civil_open or q.get("kind","")!=council_civil_kind:
+		return false
+	if campaign.government.civil_investment_quote(campaign,int(q.get("id",-1)),str(q.get("kind","")))!=q or q.has("error"):
+		return false
+	# Full re-quote: stale costs, treasury, other policies and changed forecasts
+	# all require a new explicit confirmation rather than a silently changed plan.
+	if BudgetPlan.forecast(campaign)!=held or BudgetPlan.forecast(campaign,{},{ "role":"civil_investment","quote":q})!=plan:
+		return false
+	var before: Dictionary = campaign.monthly_snapshot()
+	var goals_before: Array = campaign.victory.council_progress(campaign)["rows"]
+	var title := _port_name(int(q["id"]))+" · "+str(campaign.government.CIVIL_INVESTMENTS[q["kind"]])
+	var expected := _council_civil_description(q)
+	if not campaign.government.confirm_civil_investment(campaign,q):
+		return false
+	var goals_after: Array = campaign.victory.council_progress(campaign)["rows"]
+	var review := {"role":"administration","port":int(q["id"]),"expected":expected,"goal_checked":true,"goals":_council_goal_changes(goals_before,goals_after),"projected_gold":int(plan["cash_due"])}
+	for key: String in ["steel","food","oil","parts"]:
+		review["projected_"+key]=int(plan["resources"][key])
+	var actual := int(campaign.ports[int(q["id"])][q["field"]])
+	campaign.record_council_dispatch(title,("시설 피해 %d%% → %d%%" if q["kind"]=="repair" else "개발 수준 %d → %d") % [q["was"],actual],before,review)
+	advisor_result = "명령 집행 완료 · "+title
+	return true
 
 func _toggle_capital_review() -> void:
 	var last_y := advisor_scroll.scroll_vertical
