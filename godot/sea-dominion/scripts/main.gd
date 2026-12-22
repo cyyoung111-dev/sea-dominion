@@ -145,6 +145,7 @@ var advisor_dialog: AcceptDialog
 var advisor_details_open: bool = false
 var advisor_detail_turn: int = 0
 var council_dispatch_expanded := false
+var council_current_dispatch_expanded := false
 var council_history_open := false
 const ILLUSTRATION_LAYOUT := {"person":Vector2(185,231.25),"ship":Vector2(480,300),"port":Vector2(530,331.25)}
 
@@ -9131,11 +9132,11 @@ func _render_civil_receipt(parent: VBoxContainer, entry: Dictionary, settled: bo
 	var evidence: Dictionary = entry.get("review",{}).get("advice",{})
 	if evidence.get("kind","")!="investment":
 		return
-	var year: int = CampaignState.date_for_turn(campaign.year,campaign.start_month,int(entry["turn"]))[0]
+	var date := CampaignState.date_for_turn(campaign.year,campaign.start_month,int(entry["turn"]))
 	var person := str(evidence.get("person",""))
 	var finance := str(evidence.get("finance",""))
-	var author: Dictionary = campaign.government.person_entry(person,campaign.side,year) if not person.is_empty() else {}
-	var consultant: Dictionary = campaign.government.person_entry(finance,campaign.side,year) if not finance.is_empty() else {}
+	var author: Dictionary = campaign.government.person_entry(person,campaign.side,int(date[0]),int(date[1])) if not person.is_empty() else {}
+	var consultant: Dictionary = campaign.government.person_entry(finance,campaign.side,int(date[0]),int(date[1])) if not finance.is_empty() else {}
 	_label(parent,"당시 책임자: %s / 재정 검토: %s" % [author.get("name",person if not person.is_empty() else "미임명"),consultant.get("name",finance if not finance.is_empty() else "미임명")])
 	if not settled or not evidence.has("outcome"):
 		_label(parent,"월말까지 개발·복구 목표 유지 여부를 확인합니다.")
@@ -9151,14 +9152,26 @@ func _render_current_council_dispatch(parent: VBoxContainer) -> void:
 		return
 	var panel := _paper(parent,Color("#263a49"),true)
 	panel.name = "CurrentCouncilDispatch"
-	_display_heading(_label(panel,"이번 달 이미 집행한 안건 · 최근 %d건" % mini(3,records.size())),16)
+	_display_heading(_label(panel,"이번 달 집행 안건 · 총 %d건" % records.size()),16)
 	_label(panel,"실제 집행 직후 변화입니다. 아래 월말 예상은 이 결과가 반영된 현재 상태에서 시작합니다.")
-	for offset: int in range(mini(3,records.size())):
+	var visible_count := records.size() if council_current_dispatch_expanded else mini(3,records.size())
+	for offset: int in range(visible_count):
 		var entry: Dictionary = records[records.size()-1-offset]
-		_display_heading(_label(panel,str(entry["title"])),UI_DETAIL_SIZE)
+		var title := _label(panel,str(entry["title"]))
+		title.name = "CurrentCouncilResult_%d" % offset
+		_display_heading(title,UI_DETAIL_SIZE)
 		_render_dispatch_comparison(panel,entry,false)
 	if records.size()>3:
-		_label(panel,"이전 집행 기록 %d건은 다음 달 보고에서 확인할 수 있습니다." % (records.size()-3))
+		var toggle := _button(panel,"최근 3건만 보기" if council_current_dispatch_expanded else "이번 달 집행 기록 %d건 모두 보기" % records.size(),_toggle_current_council_dispatch)
+		toggle.name="CurrentCouncilDispatchToggle"
+		toggle.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		toggle.custom_minimum_size.y=44
+
+func _toggle_current_council_dispatch() -> void:
+	var position := advisor_scroll.scroll_vertical
+	council_current_dispatch_expanded = not council_current_dispatch_expanded
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",position)
 
 func _toggle_council_history() -> void:
 	var position := advisor_scroll.scroll_vertical
@@ -9501,6 +9514,7 @@ func _refresh_first_turn() -> void:
 	if advisor_detail_turn != campaign.turn:
 		advisor_detail_turn = campaign.turn
 		council_dispatch_expanded = false
+		council_current_dispatch_expanded = false
 		council_history_open = false
 		_close_council()
 	var ready: int = 0
