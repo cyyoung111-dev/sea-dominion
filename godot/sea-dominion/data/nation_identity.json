@@ -1,0 +1,7 @@
+{
+  "uk": {"asset":"uk.svg","label":"당시 국가 국기 · Union Flag","source":"https://www.royal.uk/union-jack"},
+  "au": {"asset":"au.svg","label":"당시 호주 Blue Ensign · 국가 식별","source":"https://www.pmc.gov.au/resources/australian-flags-booklet/part-4-history-australian-national-flag/how-australian-national-flag-was-chosen","art":"https://commons.wikimedia.org/wiki/File:Flag_of_Australia.svg","license":"Public domain"},
+  "ca": {"asset":"ca.svg","label":"당시 캐나다 Red Ensign · 국기 대용","source":"https://www.canada.ca/en/canadian-heritage/services/flag-canada-history.html","art":"https://commons.wikimedia.org/wiki/File:Flag_of_Canada_(1921–1957).svg","license":"Public domain (Hoshie)"},
+  "nz": {"asset":"nz.svg","label":"당시 뉴질랜드 국가 국기","source":"https://www.mch.govt.nz/our-work/flags-anthems-and-emblems/new-zealand-flag","art":"https://commons.wikimedia.org/wiki/File:Flag_of_New_Zealand.svg","license":"Public domain"},
+  "za": {"asset":"za.svg","label":"남아프리카연방 · ZA 국가 식별 배지(국기 아님)","source":"https://www.sanews.gov.za/node/21945","license":"Original neutral graphic"}
+}

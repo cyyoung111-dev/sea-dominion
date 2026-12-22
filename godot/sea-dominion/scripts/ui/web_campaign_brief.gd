@@ -1,5 +1,6 @@
 extends RefCounted
 const DATA = preload("res://data/web_campaign_brief.json")
+const IDENTITY = preload("res://data/nation_identity.json")
 
 static func edition(year: int) -> Dictionary:
 	return DATA.data["years"].get(str(year), {})
@@ -15,3 +16,13 @@ static func name_for(key: String, year: int, fallback: String, month: int = 0) -
 static func flag(key: String, year: int, month: int = 0) -> Texture2D:
 	var file: String = country(key,year,month).get("flag","")
 	return load("res://assets/ensign/" + file) as Texture2D if not file.is_empty() else null
+
+# Country identity is distinct from the dated naval ensign artwork.
+static func identity(key: String, year: int, month: int = 0) -> Texture2D:
+	var entry: Dictionary = IDENTITY.data.get(key,{})
+	if entry.is_empty():
+		return flag(key,year,month)
+	return load("res://assets/nation_identity/"+str(entry["asset"])) as Texture2D
+
+static func identity_note(key: String) -> String:
+	return str(IDENTITY.data.get(key,{}).get("label",""))

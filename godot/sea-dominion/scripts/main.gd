@@ -817,7 +817,7 @@ func _filter_nations() -> void:
 	var y: int = _country_preview_year()
 	for side in _theater_info()["keys"]:
 		_item(start_nation,WebBrief.name_for(side,y,side,campaign.scenario.month(y)),side)
-		var texture := WebBrief.flag(side,y,campaign.scenario.month(y))
+		var texture := WebBrief.identity(side,y,campaign.scenario.month(y))
 		if texture != null:
 			start_nation.set_item_icon(start_nation.item_count-1,texture)
 	if not _select_value(start_nation,previous):
@@ -6171,16 +6171,26 @@ func _brief_preview() -> void:
 	flag.custom_minimum_size = Vector2(56,36)
 	flag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	flag.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	flag.texture = WebBrief.flag(side,y,campaign.scenario.month(y))
+	flag.texture = WebBrief.identity(side,y,campaign.scenario.month(y))
 	badge.add_child(flag)
+	if not WebBrief.identity_note(side).is_empty():
+		var navy_flag := TextureRect.new()
+		navy_flag.custom_minimum_size = Vector2(36,24)
+		navy_flag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		navy_flag.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		navy_flag.texture = WebBrief.flag(side,y,campaign.scenario.month(y))
+		navy_flag.tooltip_text = "당시 해군기"
+		badge.add_child(navy_flag)
 	var name_label := _label(badge,str(brief.get("title",_nation_name(side))))
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_display_heading(name_label,UI_SECTION_SIZE)
+	if not WebBrief.identity_note(side).is_empty():
+		_label(brief_body,WebBrief.identity_note(side)).add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
 	var ensign_caption := _label(brief_body,"당시 해군기 · 국가 대표 국기와 다를 수 있습니다.")
 	ensign_caption.name = "HistoricalEnsignCaption"
 	ensign_caption.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
-	if side in ["uk","ca","au","nz"]:
-		ensign_caption.text = _nation_name(side)+" · 해군기(국기 아님) · 영국·캐나다·호주·뉴질랜드 함정의 공통 White Ensign 도안"
+	if side in ["uk","ca","au","nz","za"]:
+		ensign_caption.text = _nation_name(side)+" · 해군기(국기 아님) · 영국·캐나다·호주·뉴질랜드·남아프리카연방 함정의 공통 White Ensign 도안"
 	var ensign_note: String = str(brief.get("flag_note",""))
 	if not ensign_note.is_empty():
 		_label(brief_body,ensign_note).add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
@@ -6232,6 +6242,8 @@ func _brief_preview() -> void:
 			_label(strength,trial.economy.PORT_OVERHEAD_RULE_NOTE)
 		if not starting_profile.is_empty():
 			_label(strength,starting_profile["challenge"])
+			if starting_profile.has("national_focus"):
+				_label(strength,"국가 경제 특성 · "+str(starting_profile["national_focus"])+"\n"+str(starting_profile["national_priority"])).name = "NationalOpeningEconomy"
 			if bool(starting_profile.get("modeled",false)):
 				_label(strength,"항만·생산 기반 게임 모델 · 실측 사료 수치가 아닙니다.")
 			else:
@@ -6448,7 +6460,7 @@ func _refresh_faction_choices(relations) -> void:
 		card.offset_right = -5
 		var flag := TextureRect.new()
 		flag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		flag.texture = WebBrief.flag(key,y,campaign.scenario.month(y))
+		flag.texture = WebBrief.identity(key,y,campaign.scenario.month(y))
 		flag.custom_minimum_size.x = 23
 		flag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		flag.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -6963,7 +6975,7 @@ func _render_setup_cards() -> void:
 	for i in range(nation_page*per_page,mini((nation_page+1)*per_page,keys.size())):
 		var key: String = str(keys[i])
 		var b := _setup_card(nation_cards,WebBrief.name_for(key,y,key,campaign.scenario.month(y)),key==str(_selected(start_nation,"jp")),_country_card.bind(key))
-		b.icon = WebBrief.flag(key,y,campaign.scenario.month(y))
+		b.icon = WebBrief.identity(key,y,campaign.scenario.month(y))
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT if small else HORIZONTAL_ALIGNMENT_CENTER
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER if small else VERTICAL_ALIGNMENT_TOP
 		b.add_theme_constant_override("icon_max_width",21 if small else 32)
