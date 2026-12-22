@@ -218,6 +218,9 @@ func _run() -> void:
 	await risk_trade_suite.run(ui,saver)
 	n+=risk_trade_suite.n;failures+=risk_trade_suite.failures
 	await _fleet_battle_review_and_receipt(ui,saver)
+	var p0_suite=preload("res://scripts/tests/muse_p0_usability_suite.gd").new()
+	await p0_suite.run(ui,saver)
+	n+=p0_suite.n;failures+=p0_suite.failures
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
@@ -2074,6 +2077,8 @@ func _monthly_report_touch_scroll(ui,saver) -> void:
 	ui._refresh_campaign()
 	var scroller: ScrollContainer = ui.get_node("Center")
 	var before: Dictionary = saver.snapshot(game)
+	check(not ui.settlement_goods.visible and ui.settlement_brief.visible,"Short monthly summary keeps navigation nearby")
+	ui.settlement_detail_button.pressed.emit()
 	for width: int in [320,390,430]:
 		root.size=Vector2i(width,700)
 		await process_frame
