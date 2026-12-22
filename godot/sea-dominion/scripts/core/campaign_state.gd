@@ -135,6 +135,7 @@ func advance() -> bool:
 	neutral_harbor.settle(self)
 	_settle_council_civil()
 	turn += 1
+	if staff_council_enabled:ai.reconcile_staff_next_meeting(self)
 	var staff_departures:Array[Dictionary]=[]
 	if staff_council_enabled:
 		for role:String in government.appointments.keys():
