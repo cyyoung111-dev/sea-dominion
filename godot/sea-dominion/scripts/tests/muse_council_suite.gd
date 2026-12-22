@@ -198,6 +198,7 @@ func _run() -> void:
 	check(cloud._server_save_time("2026-12-18T22:05:31Z")=="2026-12-19 07:05:31 KST","UTC Z timestamp handled")
 	check(cloud._server_save_time("bad").is_empty() and cloud._server_status(2,"").contains("시각 미확인"),"Unknown server save time is not synthesized")
 	cloud.free()
+	await _month_port_change_followup(ui,saver)
 
 	print("MUSE_COUNCIL_CHECKS ",n," failures ",failures)
 	quit(1 if failures else 0)
@@ -3070,3 +3071,73 @@ func _steel_two_meetings(ui,saver) -> void:
 		page.free()
 	check(runs.size()==2 and runs.get("keep",[{},{}])[-1].get("cash",0)>runs.get("switch",[{},{}])[-1].get("cash",0),"More steel has a real cash tradeoff, not a free reward")
 	ui.campaign=previous
+
+func _month_port_change_followup(ui,saver) -> void:
+	var previous=ui.campaign
+	var original_size:=root.size
+	for width: int in [360,412]:
+		var g:=Game.new()
+		check(g.start("uk",0,["uk","de","us","jp"]) and g.advance(),"Start a playable ordinary campaign and settle its first month")
+		var loss: int=g.ports.find_custom(func(p):return p["owner"]=="uk" and p["id"]!=g.goal["home"])
+		var gain: int=g.ports.find_custom(func(p):return p["owner"]=="de")
+		check(loss>=0 and gain>=0,"Both sides have ports in the month-end exchange fixture")
+		if loss<0 or gain<0: continue
+		var before:=g._port_watch()
+		var owned:=g.owned_count()
+		g.ports[loss]["owner"]="de"
+		g.ports[gain]["owner"]="uk"
+		g.chronicle.back()["port_report"]=g._port_turn_report(before)
+		check(g.owned_count()==owned,"One lost and one gained leave the total unchanged")
+		var restored:=Game.new()
+		var checkpoint: Dictionary=saver.snapshot(g)
+		check(saver.restore(restored,checkpoint),"Existing save retains both validated changes")
+		ui.campaign=restored
+		ui.playtest_session=false
+		ui.headquarters_emergency.clear()
+		ui._close_council()
+		ui._show_game()
+		ui._refresh_campaign()
+		root.size=Vector2i(width,740)
+		ui._toggle_advisors()
+		await process_frame
+		await process_frame
+		var changes: Dictionary=ui._council_month_ports()
+		check(changes.get("lost",[])==[loss] and changes.get("gained",[])==[gain],"The next meeting keeps loss and gain separate")
+		var opponents: Array[String]=ui._enemy_roster()
+		ui._detect_emergency(opponents,owned)
+		ui._detect_emergency(opponents,owned)
+		check(ui.headquarters_emergency.count("아군 항구 상실 · 1곳")==1,"An equal exchange still has exactly one loss warning")
+		ui.headquarters_emergency.clear()
+		ui._detect_emergency(opponents,-1)
+		check(ui.headquarters_emergency.is_empty(),"A same-turn diplomatic review doesn't replay the monthly port emergency")
+		var upper: Control=ui.advisor_details.find_child("RegularCouncilHeadquartersBrief",true,false)
+		var panel: Control=upper.find_child("HeadquartersPortFollowup",true,false) if upper!=null else null
+		check(panel!=null,"Actual events appear inside the next upper directive")
+		if panel==null: continue
+		var both: Label=panel.find_child("HeadquartersPortCounts",true,false)
+		var loss_label: Label=panel.find_child("HeadquartersPortLosses",true,false)
+		var gain_label: Label=panel.find_child("HeadquartersPortGains",true,false)
+		check(both!=null and both.text.contains("상실 1곳") and both.text.contains("획득 1곳"),"The summary shows both counts")
+		check(loss_label!=null and gain_label!=null and loss_label.text.contains(ui._port_name(loss)) and gain_label.text.contains(ui._port_name(gain)),"Both actual port names are visible")
+		var answer: Button=panel.find_child("HeadquartersPortResponse",true,false)
+		var goals: Button=panel.find_child("HeadquartersPortGoals",true,false)
+		check(answer!=null and goals!=null and answer.size.y>=44 and goals.get_global_rect().end.x<=ui.get_viewport().get_visible_rect().end.x+1,"Both next actions fit the scaled mobile view")
+		var unchanged: Dictionary=saver.snapshot(restored)
+		ui._open_month_port_followup(restored.turn-1,"response")
+		check(ui.advisor_category=="priority" and saver.snapshot(restored)==unchanged,"A stale turn link neither navigates nor issues an order")
+		if goals!=null: goals.pressed.emit()
+		await process_frame
+		check(ui.council_victory_expanded and ui.advisor_details.find_child("CouncilVictoryProgress",true,false)!=null and saver.snapshot(restored)==unchanged,"Victory details open without spending or dispatching")
+		var next: Button=ui.advisor_details.find_child("HeadquartersPortResponse",true,false)
+		if next!=null: next.pressed.emit()
+		await process_frame
+		check((ui.advisor_category=="fleets" or ui.warning_comparison_port>=0) and saver.snapshot(restored)==unchanged,"Response opens the relevant agenda without issuing an order")
+		restored.turn+=1
+		check(ui._council_month_ports().is_empty(),"A stale settlement is not replayed in later meetings")
+		ui.headquarters_emergency.clear()
+		ui._close_council()
+	ui.campaign=previous
+	root.size=original_size
+	ui._show_game()
+	ui._refresh_campaign()
+	await process_frame

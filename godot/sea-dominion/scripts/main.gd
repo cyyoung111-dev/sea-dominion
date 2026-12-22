@@ -1024,13 +1024,9 @@ func _advance_turn() -> void:
 	elif playtest_session and strategy_trial.warning_turn == campaign.turn:
 		message.text = "해임 경고 · 다음 월말까지 신임을 기준 위로 회복하세요."
 	if message.text.is_empty():
-		var changes: Dictionary = campaign.port_month_review(campaign.last_settlement_record())
-		if not changes.is_empty() and not changes["events"].is_empty():
-			var lost: Array = changes["events"].filter(func(event):return event["own"] and event["from"]==campaign.side)
-			if not lost.is_empty():
-				message.text = "월간 보고 · "+_port_name(lost[0]["port"])+(" 외 %d곳 상실" % (lost.size()-1) if lost.size()>1 else " 상실")
-			else:
-				message.text = "월간 보고 · 새 항구 또는 목표 해역 변동"
+		var changes := _council_month_ports()
+		if not changes.is_empty():
+			message.text = "월간 보고 · "+_council_month_port_counts(changes)
 	if not message.text.is_empty():
 		message.show()
 	_scroll_top()
@@ -3561,7 +3557,7 @@ func _apply_government(command: String, partner: String, other: String) -> void:
 	else:
 		ok = campaign.government.negotiate(campaign,partner,command)
 	if ok and playtest_session:
-		_detect_emergency(prior,campaign.owned_count())
+		_detect_emergency(prior,-1)
 	_finish_command(ok,"통상협정" if command=="treaty" else "외교·정보 작전",reason)
 	if ok and playtest_session and not headquarters_emergency.is_empty():
 		_open_headquarters.call_deferred(false)
@@ -6927,11 +6923,15 @@ func _detect_emergency(previous: Array[String], ports_before: int) -> void:
 		if not previous.has(nation) and not headquarters_emergency.has(report):
 			headquarters_emergency.append(report)
 			added = true
-	if campaign.owned_count()<ports_before:
-		var report := "아군 항구 상실 · %d곳" % (ports_before-campaign.owned_count())
-		if not headquarters_emergency.has(report):
-			headquarters_emergency.append(report)
-			added = true
+	if ports_before>=0:
+		var changes := _council_month_ports()
+		var record: Dictionary = campaign.port_month_review(campaign.last_settlement_record())
+		var lost: int = maxi(0,ports_before-campaign.owned_count()) if record.is_empty() else changes.get("lost",[]).size()
+		if lost>0:
+			var report := "아군 항구 상실 · %d곳" % lost
+			if not headquarters_emergency.has(report):
+				headquarters_emergency.append(report)
+				added = true
 	if added:
 		headquarters_revision += 1
 
@@ -10943,6 +10943,92 @@ func _render_headquarters_followup(card: VBoxContainer, follow: Dictionary) -> v
 	jump.custom_minimum_size.y=44
 	jump.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 
+# The last settlement already validates the turn and each reported port.
+# Keep losses and gains separate: a net count cannot detect an exchange.
+func _council_month_ports() -> Dictionary:
+	if campaign.turn<=1:
+		return {}
+	var report: Dictionary = campaign.port_month_review(campaign.last_settlement_record())
+	if report.is_empty():
+		return {}
+	var lost: Array[int] = []
+	var gained: Array[int] = []
+	for event: Dictionary in report["events"]:
+		if not event["own"]:
+			continue
+		if event["from"]==campaign.side:
+			lost.append(int(event["port"]))
+		elif event["to"]==campaign.side:
+			gained.append(int(event["port"]))
+	var old_region: int = report["region_before"]
+	var new_region: int = report["region_after"]
+	if lost.is_empty() and gained.is_empty() and old_region==new_region:
+		return {}
+	return {"lost":lost,"gained":gained,"region_before":old_region,"region_after":new_region}
+
+func _council_month_port_counts(changes: Dictionary) -> String:
+	var terms := PackedStringArray()
+	if not changes["lost"].is_empty(): terms.append("상실 %d곳" % changes["lost"].size())
+	if not changes["gained"].is_empty(): terms.append("획득 %d곳" % changes["gained"].size())
+	if changes["region_before"]!=changes["region_after"]:
+		terms.append("목표 해역 %d → %d곳" % [changes["region_before"],changes["region_after"]])
+	return " · ".join(terms)
+
+func _council_month_port_names(ids: Array) -> String:
+	var names := PackedStringArray()
+	for i in range(mini(ids.size(),3)):
+		names.append(_port_name(int(ids[i])))
+	if ids.size()>3:
+		names.append("외 %d곳" % (ids.size()-3))
+	return ", ".join(names)
+
+func _open_month_port_followup(turn: int, section: String) -> void:
+	if not advisor_dialog.visible or not advisor_terms.is_empty() or advisor_category!="priority" or campaign.turn!=turn:
+		return
+	var changes := _council_month_ports()
+	if changes.is_empty():
+		return
+	if section=="goals":
+		council_victory_expanded = true
+		_refresh_first_turn()
+		var goals := advisor_details.find_child("CouncilVictoryProgress",true,false) as Control
+		if goals!=null:
+			_scroll_to_council_priority_warning.call_deferred(goals)
+		return
+	var warnings := _council_opening_port_warnings()
+	if not warnings.is_empty():
+		_show_priority_port_comparison(int(warnings[0]["port"]),turn)
+	elif changes["lost"].is_empty() and changes["gained"].is_empty():
+		_choose_advisor_category("foreign")
+	else:
+		_choose_advisor_category("fleets")
+
+func _render_headquarters_port_followup(parent: VBoxContainer) -> void:
+	var changes := _council_month_ports()
+	if changes.is_empty():
+		return
+	var panel := _paper(parent,Color("#294849"),true)
+	panel.name = "HeadquartersPortFollowup"
+	_display_heading(_label(panel,"월말 항구 변동 → 이번 회의"),15)
+	_label(panel,_council_month_port_counts(changes)).name = "HeadquartersPortCounts"
+	if not changes["lost"].is_empty():
+		_label(panel,"상실 · "+_council_month_port_names(changes["lost"])).name = "HeadquartersPortLosses"
+	if not changes["gained"].is_empty():
+		_label(panel,"획득 · "+_council_month_port_names(changes["gained"])).name = "HeadquartersPortGains"
+	var rows: Array = campaign.victory.council_progress(campaign)["rows"]
+	for row: Dictionary in rows:
+		if row["name"] in ["본토 유지","자국 항구","해역 확보"]:
+			_label(panel,"현재 승리 조건 · "+_regular_goal_progress_line(row))
+	var warnings := _council_opening_port_warnings()
+	var action := "대응 비교" if not warnings.is_empty() else ("외교·정보 안건" if changes["lost"].is_empty() and changes["gained"].is_empty() else "함대·군수 안건")
+	var response := _button(panel,action+" 열기",_open_month_port_followup.bind(campaign.turn,"response"))
+	response.name = "HeadquartersPortResponse"
+	var goals := _button(panel,"승리 조건 자세히 보기",_open_month_port_followup.bind(campaign.turn,"goals"))
+	goals.name = "HeadquartersPortGoals"
+	for button: Button in [response,goals]:
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.custom_minimum_size.y = 44
+
 func _render_regular_headquarters_brief() -> void:
 	var brief := _regular_headquarters_brief()
 	var row: Dictionary = brief["row"]
@@ -10963,6 +11049,7 @@ func _render_regular_headquarters_brief() -> void:
 		link.name = "RegularCouncilHeadquartersAgenda"
 		link.custom_minimum_size.y = 44
 		link.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_render_headquarters_port_followup(card)
 	var follow: Dictionary=campaign.headquarters_foreign_followup()
 	_render_headquarters_followup(card,follow)
 	_label(card,"국가 목표의 실제 진행을 보여줍니다. 이 방침 자체는 명령을 집행하거나 비용을 차감하지 않습니다.")
