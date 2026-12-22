@@ -183,6 +183,7 @@ func _run() -> void:
 	await _staff_narrative_all_campaigns(ui,saver)
 	await _staff_rollover_and_results(ui,saver)
 	await _many_council_receipts(ui,saver)
+	await _government_personnel_paths(ui,saver)
 	await _national_goal_focus_paths(ui,saver)
 	await _focused_goal_receipt_paths(ui,saver)
 	_steel_two_meetings(ui,saver)
@@ -3778,4 +3779,54 @@ func _many_council_receipts(ui,saver) -> void:
 		if compare!=null:compare.pressed.emit()
 		var detail:Control=story.find_child("NationalStoryResultDetails_9",true,false)
 		check(detail!=null and detail.visible and detail.find_child("CouncilCivilActualOutcome",true,false)!=null,"Earliest order has an actual month-end comparison")
+	ui._close_council();ui.campaign=previous;root.size=previous_size;ui._show_game();ui._refresh_campaign();await process_frame
+
+func _government_personnel_paths(ui,saver) -> void:
+	var previous=ui.campaign
+	var previous_size:=root.size
+	var campaigns:=0
+	var covered:=0
+	for index:int in range(Game.YEARS.size()):
+		for side:String in Game.GOALS.data.keys():
+			var g:=Game.new()
+			var peers:Array=g.scenario.ANCHORS.data[str(Game.YEARS[index])]["defaults"][side]["4"].duplicate()
+			check(g.start(side,index,peers),"Personnel roster starts "+side)
+			Historic.apply_resources(g,true);g.enable_staff_council()
+			ui.campaign=g;ui.playtest_session=false
+			var snap:Dictionary=saver.snapshot(g)
+			var listed:Array=ui._government_personnel_candidates().map(func(p):return p["en"])
+			var roles:Array=ui._government_staff_roles()
+			check(roles.size()==7 and listed.size()==Game.NationalStaff.candidates(side,g.current_date()).size(),"Dated candidate list and seven roles "+side)
+			for role:String in g.government.appointments:
+				var person:String=g.government.appointments[role]
+				check(listed.count(person)==1 and role in ui._government_eligible_roles(person),"Appointed historical specialist selectable in general roster "+side+"/"+role)
+				covered+=1
+			check(saver.snapshot(g)==snap,"Roster listing and eligibility do not issue orders "+side)
+			campaigns+=1
+	check(campaigns==162 and covered==840,"162 starts and all 840 appointed roles covered")
+	var uk:=Game.new()
+	check(uk.start("uk",0,["uk","de","us","pt"]),"British specialist UI fixture")
+	Historic.apply_resources(uk,true);uk.enable_staff_council()
+	ui._close_council();ui.campaign=uk;ui._show_game();ui._refresh_campaign()
+	root.size=Vector2i(360,740);await process_frame
+	var held:Dictionary=saver.snapshot(uk)
+	check(ui._select_value(ui.person_choice,"John Simon"),"Actual general personnel dropdown selects historical Chancellor")
+	ui._refresh_person_art()
+	check(ui.person_art_note.text.contains("민간 복장") and ui.person_art_note.text.contains("재정담당관") and ui.person_art.texture!=null,"Correct civilian dress and actual eligible role")
+	check(ui._select_value(ui.staff_role,"operations"),"Seven role selector includes operations")
+	ui._refresh_government_staff_actions()
+	check(ui.government_appoint_button.disabled,"Ineligible specialist cannot be appointed from general screen")
+	check(ui._select_value(ui.staff_role,"finance"),"Finance role available")
+	ui._refresh_government_staff_actions()
+	check(ui.government_appoint_button.disabled and not ui.government_remove_button.disabled,"Current office shows remove but not duplicate appointment")
+	ui.government_person_info.pressed.emit();await process_frame
+	var detail:Window=root.find_child("CouncilPersonDetails",true,false)
+	check(detail!=null and detail.find_child("GovernmentEligibleRoles",true,false)!=null,"Actual mobile-sized personnel detail shows eligible offices")
+	if detail!=null:
+		check(detail.find_child("GovernmentEligibleRoles",true,false).text.contains("재정담당관"),"Detail displays correct specialist authority")
+		detail.confirmed.emit();await process_frame
+	check(saver.snapshot(uk)==held,"Opening detail and changing role selector consumes no resources")
+	# The current-month pool must drop an expired specialist, not retain a ghost.
+	uk.turn+=12;ui._refresh_government()
+	check(not ui._government_personnel_candidates().any(func(p):return p["en"]=="John Simon"),"Expired official not retained in current personnel candidates")
 	ui._close_council();ui.campaign=previous;root.size=previous_size;ui._show_game();ui._refresh_campaign();await process_frame
