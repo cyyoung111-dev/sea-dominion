@@ -1205,10 +1205,10 @@ func _tonnes(value: int, signed: bool = false) -> String:
 func _forecast_delta(base: Dictionary, later: Dictionary) -> String:
 	if later.is_empty():
 		return "변화 미확정"
-	return "자금 %+d백만 · 석유 %s · 부품 %s" % [
-		int(later["cash_due"])-int(base["cash_due"]),
-		_tonnes(int(later["resources"]["oil"])-int(base["resources"]["oil"]),true),
-		_tonnes(int(later["resources"]["parts"])-int(base["resources"]["parts"]),true)]
+	var changes := PackedStringArray(["자금 %+d백만" % (int(later["cash_due"])-int(base["cash_due"]))])
+	for key: String in ["steel","food","oil","parts"]:
+		changes.append(RES[key]+" "+_tonnes(int(later["resources"][key])-int(base["resources"][key]),true))
+	return " · ".join(changes)
 
 func _refresh_resource_strip(values: Dictionary) -> void:
 	if not values.has("mobile"):
@@ -3283,7 +3283,7 @@ func _refresh_government() -> void:
 		government_info.text += "\n%s: %s (+%d)" % [{"operations":"작전","logistics":"군수","intelligence":"정보"}[role],entry.get("name", "미임명·비활성"),campaign.government.bonus(campaign,role)]
 
 	if not playtest_session:
-		for role in ["finance","diplomacy"]:
+		for role in ["finance","logistics","diplomacy"]:
 			var person: String = campaign.government.appointments.get(role,"")
 			var entry: Dictionary = campaign.government.person_entry(person,campaign.side,campaign.current_date()[0])
 			var record: Dictionary = campaign.council_advice_record(person,role)
@@ -7878,6 +7878,27 @@ func _council_reactions(role: String, proposal: Dictionary, baseline: Dictionary
 		reactions.append({"role":"finance","stance":"반대" if cash_tight else "찬성","line":"“집행 뒤 자금은 %d백만입니다. %s”" % [gold_left,"예비금 %d백만을 밑돕니다." % reserve if cash_tight else "예비금 기준 이상이 남습니다."]})
 	return reactions
 
+# Prior verified outcomes affect a named current adviser's confidence, not order rules.
+func _council_recorded_reaction(reply: Dictionary, speaker: Dictionary) -> Dictionary:
+	var response := reply.duplicate(true)
+	var role := str(reply.get("role",""))
+	var person := str(speaker.get("key",""))
+	if playtest_session or person.is_empty() or role not in ["finance","logistics","diplomacy"]:
+		return response
+	var record: Dictionary = campaign.council_advice_record(person,role)
+	match str(record.get("last","")):
+		"missed":
+			response["line"] += " 지난 건의는 목표에 못 미쳤습니다. 이번에도 실행 뒤 실제 결과를 확인합시다."
+		"partial":
+			response["line"] += " 지난 계약은 일부만 이행됐습니다. 이번 예상도 확정 수치로 보지는 맙시다."
+		"met":
+			response["line"] += " 지난 건의는 목표를 채웠지만 이번 조건은 다시 확인해야 합니다."
+		_:
+			return response
+	if response["stance"]=="찬성" and int(record["score"])<0:
+		response["stance"] = "조건부"
+	return response
+
 # Counteroffers are derived from current game state, not from dialogue text.
 func _same_fleet_supply(fleet_id: int) -> Dictionary:
 	var fleet: Dictionary = campaign.naval.find_fleet(fleet_id)
@@ -8317,7 +8338,8 @@ func _render_advice() -> void:
 		var respondent := _council_review_speaker(reply["role"])
 		if respondent.is_empty():
 			continue
-		replies.append({"role":reply["role"],"line":reply["line"],"stance":reply["stance"],"speaker":respondent})
+		var response := _council_recorded_reaction(reply,respondent)
+		replies.append({"role":response["role"],"line":response["line"],"stance":response["stance"],"speaker":respondent})
 	if playtest_session:
 		for guest: Dictionary in strategy_trial.guest_opinions(campaign,role,proposal):
 			var attendee := _council_speaker(guest["role"])
@@ -8405,12 +8427,23 @@ func _render_advice() -> void:
 
 
 func _render_council_office_memory(role: String, speaker: Dictionary) -> void:
-	var entry: Dictionary = campaign.previous_office_dispatch(role)
-	if entry.is_empty():
+	var records: Array[Dictionary] = campaign.previous_office_dispatches(role)
+	var person := str(speaker.get("key",""))
+	var performance: Dictionary = campaign.council_advice_record(person,role) if not person.is_empty() else {}
+	var has_performance := not str(performance.get("last","")).is_empty()
+	if records.is_empty() and not has_performance:
 		return
-	var date := CampaignState.date_for_turn(campaign.year,campaign.start_month,int(entry["turn"]))
 	var panel := _paper(advisor_details,Color("#263a49"),true)
 	panel.name = "CouncilOfficeMemory"
+	if has_performance:
+		var result_label: String = {"met":"목표 달성","partial":"부분 이행","missed":"목표 미달"}.get(performance["last"],"미확인")
+		var trust := _label(panel,"현임 참모 누적 성과 · %s / 최근 %s" % [_adviser_trust_label(int(performance["score"])),result_label])
+		trust.name = "CouncilOfficeTrust"
+	if records.is_empty():
+		_label(panel,"상세 기록 보존 기간은 지났지만 검증된 성과 신뢰는 유지됩니다.")
+		return
+	var entry: Dictionary = records[0]
+	var date := CampaignState.date_for_turn(campaign.year,campaign.start_month,int(entry["turn"]))
 	_display_heading(_label(panel,"%d년 %02d월 결정의 후속 보고" % date),UI_DETAIL_SIZE)
 	var line := "지난번 이 부서에서 집행한 안건은 %s입니다. 당시 실제 결과는 %s입니다." % [entry["title"],_council_dispatch_effect(entry)]
 	var advice: Dictionary = entry.get("review",{}).get("advice",{})
@@ -8429,6 +8462,20 @@ func _render_council_office_memory(role: String, speaker: Dictionary) -> void:
 	var actual: Dictionary = campaign.council_dispatch_settlement(int(entry["turn"]))
 	if not actual.is_empty():
 		_label(panel,"그 달 전체 정산 후 자금 %d백만 · 현재 자금 %d백만. 이번 판단은 현재 상황을 기준으로 합니다." % [actual["after"]["gold"],campaign.economy.gold])
+	if records.size()>1:
+		var history := _label(panel,"이전 같은 부서 집행 · 최근 %d건" % mini(2,records.size()-1))
+		history.name = "CouncilOfficePreviousResults"
+		for i in range(1,mini(3,records.size())):
+			var earlier: Dictionary = records[i]
+			var when := CampaignState.date_for_turn(campaign.year,campaign.start_month,int(earlier["turn"]))
+			var earlier_advice: Dictionary = earlier.get("review",{}).get("advice",{})
+			var outcome: String = {"met":" · 목표 달성","partial":" · 부분 이행","missed":" · 목표 미달","untracked":" · 결과 미확인"}.get(earlier_advice.get("outcome",""),"")
+			var author := str(earlier_advice.get("person",""))
+			var applicant: Dictionary = campaign.government.person_entry(author,campaign.side,when[0]) if not author.is_empty() else {}
+			var attribution := " · 건의: "+str(applicant.get("name",author)) if not author.is_empty() else ""
+			_label(panel,"%d년 %02d월 · %s / %s%s%s" % [when[0],when[1],earlier["title"],_council_dispatch_effect(earlier),outcome,attribution])
+		if records.size()>3:
+			_label(panel,"나머지 %d건은 회의 집행 기록에서 확인할 수 있습니다." % (records.size()-3))
 
 func _render_council_departure_risk(parent: VBoxContainer, proposal: Dictionary) -> void:
 	var origin: int = int(proposal.get("origin",-1))
@@ -8712,14 +8759,16 @@ func _render_dispatch_comparison(parent: VBoxContainer, entry: Dictionary, settl
 		var forecast := int(receipt["projected_gold"])
 		var observed := int(actual["after"]["gold"])
 		_label(parent,"월말 자금 · 당시 예상 %d / 실제 %d백만 (차이 %+d백만)" % [forecast,observed,observed-forecast])
-		var amounts := PackedStringArray()
-		for key: String in ["oil","parts"]:
-			if receipt.has("projected_"+key) and actual["after"].has(key):
-				var expected := int(receipt["projected_"+key])
-				var obtained := int(actual["after"][key])
-				amounts.append("%s %s → %s (차이 %s)" % [RES[key],_tonnes(expected),_tonnes(obtained),_tonnes(obtained-expected,true)])
-		if not amounts.is_empty():
-			_label(parent,"예상 → 실제 · "+" / ".join(amounts))
+	var amounts := PackedStringArray()
+	for key: String in ["steel","food","oil","parts"]:
+		if receipt.has("projected_"+key) and actual.get("after",{}).has(key):
+			var expected := int(receipt["projected_"+key])
+			var obtained := int(actual["after"][key])
+			amounts.append("%s %s → %s (차이 %s)" % [RES[key],_tonnes(expected),_tonnes(obtained),_tonnes(obtained-expected,true)])
+	if not amounts.is_empty():
+		var rows := _label(parent,"월말 물자 예상 → 실제\n"+"\n".join(amounts))
+		rows.name = "CouncilSettledMaterials"
+	if receipt.has("projected_gold") or not amounts.is_empty():
 		_label(parent,"당시 예상은 추가 명령이 없다는 가정입니다. 차이는 다른 명령·교역·정산도 포함합니다.")
 	var related := [int(receipt.get("port",-1)),int(receipt.get("origin",-1))]
 	var report: Dictionary = campaign.port_month_review(actual)
@@ -9011,8 +9060,8 @@ func _execute_advice(authorized: bool = false) -> bool:
 			"goal_checked":true,"goals":_council_goal_changes(before_goal,after_goal)}
 		if not projected.is_empty():
 			receipt["projected_gold"] = int(projected["cash_due"])
-			receipt["projected_oil"] = int(projected["resources"]["oil"])
-			receipt["projected_parts"] = int(projected["resources"]["parts"])
+			for key: String in ["steel","food","oil","parts"]:
+				receipt["projected_"+key] = int(projected["resources"][key])
 		var author := _council_speaker(role,p)
 		if not author.is_empty() and entry.get("motion_author",role)==role:
 			var person := str(author["key"])

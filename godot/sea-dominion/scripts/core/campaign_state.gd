@@ -836,7 +836,7 @@ func _council_dispatch_review(raw: Variant) -> Dictionary:
 	var clean := {"expected":raw["expected"].replace("\n"," ").replace("\r"," ")}
 	if raw.get("role") in ["operations","logistics","administration","shipyard","finance","diplomacy","intelligence"]:
 		clean["role"] = raw["role"]
-	for key: String in ["port","origin","projected_gold","projected_oil","projected_parts"]:
+	for key: String in ["port","origin","projected_gold","projected_oil","projected_parts","projected_steel","projected_food"]:
 		var value: Variant = raw.get(key)
 		if (value is int or value is float) and is_finite(float(value)) and float(value)==floorf(float(value)) and absf(float(value))<=1000000000:
 			if key not in ["port","origin"] or (int(value)>=0 and int(value)<ports.size()):
@@ -1021,12 +1021,18 @@ func council_dispatch_settlement(order_turn: int) -> Dictionary:
 			return record
 	return {}
 
-func previous_office_dispatch(role: String) -> Dictionary:
+# Only resolved prior decisions, newest first; this is a read-only view of the bounded history.
+func previous_office_dispatches(role: String) -> Array[Dictionary]:
+	var records: Array[Dictionary] = []
 	for i in range(council_dispatches.size()-1,-1,-1):
 		var row := council_dispatches[i]
 		if int(row["turn"])<turn and row.get("review",{}).get("role","")==role:
-			return row
-	return {}
+			records.append(row.duplicate(true))
+	return records
+
+func previous_office_dispatch(role: String) -> Dictionary:
+	var records := previous_office_dispatches(role)
+	return {} if records.is_empty() else records[0]
 
 func last_council_dispatches() -> Array[Dictionary]:
 	return council_dispatches.filter(func(row): return row["turn"]==turn-1)
