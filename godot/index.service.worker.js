@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1797935472|3122665';
+const CACHE_VERSION = '1797937216|4191080';
 /** @type {string} */
 const CACHE_PREFIX = 'Sea Dominion — G-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -164,3 +164,29 @@ self.addEventListener('message', (event) => {
 	});
 });
 
+
+/* Explicit, single-client update; never reload every game window. */
+self.addEventListener('message', event => {
+  if (event.data !== 'sd-safe-update' || !event.ports || event.ports.length !== 1) return;
+  const port = event.ports[0];
+  event.waitUntil((async () => {
+    try {
+      const source = event.source;
+      if (!source || event.origin !== self.origin ||
+          !source.url.startsWith(self.registration.scope)) {
+        port.postMessage({status:'blocked'});
+        return;
+      }
+      const games = (await self.clients.matchAll({type:'window', includeUncontrolled:true}))
+        .filter(client => client.url.startsWith(self.registration.scope));
+      if (games.length !== 1 || games[0].id !== source.id) {
+        port.postMessage({status:'blocked'});
+        return;
+      }
+      port.postMessage({status:'approved'});
+      await self.skipWaiting();
+    } catch (_) {
+      port.postMessage({status:'blocked'});
+    }
+  })());
+});
