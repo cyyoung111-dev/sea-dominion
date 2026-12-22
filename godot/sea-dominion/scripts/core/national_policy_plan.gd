@@ -131,6 +131,62 @@ static func review_followup(game) -> Dictionary:
 	return {"turn":game.turn,"settled_turn":m["turn"],"oil_flow":flow,"reserve_gap":maxi(0,reserve-int(m["cash"])),"reserve_target":reserve,
 		"policy_changed":m["policy"]!=p["policy"],"goal_gap":maxi(0,int(p["milestone"])-int(m["goal"])),"material_risks":material_risks}
 
+# Derive an actionable implementation checkpoint from current evaluator rows and
+# authenticated monthly receipts. No new save fields or victory score.
+static func implementation_review(game) -> Dictionary:
+	var p:Dictionary=game.national_policy_plan.get("current",{})
+	if p.is_empty() or not enabled(game):return {}
+	var goals:Dictionary=game._council_goal_snapshot()
+	var row:Dictionary=goals.get(p["goal"],{})
+	if row.is_empty() or int(row["target"])!=int(p["goal_target"]):return {}
+	var months:Array=p["months"]
+	var elapsed:int=months.size()
+	var remaining:int=maxi(0,int(p["duration"])-elapsed)
+	var checkpoint:int=int(p["baseline"])+ceili(float(int(p["milestone"])-int(p["baseline"]))*elapsed/float(p["duration"]))
+	var actual:int=int(row["actual"])
+	var last:int=int(p["baseline"]) if elapsed==0 else int(months.back()["goal"])
+	var prior:int=int(p["baseline"]) if elapsed<2 else int(months[elapsed-2]["goal"])
+	var history:Dictionary=game.program_month_followup()
+	return {"turn":game.turn,"started":p["started"],"policy":p["policy"],"goal":p["goal"],"status":p["status"],"actual":actual,
+		"checkpoint":checkpoint,"gap":maxi(0,int(p["milestone"])-actual),"behind":maxi(0,checkpoint-actual),"remaining":remaining,
+		"settled_change":last-prior,"has_month":elapsed>0,"settled_goal":last,"program_changes":history.get("changes",[]),
+		"program_actual":int(goals.get("국가 발전 과제",{}).get("actual",0)),"program_target":int(goals.get("국가 발전 과제",{}).get("target",0)),
+		"program_gap":maxi(0,int(goals.get("국가 발전 과제",{}).get("target",0))-int(goals.get("국가 발전 과제",{}).get("actual",0))),
+		"cash_goal":int(goals.get("보유 자금",{}).get("target",0)),"reserve":maxi(int(game.trade.cash_reserve),int(p.get("committed_reserve",0)))}
+
+# A limited set of real, presently executable civilian actions is offered.
+# The existing command's quote, reserve and turn restrictions stay authoritative.
+static func implementation_offers(game) -> Array[Dictionary]:
+	var out:Array[Dictionary]=[]
+	var info:=implementation_review(game)
+	if info.is_empty() or info["status"]!="active" or game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false):return out
+	var policy:String=info["policy"]
+	var order:Array={"industry":["development","civil","trade"],"security":["civil","development","trade"],"trade":["trade","development","civil"],"balanced":["development","trade","civil"]}.get(policy,[])
+	if int(info["program_gap"])>0:
+		for category:String in order:
+			var quotes:Array=game.victory.program_options(game,category)
+			for q:Dictionary in quotes:
+				if int(q["gold"])-int(q["cash"])<int(info["reserve"]):continue
+				# When possible, match industrial policy to a real industrial investment.
+				if category=="development" and policy=="industry" and q["action"]!="industry":continue
+				out.append({"type":"program","quote":q.duplicate(true)})
+				break
+			if out.size()==2:break
+	if out.size()<2:
+		var kinds:Array=["industry","commerce"] if policy=="industry" else (["repair","commerce"] if policy=="security" else ["commerce","industry"])
+		var home:int=int(game.goal["home"])
+		var candidates:Array=[home]
+		for port:Dictionary in game.ports:
+			if port["owner"]==game.side and int(port["id"])!=home:candidates.append(int(port["id"]))
+		for kind:String in kinds:
+			for id:int in candidates:
+				var q:Dictionary=game.government.civil_investment_quote(game,id,kind)
+				if q.has("error") or int(q["balance"])<int(info["reserve"]):continue
+				out.append({"type":"civil","quote":q.duplicate(true)})
+				break
+			if out.size()==2:break
+	return out
+
 static func settle(game, record: Dictionary, trade: Dictionary, before_relations: Dictionary) -> void:
 	var p:=active(game)
 	if p.is_empty():return
