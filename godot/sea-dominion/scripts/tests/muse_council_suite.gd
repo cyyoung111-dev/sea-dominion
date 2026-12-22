@@ -182,6 +182,7 @@ func _run() -> void:
 	_dynamic_quarter_paths(saver)
 	await _staff_narrative_all_campaigns(ui,saver)
 	await _staff_rollover_and_results(ui,saver)
+	await _national_goal_focus_paths(ui,saver)
 	_steel_two_meetings(ui,saver)
 	await _multiturn_economic_council(ui,saver)
 	await _trade_scene_followup(ui,saver)
@@ -3084,15 +3085,17 @@ func _staff_narrative_all_campaigns(ui,saver) -> void:
 			var snap:Dictionary=saver.snapshot(g)
 			var proposals:Dictionary=ui._staff_proposals()
 			var story:Dictionary=ui._national_story_context(proposals)
-			check(not story.is_empty() and not story.get("goal",{}).is_empty() and not story.get("roles",[]).is_empty() and snap==saver.snapshot(g),"Real national narrative choices and no mutation "+nation)
+			check(not story.is_empty() and not story.get("goal",{}).is_empty() and (not story.get("roles",[]).is_empty() or story.get("maintenance",false)) and snap==saver.snapshot(g),"Real national narrative choices and no mutation "+nation)
+			var goal_rows:Array=g.victory.council_progress(g)["rows"]
+			check(story["all_goals"].map(func(x):return x["goal"])==goal_rows and story["upper"]==g.regular_quarter_focus(0),"Every actual victory condition and fixed directive visible "+nation)
 			# Six representative actual scene paths at desktop/mobile logical widths.
 			if nation==["uk","it","jp","us","br","no"][index]:
 				ui._close_council();ui._show_game();ui._refresh_campaign();root.size=Vector2i(360 if index%2==0 else 1280,800);await process_frame
 				ui._toggle_advisors();ui._choose_advisor_category("priority");await process_frame
 				var panel:Control=ui.advisor_details.find_child("NationalStoryCouncil",true,false)
-				var role:String=story["roles"][0]
+				var role:String=story["roles"][0] if not story["roles"].is_empty() else ""
 				var choice:Button=panel.find_child("NationalStoryChoice_"+role,true,false) if panel!=null else null
-				check(panel!=null and panel.find_child("NationalStoryGoalLink",true,false)!=null and panel.find_child("NationalStaff_operations",true,false)!=null and choice!=null,"New connected council and role display "+nation)
+				check(panel!=null and panel.find_child("NationalStoryGoalLink",true,false)!=null and panel.find_child("NationalStaff_operations",true,false)!=null and (choice!=null or story["maintenance"]),"New connected council and role display "+nation)
 				if choice!=null:
 					var list:Control=panel.find_child("NationalStaffDetails",true,false)
 					var toggle:Button=panel.find_child("NationalStaffToggle",true,false)
@@ -3219,6 +3222,64 @@ func _staff_rollover_and_results(ui,saver) -> void:
 		check(selected!=null and selected.get_item_metadata(selected.selected)=="finance","Vacancy shortcut selects exact office without appointment")
 		if is_instance_valid(dialog):dialog.canceled.emit();await process_frame
 	check(held==saver.snapshot(g),"Read-only follow-up disclosure and nomination change no cash, resource or appointment")
+	ui._close_council();ui.campaign=previous;root.size=previous_size;ui._show_game();ui._refresh_campaign();await process_frame
+
+func _national_goal_focus_paths(ui,saver) -> void:
+	var previous=ui.campaign
+	var previous_size:=root.size
+	var g:=Game.new()
+	check(g.start("uk",0,["uk","us","de","pt"]),"Goal comparison fixture starts")
+	Historic.apply_resources(g,true);g.enable_staff_council()
+	ui._close_council();ui.campaign=g;ui.playtest_session=false;ui._show_game();ui._refresh_campaign()
+	root.size=Vector2i(360,740);await process_frame
+	ui._toggle_advisors();ui._choose_advisor_category("priority");await process_frame
+	var story:Dictionary=ui._national_story_context(ui._staff_proposals())
+	var panel:Control=ui.advisor_details.find_child("NationalStoryCouncil",true,false)
+	var snap:Dictionary=saver.snapshot(g)
+	var goals_toggle:Button=panel.find_child("NationalStoryGoalsToggle",true,false)
+	check(goals_toggle!=null and panel.find_child("NationalStoryUpperDirective",true,false)!=null,"Fixed directive distinct from player focus")
+	goals_toggle.pressed.emit();await process_frame
+	panel=ui.advisor_details.find_child("NationalStoryCouncil",true,false)
+	var list:Control=panel.find_child("NationalStoryGoals",true,false)
+	check(list!=null and list.visible,"Full actual goal list is accessible")
+	var alternate:String=""
+	for row:Dictionary in story["all_goals"]:
+		var title:String=row["goal"]["name"]
+		if title!=story["focus"] and row["selectable"]:alternate=title;break
+	var button:Button=panel.find_child("NationalStoryGoalSelect_"+alternate,true,false)
+	check(button!=null,"Another real victory goal has a comparison action")
+	if button!=null:button.pressed.emit();await process_frame
+	var chosen:Dictionary=ui._national_story_context(ui._staff_proposals())
+	check(chosen["focus"]==alternate and chosen["upper"]==story["upper"] and snap==saver.snapshot(g),"Alternative goal changes review only, not upper directive or cost")
+	ui._close_council()
+	# Deliberately normalize test-only targets to the actual achieved values.
+	# This exercises elapsed-turn-only victory without changing production rules.
+	var home:int=g.goal["home"]
+	var actual:Dictionary={}
+	for row:Dictionary in g.victory.council_progress(g)["rows"]:actual[row["name"]]=int(row["actual"])
+	g.economy.gold=maxi(100,g.economy.gold)
+	g.victory.targets["own"]=g.owned_count()
+	g.victory.targets["region"]=actual.get("해역 확보",0)
+	g.victory.targets["gold"]=g.economy.gold
+	g.victory.targets["commerce"]=int(g.ports[home]["commerce"])
+	g.victory.targets["program"]=actual.get("국가 발전 과제",0)
+	g.victory.targets["neutral"]=false
+	g.victory.targets["turns"]=g.turn+3
+	ui.national_story_focus=""
+	var hold:Dictionary=ui._national_story_context(ui._staff_proposals())
+	check(hold["maintenance"] and hold["focus"]=="경과 턴" and hold["roles"].is_empty() and hold["time_remaining"]>0,"Only elapsed turns remaining yields real no-spend maintenance")
+	ui._refresh_campaign();ui._toggle_advisors();ui._choose_advisor_category("priority");await process_frame
+	panel=ui.advisor_details.find_child("NationalStoryCouncil",true,false)
+	var no_spend:Button=panel.find_child("NationalStoryHold",true,false)
+	var before_hold:Dictionary=saver.snapshot(g)
+	check(panel.find_child("NationalStoryMaintenance",true,false)!=null and no_spend!=null,"Maintenance explanation and hold action visible")
+	if no_spend!=null:no_spend.pressed.emit();await process_frame
+	check(before_hold==saver.snapshot(g),"Maintenance hold uses no resource or command")
+	# A deteriorated previously met goal immediately becomes actionable again.
+	g.economy.gold-=1
+	ui.national_story_focus="경과 턴"
+	var reopened:Dictionary=ui._national_story_context(ui._staff_proposals())
+	check(not reopened["maintenance"] and reopened["focus"]=="보유 자금" and not reopened["roles"].is_empty(),"Lost achieved goal reopens meaningful choices")
 	ui._close_council();ui.campaign=previous;root.size=previous_size;ui._show_game();ui._refresh_campaign();await process_frame
 
 func _multi_headquarters_paths(ui,saver) -> void:

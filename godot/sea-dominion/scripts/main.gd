@@ -7285,6 +7285,9 @@ var foreign_council_partner := ""
 var headquarters_followup_selection: Dictionary = {}
 var headquarters_followup_campaign := 0
 var headquarters_followups_expanded := false
+var national_story_scope := ""
+var national_story_focus := ""
+var national_story_goals_expanded := false
 var foreign_council_ports: Dictionary = {}
 
 func _close_council() -> void:
@@ -11627,30 +11630,73 @@ func _render_regular_headquarters_brief() -> void:
 		more.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	_label(card,"국가 목표의 실제 진행을 보여줍니다. 이 방침 자체는 명령을 집행하거나 비용을 차감하지 않습니다.")
 
+# The upper directive remains fixed for its quarter. The player's temporary
+# review focus is UI state only; changing it cannot spend, amend the directive,
+# modify the victory evaluator, or create an order.
+func _national_story_scope() -> String:
+	return "%d:%d" % [campaign.get_instance_id(),campaign.turn]
+
+func _choose_national_story_focus(goal_name:String,scope:String) -> void:
+	if playtest_session or not advisor_dialog.visible or not advisor_details_open or not advisor_terms.is_empty() or scope!=_national_story_scope():return
+	var goals:Array=campaign.victory.council_progress(campaign)["rows"]
+	if not goals.any(func(row):return row["name"]==goal_name):return
+	if goal_name=="경과 턴" and goals.any(func(row):return row["name"]!="경과 턴" and int(row["missing"])>0):return
+	national_story_scope=scope
+	national_story_focus=goal_name
+	national_story_goals_expanded=true
+	_refresh_first_turn()
+
+func _toggle_national_story_goals() -> void:
+	national_story_goals_expanded=not national_story_goals_expanded
+	_refresh_first_turn()
+
 func _national_story_context(proposals:Dictionary) -> Dictionary:
 	if playtest_session or not campaign.staff_council_enabled:return {}
 	var goal:Dictionary=campaign.victory.council_progress(campaign)
 	var current:Dictionary={}
 	for row:Dictionary in goal["rows"]:current[row["name"]]=row
+	var scope:=_national_story_scope()
+	if national_story_scope!=scope:
+		national_story_scope=scope;national_story_focus="";national_story_goals_expanded=false
 	var start:int=campaign.turn-(campaign.turn-1)%3
-	var focus:String=campaign.regular_quarter_focus(int((start-1)/3.0),current)
-	if int(current["본토 유지"]["missing"])>0:focus="본토 유지"
-	elif not current.has(focus) or int(current[focus]["missing"])==0:
-		for name:String in ["국가 발전 과제","보유 자금","본토 상업","비교전 상태","자국 항구","해역 확보","본토 유지"]:
-			if current.has(name) and int(current[name]["missing"])>0:focus=name;break
-	var choices:Dictionary={"보유 자금":["finance","administration","diplomacy"],"국가 발전 과제":["administration","diplomacy","finance"],"본토 상업":["administration","finance","diplomacy"],"비교전 상태":["diplomacy","finance","administration"],"본토 유지":["logistics","administration","operations"],"자국 항구":["operations","logistics","diplomacy"],"해역 확보":["diplomacy","operations","logistics"]}
-	var roles:Array=choices.get(focus,["finance","administration","diplomacy"])
-	var specialty:Array=campaign.economy.SPECIALIZATIONS.data[campaign.side]
-	var headline:String="%s · %s" % [_nation_name(campaign.side),focus]
+	var directive:Dictionary=campaign.regular_quarter_directive(int((start-1)/3.0),current)
+	var upper:String=str(directive.get("focus","본토 유지"))
+	var focus:String=upper
 	var previous:Dictionary=campaign.last_settlement_record()
 	var before:Dictionary=campaign._read_council_goal_snapshot(previous,"before",campaign.turn,current)
 	var after:Dictionary=campaign._read_council_goal_snapshot(previous,"after",campaign.turn,current)
-	var change:Dictionary={}
-	if before.has(focus) and after.has(focus):
-		var change_before:Dictionary=before[focus];var change_after:Dictionary=after[focus]
-		if change_before.get("target")==current.get(focus,{}).get("target") and change_after.get("target")==current.get(focus,{}).get("target"):
-			change={"before":int(change_before["actual"]),"after":int(change_after["actual"])}
-	return {"title":headline,"goal":current.get(focus,{}),"focus":focus,"roles":_scenario_choice_roles(roles,proposals),"specialty":str(specialty[0]),"scenario":str(campaign.scenario.TITLES.get(campaign.year,"")),"change":change}
+	var actionable:Array=goal["rows"].filter(func(row):return row["name"]!="경과 턴" and int(row["missing"])>0)
+	var maintenance:bool=actionable.is_empty() and current.has("경과 턴") and int(current["경과 턴"]["missing"])>0
+	if maintenance:focus="경과 턴"
+	elif int(current["본토 유지"]["missing"])>0:focus="본토 유지"
+	elif not current.has(focus) or int(current[focus]["missing"])==0:
+		for name:String in ["국가 발전 과제","보유 자금","본토 상업","비교전 상태","자국 항구","해역 확보","본토 유지"]:
+			if current.has(name) and int(current[name]["missing"])>0:focus=name;break
+	# A deliberation may inspect any actionable or already achieved condition.
+	# Time alone is a maintenance pathway, never treated as a spendable order.
+	if current.has(national_story_focus) and (national_story_focus!="경과 턴" or maintenance):
+		focus=national_story_focus
+	var choices:Dictionary={"보유 자금":["finance","administration","diplomacy"],"국가 발전 과제":["administration","diplomacy","finance"],"본토 상업":["administration","finance","diplomacy"],"비교전 상태":["diplomacy","finance","administration"],"본토 유지":["logistics","administration","operations"],"자국 항구":["operations","logistics","diplomacy"],"해역 확보":["diplomacy","operations","logistics"]}
+	var roles:Array=choices.get(focus,[])
+	var specialty:Array=campaign.economy.SPECIALIZATIONS.data[campaign.side]
+	var summaries:Array=[]
+	for row:Dictionary in goal["rows"]:
+		var name:String=row["name"]
+		var change:Dictionary={}
+		if before.has(name) and after.has(name):
+			var change_before:Dictionary=before[name];var change_after:Dictionary=after[name]
+			if change_before.get("target")==row["target"] and change_after.get("target")==row["target"]:
+				change={"before":int(change_before["actual"]),"after":int(change_after["actual"])}
+		summaries.append({"goal":row,"change":change,"selectable":name!="경과 턴" or maintenance})
+	var chosen_change:Dictionary={}
+	for summary:Dictionary in summaries:
+		if summary["goal"]["name"]==focus:chosen_change=summary["change"];break
+	return {"title":"%s · %s" % [_nation_name(campaign.side),focus],"goal":current.get(focus,{}),"focus":focus,
+		"upper":upper,"directive_valid":bool(directive.get("valid",false)),"all_goals":summaries,"actionable_missing":actionable.size(),
+		"maintenance":maintenance,"time_remaining":int(current.get("경과 턴",{}).get("missing",0)),
+		"home_risk":int(current["본토 유지"]["missing"])>0,
+		"roles":[] if focus=="경과 턴" else _scenario_choice_roles(roles,proposals),
+		"specialty":str(specialty[0]),"scenario":str(campaign.scenario.TITLES.get(campaign.year,"")),"change":chosen_change,"scope":scope}
 
 func _render_national_story(proposals:Dictionary) -> void:
 	var story:=_national_story_context(proposals)
@@ -11664,7 +11710,31 @@ func _render_national_story(proposals:Dictionary) -> void:
 	var verified:int=offices.filter(func(o):return o["basis"]=="historical").size()
 	_label(panel,"실명 참모 %d/7 · 확인된 재임 %d · 대행 %d" % [named,verified,7-named]).name="NationalStaffSummary"
 	var goal:Dictionary=story["goal"]
-	if not goal.is_empty():_label(panel,"이번 선택이 연결되는 목표 · "+_regular_goal_progress_line(goal)).name="NationalStoryGoal"
+	_label(panel,"상부 분기 지시 · "+str(story["upper"])+(" · 근거 재확인 필요" if not story["directive_valid"] else "")).name="NationalStoryUpperDirective"
+	if not goal.is_empty():_label(panel,"현재 검토 목표 · "+_regular_goal_progress_line(goal)).name="NationalStoryGoal"
+	if story["home_risk"]:_label(panel,"본토 유지 조건 악화 · 다른 목표를 검토하더라도 우선 확인하세요.").name="NationalStoryHomeRisk"
+	var all_goals:Array=story["all_goals"]
+	var toggle_text:="승리 조건 %d개 · 미달성 행동 목표 %d개" % [all_goals.size(),story["actionable_missing"]]
+	var goals_toggle:=_button(panel,toggle_text+(" · 접기" if national_story_goals_expanded else " · 비교"),_toggle_national_story_goals)
+	goals_toggle.name="NationalStoryGoalsToggle"
+	goals_toggle.custom_minimum_size.y=44
+	var goals_box:=VBoxContainer.new()
+	goals_box.name="NationalStoryGoals"
+	goals_box.visible=national_story_goals_expanded
+	panel.add_child(goals_box)
+	for summary:Dictionary in all_goals:
+		var item:Dictionary=summary["goal"];var name:String=item["name"]
+		_label(goals_box,_regular_goal_progress_line(item)).name="NationalStoryGoalRow_"+name
+		var change_row:Dictionary=summary["change"]
+		if not change_row.is_empty() and int(change_row["before"])!=int(change_row["after"]):
+			_label(goals_box,"지난 월말 실제 %d → %d (%+d)" % [change_row["before"],change_row["after"],int(change_row["after"])-int(change_row["before"])])
+		if summary["selectable"]:
+			var select:=_button(goals_box,("검토 중 · " if name==story["focus"] else "대안 비교 · ")+name,_choose_national_story_focus.bind(name,story["scope"]))
+			select.name="NationalStoryGoalSelect_"+name
+			select.custom_minimum_size.y=44
+	if story["maintenance"]:
+		_label(panel,"유지 전략 · 행동 목표가 모두 충족됐습니다. 경과 %d턴만 남았으니 불필요한 지출 없이 상태를 유지하고 다음 월말을 확인하세요." % story["time_remaining"]).name="NationalStoryMaintenance"
+
 	var change:Dictionary=story["change"]
 	if not change.is_empty():_label(panel,"지난 월말 실제 %d → %d (%+d) · 같은 조건으로 다시 비교합니다." % [change["before"],change["after"],int(change["after"])-int(change["before"])]).name="NationalStoryActual"
 	var last:Dictionary=campaign.last_settlement_record()
@@ -11771,7 +11841,9 @@ func _render_national_story(proposals:Dictionary) -> void:
 	if not agenda.is_empty():
 		var action:Callable=_council_home_map if agenda["kind"]=="map" else _choose_advisor_category.bind(agenda["kind"])
 		_button(panel,agenda["label"],action).name="NationalStoryGoalLink"
-	_button(panel,"이번 회의 보류",_hold_scenario_choices.bind(campaign.turn)).name="NationalStoryHold"
+	elif story["focus"]=="경과 턴":
+		_button(panel,"달성 상태 유지 조건 확인",_toggle_national_story_goals).name="NationalStoryGoalLink"
+	_button(panel,"무지출 유지 · 이번 회의 보류" if story["maintenance"] else "이번 회의 보류",_hold_scenario_choices.bind(campaign.turn)).name="NationalStoryHold"
 	var toggle:=_button(panel,"참모 7인 · 재임 근거 펼치기",func():pass)
 	toggle.name="NationalStaffToggle"
 	toggle.custom_minimum_size.y=44
