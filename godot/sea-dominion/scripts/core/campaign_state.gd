@@ -144,6 +144,10 @@ func advance() -> bool:
 		record["yard_events"] = own_order_events
 	outcome = victory.evaluate(self)
 	record["goals_after"]=_council_goal_snapshot(outcome)
+	# A new quarter uses the actual opening settlement. Marker distinguishes
+	# pre-upgrade saves from dynamically selected directives.
+	if (turn-1)%3==0:
+		record["quarter_focus_version"]=1
 	if not program_before.is_empty():
 		record["program_before"]=program_before
 		record["program_after"]=victory.program_status(self)
@@ -713,15 +717,57 @@ func program_month_followup() -> Dictionary:
 			changes.append({"category":key,"met":after[key],"subjects":subjects.duplicate()})
 	return {"turn":turn-1,"full_month":full_month,"changes":changes,"before":before,"after":after}
 
-func regular_quarter_focus(quarter: int, rows: Dictionary = {}) -> String:
-	if rows.is_empty(): rows=_council_goal_snapshot()
+func _quarter_sequence(rows: Dictionary) -> Array:
 	var sequence := ["해역 확보","자국 항구","본토 유지"]
 	if goal.get("mode","national")=="survival" or (rows.has("보유 자금") and not rows.has("해역 확보")):
 		sequence=["보유 자금","국가 발전 과제","본토 상업","본토 유지"]
 		if rows.has("비교전 상태"):
 			sequence.insert(1,"비교전 상태")
-	var focus: Array=sequence.filter(func(name):return rows.has(name))
-	return str(focus[quarter % focus.size()]) if quarter>=0 and not focus.is_empty() else ""
+	return sequence.filter(func(name):return rows.has(name))
+
+# Derive the directive only from a saved opening record, never from mutable
+# mid-quarter values. Old journals retain their original fixed rotation.
+func regular_quarter_directive(quarter: int, rows: Dictionary = {}) -> Dictionary:
+	if rows.is_empty(): rows=_council_goal_snapshot()
+	var sequence:=_quarter_sequence(rows)
+	if quarter<0 or sequence.is_empty():return {}
+	var old_focus:String=str(sequence[quarter%sequence.size()])
+	var start:=1+quarter*3
+	var opening:=_quarter_goal_record(start)
+	if quarter==0 or not opening.has("quarter_focus_version"):
+		return {"focus":old_focus,"reason":"initial" if quarter==0 else "legacy","valid":true}
+	if not _plan_int(opening.get("quarter_focus_version"),1,1):
+		return {"focus":old_focus,"reason":"unverified","valid":false}
+	var measured:=_read_council_goal_snapshot(opening,"after",start,rows)
+	if measured.is_empty():
+		return {"focus":old_focus,"reason":"unverified","valid":false}
+	var previous:=_read_council_goal_snapshot(_quarter_goal_record(start-3),"after",start-3,rows)
+	if previous.is_empty() and start==4:
+		previous=_read_council_goal_snapshot(_quarter_goal_record(2),"before",2,rows)
+	# Include all actionable evaluator rows, including national programs that
+	# were not part of the old national rotation. Time itself is not an order.
+	for name: String in ["비교전 상태","국가 발전 과제","보유 자금","본토 상업","해역 확보","자국 항구","본토 유지"]:
+		if measured.has(name) and not sequence.has(name):sequence.append(name)
+	var focus:="본토 유지"
+	var reason:="maintenance"
+	var gap:=-1.0
+	var deteriorated:=false
+	if int(measured["본토 유지"]["missing"])>0:
+		return {"focus":focus,"reason":"home_risk","valid":true,"opening":measured[focus]}
+	for name: String in sequence:
+		var item:Dictionary=measured[name]
+		if int(item["missing"])<=0:continue
+		var decline:bool=previous.has(name) and int(item["actual"])<int(previous[name]["actual"])
+		var ratio:=float(item["missing"])/maxf(1.0,float(item["target"]))
+		if gap<0 or (decline and not deteriorated) or (decline==deteriorated and ratio>gap):
+			focus=name
+			gap=ratio
+			deteriorated=decline
+			reason="declined" if decline else "unmet"
+	return {"focus":focus,"reason":reason,"valid":true,"opening":measured[focus]}
+
+func regular_quarter_focus(quarter: int, rows: Dictionary = {}) -> String:
+	return str(regular_quarter_directive(quarter,rows).get("focus",""))
 
 func _read_council_goal_snapshot(record: Dictionary, phase: String, expected_turn: int, current: Dictionary) -> Dictionary:
 	if int(record.get("turn",0))!=expected_turn or phase not in ["before","after"]:
@@ -744,7 +790,7 @@ func _read_council_goal_snapshot(record: Dictionary, phase: String, expected_tur
 		if name=="보유 자금" and actual!=measured.get("gold"): return {}
 		if name=="자국 항구" and actual!=measured.get("ports"): return {}
 		if name=="경과 턴" and actual!=expected_turn-(1 if phase=="after" else 2): return {}
-		if name in ["본토 유지","비교전 상태"] and actual not in [0,1]: return {}
+		if name in ["본토 유지","비교전 상태"] and int(actual) not in [0,1]: return {}
 		if name in ["해역 확보","자국 항구"] and actual>ports.size(): return {}
 		result[name]={"name":name,"actual":int(actual),"target":int(target),"missing":maxi(0,int(target)-int(actual))}
 	return result
@@ -766,8 +812,11 @@ func regular_quarter_review() -> Dictionary:
 		return {}
 	var start:=next_start-3
 	var current:=_council_goal_snapshot()
-	var focus:=regular_quarter_focus(int((start-1)/3.0),current)
+	var directive:=regular_quarter_directive(int((start-1)/3.0),current)
+	var focus:=str(directive.get("focus",""))
 	if focus.is_empty(): return {}
+	if not directive.get("valid",false):
+		return {"start":start,"end":next_start-1,"focus":focus,"verified":false}
 	var close:=_read_council_goal_snapshot(_quarter_goal_record(next_start),"after",next_start,current)
 	if close.is_empty():
 		return {"start":start,"end":next_start-1,"focus":focus,"verified":false}
