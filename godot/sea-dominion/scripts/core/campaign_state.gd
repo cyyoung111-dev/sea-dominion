@@ -265,13 +265,11 @@ func headquarters_foreign_followup() -> Dictionary:
 	for peer: String in participants:
 		if peer==side:
 			continue
-		var case_row: Dictionary = foreign_council_cases.get(peer,{})
-		if int(case_row.get("turn",0))==turn-1 and case_row.get("action") in ["peace","extend","treaty"]:
-			var relation: String = diplomacy.relation(side,peer)
-			var changed: bool = case_row["after"]!=relation
-			var points := 70 if changed else 15
-			if points>int(best.get("priority",-1)):
-				best={"priority":points,"partner":peer,"action":case_row["action"],"relation":relation,"prior_relation":case_row["after"]}
+		for agreement:Dictionary in foreign_council_agreements(peer).values():
+			if int(agreement["turn"])!=turn-1:continue
+			var candidate:=_foreign_agreement_followup(peer,agreement)
+			if int(candidate["priority"])>int(best.get("priority",-1)):
+				best=candidate
 		for material: String in ["oil","steel","food","parts"]:
 			var contract: Dictionary = foreign_council_contracts(peer).get(material,{})
 			var receipt: Dictionary = contract.get("receipt",{})
@@ -338,12 +336,11 @@ func headquarters_foreign_followups() -> Array[Dictionary]:
 	for peer: String in participants:
 		if peer==side:
 			continue
-		var case_row: Dictionary=foreign_council_cases.get(peer,{})
-		if int(case_row.get("turn",0))==turn-1 and case_row.get("action") in ["peace","extend","treaty"]:
-			key="%s:%s:" % [peer,case_row["action"]]
+		for agreement:Dictionary in foreign_council_agreements(peer).values():
+			if int(agreement["turn"])!=turn-1:continue
+			key="%s:%s:" % [peer,agreement["action"]]
 			if not seen.has(key):
-				var relation: String=diplomacy.relation(side,peer)
-				rows.append({"priority":70 if case_row["after"]!=relation else 15,"partner":peer,"action":case_row["action"],"relation":relation,"prior_relation":case_row["after"],"month":turn-1})
+				rows.append(_foreign_agreement_followup(peer,agreement))
 				seen[key]=true
 		for material: String in ["oil","steel","food","parts"]:
 			var contract: Dictionary=foreign_council_contracts(peer).get(material,{})
@@ -487,7 +484,10 @@ func record_foreign_council_action(partner: String, action: String, before: Stri
 	if not foreign_council_enabled() or partner==side or not participants.has(partner):
 		return
 	var contracts := foreign_council_contracts(partner).duplicate(true)
+	var agreements := foreign_council_agreements(partner).duplicate(true)
 	var entry := {"turn":turn,"action":action,"before":before,"after":diplomacy.relation(side,partner)}
+	if action in ["treaty","peace","extend"]:
+		agreements[action]=entry.duplicate(true)
 	if action in ["oil","supply"]:
 		if action=="supply":
 			if route.get("resource") not in ["food","steel","parts"] or route.get("direction")!="buy": return
@@ -507,7 +507,31 @@ func record_foreign_council_action(partner: String, action: String, before: Stri
 			entry = previous.duplicate(true)
 		contracts[resource]=entry.duplicate(true)
 	if not contracts.is_empty(): entry["contracts"]=contracts
+	if not agreements.is_empty(): entry["agreements"]=agreements
 	foreign_council_cases[partner] = entry
+
+# A same-partner supply decision must not erase a signed diplomatic decision.
+# Older valid saves still expose their last agreement without inventing history.
+func foreign_council_agreements(partner:String) -> Dictionary:
+	var previous:Dictionary=foreign_council_cases.get(partner,{})
+	if previous.get("agreements") is Dictionary:return previous["agreements"]
+	if previous.get("action") in ["treaty","peace","extend"]:
+		return {previous["action"]:{"turn":previous["turn"],"action":previous["action"],"before":previous["before"],"after":previous["after"]}}
+	return {}
+
+func _foreign_agreement_followup(peer:String,agreement:Dictionary) -> Dictionary:
+	var relation:String=diplomacy.relation(side,peer)
+	var action:String=agreement["action"]
+	var remaining:int=maxi(0,int(government.armistices.get(peer,0))-turn)
+	var held:bool=false
+	match action:
+		"treaty":held=government.treaties.has(peer) and relation in ["peace","ally","truce"]
+		"peace":held=relation in ["peace","ally"]
+		"extend":held=relation=="truce" and remaining>0
+	var row:Dictionary={"priority":75 if not held else (70 if agreement["after"]!=relation else 15),"partner":peer,"action":action,
+		"relation":relation,"prior_relation":agreement["after"],"month":int(agreement["turn"]),"agreement_held":held}
+	if action=="extend":row["armistice_remaining"]=remaining
+	return row
 
 func foreign_council_contracts(partner: String) -> Dictionary:
 	var previous: Dictionary = foreign_council_cases.get(partner,{})
@@ -579,6 +603,16 @@ func restore_foreign_council_cases(raw: Variant) -> void:
 				if row.get("action") in ["oil","supply"] and row.get("resource","oil")==resource:
 					contracts[resource]=row
 			if not contracts.is_empty(): clean["contracts"]=contracts
+		var agreements:Dictionary={}
+		if source.get("agreements") is Dictionary:
+			for action:String in ["treaty","peace","extend"]:
+				var row:=_clean_foreign_council_case(source["agreements"].get(action))
+				if row.get("action")==action:
+					agreements[action]=row
+		if clean["action"] in ["treaty","peace","extend"] and not agreements.has(clean["action"]):
+			agreements[clean["action"]] = {"turn":clean["turn"],"action":clean["action"],"before":clean["before"],"after":clean["after"]}
+		# Legacy records keep their old shape unless a separate agreement record exists.
+		if source.get("agreements") is Dictionary and not agreements.is_empty():clean["agreements"]=agreements
 		foreign_council_cases[partner]=clean
 
 func record_major_council_order(role: String, title: String, result: String, proposal: Dictionary, prior: Dictionary) -> void:

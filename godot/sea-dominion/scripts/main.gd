@@ -11303,6 +11303,7 @@ func _render_foreign_agenda_handoff(parent: VBoxContainer, follow: Dictionary, r
 		_label(card,"타국 결산 · %s 실제 입고 %s" % [_nation_name(reaction["buyer"]),_tonnes(reaction["amount"])])
 	else:
 		_label(card,"지난 회의: %s · 현재 관계 %s" % [_foreign_council_title(follow["action"]),relation])
+		if follow.has("agreement_held"):_label(card,_foreign_agreement_status(follow)).name="ForeignAgreementActual"
 	var brief := _regular_headquarters_brief()
 	if not brief.get("row",{}).is_empty():
 		_label(card,"상부 목표 · "+_regular_goal_progress_line(brief["row"]))
@@ -11547,6 +11548,13 @@ func _jump_to_foreign_contract(resource: String) -> void:
 		if panel!=null:
 			advisor_scroll.ensure_control_visible(panel)
 
+func _foreign_agreement_status(follow:Dictionary) -> String:
+	if not follow.has("agreement_held"):return "실제 협정 상태 미확인"
+	var status:String="현재 유지" if follow["agreement_held"] else "현재 미유지"
+	if follow["action"]=="extend":
+		return "휴전 "+status+" · 남은 %d턴" % int(follow.get("armistice_remaining",0))
+	return "%s · %s" % [_foreign_council_title(follow["action"]),status]
+
 func _render_headquarters_followup(card: VBoxContainer, follow: Dictionary, index: int = 0) -> void:
 	if follow.is_empty():
 		return
@@ -11568,6 +11576,7 @@ func _render_headquarters_followup(card: VBoxContainer, follow: Dictionary, inde
 	elif follow["action"] in ["peace","extend","treaty"]:
 		var relations := {"ally":"동맹","peace":"평화","truce":"휴전","war":"전쟁","neutral":"중립"}
 		_label(panel,"%s 집행 후 해당국 관계 · %s → %s" % [_foreign_council_title(follow["action"]),relations[follow["prior_relation"]],relations[follow["relation"]]])
+		if follow.has("agreement_held"):_label(panel,_foreign_agreement_status(follow)).name="HeadquartersAgreementActual"
 	if not reaction.is_empty():
 		var buyer := _nation_name(reaction["buyer"])
 		var previous: String = str(reaction.get("from",""))

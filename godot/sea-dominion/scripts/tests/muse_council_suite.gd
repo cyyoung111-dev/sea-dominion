@@ -178,6 +178,7 @@ func _run() -> void:
 	_oil_shortfall_history(ui,saver)
 	_foreign_story_resource_paths(ui,saver)
 	await _multi_headquarters_paths(ui,saver)
+	await _same_country_agreement_outcomes(ui,saver)
 	await _quarter_headquarters_paths(ui,saver)
 	_dynamic_quarter_paths(saver)
 	await _staff_narrative_all_campaigns(ui,saver)
@@ -3830,3 +3831,58 @@ func _government_personnel_paths(ui,saver) -> void:
 	uk.turn+=12;ui._refresh_government()
 	check(not ui._government_personnel_candidates().any(func(p):return p["en"]=="John Simon"),"Expired official not retained in current personnel candidates")
 	ui._close_council();ui.campaign=previous;root.size=previous_size;ui._show_game();ui._refresh_campaign();await process_frame
+
+func _same_country_agreement_outcomes(ui,saver) -> void:
+	var prior=ui.campaign
+	var prior_size:=root.size
+	for reverse:bool in [false,true]:
+		var g:=Game.new()
+		check(g.start("uk",0,["uk","no","pt"],"survival"),"Same-country agreement fixture starts")
+		g.diplomacy.change("uk","no","peace");g.diplomacy.change("uk","pt","peace")
+		g.economy.gold=480
+		for material:String in ["food","steel","parts"]:g.economy.resources[material]=0
+		for port:Dictionary in g.ports:
+			if port["owner"]=="uk" and int(port["id"])!=int(g.goal["home"]):port["owner"]="pt"
+		g.trade.foreign["no"]["food"]=30
+		ui._close_council();ui.campaign=g;ui.playtest_session=false
+		ui._show_game();ui._refresh_campaign();await process_frame
+		ui.advisor_category="foreign";ui.advisor_details_open=true;ui.foreign_council_partner="no";ui.advisor_dialog.show()
+		var cash:int=g.economy.gold
+		var orders:Array=["food_import","treaty"] if reverse else ["treaty","food_import"]
+		for action:String in orders:
+			var quote:Dictionary=ui._foreign_council_choice("no",action)
+			check(not quote.has("error") and ui._apply_foreign_council_choice(quote),"Real confirmation for "+action)
+			check(not ui._apply_foreign_council_choice(quote),"No duplicate charge or route "+action)
+		check(g.government.treaties.has("no") and g.trade.routes.size()==1 and g.economy.gold==cash-30,"Real bilateral agreement and supply separate costs")
+		check(g.foreign_council_agreements("no").has("treaty") and g.foreign_council_contracts("no").has("food"),"Both decisions retained before settlement")
+		var restored:=Game.new()
+		check(saver.restore(restored,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and restored.foreign_council_cases==g.foreign_council_cases,"Both decisions persist in save before settlement")
+		check(restored.advance(),"Actual monthly settlement")
+		var rows:Array=restored.headquarters_foreign_followups()
+		var agreements:Array=rows.filter(func(row):return row["partner"]=="no" and row["action"]=="treaty")
+		var trade:Array=rows.filter(func(row):return row["partner"]=="no" and row.get("material","")=="food")
+		check(agreements.size()==1 and trade.size()==1,"Both distinct results reach next council regardless of order")
+		if agreements.size()!=1 or trade.size()!=1:continue
+		check(agreements[0]["agreement_held"]==restored.government.treaties.has("no"),"Actual treaty status not inferred from contract")
+		check(trade[0]["contract"]["receipt"]["amount"]==restored.trade.last[0]["amount"],"Actual food receipt remains linked")
+		var outcome:=Game.new()
+		check(saver.restore(outcome,JSON.parse_string(JSON.stringify(saver.snapshot(restored)))) and outcome.headquarters_foreign_followups()==rows,"Both actual month results survive reload")
+		# A legacy save has no invented separate agreement; a malformed agreement key is ignored.
+		var malformed:Dictionary=saver.snapshot(restored)
+		malformed["foreign_council_cases"]["no"]["agreements"]["extend"]={"turn":1,"action":"treaty","before":"peace","after":"peace"}
+		var clean:=Game.new()
+		check(saver.restore(clean,malformed) and not clean.foreign_council_agreements("no").has("extend"),"Malformed agreement record cannot fabricate an outcome")
+		ui._close_council();ui.campaign=outcome;ui._show_game();ui._refresh_campaign();root.size=Vector2i(360,740);await process_frame
+		ui._toggle_advisors();ui._choose_advisor_category("priority");await process_frame
+		var held:Dictionary=saver.snapshot(outcome)
+		var index:int=rows.find(agreements[0])
+		var button:Button=ui.advisor_details.find_child("HeadquartersFollowupAction" if index==0 else "HeadquartersFollowupAction_%d" % index,true,false)
+		check(button!=null,"Agreement has its own priority follow-up control")
+		if button!=null:
+			button.pressed.emit();await process_frame
+			check(ui.foreign_council_partner=="no" and ui.advisor_details.find_child("ForeignAgreementActual",true,false)!=null and saver.snapshot(outcome)==held,"Agreement review opens actual status without changing economy")
+		# After a later relationship change, do not present a cancelled treaty as maintained.
+		outcome.government.treaties.erase("no")
+		var lost:Array=outcome.headquarters_foreign_followups().filter(func(row):return row["partner"]=="no" and row["action"]=="treaty")
+		check(lost.size()==1 and not lost[0]["agreement_held"],"Lost agreement displayed even with unchanged peace relation")
+	ui._close_council();ui.campaign=prior;root.size=prior_size;ui._show_game();ui._refresh_campaign();await process_frame
