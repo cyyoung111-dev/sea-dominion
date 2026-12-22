@@ -3058,6 +3058,8 @@ func _staff_narrative_all_campaigns(ui,saver) -> void:
 	var seeded_count:=0
 	var coverage:Dictionary={"named":0,"historical":0,"acting":0}
 	var regional:Dictionary={}
+	for sample:Array in [["us",1939,true],["fi",1944,true],["us",1941,false],["jp",1944,false],["cn",1943,true]]:
+		check((not ui._dated_history_entry(sample[0],sample[1]).is_empty())==sample[2],"Only date-compatible archival notes are shown "+str(sample))
 	for index:int in range(years.size()):
 		for nation:String in nationals:
 			var g:=Game.new()
@@ -3090,6 +3092,13 @@ func _staff_narrative_all_campaigns(ui,saver) -> void:
 			var snap:Dictionary=saver.snapshot(g)
 			var proposals:Dictionary=ui._staff_proposals()
 			var story:Dictionary=ui._national_story_context(proposals)
+			var held_forecast:Dictionary=Budget.forecast(g)
+			var chapter:String=ui._campaign_chapter(g,held_forecast)
+			check(chapter.contains("%d년 %d월" % g.current_date()) and chapter.contains("현재 자금 %d백만" % g.economy.gold) and chapter.contains("월말 예상 %d백만" % int(held_forecast["cash_due"])),"Every country/date has measured opening chapter "+nation)
+			for office:String in story.get("roles",[]):
+				var debate:Array=ui._dynamic_council_debate(office,proposals[office],held_forecast,Budget.alternatives(g,office,proposals[office]))
+				check(debate.size()==6 and str(debate[1]).contains("%d년 %d월" % g.current_date()),"State-driven debate available on actual proposed order "+nation+office)
+			check(saver.snapshot(g)==snap,"Chapter and dynamic debate are read-only "+nation)
 			check(not story.is_empty() and not story.get("goal",{}).is_empty() and (not story.get("roles",[]).is_empty() or story.get("maintenance",false)) and snap==saver.snapshot(g),"Real national narrative choices and no mutation "+nation)
 			var goal_rows:Array=g.victory.council_progress(g)["rows"]
 			check(story["all_goals"].map(func(x):return x["goal"])==goal_rows and story["upper"]==g.regular_quarter_focus(0),"Every actual victory condition and fixed directive visible "+nation)
@@ -3111,9 +3120,37 @@ func _staff_narrative_all_campaigns(ui,saver) -> void:
 						toggle.pressed.emit();check(not list.visible and held==saver.snapshot(g),"Collapse staff without spending "+nation)
 					choice.pressed.emit()
 					check(not ui.advisor_terms.is_empty() and held==saver.snapshot(g),"Actual review opens without consuming command "+nation)
+					var selected_goal:Dictionary=ui.advisor_terms.get("goal_focus",{}).duplicate(true)
+					ui.advisor_execute_button.pressed.emit()
+					var debate_panel:Control=ui.advisor_details.find_child("OpeningDebateExchange",true,false)
+					check(debate_panel!=null and ui.advisor_scene_step==1,"Real council dialogue offers evidence and another decision "+nation)
+					if debate_panel!=null:
+						var evidence:Button=debate_panel.find_child("OpeningDebateEvidence",true,false)
+						evidence.pressed.emit()
+						check(ui.advisor_details.find_child("OpeningDebateAnswer",true,false)!=null and held==saver.snapshot(g),"Asking evidence spends nothing "+nation)
+						var revise:Button=ui.advisor_details.find_child("OpeningDebateRevise",true,false)
+						revise.pressed.emit()
+						var answer:Control=ui.advisor_details.find_child("OpeningDebateAnswer",true,false)
+						if answer!=null:
+							for node:Node in answer.get_children():
+								if node is Button and str(node.name).begins_with("OpeningDebateAlternative_"):
+									node.pressed.emit()
+									check(ui.advisor_terms.get("goal_focus",{})==selected_goal and held==saver.snapshot(g),"Alternative keeps selected victory goal and spends nothing "+nation)
+									break
 				ui._close_council();scene_count+=1
 			for month:int in range(3):
 				check(g.advance(),"Actual 3-month staff campaign settlement "+nation)
+				var state_snapshot:Dictionary=saver.snapshot(g)
+				var actual_forecast:Dictionary=Budget.forecast(g)
+				var current_chapter:String=ui._campaign_chapter(g,actual_forecast)
+				check(current_chapter!=chapter and current_chapter.contains("%d년 %d월" % g.current_date()),"Story follows actual month rather than repeating opening "+nation)
+				var next_proposals:Dictionary=ui._staff_proposals()
+				for office:String in ["finance","administration","diplomacy"]:
+					if next_proposals.get(office,{}).is_empty():continue
+					var exchange:Array=ui._dynamic_council_debate(office,next_proposals[office],actual_forecast,Budget.alternatives(g,office,next_proposals[office]))
+					var record:Dictionary=g.last_settlement_record()
+					check(exchange.size()==6 and (not record.get("after",{}).has("gold") or str(exchange[1]).contains("지난 월말 실제 자금은 %d백만" % int(record["after"]["gold"]))),"Subsequent council uses actual prior settlement "+nation+office)
+				check(saver.snapshot(g)==state_snapshot,"Multiturn council review is read only "+nation)
 				for peer:String in g.ai.staff_cabinets:
 					var current:Dictionary=g.ai.staff_cabinets[peer]
 					check(g.NationalStaff.sanitize(current,peer,g.current_date())==current,"Next-meeting AI appointments use actual month "+nation+"/"+peer)
