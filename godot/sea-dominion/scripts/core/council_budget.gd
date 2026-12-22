@@ -597,3 +597,84 @@ static func capital_staff_review(options: Dictionary, role: String, kind: String
 	if kind=="commerce" and key in ["commerce","both","alternate"] and int(options["commerce_cost"])>=0:
 		return {"home":options["home"],"key":key,"cost":options["commerce_cost"],"cash_now":focus["cash_now"],"month":focus["month"]}
 	return {}
+
+# Unified civilian economic/strategic comparison. All options below are
+# existing canonical quotes. Forecast and equipment output are distinct:
+# a completed facility's rated contribution is not a guaranteed treasury gain.
+static func strategy_review(game) -> Dictionary:
+	if not game.staff_council_enabled or not game.economy.policy_tradeoffs or game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false):return {}
+	var held:=forecast(game)
+	var goal_rows:Dictionary=game._council_goal_snapshot()
+	var cash_goal:int=int(goal_rows.get("보유 자금",{}).get("target",0))
+	var plan:Dictionary=game.national_policy_plan.get("current",{})
+	var horizon:int=maxi(0,int(plan.get("duration",3))-plan.get("months",[]).size()) if plan.get("status")=="active" else 3
+	var reserve:int=maxi(int(held["reserve"]),int(plan.get("committed_reserve",0))) if plan.get("status")=="active" else int(held["reserve"])
+	var rows:=resource_supply(game,held)
+	var metric:String="gold"
+	var reason:String="reserve" if int(held["cash_due"])<reserve else "cash_goal" if cash_goal>int(held["cash_due"]) else "balance"
+	var pressure:Dictionary={}
+	var lowest:float=INF
+	for row:Dictionary in rows:
+		var ratio:float=float(row["projected"])/float(maxi(1,int(row["target"])))
+		if int(row["request"])>0 and row["direction"]=="buy" and ratio<lowest:
+			pressure=row;lowest=ratio
+	# An actual falling below the floor is urgent even with a cash target.
+	if not pressure.is_empty() and (int(pressure["projected"])<int(pressure["floor"]) or reason=="balance"):
+		metric=pressure["resource"];reason="stock"
+	var offers:Array[Dictionary]=[]
+	# Compare genuine policy changes; a candidate must improve the selected
+	# metric and preserve current and committed reserve on the same simulation.
+	if int(game.government.used.get("economic_policy",0))!=game.turn:
+		var alternatives:=economic_policy_alternatives(game)
+		var winner:String=""
+		var gain:int=0
+		for policy:String in alternatives:
+			if policy==game.economy.policy:continue
+			var a:Dictionary=alternatives[policy]
+			var benefit:int=int(a["cash_due"])-int(held["cash_due"]) if metric=="gold" else int(a["resources"][metric])-int(held["resources"][metric])
+			if benefit>gain and int(a["cash_due"])>=reserve:
+				gain=benefit;winner=policy
+		if not winner.is_empty():
+			var q:=economic_policy_quote(game,winner)
+			if not q.is_empty():offers.append({"type":"policy","quote":q,"forecast":q["after"]})
+	# One real long-term civilian facility, not an invented output increase.
+	var kind:String={"gold":"market","food":"food","oil":"refinery","parts":"workshop","steel":"steelworks"}[metric]
+	var home:int=int(game.goal["home"])
+	var ids:Array[int]=[home]
+	for port:Dictionary in game.ports:
+		if port["owner"]==game.side and int(port["id"])!=home:ids.append(int(port["id"]))
+	for id:int in ids:
+		var built:Dictionary=game.economy.facilities.get(str(id),{})
+		var upgrade:bool=built.get("kind","")==kind and int(built.get("level",0))==1
+		var project:Dictionary=game.economy.project_quote(game,id,kind,upgrade)
+		if project.has("error") or int(project["balance"])<reserve:continue
+		var spec:Array=game.economy.INFRASTRUCTURE[kind]
+		offers.append({"type":"project","quote":project,"rated":int(spec[6]),"first_settlement":int(project["ready"])+1})
+		break
+	# The market option uses the canonical current supply/offer/confirmation
+	# path; projected settlement checks actual partner stock and competition.
+	var candidates:Array=rows.filter(func(row):return row["resource"]==metric and row["direction"]=="buy" and int(row["request"])>0)
+	if metric=="gold":
+		candidates=rows.filter(func(row):return row["direction"]=="sell" and int(row["request"])>0)
+		candidates.sort_custom(func(a,b):return int(a["request"])>int(b["request"]))
+	for row:Dictionary in candidates:
+		var supply:=supply_offer(game,held,row)
+		if supply.is_empty():continue
+		var scenario:=forecast(game,supply["route"])
+		if int(scenario["cash_due"])<reserve:continue
+		offers.append({"type":"supply","quote":supply,"forecast":scenario})
+		break
+	var trade_actual:Array[Dictionary]=[]
+	if game.trade.last.size()==game.trade.routes.size():
+		for i:int in range(game.trade.routes.size()):
+			var route:Dictionary=game.trade.routes[i]
+			var receipt:Dictionary=game.trade.last[i]
+			if not route.get("paused",false):
+				trade_actual.append({"partner":route["partner"],"material":route["resource"],"direction":route["direction"],"amount":int(receipt.get("amount",0)),"price":int(receipt.get("price",0)),"relation":game.diplomacy.relation(game.side,route["partner"])})
+	var last:Dictionary=game.last_settlement_record()
+	var actual:Dictionary={}
+	if not last.is_empty() and last.get("after") is Dictionary and last.get("before") is Dictionary:
+		for key:String in ["gold","steel","food","oil","parts"]:
+			actual[key]=int(last["after"].get(key,0))-int(last["before"].get(key,0))
+	return {"metric":metric,"reason":reason,"held":held,"rows":rows,"pressure":pressure,"reserve":reserve,"cash_goal":cash_goal,"horizon":horizon,"offers":offers,
+		"trade_actual":trade_actual,"actual":actual,"project":game.economy.project.duplicate(true),"project_notice":game.economy.project_notice,"turn":game.turn}
