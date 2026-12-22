@@ -18,6 +18,8 @@ var tactical = preload("res://scripts/naval/tactical_battle.gd").new()
 var victory = preload("res://scripts/core/victory_state.gd").new()
 var outcome: Dictionary = {}
 var chronicle: Array = []
+const CouncilWorld = preload("res://scripts/core/council_world.gd")
+var international_opening: Dictionary = {}
 const COUNCIL_HISTORY_MONTHS := 3
 const COUNCIL_RESOURCE_KEYS := ["gold","steel","food","oil","parts"]
 var council_dispatches: Array[Dictionary] = []
@@ -63,6 +65,7 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	government.reset()
 	staff_council_enabled=false
 	chronicle.clear()
+	international_opening.clear()
 	council_dispatches.clear()
 	council_reputation.clear()
 	council_deferred_move.clear()
@@ -97,6 +100,7 @@ func enable_staff_council() -> void:
 	staff_council_enabled=true
 	government.appointments=NationalStaff.opening(side,current_date())
 	ai.enable_staff(self)
+	international_opening=CouncilWorld.capture(self)
 
 func staff_offices() -> Array[Dictionary]:
 	var rows:Array[Dictionary]=[]
@@ -115,6 +119,7 @@ func advance() -> bool:
 	if battle_active or side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
 		return false
 	var before: Dictionary = monthly_snapshot()
+	var world_before: Dictionary=CouncilWorld.capture(self) if staff_council_enabled else {}
 	var plan_relations: Dictionary = NationalPolicyPlan.relations(self)
 	var active_economic_policy: String = economy.policy if economy.policy_tradeoffs else ""
 	var active_policy_terms: Dictionary = economy.policy_month_terms(ports,side) if economy.policy_tradeoffs else {}
@@ -169,6 +174,9 @@ func advance() -> bool:
 	naval.recover_crews()
 	var finished: Array[Dictionary] = naval.finish_orders(turn,ports)
 	var record := {"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep,"port_report":_port_turn_report(watch)}
+	if not world_before.is_empty():
+		record["international_before"]=world_before
+		record["international_after"]=CouncilWorld.capture(self)
 	var oil_net:int=int(record["after"]["oil"])-int(before["oil"])
 	record["oil_flow"]={"domestic":oil_domestic,"buy":oil_buy,"sell":oil_sell,"other":oil_net-oil_domestic-oil_buy+oil_sell,"net":oil_net}
 	record["goals_before"]=goals_before

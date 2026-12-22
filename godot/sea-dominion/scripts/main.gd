@@ -12349,6 +12349,106 @@ func _render_regular_quarter_review(parent: VBoxContainer) -> void:
 		review.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	_label(panel,"분기 종료 시 실제 승리 조건입니다. 이번 달 변화는 상단 현재 목표와 비교하십시오.")
 
+func _world_peer_names(peers:Array) -> String:
+	var names:=PackedStringArray()
+	for peer:String in peers.slice(0,3):names.append(_nation_name(peer))
+	return ", ".join(names)+(" 외 %d국" % (peers.size()-3) if peers.size()>3 else "") if not peers.is_empty() else "없음"
+
+func _world_priority_line(info:Dictionary) -> String:
+	match str(info.get("priority","")):
+		"cash":return "예비금 회복 · 지출 및 월말 세입 비교"
+		"contract":return "기존 수입국 관계 악화 · 계약 유지와 대체 교역 검토"
+		"oil":return "석유 비축 부족 · 실제 교역과 국내 생산 검토"
+		"food":return "식량 비축 부족 · 민생과 예비금 비교"
+		"steel","parts":return RES[info["priority"]]+" 비축 부족 · 생산과 운영비 비교"
+		"tension":return "교전국 존재 · 민생 안정, 재정, 외교 여건 비교"
+		"isolation":return "교역 가능국 부재 · 국내 운영과 외교 검토"
+		_:return "국가 경제 특성과 기존 승리 목표에 맞춘 정책 비교"
+
+func _open_world_mission(policy:String,focus:String,turn_id:int,game_id:int) -> void:
+	if playtest_session or not advisor_dialog.visible or advisor_category!="priority" or not advisor_terms.is_empty() or campaign.turn!=turn_id or campaign.get_instance_id()!=game_id:return
+	_review_national_policy(policy,3,focus,turn_id)
+
+func _open_world_peer(peer:String,turn_id:int,game_id:int) -> void:
+	if playtest_session or not advisor_dialog.visible or advisor_category!="priority" or not advisor_terms.is_empty() or campaign.turn!=turn_id or campaign.get_instance_id()!=game_id or peer==campaign.side or not campaign.participants.has(peer):return
+	policy_trade_return="priority"
+	policy_trade_return_turn=turn_id
+	policy_trade_return_section="InternationalCouncil"
+	foreign_council_partner=peer
+	_choose_advisor_category("foreign")
+
+func _open_world_foreign_offer(quote:Dictionary,turn_id:int,game_id:int) -> void:
+	if playtest_session or not advisor_dialog.visible or advisor_category!="priority" or not advisor_terms.is_empty() or campaign.turn!=turn_id or campaign.get_instance_id()!=game_id:return
+	if quote.has("error") or quote!=_foreign_council_choice(quote["partner"],quote["action"]):return
+	_open_world_peer(quote["partner"],turn_id,game_id)
+	_review_foreign_council_choice(quote)
+
+func _render_world_council(parent:VBoxContainer,brief:Dictionary) -> void:
+	if not campaign.staff_council_enabled or playtest_session:return
+	var panel:=_paper(parent,Color("#31454a"),true)
+	panel.name="InternationalCouncil"
+	_display_heading(_label(panel,"국제 정세 · 상부 임무 선택"),15)
+	var quarter:=int((int(brief["start"])-1)/3.0)
+	var opening:Dictionary=campaign.CouncilWorld.context(campaign,campaign.CouncilWorld.opening(campaign,quarter))
+	var current:Dictionary=campaign.CouncilWorld.context(campaign,campaign.CouncilWorld.capture(campaign))
+	if not opening.is_empty():
+		_label(panel,"분기 시작 지시 근거 · "+_world_priority_line(opening)).name="InternationalOpening"
+	else:_label(panel,"기존 저장의 분기 시작 정세 기록 없음 · 현재 상황만 검토").name="InternationalLegacy"
+	_label(panel,"현재 · 동맹 "+_world_peer_names(current["allies"])+" / 교전 "+_world_peer_names(current["enemies"])+" / 교역 가능 %d국" % current["available"].size()).name="InternationalNow"
+	_label(panel,"현재 임무 우선순위 · "+_world_priority_line(current)).name="InternationalPriority"
+	if not current["exposed"].is_empty():_label(panel,"수입 관계 위험 · "+_world_peer_names(current["exposed"]))
+	for conflict:Dictionary in current["conflicts"].slice(0,2):
+		_label(panel,"제3국 이해관계 충돌 · %s / 우리 동맹 %s 교전 중" % [_nation_name(conflict["peer"]),_nation_name(conflict["other"])]).name="InternationalConflict_"+conflict["peer"]+"_"+conflict["other"]
+	var changed:Array=campaign.CouncilWorld.monthly(campaign)
+	if not changed.is_empty():
+		_label(panel,"지난 달 실제 국제 관계 변화 → 이번 회의 (%d건)" % changed.size()).name="InternationalNextMeeting"
+		for index:int in range(mini(3,changed.size())):
+			var row:Dictionary=changed[index]
+			var peer:String=row["b"] if row["a"]==campaign.side else row["a"]
+			_label(panel,"%s · %s : %s → %s" % [_nation_name(row["a"]),_nation_name(row["b"]),REL.get(row["before"],row["before"]),REL.get(row["after"],row["after"])]).name="InternationalChange_"+str(index)
+			var link:=_button(panel,_nation_name(peer)+" 외교·교역 재검토",_open_world_peer.bind(peer,campaign.turn,campaign.get_instance_id()))
+			link.name="InternationalPeer_"+str(index)
+			link.custom_minimum_size.y=44
+		if changed.size()>3:_label(panel,"그 외 %d건 · 외교 화면에서 전체 관계 확인" % (changed.size()-3))
+	var peers:Array=current["exposed"]+current["enemies"]+current["allies"]+current["available"]
+	if not peers.is_empty():
+		var peer:String=str(peers[0])
+		var review:=_button(panel,_nation_name(peer)+" 관계·교역 검토",_open_world_peer.bind(peer,campaign.turn,campaign.get_instance_id()))
+		review.name="InternationalDiplomacy";review.custom_minimum_size.y=44
+	# Different countries can have different legal diplomatic options.
+	# Existing authority, balance and consent quotations remain decisive.
+	var offered:=0
+	var seen:Array=[]
+	for peer:String in peers:
+		if peer in seen:continue
+		seen.append(peer)
+		var relation:String=campaign.diplomacy.relation(campaign.side,peer)
+		var action:String="peace" if relation=="war" else ("extend" if relation=="truce" else "treaty")
+		var q:Dictionary=_foreign_council_choice(peer,action)
+		if q.is_empty() or q.has("error"):continue
+		var text_line:String="%s · %s · %d백만 / 집행 후 %d백만" % [_nation_name(peer),_foreign_council_title(action),q["cost"],q["balance"]]
+		if action=="treaty":text_line+=" · 이후 교역 별도 검토"
+		else:text_line+=" · 상대 동의 및 실제 관계 확인"
+		var offer:=_button(panel,text_line,_open_world_foreign_offer.bind(q.duplicate(true),campaign.turn,campaign.get_instance_id()))
+		offer.name="InternationalForeignOffer_"+str(offered);offer.custom_minimum_size.y=44;offer.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		offered+=1
+		if offered==2:break
+	var focus:String=brief["row"]["name"]
+	if not campaign.NationalPolicyPlan.enabled(campaign) or focus=="경과 턴":return
+	var missions:Array=campaign.CouncilWorld.options(campaign,focus,current)
+	if not missions.is_empty():
+		_label(panel,"3개월 임무 후보 · "+focus+" / 즉시 지출 없음, 아래는 월말 예상 차이").name="InternationalMissionHeading"
+	for i:int in range(missions.size()):
+		var mission:Dictionary=missions[i]
+		var policy:String=mission["policy"]
+		var label:String=("%d. " % (i+1))+campaign.economy.POLICY_LABELS[policy]+" · "+campaign.economy.POLICY_NOTES[policy]+"\n"+_forecast_delta(mission["before"],mission["after"])
+		var button:=_button(panel,label,_open_world_mission.bind(policy,focus,campaign.turn,campaign.get_instance_id()))
+		button.name="InternationalMission_"+policy
+		button.custom_minimum_size.y=44
+		button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		button.disabled=not mission["allowed"]
+	_label(panel,"검토·보류는 지출하지 않습니다. 확정한 장기 정책의 실제 월말 자금·물자·교역·외교·승리 목표는 아래 국가 전략 회의에서 이어서 보고합니다. 타국 변화는 정책 단독 효과로 간주하지 않습니다.")
+
 func _render_regular_headquarters_brief() -> void:
 	var brief := _regular_headquarters_brief()
 	var row: Dictionary = brief["row"]
@@ -12366,6 +12466,9 @@ func _render_regular_headquarters_brief() -> void:
 	var reasons:Dictionary={"declined":"지난 분기 실적 악화: 부족한 목표 회복을 우선합니다.","unmet":"분기 시작 시 미달한 목표를 우선합니다.","maintenance":"분기 시작 시 실행 가능한 목표를 충족했습니다. 달성 상태 유지를 우선합니다.","home_risk":"분기 시작 시 본토 유지 조건이 미달했습니다.","initial":"첫 분기 기본 방침입니다.","legacy":"기존 저장의 분기 방침을 유지합니다.","unverified":"분기 시작 기록 미확인: 기본 방침을 표시합니다."}
 	var explanation:String="긴급 지시: 본토 유지 위기. 기존 분기 방침은 보존됩니다." if brief["urgent"] else str(reasons.get(directive.get("reason",""),""))
 	if not explanation.is_empty():_label(card,explanation).name="QuarterDirectiveReason"
+	var international:Dictionary=campaign.CouncilWorld.context(campaign,campaign.CouncilWorld.opening(campaign,int((int(brief["start"])-1)/3.0)))
+	if not international.is_empty() and not brief["urgent"]:
+		_label(card,"분기 보조 임무 · "+_world_priority_line(international)).name="QuarterInternationalMission"
 	var at_opening:Dictionary=directive.get("opening",{})
 	if not brief["urgent"] and not at_opening.is_empty():
 		_label(card,"분기 시작 · "+_regular_goal_progress_line(at_opening)).name="QuarterDirectiveOpening"
@@ -13351,6 +13454,7 @@ func _render_regular_council_comparison(proposals: Dictionary) -> void:
 		if priority_group_scope!=scope:
 			priority_group_scope=scope;priority_group_open.clear()
 		_render_priority_brief(proposals)
+		_render_world_council(advisor_details,_regular_headquarters_brief())
 		_render_economic_strategy(advisor_details)
 	var start:int=advisor_details.get_child_count()
 	_render_regular_headquarters_brief()
