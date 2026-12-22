@@ -6981,6 +6981,9 @@ func _finance_offer() -> Dictionary:
 	return {"policy":"liquidity","reserve":reserve,"previous":int(campaign.trade.cash_reserve)}
 
 var foreign_council_partner := ""
+var headquarters_followup_selection: Dictionary = {}
+var headquarters_followup_campaign := 0
+var headquarters_followups_expanded := false
 var foreign_council_ports: Dictionary = {}
 
 func _close_council() -> void:
@@ -10426,7 +10429,7 @@ func _followup_oil_route(partner: String, follow: Dictionary) -> int:
 	return campaign.foreign_council_route_index(partner,exact)
 
 func _render_oil_competition_council(parent: VBoxContainer, partner: String, recent: bool = false) -> bool:
-	var follow: Dictionary=campaign.headquarters_foreign_followup() if recent else {}
+	var follow: Dictionary=_selected_headquarters_followup(partner) if recent else {}
 	var index := _followup_oil_route(partner,follow)
 	if index<0:
 		index=campaign.trade.routes.find_custom(func(r):return r["partner"]==partner and r["resource"]=="oil" and r["direction"]=="buy" and not r.get("paused",false))
@@ -10790,6 +10793,11 @@ func _render_foreign_agenda_handoff(parent: VBoxContainer, follow: Dictionary, r
 		_label(card,"보급참모: 이 노선을 유지할지, 비축으로 버틸지, 공급국을 바꿀지 아래 월말 전망을 비교하세요.")
 	elif not material.is_empty():
 		_label(card,"외교참모: 지난달 입고와 현재 조건은 다릅니다. 아래의 실제로 제시된 물자와 거래 조건만 검토하세요.")
+		if not contract.is_empty():
+			var shortcut := _button(card,_foreign_material_name(material)+" 계약 비교로 이동",_focus_foreign_contract.bind(material,peer,campaign.turn))
+			shortcut.name="ForeignContractHandoff"
+			shortcut.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			shortcut.custom_minimum_size.y=44
 	else:
 		_label(card,"외교참모: 지난 결정을 반복하기 전에 상대국의 현재 관계와 이번 조건부터 확인하세요.")
 	_label(card,"안건을 읽는 것만으로는 비용이나 승리 진척이 바뀌지 않습니다.")
@@ -10831,8 +10839,8 @@ func _render_foreign_council_link() -> void:
 	var labels := {"ally":"동맹","peace":"평화","truce":"휴전","war":"전쟁","neutral":"중립"}
 	var case_data: Dictionary=notes.get(partner,{})
 	_label(panel,"현재 관계 · "+str(labels.get(relation,relation)))
-	var follow: Dictionary=campaign.headquarters_foreign_followup()
-	if follow.get("partner")==partner:
+	var follow: Dictionary=_selected_headquarters_followup(partner)
+	if not follow.is_empty():
 		_render_foreign_agenda_handoff(panel,follow,labels.get(relation,relation))
 	var chain_above := _followup_oil_route(partner,follow)>=0 and _render_economic_council_chain(panel,partner,true)
 	_render_foreign_story_chapter(panel,partner,relation,case_data)
@@ -10989,20 +10997,49 @@ func _regular_headquarters_brief() -> Dictionary:
 		row = rows["본토 유지"]
 	return {"row":row,"start":first_turn,"end":first_turn+2,"urgent":urgent,"title":overview["title"]}
 
-func _open_headquarters_followup(partner: String, expected_turn: int) -> void:
+func _toggle_headquarters_followups() -> void:
+	var y := advisor_scroll.scroll_vertical
+	headquarters_followups_expanded=not headquarters_followups_expanded
+	_refresh_first_turn()
+	advisor_scroll.set_deferred("scroll_vertical",y)
+
+func _selected_headquarters_followup(partner: String) -> Dictionary:
+	var rows: Array[Dictionary]=campaign.headquarters_foreign_followups()
+	if headquarters_followup_campaign==campaign.get_instance_id() and headquarters_followup_selection.get("partner")==partner and rows.has(headquarters_followup_selection):
+		return headquarters_followup_selection
+	for row: Dictionary in rows:
+		if row["partner"]==partner:
+			return row
+	return {}
+
+func _open_headquarters_followup(expected: Dictionary, expected_turn: int) -> void:
 	if playtest_session or campaign.turn!=expected_turn or not advisor_dialog.visible or not advisor_terms.is_empty() or advisor_category!="priority":
 		return
-	var current: Dictionary = campaign.headquarters_foreign_followup()
-	if current.get("partner","")!=partner:
+	if not campaign.headquarters_foreign_followups().has(expected):
+		_refresh_first_turn()
 		return
-	foreign_council_partner=partner
+	foreign_council_partner=expected["partner"]
+	headquarters_followup_selection=expected.duplicate(true)
+	headquarters_followup_campaign=campaign.get_instance_id()
 	_choose_advisor_category("foreign")
 
-func _render_headquarters_followup(card: VBoxContainer, follow: Dictionary) -> void:
+func _focus_foreign_contract(resource: String, peer: String, expected_turn: int) -> void:
+	if not advisor_dialog.visible or advisor_category!="foreign" or campaign.turn!=expected_turn or foreign_council_partner!=peer:
+		return
+	_jump_to_foreign_contract.call_deferred(resource)
+
+func _jump_to_foreign_contract(resource: String) -> void:
+	await get_tree().process_frame
+	if advisor_dialog.visible and advisor_category=="foreign":
+		var panel := advisor_details.find_child("ForeignContract_"+resource,true,false) as Control
+		if panel!=null:
+			advisor_scroll.ensure_control_visible(panel)
+
+func _render_headquarters_followup(card: VBoxContainer, follow: Dictionary, index: int = 0) -> void:
 	if follow.is_empty():
 		return
 	var panel := _paper(card,Color("#294849"),true)
-	panel.name="HeadquartersForeignFollowup"
+	panel.name="HeadquartersForeignFollowup" if index==0 else "HeadquartersForeignFollowup_%d" % index
 	var peer: String = follow["partner"]
 	var peer_name := _nation_name(peer)
 	_display_heading(_label(panel,"%d턴 결과 → 이번 회의 · %s" % [follow["month"],peer_name]),15)
@@ -11030,8 +11067,9 @@ func _render_headquarters_followup(card: VBoxContainer, follow: Dictionary) -> v
 		else:
 			_label(panel,"타국 실제 결과 · %s, %s에서 %s 입고" % [buyer,_nation_name(supplier),_tonnes(reaction["amount"])])
 	_label(panel,"다음 행동: 실제 입고와 타국 주문을 보고 계약 유지·보류·대체 공급 또는 현재 외교 조건을 비교하세요.")
-	var jump := _button(panel,peer_name+" 안건 바로 검토",_open_headquarters_followup.bind(peer,campaign.turn))
-	jump.name="HeadquartersFollowupAction"
+	var subject := _foreign_material_name(str(follow.get("material",""))) if follow.has("material") else "외교"
+	var jump := _button(panel,peer_name+" · "+subject+" 안건 바로 검토",_open_headquarters_followup.bind(follow.duplicate(true),campaign.turn))
+	jump.name="HeadquartersFollowupAction" if index==0 else "HeadquartersFollowupAction_%d" % index
 	jump.custom_minimum_size.y=44
 	jump.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 
@@ -11142,8 +11180,15 @@ func _render_regular_headquarters_brief() -> void:
 		link.custom_minimum_size.y = 44
 		link.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_render_headquarters_port_followup(card)
-	var follow: Dictionary=campaign.headquarters_foreign_followup()
-	_render_headquarters_followup(card,follow)
+	var followups: Array[Dictionary]=campaign.headquarters_foreign_followups()
+	var shown := followups.size() if headquarters_followups_expanded else mini(3,followups.size())
+	for index: int in range(shown):
+		_render_headquarters_followup(card,followups[index],index)
+	if followups.size()>3:
+		var more := _button(card,"후속 안건 접기" if headquarters_followups_expanded else "나머지 후속 안건 %d건" % (followups.size()-shown),_toggle_headquarters_followups)
+		more.name="HeadquartersFollowupsToggle"
+		more.custom_minimum_size.y=44
+		more.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	_label(card,"국가 목표의 실제 진행을 보여줍니다. 이 방침 자체는 명령을 집행하거나 비용을 차감하지 않습니다.")
 
 func _render_regular_council_comparison(proposals: Dictionary) -> void:
