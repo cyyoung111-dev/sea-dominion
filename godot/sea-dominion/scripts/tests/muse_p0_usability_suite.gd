@@ -18,13 +18,13 @@ func run(ui,saver) -> void:
 	g.enable_staff_council()
 	ui.campaign=g;ui.playtest_session=false;ui._close_council();ui._show_game();ui._refresh_campaign()
 	var snap:Dictionary=saver.snapshot(g)
-	for width:int in [360,412,1280]:
+	for width:int in [360,412,1280,360]:
 		root.size=Vector2i(width,800 if width>700 else 740)
 		await tree.process_frame;await tree.process_frame
 		ui._responsive_layout();await tree.process_frame
 		var dock:Control=ui.compact_game_dock
 		var rect:=dock.get_global_rect()
-		check(dock.visible and rect.end.y<=ui.get_viewport_rect().end.y+1.0 and rect.size.y>=44,"Persistent navigation inside viewport "+str(width))
+		check(dock.visible and rect.end.y<=ui.get_viewport_rect().end.y and rect.size.y>=44,"Persistent navigation inside viewport "+str(width))
 		check(ui.game_dock_wide_buttons.all(func(b):return b.visible==(width>=700)),"Desktop links or compact mobile menu "+str(width))
 		if width>=700:
 			ui.game_dock_wide_buttons[1].pressed.emit();await tree.process_frame

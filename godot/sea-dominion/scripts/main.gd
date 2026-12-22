@@ -6859,11 +6859,18 @@ func _setup_columns() -> void:
 	setup_tabs_dock.offset_right = -padding
 	$Center.offset_top = 50.0 if docked else 0.0
 	var game_docked:bool=is_instance_valid(compact_game_dock) and game_panel.visible and not is_setup and not home_screen.visible
+	var dock_height:float=55.0
 	if is_instance_valid(compact_game_dock):
 		compact_game_dock.visible=game_docked
 		for shortcut:Button in game_dock_wide_buttons:
 			shortcut.visible=width>=700.0
-	$Center.offset_bottom = -(SETUP_FOOTER_HEIGHT+2.0) if is_setup else (-57.0 if game_docked else 0.0)
+		# Theme padding and larger touch targets can increase the panel minimum.
+		# Re-anchor to the viewport rather than letting a minimum-size expansion
+		# push the fixed commands below the display after a rotation/resize.
+		dock_height=maxf(55.0,ceilf(compact_game_dock.get_combined_minimum_size().y))
+		compact_game_dock.offset_top=-(dock_height+1.0)
+		compact_game_dock.offset_bottom=-1.0
+	$Center.offset_bottom = -(SETUP_FOOTER_HEIGHT+2.0) if is_setup else (-(dock_height+3.0) if game_docked else 0.0)
 	$Center.scroll_deadzone = 8 if is_setup and width < 700.0 else 0
 	call_deferred("_refresh_setup_scroll_shortcut")
 	setup_footer.offset_left = padding
