@@ -19,7 +19,9 @@ const OFFICE_TERMS := [
 	["it","operations","Domenico Cavagnari",193507,194012,"해군참모총장","https://www.marina.difesa.it/media-cultura/editoria/marivista/Documents/supplementi/Una_storia_Strategica.pdf#page=128"],
 	["it","operations","Arturo Riccardi",194101,194308,"해군참모총장","https://www.marina.difesa.it/media-cultura/editoria/marivista/Documents/supplementi/Supplemento_n_8_9_del_1989.pdf#page=129"],
 	["it","operations","Raffaele de Courten",194308,194607,"해군참모총장","https://www.marina.difesa.it/noi-siamo-la-marina/organizzazione/csm/csmm/Pagine/RaffaeleDeCOURTEN.aspx"],
-	["su","operations","Nikolai Kuznetsov",193909,194601,"해군인민위원","https://www.prlib.ru/history/2075675"]]
+	["su","operations","Nikolai Kuznetsov",193909,194601,"해군인민위원","https://www.prlib.ru/history/2075675"],
+	["ar","diplomacy","Segundo Storni",194307,194310,"외무장관","https://www.cancilleria.gob.ar/es/institucional/patrimonio/archivo-historico-de-cancilleria/atencion-usuarios/cancilleres"],
+	["pt","operations","Américo Tomás",194410,194501,"해군장관","https://www.museu.presidencia.pt/pt/conhecer/presidentes-da-republica-biografias/presidentes-da-ditadura/americo-tomas/"] ]
 
 static func known(person: String, side: String) -> bool:
 	return (ROSTER.data["people"]+SPECIALISTS.data["people"]).any(func(p):return p["en"]==person and p["side"]==side)
@@ -57,6 +59,7 @@ static func allowed(person: String, side: String, date: Array, role: String) -> 
 	if p.is_empty():return false
 	# A specialist outside the regular roster is only eligible for their own
 	# documented professional category; do not turn a minister into an admiral.
+	if p.has("office") and ROLES.has(p.get("expertise","")):return p["expertise"]==role
 	if not p.has("command") and p.get("expertise","")!=role:return false
 	return true
 
@@ -70,6 +73,9 @@ static func historical(side: String, date: Array, role: String, person: String =
 	for term:Array in OFFICE_TERMS:
 		if term[0]==side and term[1]==role and (person.is_empty() or term[2]==person) and code>=int(term[3]) and code<int(term[4]):
 			return {"person":term[2],"office":term[5],"source":["공식 기관 재임 기록",term[6]]}
+	for p:Dictionary in SPECIALISTS.data["people"]:
+		if p["side"]==side and p["expertise"]==role and p.has("office") and (person.is_empty() or p["en"]==person) and code>=int(p["start"]) and code<int(p["end"]):
+			return {"person":p["en"],"office":p["office"],"source":["공식 기관 재임 기록",p["source"]]}
 	return {}
 
 static func pick(side: String, date: Array, role: String, occupied: Array, skip: String = "") -> String:

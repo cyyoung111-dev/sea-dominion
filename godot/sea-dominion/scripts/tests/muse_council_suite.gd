@@ -3049,6 +3049,8 @@ func _staff_narrative_all_campaigns(ui,saver) -> void:
 	var years:Array=Game.YEARS
 	var scene_count:=0
 	var seeded_count:=0
+	var coverage:Dictionary={"named":0,"historical":0,"acting":0}
+	var regional:Dictionary={}
 	for index:int in range(years.size()):
 		for nation:String in nationals:
 			var g:=Game.new()
@@ -3063,6 +3065,11 @@ func _staff_narrative_all_campaigns(ui,saver) -> void:
 			var assigned:Array=g.government.appointments.values()
 			check(assigned.size()>0 and assigned.size()<=7 and g.staff_offices().size()==7,"Real staff or transparent acting office "+nation)
 			seeded_count+=int(not assigned.is_empty())
+			var historical:int=g.staff_offices().filter(func(x):return x["basis"]=="historical").size()
+			coverage["named"]+=assigned.size();coverage["historical"]+=historical;coverage["acting"]+=7-assigned.size()
+			if nation in ["ar","br","cl","pt"]:
+				if not regional.has(nation):regional[nation]={"named":0,"historical":0,"acting":0}
+				regional[nation]["named"]+=assigned.size();regional[nation]["historical"]+=historical;regional[nation]["acting"]+=7-assigned.size()
 			check(g.economy.gold==gold and g.economy.resources==before_resources and g.victory.targets==targets and g.government.used.is_empty(),"Initial posts consume no order or cash "+nation)
 			var unique:Dictionary={}
 			for role:String in g.government.appointments:
@@ -3086,7 +3093,13 @@ func _staff_narrative_all_campaigns(ui,saver) -> void:
 				var choice:Button=panel.find_child("NationalStoryChoice_"+role,true,false) if panel!=null else null
 				check(panel!=null and panel.find_child("NationalStoryGoalLink",true,false)!=null and panel.find_child("NationalStaff_operations",true,false)!=null and choice!=null,"New connected council and role display "+nation)
 				if choice!=null:
+					var list:Control=panel.find_child("NationalStaffDetails",true,false)
+					var toggle:Button=panel.find_child("NationalStaffToggle",true,false)
 					var held:Dictionary=saver.snapshot(g)
+					check(list!=null and toggle!=null and not list.visible and choice.get_index()<list.get_index() and panel.find_child("NationalStaffPersonnel",true,false)!=null,"Meeting options precede collapsed staff roster "+nation)
+					if list!=null and toggle!=null:
+						toggle.pressed.emit();check(list.visible and held==saver.snapshot(g),"Reveal actual seven staff without spending "+nation)
+						toggle.pressed.emit();check(not list.visible and held==saver.snapshot(g),"Collapse staff without spending "+nation)
 					choice.pressed.emit()
 					check(not ui.advisor_terms.is_empty() and held==saver.snapshot(g),"Actual review opens without consuming command "+nation)
 				ui._close_council();scene_count+=1
@@ -3100,6 +3113,20 @@ func _staff_narrative_all_campaigns(ui,saver) -> void:
 				var legacy:=Game.new()
 				check(saver.restore(legacy,old) and not legacy.staff_council_enabled and legacy.government.appointments.is_empty() and legacy.ai.staff_cabinets.is_empty(),"Old save does not invent appointments")
 	check(seeded_count==162 and scene_count==6,"All 162 campaign combinations and six UI samples")
+	print("REGIONAL_STAFF_COVERAGE ",JSON.stringify({"all":coverage,"regional":regional}))
+	for n:String in ["ar","br","cl","pt"]:check(int(regional[n]["historical"])>=6,"Four regional national campaigns have sourced office appointments "+n)
+	for row:Array in [["ar",[1939,1],"finance","Pedro Groppo"],["ar",[1941,2],"diplomacy","Guillermo Rothe"],
+		["ar",[1943,1],"finance","Carlos Alberto Acevedo"],["ar",[1944,6],"diplomacy","Orlando L. Peluffo"],
+		["cl",[1939,1],"finance","Roberto Wachholtz Araya"],["cl",[1940,12],"finance","Marcial Mora Miranda"],
+		["cl",[1941,10],"finance","Guillermo del Pedregal Herrera"],["cl",[1942,6],"finance","Benjamín Matte Larraín"],
+		["cl",[1943,3],"finance","Guillermo del Pedregal Herrera"],["br",[1944,9],"diplomacy","Pedro Leão Veloso"],
+		["br",[1939,1],"operations","Henrique Aristides Guilhem"],["pt",[1939,1],"operations","Manuel Ortins de Bettencourt"],
+		["pt",[1941,1],"finance","João Pinto da Costa Leite"],["pt",[1944,10],"operations","Américo Tomás"]]:
+		var named:Dictionary=Game.NationalStaff.historical(row[0],row[1],row[2])
+		check(named.get("person","")==row[3] and Game.NationalStaff.allowed(row[3],row[0],row[1],row[2]),"Exact sourced regional incumbent at month opening "+str(row))
+	check(not Game.NationalStaff.allowed("Henrique Aristides Guilhem","br",[1942,1],"finance"),"Naval minister cannot fill unrelated finance role")
+	check(Game.NationalStaff.entry("Guillermo del Pedregal Herrera","cl",1942,6).is_empty(),"Same-year term gap is not averaged away")
+	check(Game.NationalStaff.entry("João Pinto da Costa Leite","pt",1940,7).get("expertise")=="administration" and Game.NationalStaff.entry("João Pinto da Costa Leite","pt",1940,10).get("expertise")=="finance","Midyear real office transition retains correct current role")
 	var fixture:=Game.new()
 	check(fixture.start("jp",2,["jp","us","uk","pt"]),"Exact historical roster fixture")
 	Historic.apply_resources(fixture,true);fixture.enable_staff_council()
