@@ -1443,6 +1443,10 @@ func _integrated_management(ui,saver) -> void:
 		var record: Dictionary = g.council_dispatches.back() if not g.council_dispatches.is_empty() else {}
 		var review: Dictionary = record.get("review",{})
 		check(not review.is_empty() and review.get("port")==plan["port"] and review.get("projected_gold")==projected["cash_due"] and record["delta"]["oil"]==-g.naval.MOVE_OIL,"Same agenda retains forecast and verified immediate movement cost")
+		for resource: String in ["steel","food","oil","parts"]:
+			check(review.get("projected_"+resource)==projected["resources"][resource],"Executed decision preserves original forecast for "+resource)
+		var comparison: String=ui._forecast_delta(Budget.forecast(g),projected)
+		check(comparison.contains("철강") and comparison.contains("식량"),"Comparisons also reveal steel and food")
 		var next := Game.new()
 		var snapshot: Dictionary = saver.snapshot(g)
 		check(saver.restore(next,snapshot) and next.council_dispatches==g.council_dispatches,"Decision receipt round-trips in local save")
@@ -1455,6 +1459,20 @@ func _integrated_management(ui,saver) -> void:
 			ui.add_child(panel)
 			ui._render_dispatch_comparison(panel,g.last_council_dispatches()[0],true)
 			check(panel.get_children().any(func(node):return node is Label and node.text.contains("월말 자금 · 당시 예상")),"Next meeting shows forecast and actual on the same receipt")
+			var materials := panel.find_child("CouncilSettledMaterials",true,false) as Label
+			check(materials!=null and materials.text.contains("철강") and materials.text.contains("식량") and materials.text.contains("석유") and materials.text.contains("부품"),"Settlement displays all four recorded material forecasts")
+			var actual := g.council_dispatch_settlement(int(record["turn"]))
+			if materials!=null:
+				for resource: String in ["steel","food","oil","parts"]:
+					check(materials.text.contains(ui._tonnes(int(review["projected_"+resource]))+" → "+ui._tonnes(int(actual["after"][resource]))),"Receipt comparison uses exact dated result for "+resource)
+			var legacy: Dictionary=record.duplicate(true)
+			legacy["review"].erase("projected_steel")
+			legacy["review"].erase("projected_food")
+			var old_panel:=VBoxContainer.new()
+			ui._render_dispatch_comparison(old_panel,legacy,true)
+			var old_materials:=old_panel.find_child("CouncilSettledMaterials",true,false) as Label
+			check(old_materials!=null and not old_materials.text.contains("철강") and not old_materials.text.contains("식량"),"Older receipts do not invent forecasts")
+			old_panel.free()
 			panel.queue_free()
 	ui._close_council()
 	ui.campaign=previous
@@ -2151,6 +2169,36 @@ func _council_adviser_evidence(ui,saver) -> void:
 		row["review"].erase("advice")
 	restored.restore_council_dispatches(report)
 	check(restored.council_advice_record(nimitz["key"],"finance")["last"]=="","Legacy reports do not make up performance")
+	var response := {"role":"finance","stance":"찬성","line":"조건은 충족합니다."}
+	var revised: Dictionary = ui._council_recorded_reaction(response,nimitz)
+	check(revised["stance"]=="조건부" and revised["line"].contains("목표에 못 미쳤습니다"),"Actual prior failure changes the same adviser's later endorsement")
+	check(ui._council_recorded_reaction(response,{"key":"Ernest King"})==response and ui._council_recorded_reaction(response,{"acting":true})==response,"New adviser and acting office do not inherit individual evidence")
+	check(response["stance"]=="찬성","Review does not modify original response")
+	var opposition:=response.duplicate()
+	opposition["stance"]="반대"
+	check(ui._council_recorded_reaction(opposition,nimitz)["stance"]=="반대","Past outcome never overrides a current material objection")
+	g.record_council_dispatch("두 번째 예비금","설정 완료",g.monthly_snapshot(),reserved)
+	check(g.previous_office_dispatches("finance").size()==1,"Current decision cannot become prior performance prematurely")
+	check(g.advance(),"Second real settlement")
+	var records:=g.previous_office_dispatches("finance")
+	check(records.size()==2 and records[0]["turn"]==2 and records[1]["turn"]==1,"Office retains two distinct settled decisions in order")
+	records[0]["title"]="변조"
+	check(g.previous_office_dispatch("finance")["title"]=="두 번째 예비금","History view cannot modify campaign records")
+	var unchanged: Dictionary=saver.snapshot(g)
+	check(saver.restore(restored,JSON.parse_string(JSON.stringify(unchanged))) and restored.previous_office_dispatches("finance")==g.previous_office_dispatches("finance"),"Multiple reports survive save/load")
+	ui._render_council_office_memory("finance",{"key":"Chester Nimitz","name":"니미츠","civilian":false})
+	var memory:=ui.advisor_details.find_child("CouncilOfficeMemory",true,false) as Control
+	check(memory!=null and memory.find_child("CouncilOfficeTrust",true,false)!=null and memory.find_child("CouncilOfficePreviousResults",true,false)!=null,"Current trust and older verified decisions appear together")
+	if memory!=null:
+		check(not memory.find_children("*","TextureRect",true,false).is_empty(),"Named adviser portrait renders without runtime errors")
+		memory.free()
+	ui._render_council_office_memory("finance",{"key":"Ernest King","name":"킹","civilian":false})
+	var successor:=ui.advisor_details.find_child("CouncilOfficeMemory",true,false) as Control
+	check(successor!=null and successor.find_child("CouncilOfficeTrust",true,false)==null and successor.find_child("CouncilOfficePreviousResults",true,false)!=null,"Successor sees office history without inheriting trust")
+	if successor!=null:
+		check(not successor.find_children("*","TextureRect",true,false).is_empty(),"Successor portrait renders without runtime errors")
+		successor.free()
+	check(saver.snapshot(g)==unchanged,"Reading office history and changing speaker does not spend or change trust")
 	ui.campaign=previous
 
 func _ordinary_reserve_commitment(ui,saver) -> void:
