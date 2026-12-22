@@ -154,6 +154,73 @@ static func implementation_review(game) -> Dictionary:
 		"program_gap":maxi(0,int(goals.get("국가 발전 과제",{}).get("target",0))-int(goals.get("국가 발전 과제",{}).get("actual",0))),
 		"cash_goal":int(goals.get("보유 자금",{}).get("target",0)),"reserve":maxi(int(game.trade.cash_reserve),int(p.get("committed_reserve",0)))}
 
+# The existing diplomatic command supports a negotiated alliance with a
+# currently peaceful/truce participant for 40. Only count ports the evaluator
+# actually counts; never infer territorial ownership or future AI actions.
+static func regional_alliance_quote(game,peer:String) -> Dictionary:
+	var info:=implementation_review(game)
+	if info.get("status")!="active" or info.get("goal")!="해역 확보" or int(info.get("gap",0))<=0 or game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false):return {}
+	if peer==game.side or not game.participants.has(peer) or not game.diplomacy.relations.has(peer) or not game.diplomacy.relations.has(game.side) or game.government.used.get("diplomacy",0)==game.turn:return {}
+	var relation:String=game.diplomacy.relation(game.side,peer)
+	if relation not in ["peace","truce"]:return {}
+	# Require a real signed trade treaty before suggesting an alliance. This is
+	# a conservative advisory pathway, not a restriction on the existing UI.
+	var action:String="ally" if game.government.treaties.has(peer) else "treaty"
+	var cost:int=40 if action=="ally" else 30
+	if game.economy.gold-cost<int(info["reserve"]):return {}
+	if action=="treaty" and not game.government.treaty_blocker(game,peer).is_empty():return {}
+	var count:int=0
+	for port:Dictionary in game.ports:
+		if port["owner"]==peer and int(port["region"])==int(game.goal["region"]):count+=1
+	if count==0:return {}
+	return {"peer":peer,"relation":relation,"turn":game.turn,"started":info["started"],"action":action,"cost":cost,
+		"balance":game.economy.gold-cost,"reserve":info["reserve"],"goal_before":info["actual"],"goal_add":count if action=="ally" else 0,"potential":count}
+
+# Requote before the original game command. Do not create a second relation
+# engine or modify victory evaluation; returns true only after actual execution.
+static func confirm_regional_alliance(game,q:Dictionary) -> bool:
+	if q.is_empty() or regional_alliance_quote(game,str(q.get("peer","")))!=q:return false
+	if q["action"]=="treaty":
+		if not game.government.treaty(game,q["peer"]):return false
+		game.record_foreign_council_action(q["peer"],"treaty",q["relation"])
+		game.record_economic_council_choice("treaty",q["peer"])
+		return true
+	return game.government.negotiate(game,q["peer"],"ally")
+
+# Separate immediate evaluator relevance, exact cost, and estimated recurring
+# benefit. Forecast uses existing isolated monthly settlement, not new rewards.
+static func implementation_comparison(game,offer:Dictionary,held:Dictionary={}) -> Dictionary:
+	var info:=implementation_review(game)
+	if info.is_empty() or not implementation_offers(game).has(offer):return {}
+	var q:Dictionary=offer["quote"]
+	var goal:String=info["goal"]
+	var cost:int=int(q.get("cash",q.get("cost",0)))
+	var result:Dictionary={"goal":goal,"cost":cost,"direct_gain":0,"program_gain":0,"cash_change":-cost,"remaining":info["remaining"],"forecast":{}}
+	if goal=="보유 자금":result["direct_gain"]=-cost
+	if offer["type"]=="diplomacy":
+		result["direct_gain"]=int(q["goal_add"])
+		return result
+	if offer["type"]=="program":
+		result["program_gain"]=1
+		if goal=="국가 발전 과제":result["direct_gain"]=1
+		if goal=="본토 상업" and q["category"]=="development" and q["action"]=="commerce" and int(q["subject"])==int(game.goal["home"]):result["direct_gain"]=1
+	var civil:Dictionary={}
+	if offer["type"]=="civil":
+		civil=q
+		if goal=="본토 상업" and q["kind"]=="commerce" and int(q["id"])==int(game.goal["home"]):result["direct_gain"]=int(q["next"])-int(q["was"])
+	elif q.get("category")=="development" and q.get("action") in ["commerce","industry"]:
+		var possible:Dictionary=game.government.civil_investment_quote(game,int(q["subject"]),str(q["action"]))
+		if not possible.has("error") and int(possible["cash"])==cost:civil=possible
+	if not civil.is_empty():
+		var base:Dictionary=held if not held.is_empty() else Budget.forecast(game)
+		var adjusted:Dictionary=Budget.forecast(game,{},{"role":"civil_investment","quote":civil})
+		if not adjusted.is_empty():
+			var recurring:Dictionary=Budget.recurring_cash_effect(base,adjusted,cost)
+			var changes:Dictionary={}
+			for material:String in MATERIALS:changes[material]=int(adjusted["resources"][material])-int(base["resources"][material])
+			result["forecast"]={"held_cash":base["cash_due"],"cash_due":adjusted["cash_due"],"net":recurring["net"],"payback":recurring["payback"],"material_delta":changes}
+	return result
+
 # A limited set of real, presently executable civilian actions is offered.
 # The existing command's quote, reserve and turn restrictions stay authoritative.
 static func implementation_offers(game) -> Array[Dictionary]:
@@ -161,14 +228,30 @@ static func implementation_offers(game) -> Array[Dictionary]:
 	var info:=implementation_review(game)
 	if info.is_empty() or info["status"]!="active" or game.battle_active or game.outcome.get("win",false) or game.outcome.get("defeat",false):return out
 	var policy:String=info["policy"]
+	if info["goal"]=="해역 확보":
+		var allies:Array[Dictionary]=[]
+		for peer:String in game.participants:
+			var alliance:=regional_alliance_quote(game,peer)
+			if not alliance.is_empty():allies.append(alliance)
+		allies.sort_custom(func(a,b):
+			if int(a["goal_add"])!=int(b["goal_add"]):return int(a["goal_add"])>int(b["goal_add"])
+			if int(a["potential"])!=int(b["potential"]):return int(a["potential"])>int(b["potential"])
+			return str(a["peer"])<str(b["peer"]))
+		if not allies.is_empty():out.append({"type":"diplomacy","quote":allies[0]})
+	if info["goal"]=="본토 상업" and int(info["gap"])>0:
+		var home:=int(game.goal["home"])
+		var direct:Dictionary=game.government.civil_investment_quote(game,home,"commerce")
+		if not direct.has("error") and int(direct["balance"])>=int(info["reserve"]):
+			out.append({"type":"civil","quote":direct})
 	var order:Array={"industry":["development","civil","trade"],"security":["civil","development","trade"],"trade":["trade","development","civil"],"balanced":["development","trade","civil"]}.get(policy,[])
-	if int(info["program_gap"])>0:
+	if int(info["program_gap"])>0 and out.size()<2:
 		for category:String in order:
 			var quotes:Array=game.victory.program_options(game,category)
 			for q:Dictionary in quotes:
 				if int(q["gold"])-int(q["cash"])<int(info["reserve"]):continue
 				# When possible, match industrial policy to a real industrial investment.
 				if category=="development" and policy=="industry" and q["action"]!="industry":continue
+				if out.any(func(o):return o["type"]=="civil" and category=="development" and int(o["quote"]["id"])==int(q["subject"]) and o["quote"]["kind"]==q["action"]):continue
 				out.append({"type":"program","quote":q.duplicate(true)})
 				break
 			if out.size()==2:break
@@ -181,7 +264,7 @@ static func implementation_offers(game) -> Array[Dictionary]:
 		for kind:String in kinds:
 			for id:int in candidates:
 				var q:Dictionary=game.government.civil_investment_quote(game,id,kind)
-				if q.has("error") or int(q["balance"])<int(info["reserve"]):continue
+				if q.has("error") or int(q["balance"])<int(info["reserve"]) or out.has({"type":"civil","quote":q}):continue
 				out.append({"type":"civil","quote":q.duplicate(true)})
 				break
 			if out.size()==2:break

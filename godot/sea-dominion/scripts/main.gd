@@ -12401,13 +12401,46 @@ func _open_policy_implementation(offer:Dictionary,stamp:int,game_id:int,started:
 	var plan:Dictionary=campaign.NationalPolicyPlan.active(campaign)
 	if plan.get("started",-1)!=started or not campaign.NationalPolicyPlan.implementation_offers(campaign).has(offer):return
 	var q:Dictionary=offer["quote"]
-	if offer["type"]=="program":
+	if offer["type"]=="diplomacy":
+		var stage:String="기존 통상협정 후 동맹 검토" if q["action"]=="ally" else "선행 통상협정 검토"
+		var consequence:String="현 보유 목표 해역 항구 %d곳이 동맹 체결 시 평가에 포함됩니다. 소유권·미래 유지 보장 없음." % q["goal_add"] if q["action"]=="ally" else "상대국 목표 해역 항구 %d곳. 통상협정만으로 해역 목표는 늘지 않으며, 이후 실제 관계와 동맹 조건을 다시 확인합니다." % q["potential"]
+		var terms:String="%s · %s\n지급 %d백만 / 집행 후 자금 %d백만 / 약정 예비금 %d백만\n외교 참모: %s\n재정 참모: 보류하면 비용을 아낍니다. 실제 집행 후 진척을 확인하십시오." % [_nation_name(q["peer"]),stage,q["cost"],q["balance"],q["reserve"],consequence]
+		_open_civic_review("목표 해역 · "+stage,terms,_execute_policy_regional_alliance.bind(q.duplicate(true),stamp,game_id,started),advisor_dialog)
+	elif offer["type"]=="program":
 		council_program_focus=q["category"]
 		_review_program_quote(q,stamp)
 	else:
 		council_civil_open=true
 		council_civil_kind=q["kind"]
 		_review_council_civil({"quote":q},stamp)
+
+func _execute_policy_regional_alliance(q:Dictionary,stamp:int,game_id:int,started:int) -> bool:
+	if not _program_context(stamp) or advisor_category!="priority" or game_id!=campaign.get_instance_id() or campaign.NationalPolicyPlan.active(campaign).get("started",-1)!=started:return false
+	var before:Dictionary=campaign.monthly_snapshot()
+	var goals_before:Array=campaign.victory.council_progress(campaign)["rows"]
+	if not campaign.NationalPolicyPlan.confirm_regional_alliance(campaign,q):return false
+	var changes:=_council_goal_changes(goals_before,campaign.victory.council_progress(campaign)["rows"])
+	var title:String=_nation_name(q["peer"])+" · "+("목표 해역 동맹" if q["action"]=="ally" else "선행 통상협정")
+	campaign.record_council_dispatch(title,"동맹 관계 실제 변경" if q["action"]=="ally" else "통상협정 체결 · 해역 진척 없음",before,{"role":"diplomacy","expected":"실제 해역 진척 재검토","goal_checked":true,"goals":changes})
+	advisor_result="명령 집행 완료 · "+title
+	return true
+
+func _policy_implementation_effect(result:Dictionary) -> String:
+	if result.is_empty():return "현재 비교 조건을 다시 확인하세요."
+	var delta:int=int(result["direct_gain"])
+	var line:String="%s · 즉시 목표 %+d" % [result["goal"],delta] if delta!=0 else "%s · 즉시 진척 없음" % result["goal"]
+	if int(result["program_gain"])>0 and result["goal"]!="국가 발전 과제":line+=" / 발전 과제 +1"
+	var forecast:Dictionary=result["forecast"]
+	if not forecast.is_empty():
+		line+="\n보류 월말 %d → 집행 월말 %d백만(예상) · 반복 월 순증 %+d백만" % [forecast["held_cash"],forecast["cash_due"],forecast["net"]]
+		var details:=PackedStringArray()
+		for material:String in forecast["material_delta"]:
+			if int(forecast["material_delta"][material])!=0:details.append(RES[material]+" "+_tonnes(int(forecast["material_delta"][material]),true))
+		if not details.is_empty():line+=" · "+", ".join(details)
+		if int(forecast["payback"])>0:
+			line+="\n현금 회수 약 %d개월 (남은 계획 %d개월)%s" % [forecast["payback"],result["remaining"]," · 계획 기간 초과" if int(forecast["payback"])>int(result["remaining"]) else ""]
+		else:line+="\n현재 월 순증 기준 현금 회수 미확정"
+	return line
 
 func _open_policy_implementation_foreign(stamp:int,game_id:int,started:int) -> void:
 	if not _program_context(stamp) or advisor_category!="priority" or game_id!=campaign.get_instance_id():return
@@ -12441,12 +12474,18 @@ func _render_policy_implementation(panel:VBoxContainer) -> void:
 	if info["status"]!="active":
 		_label(card,"이 계획은 종료되었습니다. 새 계획의 목표와 정책을 비교하십시오.");return
 	var offers:Array=campaign.NationalPolicyPlan.implementation_offers(campaign)
+	var held:Dictionary=BudgetPlan.forecast(campaign)
+	_label(card,"재정 참모 · 보류 월말 예상 자금 %d백만. 비용과 실제 목표 효과를 비교합니다." % held["cash_due"]).name="NationalPolicyImplementationFinance"
 	for i:int in range(offers.size()):
 		var offer:Dictionary=offers[i]
 		var q:Dictionary=offer["quote"]
 		var title:String
 		var balance:int
-		if offer["type"]=="program":
+		if offer["type"]=="diplomacy":
+			title=_nation_name(q["peer"])+" · "+("동맹 검토" if q["action"]=="ally" else "선행 통상협정") +" · %d백만" % q["cost"]
+			if q["action"]=="treaty":title+=" · 목표 해역 항구 %d곳 보유국" % q["potential"]
+			balance=int(q["balance"])
+		elif offer["type"]=="program":
 			title=_program_quote_title(q)+" · "+_program_quote_terms(q)
 			balance=int(q["gold"])-int(q["cash"])
 		else:
@@ -12454,8 +12493,8 @@ func _render_policy_implementation(panel:VBoxContainer) -> void:
 			balance=int(q["balance"])
 		var caption:String=title+"\n집행 후 자금 %d / 약정 예비금 %d백만" % [balance,info["reserve"]]
 		if int(info["cash_goal"])>0 and balance<int(info["cash_goal"]):caption+=" · 보유 자금 목표 미달"
-		if offer["type"]=="program":caption+=" · 미충족 발전 과제 검토"
-		else:caption+=" · 자원·세입의 실제 효과 비교"
+		var compared:Dictionary=campaign.NationalPolicyPlan.implementation_comparison(campaign,offer,held)
+		caption+="\n"+_policy_implementation_effect(compared)
 		var b:=_button(card,caption,_open_policy_implementation.bind(offer.duplicate(true),campaign.turn,campaign.get_instance_id(),int(info["started"])))
 		b.name="NationalPolicyImplementationOffer_%d" % i
 		b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
