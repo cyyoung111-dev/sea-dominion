@@ -271,8 +271,8 @@ func _competition_proposals(game,actors:Dictionary,active:Dictionary,reserved:Di
 		var old_partner:String=old.get("supplier","")
 		peers.sort_custom(func(a,b):
 			if a==b:return false
-			if a==old_partner:return true
-			if b==old_partner:return false
+			if a==old_partner and competition_reliability(buyer,a,game.turn)>=0:return true
+			if b==old_partner and competition_reliability(buyer,b,game.turn)>=0:return false
 			var x:int=_partner_score(game,buyer,a,int(actors[a].resources["food"]))
 			var y:int=_partner_score(game,buyer,b,int(actors[b].resources["food"]))
 			return x>y if x!=y else str(a)<str(b))
@@ -341,6 +341,48 @@ func _has_trade_peer(game,side:String,actors:Dictionary) -> bool:
 		if peer!=side and _civil_relation(game,side,peer) in ["peace","ally","truce"]:return true
 	return false
 
+# Measured delivery outcomes influence the next purchase and quarter, not
+# a hidden diplomatic bonus. Existing pact commitments take precedence.
+func competition_reliability(side:String,peer:String,turn:int) -> int:
+	if not competition_enabled:return 0
+	var score:int=0
+	for row:Dictionary in competition_history:
+		if int(row["month"])>=turn or int(row["month"])<turn-3:continue
+		if row["rival"]==side:
+			if row["supplier"]==peer:score-=maxi(0,int(row["wanted"])-int(row["received"]))*3
+			elif row["alternative"]==peer:score+=int(row["received"])*2
+		elif row["winner"]==side and row["supplier"]==peer:score+=int(row["won"])
+	return clampi(score,-36,24)
+
+func _quarter_supply_pressure(game,side:String,begin:int) -> Dictionary:
+	var months:Dictionary={}
+	for row:Dictionary in competition_history:
+		if row["rival"]!=side or int(row["month"])<begin or int(row["month"])>=game.turn:continue
+		var month:int=int(row["month"])
+		months[month]=maxi(int(months.get(month,0)),maxi(0,int(row["wanted"])-int(row["received"])))
+	var unmet:int=0
+	var denied:int=0
+	for month:int in months:
+		unmet+=int(months[month])
+		if int(months[month])>0:denied+=1
+	return {"unmet":unmet,"months":denied}
+
+func _has_payable_food_supplier(game,side:String,actors:Dictionary) -> bool:
+	if not actors.has(side) or int(actors[side].gold)<_cash_floor(game,side)+CIVIL_PRICE*2:return false
+	for p:Dictionary in game.ports:
+		var peer:String=str(p.get("owner",""))
+		if peer==side or not actors.has(peer) or int(p.get("damage",100))>=40 or int(p.get("order",0))<60:continue
+		if _civil_relation(game,side,peer) not in ["peace","ally","truce"]:continue
+		if int(actors[peer].resources["food"])>_food_floor(game,peer):return true
+		# A supplier that actually delivered last quarter is a concrete
+		# negotiation prospect, even if today's surplus is already used.
+		# This is not a delivery guarantee: the next barter still enforces
+		# reserves, political relationships and actual available stock.
+		for row:Dictionary in competition_history:
+			if int(row["month"])<game.turn-3 or int(row["month"])>=game.turn:continue
+			if row["rival"]==side and ((row["supplier"]==peer and int(row["won"])>0) or (row["alternative"]==peer and int(row["received"])>0)):return true
+	return false
+
 func _strategy_begin(game) -> void:
 	if not strategy_enabled or (game.turn-1)%3!=0:return
 	var actors:=_civil_actors()
@@ -374,12 +416,16 @@ func _strategy_begin(game) -> void:
 		else:focus="commerce" if available and int(profile["peace"])>=7 else "industry"
 		# Repeated real allocation shortfalls matter even when a different
 		# quarterly target was met. Preserve immediate treasury/industry needs.
+		var pressure:Dictionary={}
 		if competition_enabled and previous.get("status") in ["met","missed"] and reason not in ["reserve","industry"]:
-			var lost:int=0
-			for row:Dictionary in competition_history:
-				if row["rival"]==side and int(row["month"])>=int(previous["start"]):lost+=maxi(0,int(row["wanted"])-int(row["received"]))
-			if lost>=4:
-				if int(e.resources["food"])<_food_floor(game,side)+20:
+			pressure=_quarter_supply_pressure(game,side,int(previous["start"]))
+			if int(pressure["unmet"])>=4:
+				# A food/security policy facing material actual shortage may
+				# shift to income-generating commerce, but only with a payable
+				# legal supplier and no acute stock crisis. Otherwise scarcity remains the priority.
+				if previous.get("focus")=="food" and (int(pressure["months"])>=2 or int(pressure["unmet"])>=4) and int(e.resources["food"])>=_food_floor(game,side)-40 and available and _has_payable_food_supplier(game,side,actors):
+					focus="commerce";reason="competition"
+				elif int(e.resources["food"])<_food_floor(game,side)+20:
 					focus="food";reason="competition"
 				elif previous.get("status")=="missed" and previous.get("focus") in ["food","commerce"]:
 					focus="food" if previous["focus"]=="commerce" else "cash"
@@ -395,6 +441,8 @@ func _strategy_begin(game) -> void:
 		var row:Dictionary={"start":game.turn,"focus":focus,"policy":STRATEGY_POLICY[focus],"baseline":baseline,"target":target,"actual":baseline,"settled":game.turn-1,"months":0,"status":"active","reason":reason}
 		if previous.get("status") in ["met","missed"]:
 			row["previous"]={"start":previous["start"],"focus":previous["focus"],"target":previous["target"],"actual":previous["actual"],"status":previous["status"]}
+		if reason=="competition" and not pressure.is_empty():
+			row["supply_pressure"]={"unmet":int(pressure["unmet"]),"months":int(pressure["months"]),"changed":previous.get("focus")!=focus}
 		national_strategy[side]=row
 
 func _strategy_policy_terms(game,side:String,e) -> void:
@@ -440,6 +488,9 @@ func _restore_national_strategy(game,raw:Variant) -> void:
 		if old is Dictionary and old.get("focus") in STRATEGY_FOCUS and game._plan_int(old.get("start"),int(r["start"])-3,int(r["start"])-3) and game._plan_int(old.get("target"),0,1000000000) and game._plan_int(old.get("actual"),-1000000000,1000000000):
 			var result:String="met" if int(old["actual"])>=int(old["target"]) else "missed"
 			if old.get("status")==result:row["previous"]={"start":int(old["start"]),"focus":old["focus"],"target":int(old["target"]),"actual":int(old["actual"]),"status":result}
+		var pressure:Variant=r.get("supply_pressure")
+		if row["reason"]=="competition" and row.has("previous") and pressure is Dictionary and game._plan_int(pressure.get("unmet"),4,CIVIL_EXCHANGE_CAP*3) and game._plan_int(pressure.get("months"),1,3) and pressure.get("changed") is bool and pressure["changed"]==(row["previous"]["focus"]!=row["focus"]):
+			row["supply_pressure"]={"unmet":int(pressure["unmet"]),"months":int(pressure["months"]),"changed":pressure["changed"]}
 		national_strategy[side]=row
 
 func _staff_settlement(side:String, economy, before: int, resources: Dictionary) -> void:
@@ -533,7 +584,7 @@ func _partner_score(game,side:String,peer:String,stock:int) -> int:
 	var region:int=int(p["region"]) if local>=0 else 0
 	var relation:int=int(p["ally"]) if r=="ally" else (int(p["peace"]) if r=="peace" else 0)
 	# Surplus still matters, but a relevant and trusted counterpart can win.
-	return relation*6+region*4+mini(150,maxi(0,stock-_food_floor(game,peer)))
+	return relation*6+region*4+mini(150,maxi(0,stock-_food_floor(game,peer)))+competition_reliability(side,peer,game.turn)
 
 
 func _restore_pacts(game,raw:Variant) -> void:
@@ -731,8 +782,8 @@ func _civilian_exchange(game, previous:Array[Dictionary]) -> void:
 			if b==promised:return false
 			if a==preferred.get(buyer,""):return true
 			if b==preferred.get(buyer,""):return false
-			if a==prior.get("supplier"):return true
-			if b==prior.get("supplier"):return false
+			if a==prior.get("supplier") and competition_reliability(buyer,a,game.turn)>=0:return true
+			if b==prior.get("supplier") and competition_reliability(buyer,b,game.turn)>=0:return false
 			if traits_enabled:
 				var x:int=_partner_score(game,buyer,a,int(actors[a].resources["food"]))
 				var y:int=_partner_score(game,buyer,b,int(actors[b].resources["food"]))

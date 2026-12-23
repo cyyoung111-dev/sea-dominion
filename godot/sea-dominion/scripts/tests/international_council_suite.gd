@@ -409,15 +409,59 @@ func _civil_competition_followup(ui,saver) -> void:
 	g.ai.national_strategy[loser]={"start":1,"focus":"commerce","policy":"trade","baseline":0,"target":12,"actual":0,"settled":3,"months":3,"status":"missed","reason":"identity"}
 	g.ai._strategy_begin(g)
 	check(g.ai.national_strategy[loser]["reason"]=="competition" and g.ai.national_strategy[loser]["focus"]=="food","Actual unmet prior competition changes next quarter policy")
+	var response:Dictionary=g.ai.national_strategy[loser].get("supply_pressure",{})
+	check(int(response.get("unmet",0))>=4 and int(response.get("months",0))>=1 and response.get("changed")==true,"Quarter response records actual denied quantity and change")
+	check(g.ai.competition_reliability(loser,"fr",g.turn)<0 and g.ai.competition_reliability(loser,"de",g.turn)>0,"Actual losing supplier and delivered alternative influence next negotiations")
+	var response_saved:Dictionary=saver.snapshot(g)
+	var response_loaded:=Game.new()
+	check(saver.restore(response_loaded,JSON.parse_string(JSON.stringify(response_saved))) and response_loaded.ai.national_strategy[loser].get("supply_pressure",{})==response,"Quarter response report survives save and reload")
 	ui.campaign=g;ui.playtest_session=false;ui._close_council();ui._show_game();ui._refresh_campaign();ui.get_tree().root.size=Vector2i(360,740)
 	ui._toggle_advisors();ui._choose_advisor_category("priority");await frames(ui.get_tree())
 	check(ui.advisor_details.find_child("InternationalCompetition",true,false)!=null and ui.advisor_details.find_child("InternationalCompetition_0",true,false)!=null,"Actual mobile council reports prior actual supply contest")
+	check(ui.advisor_details.find_child("InternationalCompetitionGoal",true,false)!=null and ui.advisor_details.find_child("InternationalCompetitionPeer_1",true,false)!=null,"Mobile strategy council compares multiple affected core countries and real national goals")
 	var review:Button=ui.advisor_details.find_child("InternationalCompetitionReview",true,false)
 	check(review!=null and review.size.y>=44,"Relevant core country has a mobile-friendly trade review")
 	if review!=null:
 		review.pressed.emit();await frames(ui.get_tree())
 		check(ui.advisor_category=="foreign","Competition review opens actual foreign council")
 	ui._close_council();ui.campaign=original;ui._show_game();ui._refresh_campaign();ui.get_tree().root.size=old_size;await frames(ui.get_tree())
+
+func _repeated_supply_response() -> void:
+	var g:=Game.new()
+	check(g.start("pt",0,["pt","es","fr","uk","de"]),"Repeated supply fixture starts")
+	Historic.configure_regular(g);g.enable_staff_council();g.ai.enable_background(g);g.ai.enable_civil_pacts(g);g.ai.enable_diplomatic_traits(g);g.ai.enable_national_strategy(g);g.ai.enable_trade_competition(g)
+	var a:Dictionary=g.ai._civil_actors()
+	var denied:String=""
+	for month:int in [1,2]:
+		g.turn=month;g.ai.civil_pacts.clear();g.ai.last_actions.clear()
+		for e in a.values():e.gold=500;e.resources["food"]=140;e.resources["steel"]=200;e.resources["parts"]=200
+		a["es"].resources["food"]=125;a["uk"].resources["food"]=120;a["fr"].resources["food"]=400
+		g.diplomacy.change("es","fr","peace");g.diplomacy.change("uk","fr","peace")
+		g.ai.national_strategy["fr"]["focus"]="cash";g.ai.national_strategy["fr"]["policy"]="trade"
+		g.ai._civilian_exchange(g,[])
+		var actual:Array=g.ai.competition_history.filter(func(row):return row["month"]==month and row["supplier"]=="fr" and row["received"]==0)
+		check(actual.size()==1,"Real repeat competition produces unmet delivery month "+str(month))
+		if actual.is_empty():return
+		if month==1:denied=actual[0]["rival"]
+		else:check(actual[0]["rival"]==denied,"Same country suffers repeated shortage")
+	g.turn=4
+	for e in a.values():e.gold=500;e.resources["food"]=140;e.resources["steel"]=200;e.resources["parts"]=200
+	a["fr"].resources["food"]=400
+	a[denied].resources["food"]=120
+	g.ai.national_strategy[denied]={"start":1,"focus":"food","policy":"security","baseline":120,"target":155,"actual":120,"settled":3,"months":3,"status":"missed","reason":"food"}
+	# Same pre-quarter state, no legal supplier: preservation is rational.
+	var saver=preload("res://scripts/save/campaign_save.gd").new()
+	var blocked:=Game.new()
+	check(saver.restore(blocked,JSON.parse_string(JSON.stringify(saver.snapshot(g)))),"Same actual two-month shortage restored for comparison")
+	for peer:String in blocked.ai._civil_actors():
+		if peer!=denied:blocked.diplomacy.change(denied,peer,"war")
+	blocked.ai._strategy_begin(blocked)
+	check(blocked.ai.national_strategy[denied]["focus"]!="commerce","No diversion to trade when a legal supplier is unavailable")
+	g.ai._strategy_begin(g)
+	var next:Dictionary=g.ai.national_strategy[denied]
+	check(next["focus"]=="commerce" and next["policy"]=="trade" and next["reason"]=="competition","Repeated failed security response changes real policy when legal payable supplier exists")
+	check(int(next.get("supply_pressure",{}).get("months",0))==2 and next["supply_pressure"]["changed"],"Actual repeated pressure retained as reason")
+	check(g.advance() and g.ai._civil_actors()[denied].policy=="trade","Following month executes the newly selected trade policy")
 
 func run(ui,saver):
 	var original=ui.campaign
@@ -521,4 +565,5 @@ func run(ui,saver):
 	await _diplomatic_traits_followup(ui,saver)
 	await _ai_strategy_followup(ui,saver)
 	await _civil_competition_followup(ui,saver)
+	_repeated_supply_response()
 	print("INTERNATIONAL_COUNCIL_CHECKS ",n," failures ",failures)

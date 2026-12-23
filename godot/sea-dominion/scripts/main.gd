@@ -12442,10 +12442,13 @@ func _render_world_council(parent:VBoxContainer,brief:Dictionary) -> void:
 			var host:=panel if i<3 else extra
 			var purpose:String=str(GOALS.data[side][1])
 			var status:String={"active":"진행","met":"달성","missed":"미달"}.get(plan["status"],"")
-			var reason:String={"identity":"국가 특성","reserve":"재정 부족","food":"식량 부족","industry":"생산 기반","adaptation":"이전 분기 미달 후 전략 변경","competition":"공급 경쟁 및 실물 부족 후 전략 변경"}.get(plan["reason"],"")
+			var reason:String={"identity":"국가 특성","reserve":"재정 부족","food":"식량 부족","industry":"생산 기반","adaptation":"이전 분기 미달 후 전략 변경","competition":"공급 경쟁과 실제 물자 부족 대응"}.get(plan["reason"],"")
 			_label(host,"%s · %s\n%s %d → %d / 목표 %d · %d/3개월 · %s (%s)" % [_nation_name(side),purpose,focus_names[plan["focus"]],plan["baseline"],plan["actual"],plan["target"],plan["months"],status,reason]).name="InternationalAIStrategy_"+side
 			var prior:Dictionary=plan.get("previous",{})
 			if not prior.is_empty():_label(host,"이전 분기 %s %d/%d · %s" % [focus_names[prior["focus"]],prior["actual"],prior["target"],"달성" if prior["status"]=="met" else "미달"])
+			var pressure:Dictionary=plan.get("supply_pressure",{})
+			if not pressure.is_empty():
+				_label(host,"이전 분기 실제 미충족 %s · %d개월 / %s → %s (%s)" % [_tonnes(pressure["unmet"]),pressure["months"],focus_names[prior["focus"]],focus_names[plan["focus"]],"전략 변경" if pressure["changed"] else "기존 전략 유지"]).name="InternationalStrategyPressure_"+side
 		if ordered.size()>3:
 			var more:=_button(panel,"다른 AI 국가 전략 %d개" % (ordered.size()-3),func():pass)
 			more.name="InternationalAIStrategyMore";more.custom_minimum_size.y=44
@@ -12460,16 +12463,35 @@ func _render_world_council(parent:VBoxContainer,brief:Dictionary) -> void:
 			var row:Dictionary=rows[i]
 			var alternate:String=_nation_name(row["alternative"]) if not row["alternative"].is_empty() else "대체 공급 없음"
 			_label(panel,"%d턴 · %s 공급국: %s 선택 (%s 실제 인도)\n%s 요청 %s → %s %s / 미충족 %s" % [row["month"],_nation_name(row["supplier"]),_nation_name(row["winner"]),_tonnes(row["won"]),_nation_name(row["rival"]),_tonnes(row["wanted"]),alternate,_tonnes(row["received"]),_tonnes(maxi(0,int(row["wanted"])-int(row["received"])))]).name="InternationalCompetition_"+str(i)
-		var relevant:String=""
+		var relevant:Array[String]=[]
 		for row:Dictionary in rows:
 			for candidate:String in [row["supplier"],row["alternative"],row["rival"]]:
-				if campaign.participants.has(candidate) and candidate!=campaign.side:
-					relevant=candidate;break
-			if not relevant.is_empty():break
+				if campaign.participants.has(candidate) and candidate!=campaign.side and not relevant.has(candidate):
+					relevant.append(candidate)
 		if not relevant.is_empty():
-			_label(panel,"공급 경쟁으로 인한 실제 타국 결과입니다. 자국 지출은 별도 안건에서 비교합니다.")
-			var comparison:=_button(panel,_nation_name(relevant)+" 외교·교역 대안 검토",_open_world_peer.bind(relevant,campaign.turn,campaign.get_instance_id()))
-			comparison.name="InternationalCompetitionReview";comparison.custom_minimum_size.y=44
+			var goals:Dictionary=campaign.victory.evaluate(campaign)
+			var tracked:Array[String]=[]
+			for goal:Array in goals.get("conditions",[]):
+				if str(goal[0]) in ["국가 발전 과제","보유 자금","본토 상업","비교전 상태","해역 확보"]:
+					tracked.append("%s %d/%d" % [goal[0],goal[1],goal[2]])
+			_label(panel,"우리 국가 목표: "+str(GOALS.data[campaign.side][1])+((" · "+" / ".join(tracked)) if not tracked.is_empty() else "")+"\n타국 공급 경쟁은 기회와 위험을 바꾸지만 승리 수치를 직접 올리지는 않습니다. 관련 국가와 계약의 실제 집행을 검토하십시오.").name="InternationalCompetitionGoal"
+			for i:int in range(mini(3,relevant.size())):
+				var peer:String=relevant[i]
+				var relation:String=campaign.diplomacy.relation(campaign.side,peer)
+				var contracts:Dictionary=campaign.foreign_council_contracts(peer)
+				_label(panel,"%s · %s · 우리 물자 계약 %d건" % [_nation_name(peer),REL.get(relation,relation),contracts.size()]).name="InternationalCompetitionPeer_"+str(i)
+				var comparison:=_button(panel,_nation_name(peer)+" 외교·교역 대안 검토",_open_world_peer.bind(peer,campaign.turn,campaign.get_instance_id()))
+				comparison.name="InternationalCompetitionReview" if i==0 else "InternationalCompetitionReview_"+str(i)
+				comparison.custom_minimum_size.y=44
+				var quote:Dictionary=_foreign_council_choice(peer,"food_import")
+				if quote.has("terms") and not quote.has("error"):
+					var terms:Dictionary=quote["terms"]
+					var paid:int=int(terms["delivered"])*int(terms["price"])
+					_label(panel,"계약 %s · 예상 입고 %s · 예상 지급 %d백만 / 예비금 %d백만 · 가용 노선 1개 사용" % [_tonnes(terms["route"]["quantity"]),_tonnes(terms["delivered"]),paid,terms["reserve"]]).name="InternationalCompetitionQuote_"+str(i)
+					var offer:=_button(panel,_nation_name(peer)+" 식량 계약 검토",_open_world_foreign_offer.bind(quote.duplicate(true),campaign.turn,campaign.get_instance_id()))
+					offer.name="InternationalCompetitionOffer_"+str(i);offer.custom_minimum_size.y=44
+				elif quote.has("error"):
+					_label(panel,str(quote["error"]))
 		if rows.size()>3:
 			var details:=VBoxContainer.new()
 			details.visible=false
