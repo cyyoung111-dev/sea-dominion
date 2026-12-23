@@ -7455,7 +7455,6 @@ func _build_first_turn(parent: Control) -> void:
 	var council := VBoxContainer.new()
 	council.add_theme_constant_override("separation",5)
 	advisor_dialog.add_child(council)
-	regular_council_personnel = _button(council,"인사·교육",_open_regular_personnel)
 	var council_resources := _build_resource_strip(council,council_resource_values)
 	council_resources.tooltip_text = "자금은 게임 공통 화폐 백만, 물자는 환산 톤으로 표시합니다."
 	strategy_resources = _label(council)
@@ -7476,6 +7475,9 @@ func _build_first_turn(parent: Control) -> void:
 	advisor_note = _label(summary,"오늘의 제안 · 검토할 안을 선택하세요.")
 	advisor_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	advisor_note.add_theme_font_size_override("font_size",UI_CONTROL_SIZE)
+	regular_council_personnel = _button(summary,"인사·교육",_open_regular_personnel)
+	regular_council_personnel.tooltip_text = "인사·교육"
+	regular_council_personnel.clip_text = true
 	var lanes := HBoxContainer.new()
 	lanes.add_theme_constant_override("separation",4)
 	council.add_child(lanes)
@@ -8032,7 +8034,19 @@ func _toggle_advisors() -> void:
 	var portrait := area.x < area.y
 	var available := Vector2i(int(minf(720,area.x-12)),int(minf(720,area.y-55))) if portrait else Vector2i(int(minf(690,area.x-24)),int(minf(555,area.y-45)))
 	advisor_dialog.popup_centered(available)
+	_fit_advisor_frame()
 	_queue_council_lane_scroll()
+	_refit_opened_council.call_deferred(_council_scroll_key(),council_scroll_revision)
+
+func _refit_opened_council(scope:String,revision:int) -> void:
+	# Embedded windows resolve content minimum size after visibility and layout.
+	# Only resize the same opening; do not change remembered scroll offsets.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not advisor_dialog.visible or scope!=_council_scroll_key() or revision!=council_scroll_revision:return
+	_fit_advisor_frame()
+	await get_tree().process_frame
+	if advisor_dialog.visible and scope==_council_scroll_key() and revision==council_scroll_revision:advisor_dialog.move_to_center()
 
 func _category_roles(category: String) -> Array:
 	return {"fleets":["operations","logistics","shipyard"],"home":["administration","finance"],"foreign":["diplomacy","intelligence"]}[category]
@@ -9439,6 +9453,11 @@ func _render_council_outcome_summary(parent: VBoxContainer, role: String, propos
 			review.name = "CouncilDepartureReviewAlternatives"
 			review.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_display_heading(_label(parent,"월말 예상 · 보류 → 집행"),UI_DETAIL_SIZE)
+	if not playtest_session and role=="diplomacy" and proposal.get("action")=="treaty":
+		var preview:=_paper(parent,Color("#30504f"),true)
+		preview.name="CouncilTreatyAlternatives"
+		for line:String in _treaty_preview_lines(str(proposal.get("target",""))):_label(preview,line)
+		return
 	if not projection.is_empty():
 		var base_stock: Dictionary = baseline["resources"]
 		var planned: Dictionary = projection["resources"]
@@ -10075,8 +10094,12 @@ func _refresh_first_turn() -> void:
 			strategy_resources.text += "\n해임 경고 · 다음 월말에 재심사"
 	var lane_title: String = {"priority":"우선 과제","fleets":"함대·군수","home":"내정·재정","foreign":"외교·정보"}.get(advisor_category,"참모회의")
 	advisor_note.text = ["1. 제안 · 아직 집행 전","2. 토론 · 참모들의 판단","3. 결정 · 집행 또는 보류"][advisor_scene_step] if debating else ("%s · 현재 안건 %d건" % [lane_title,count] if advisor_result.is_empty() else advisor_result+"\n현재 안건 %d건" % count)
+	var compact_note := advisor_note.text
 	if not debating and not playtest_session:
 		advisor_note.text+="\n상설 보직 7개 중 이번 달 검토할 안건 수입니다. 보직과 안건의 수는 같지 않을 수 있습니다."
+	advisor_note.tooltip_text = advisor_note.text
+	advisor_note.set_meta("council_header_full",advisor_note.text)
+	advisor_note.set_meta("council_header_compact",compact_note)
 	advisor_decision.visible = debating
 	advisor_repeat_button.hide()
 	advisor_rehear_button.hide()
@@ -11410,6 +11433,20 @@ func _foreign_council_title(kind: String) -> String:
 		return _foreign_material_name(kind.get_slice("_",1))+(" 수입로 재개" if kind.begins_with("resume_") else " 수입로 일시중단")
 	return {"treaty":"통상협정","peace":"평화 협정","extend":"휴전 갱신","oil":"석유 수입로","pause":"수입로 일시중단","resume":"수입로 재개","civil_access":"민간 기항 협정","civil_supply":"민간 식량 보급","food_import":"식량 정기 수입로","steel_import":"철강 정기 수입로","parts_import":"부품 정기 수입로","supply":"물자 정기 수입로"}.get(kind,kind)
 
+func _treaty_preview_lines(peer:String) -> PackedStringArray:
+	var lines:=PackedStringArray()
+	var preview:=BudgetPlan.treaty_trade_preview(campaign,peer)
+	if preview.is_empty():
+		lines.append("현재 통상협정 조건을 충족하지 않아 비교할 수 없습니다.")
+		return lines
+	lines.append("보류 / 협정만: 월말 자금 %d / %d백만 · 예비금 %d백만" % [preview["held_cash"],preview["treaty_cash"],preview["reserve"]])
+	lines.append("협정은 30백만 일회 지출이며 교역 노선·입고·수입을 자동 보장하지 않습니다.")
+	for offer:Dictionary in preview["offers"]:
+		lines.append("%s 별도 계약: 신청 %s / 예상 입고 %s · 100톤당 %d백만 · 예상 지급 %d · 월말 자금 %d백만" % [RES[offer["resource"]],_tonnes(offer["quantity"]),_tonnes(offer["delivered"]),offer["price"],offer["paid"],offer["cash_due"]])
+	if preview["offers"].is_empty():lines.append("현 조건에서 별도로 검토할 수 있는 부족 물자 계약 없음 · 보류하면 30백만 보존.")
+	else:lines.append("각 계약을 하나씩 선택했을 때의 독립 예상치입니다. 현재 관계에서도 가능한 계약이며 합산하거나 실제 입고로 간주할 수 없습니다.")
+	return lines
+
 func _review_foreign_council_choice(quote: Dictionary) -> void:
 	if quote!=_foreign_council_choice(quote["partner"],quote["action"]) or quote.has("error"):
 		return
@@ -11426,7 +11463,7 @@ func _review_foreign_council_choice(quote: Dictionary) -> void:
 		if civic["supply"]:
 			terms += "\n이번 달 식량 %s를 실제 수령합니다." % _tonnes(int(civic["food"]))
 	elif quote["action"]=="treaty":
-		terms += "\n현행 통상협정 규칙을 적용합니다. 동맹이나 교역 노선은 자동으로 생기지 않습니다.\n협정 집행 후 같은 상대국의 물자 계약을 별도 검토할 수 있습니다. 노선 없이는 교역 수입·입고가 발생하지 않습니다."
+		terms += "\n"+"\n".join(_treaty_preview_lines(str(quote["partner"])))
 	elif quote["action"]=="oil" or str(quote["action"]).ends_with("_import"):
 		terms += "\n계약 %s · 예상 입고 %s · 100톤당 %d백만\n지금 결제하지 않으며 월말 실제 입고는 달라질 수 있습니다." % [_tonnes(quote["terms"]["route"]["quantity"]),_tonnes(quote["terms"]["delivered"]),quote["terms"]["price"]]
 		if str(quote["action"]).ends_with("_import"):
@@ -12385,11 +12422,11 @@ func _open_world_mission(policy:String,focus:String,turn_id:int,game_id:int) -> 
 	if playtest_session or not advisor_dialog.visible or advisor_category!="priority" or not advisor_terms.is_empty() or campaign.turn!=turn_id or campaign.get_instance_id()!=game_id:return
 	_review_national_policy(policy,3,focus,turn_id)
 
-func _open_world_peer(peer:String,turn_id:int,game_id:int) -> void:
+func _open_world_peer(peer:String,turn_id:int,game_id:int,return_section:String="InternationalCouncil") -> void:
 	if playtest_session or not advisor_dialog.visible or advisor_category!="priority" or not advisor_terms.is_empty() or campaign.turn!=turn_id or campaign.get_instance_id()!=game_id or peer==campaign.side or not campaign.participants.has(peer):return
 	policy_trade_return="priority"
 	policy_trade_return_turn=turn_id
-	policy_trade_return_section="InternationalCouncil"
+	policy_trade_return_section=return_section
 	foreign_council_partner=peer
 	_choose_advisor_category("foreign")
 
@@ -13359,6 +13396,23 @@ func _toggle_month_review(stamp:int,game_id:int) -> void:
 	_refresh_first_turn()
 	advisor_scroll.set_deferred("scroll_vertical",y)
 
+func _render_month_international_followup(parent:VBoxContainer,events:Array) -> void:
+	var peers:Array[String]=[]
+	for event:Dictionary in events:
+		if campaign.side in [event.get("from",""),event.get("to","")] or int(event.get("region",0))==0:continue
+		for peer:String in [str(event.get("from","")),str(event.get("to",""))]:
+			if campaign.participants.has(peer) and peer not in peers:peers.append(peer)
+	if peers.is_empty():return
+	var box:=_paper(parent,Color("#30494b"),true)
+	box.name="MonthlyInternationalFollowup"
+	_label(box,"타국 사건이 목표 해역 수치를 바꿨습니다. 우리 협정이나 집행의 효과로 단정할 수 없습니다. 상대국 관계와 민간 교역 조건을 다시 검토할 수 있습니다.")
+	for i:int in range(mini(2,peers.size())):
+		var peer:String=peers[i]
+		var link:=_button(box,_nation_name(peer)+" 외교·교역 대안 검토",_open_world_peer.bind(peer,campaign.turn,campaign.get_instance_id(),"MonthlyGoalReview"))
+		link.name="MonthlyInternationalPeer_"+str(i)
+		link.custom_minimum_size.y=44
+		link.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+
 func _render_month_goal_review(parent:VBoxContainer,story:Dictionary) -> void:
 	if campaign.last_settlement_record().is_empty():return
 	var scope:=_national_story_scope()
@@ -13399,6 +13453,7 @@ func _render_month_goal_review(parent:VBoxContainer,story:Dictionary) -> void:
 		if not changes.is_empty():_label(box,"항구 사건 · "+_council_month_port_counts(changes)).name="MonthlyGoalPortEvents"
 		else:_label(box,"목표 해역 내 개별 변화 · 순변화 0").name="MonthlyGoalPortEvents"
 		for event:Dictionary in port_review["events"].slice(0,2):_label(box,_month_review_event_text(event))
+		_render_month_international_followup(box,port_review["events"])
 		var review:=_button(box,"항구 변동 상세 및 후속 검토",_jump_council_section.bind("HeadquartersPortFollowup",campaign.turn))
 		review.name="MonthlyPortReview";review.custom_minimum_size.y=44
 		review.disabled=changes.is_empty()
@@ -14125,14 +14180,17 @@ func _fit_advisor_frame() -> void:
 	var compact_mobile := pixels.x<=500 or compact_landscape
 	_compact_meeting_layout(advisor_dialog,compact_mobile)
 	var touch_min := ceilf(44*maxf(area.x/maxi(pixels.x,1),area.y/maxi(pixels.y,1)))
+	advisor_note.text = str(advisor_note.get_meta("council_header_compact" if compact_mobile else "council_header_full",advisor_note.text))
+	regular_council_personnel.text = "인사" if compact_mobile else "인사·교육"
+	regular_council_personnel.custom_minimum_size = Vector2(maxf(52,touch_min) if compact_mobile else 112,maxf(44,touch_min) if compact_mobile else 46)
 	for button in council_footer_buttons:
-		button.custom_minimum_size.y = (maxf(46,touch_min) if button==advisor_execute_button else 46) if compact_mobile else 54
+		button.custom_minimum_size.y = maxf(46,touch_min) if compact_mobile else 54
 	for button: Button in advisor_priority_button.get_parent().get_children():
-		button.custom_minimum_size.y = 44 if compact_mobile else UI_TAP_HEIGHT
+		button.custom_minimum_size.y = maxf(44,touch_min) if compact_mobile else UI_TAP_HEIGHT
 	for button: Button in advisor_quick_sections.get_children():
 		button.custom_minimum_size.y = maxf(44,touch_min) if compact_mobile else maxi(44,UI_TAP_HEIGHT)
 	for button in [trial_office_button,council_budget_button]:
-		button.custom_minimum_size.y = 44 if compact_mobile else 46
+		button.custom_minimum_size.y = maxf(44,touch_min) if compact_mobile else 46
 	if compact_mobile:
 		for entry in advisor_details.find_children("*","Button",true,false):
 			var button := entry as Button

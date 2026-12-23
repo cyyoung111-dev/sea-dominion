@@ -463,6 +463,51 @@ func _repeated_supply_response() -> void:
 	check(int(next.get("supply_pressure",{}).get("months",0))==2 and next["supply_pressure"]["changed"],"Actual repeated pressure retained as reason")
 	check(g.advance() and g.ai._civil_actors()[denied].policy=="trade","Following month executes the newly selected trade policy")
 
+func _first_open_and_treaty_preview(ui,saver) -> void:
+	var original=ui.campaign
+	var tree:SceneTree=ui.get_tree()
+	var original_size:=tree.root.size
+	var g:=Game.new()
+	check(g.start("pt",0,["pt","uk","fr","es","de"]),"Council opening fixture")
+	Historic.configure_regular(g);g.enable_staff_council()
+	g.diplomacy.change("pt","fr","peace")
+	g.economy.gold=500
+	g.economy.resources["steel"]=0
+	g.economy.resources["food"]=0
+	g.economy.resources["parts"]=0
+	g.trade.foreign["fr"]["steel"]=500
+	g.trade.foreign["fr"]["food"]=500
+	g.trade.foreign["fr"]["parts"]=500
+	g.trade.routes.clear()
+	var before:Dictionary=saver.snapshot(g)
+	var preview:Dictionary=ui.BudgetPlan.treaty_trade_preview(g,"fr")
+	check(not preview.is_empty() and preview["held_cash"]-preview["treaty_cash"]==30 and not preview["offers"].is_empty(),"Treaty cost and payable independent offers use actual forecast")
+	for offer:Dictionary in preview.get("offers",[]):
+		check(int(offer["delivered"])>0 and int(offer["paid"])==int(offer["delivered"])*int(offer["price"]) and int(offer["cash_due"])>=int(offer["reserve"]),"Individual offer preserves reserve and price arithmetic")
+	check(saver.snapshot(g)==before,"Treaty review cannot commit or charge")
+	ui._close_council();ui.campaign=g;ui.playtest_session=false;ui._show_game();ui._refresh_campaign()
+	for resolution:Vector2i in [Vector2i(1280,720),Vector2i(360,780)]:
+		ui._close_council();tree.root.size=resolution;await frames(tree)
+		ui.council_last_tab="";ui.council_last_tab_turn=-1
+		ui.council_scroll_positions.clear()
+		ui._toggle_advisors();await frames(tree);await frames(tree)
+		var area:Vector2=ui.get_viewport_rect().size
+		var position:Vector2=Vector2(ui.advisor_dialog.position)
+		var extent:Vector2=Vector2(ui.advisor_dialog.size)
+		check(position.x>=0 and position.y>=0 and position.x+extent.x<=area.x+1 and position.y+extent.y<=area.y+1,"Fresh council is in viewport "+str(resolution))
+		check(ui.advisor_scroll.scroll_vertical==0 and ui.advisor_details.find_child("PriorityBrief",true,false)!=null,"Fresh first agenda starts at top "+str(resolution))
+		check(ui.regular_council_personnel.get_parent()==ui.advisor_note.get_parent() and ui.regular_council_personnel.size.y>=44,"Compact personnel navigation retains touch size")
+		check(not ui._treaty_preview_lines("fr").is_empty() and saver.snapshot(g)==before,"UI treaty terms preserve game state")
+	# Explicit synthetic third-country change tests the review link only.
+	ui._render_month_international_followup(ui.advisor_details,[{"from":"fr","to":"es","region":1}])
+	var link:Button=ui.advisor_details.find_child("MonthlyInternationalPeer_0",true,false)
+	check(link!=null,"Third country month evidence generates follow-up")
+	if link!=null:
+		link.pressed.emit();await frames(tree)
+		check(ui.advisor_category=="foreign" and ui.foreign_council_partner=="fr" and saver.snapshot(g)==before,"Follow-up opens diplomacy without assigning player credit or committing orders")
+	ui._close_council();ui.campaign=original;tree.root.size=original_size
+	ui._show_game();ui._refresh_campaign();await frames(tree)
+
 func run(ui,saver):
 	var original=ui.campaign
 	var tree:SceneTree=ui.get_tree()
@@ -566,4 +611,5 @@ func run(ui,saver):
 	await _ai_strategy_followup(ui,saver)
 	await _civil_competition_followup(ui,saver)
 	_repeated_supply_response()
+	await _first_open_and_treaty_preview(ui,saver)
 	print("INTERNATIONAL_COUNCIL_CHECKS ",n," failures ",failures)

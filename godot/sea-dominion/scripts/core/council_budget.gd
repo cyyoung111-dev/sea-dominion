@@ -40,6 +40,7 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 				ports[id] = ports[id].duplicate(true)
 				if not game.government.apply_civil_investment_terms(economy,ports[id],q):
 					return {}
+			"treaty_preview": economy.gold -= int(entry.get("cost",0))
 			"operations": economy.resources["oil"] -= 2
 			"logistics": economy.resources["parts"] -= 2
 			"shipyard":
@@ -212,7 +213,7 @@ static func resource_supply(game, budget: Dictionary) -> Array[Dictionary]:
 			"direction":"buy" if buy>0 else "sell","floor":floor_stock,"target":target})
 	return rows
 
-static func supply_offer(game, budget: Dictionary, row: Dictionary, only_partner: String = "") -> Dictionary:
+static func supply_offer(game, budget: Dictionary, row: Dictionary, only_partner: String = "", adjustment: Dictionary = {}) -> Dictionary:
 	var request := int(row["request"])
 	if request<=0 or game.trade.routes.size()>=4:
 		return {}
@@ -243,7 +244,7 @@ static func supply_offer(game, budget: Dictionary, row: Dictionary, only_partner
 				break
 		if route.is_empty():
 			continue
-		var estimate := forecast(game,route)
+		var estimate := forecast(game,route,adjustment)
 		var delivery: Dictionary = estimate["last_trade"].back()
 		var amount := int(delivery.get("amount",0))
 		var buying: bool = route["direction"]=="buy"
@@ -257,6 +258,33 @@ static func supply_offer(game, budget: Dictionary, row: Dictionary, only_partner
 			route["quantity"] = mini(request,ceili(float(amount)/0.75)) if detour else amount
 			best = {"route":route,"delivered":amount,"price":price,"turn":game.turn,"side":game.side,"reserve":int(game.trade.cash_reserve)+int(budget["upkeep"])*(1 if game.trade.policy=="liquidity" else 0)}
 	return best
+
+# Preview one possible contract at a time after the actual one-off treaty cost.
+# No treaty, order, or delivery is committed by a review.
+static func treaty_trade_preview(game, partner: String) -> Dictionary:
+	if not game.government.treaty_blocker(game,partner).is_empty() or int(game.government.used.get("diplomacy",0))==game.turn:return {}
+	var adjustment:Dictionary={"role":"treaty_preview","cost":30}
+	var held:=forecast(game)
+	var booked:=forecast(game,{},adjustment)
+	var options:Array[Dictionary]=[]
+	for row:Dictionary in resource_supply(game,booked):
+		var resource:String=row["resource"]
+		if resource=="oil" or row["direction"]!="buy":continue
+		if game.trade.routes.any(func(route):return route["partner"]==partner and route["resource"]==resource and route["direction"]=="buy"):continue
+		var quote:=supply_offer(game,booked,row,partner,adjustment)
+		if not quote.is_empty():options.append(quote)
+	var oil:=oil_route(game,booked,partner,adjustment)
+	if not oil.is_empty():options.append(oil)
+	var offers:Array[Dictionary]=[]
+	for quote:Dictionary in options:
+		var route:Dictionary=quote["route"]
+		var plan:=forecast(game,route,adjustment)
+		var delivery:Dictionary=plan["last_trade"].back()
+		var amount:int=int(delivery.get("amount",0))
+		var price:int=int(delivery.get("price",0))
+		if amount<=0 or price<=0 or int(plan["cash_due"])<int(plan["reserve"]):continue
+		offers.append({"resource":route["resource"],"quantity":route["quantity"],"delivered":amount,"price":price,"paid":amount*price,"cash_due":plan["cash_due"],"reserve":plan["reserve"]})
+	return {"cost":30,"held_cash":held["cash_due"],"treaty_cash":booked["cash_due"],"reserve":booked["reserve"],"offers":offers}
 
 ## Compare exactly the same occupied route slot. Other contracts retain order and priority.
 static func _material_terms(game, index: int, route: Dictionary) -> Dictionary:
@@ -365,7 +393,7 @@ static func support_hint(budget: Dictionary) -> String:
 	return "현재 생산·교역 기준으로 정산됩니다. 새 명령과 전황 변화는 미반영입니다."
 
 
-static func oil_route(game, budget: Dictionary, only_partner: String = "") -> Dictionary:
+static func oil_route(game, budget: Dictionary, only_partner: String = "", adjustment: Dictionary = {}) -> Dictionary:
 	if game.trade.routes.size() >= 4 or int(budget["fleet_oil"])<=0 or int(budget["delta"]["oil"])>=int(budget["fleet_oil"]):
 		return {}
 	for route: Dictionary in game.trade.routes:
@@ -389,7 +417,7 @@ static func oil_route(game, budget: Dictionary, only_partner: String = "") -> Di
 			var route := {"partner":partner,"origin":origin,"destination":int(port["id"]),"resource":"oil","quantity":quantity,"direction":"buy","paused":false}
 			if not game.trade.route_blocker(game.side,partner,"oil",quantity,"buy",origin,int(port["id"]),game.ports,game.diplomacy).is_empty():
 				continue
-			var adjusted := forecast(game,route)
+			var adjusted := forecast(game,route,adjustment)
 			var delivered: int = int(adjusted["resources"]["oil"])-int(budget["resources"]["oil"])
 			if delivered>0 and int(adjusted["cash_due"])>=int(budget["reserve"]) and (best.is_empty() or delivered>int(best["delivered"]) or (delivered==int(best["delivered"]) and price<int(best["price"]))):
 				best = {"action":"oil_route","route":route,"delivered":delivered,"price":price,"cost":0}
