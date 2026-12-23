@@ -21,6 +21,8 @@ const CIVIL_EXCHANGE_CAP := 12
 const PACT_EXCHANGE_CAP := 18
 const PACT_MONTHS := 3
 var pact_enabled := false
+var traits_enabled := false
+const TRAITS=preload("res://data/diplomatic_personalities.json")
 var civil_pacts:Dictionary={}
 const CIVIL_PRICE := 2
 const CIVIL_AGREEMENT_FEE := 30
@@ -36,7 +38,7 @@ func opening_capture_cap(turn: int) -> int:
 func initialize(nations: Array, player: String, ports: Array) -> void:
 	economies.clear()
 	background_economies.clear()
-	pact_enabled=false;civil_pacts.clear()
+	pact_enabled=false;traits_enabled=false;civil_pacts.clear()
 	staff_enabled=false
 	staff_cabinets.clear()
 	staff_results.clear()
@@ -137,15 +139,17 @@ func staff_snapshot() -> Dictionary:
 	var result:Dictionary={"cabinets":staff_cabinets,"results":staff_results}.duplicate(true)
 	if not background_economies.is_empty():result["background"]=_background_snapshot()
 	if pact_enabled:result["civil_pacts"]=civil_pacts.duplicate(true)
+	if traits_enabled:result["diplomatic_traits"]=true
 	return result
 
 func restore_staff(game, raw: Variant) -> void:
 	staff_enabled=game.staff_council_enabled
-	staff_cabinets.clear();staff_results.clear();background_economies.clear();pact_enabled=false;civil_pacts.clear()
+	staff_cabinets.clear();staff_results.clear();background_economies.clear();pact_enabled=false;traits_enabled=false;civil_pacts.clear()
 	if not staff_enabled:return
 	var source:Dictionary=raw if raw is Dictionary else {}
 	_restore_background(game,source.get("background",{}))
 	_restore_pacts(game,source.get("civil_pacts"))
+	traits_enabled=pact_enabled and source.get("diplomatic_traits",false)==true
 	var cabinets:Dictionary=source.get("cabinets",{}) if source.get("cabinets",{}) is Dictionary else {}
 	var results:Dictionary=source.get("results",{}) if source.get("results",{}) is Dictionary else {}
 	for side:String in economies:
@@ -243,7 +247,7 @@ static func civil_receipts(game, raw: Variant, month:int) -> Array[Dictionary]:
 		var cap:int=PACT_EXCHANGE_CAP if game.ai.pact_enabled and row.get("pact")==true else CIVIL_EXCHANGE_CAP
 		if not game._plan_int(row.get("amount"),1,cap) or not game._plan_int(row.get("streak"),1,3):continue
 		if not game._plan_int(row.get("paid"),int(row["amount"])*CIVIL_PRICE,int(row["amount"])*CIVIL_PRICE):continue
-		if not row.get("decision") in ["delivered","accepted","third_conflict","historical_conflict","no_shared_ally","reserve"]:continue
+		if not row.get("decision") in ["delivered","accepted","third_conflict","historical_conflict","no_shared_ally","reserve","strategic_restraint"]:continue
 		var fee:int=CIVIL_AGREEMENT_FEE if row["decision"]=="accepted" else 0
 		if not game._plan_int(row.get("fee"),fee,fee):continue
 		var third:Variant=row.get("third","")
@@ -278,6 +282,38 @@ static func civil_history(game) -> Array[Dictionary]:
 func enable_civil_pacts(game) -> void:
 	if staff_enabled and game.turn==1:pact_enabled=true
 
+func enable_diplomatic_traits(game) -> void:
+	if pact_enabled and game.turn==1:traits_enabled=true
+
+func trait_profile(game,side:String) -> Dictionary:
+	var neutral:Dictionary={"label":"공통 기준","ally":10,"peace":0,"reserve":0,"stock":0,"proof":4,"alliance_min":0,"region":0}
+	if not traits_enabled or not TRAITS.data.has(side):return neutral
+	var profile:Dictionary=TRAITS.data[side].duplicate(true)
+	var date:Array=game.current_date()
+	var stamp:int=int(date[0])*100+int(date[1])
+	for era:Dictionary in profile.get("eras",[]):
+		if int(era["from"])<=stamp:
+			for key:String in era:
+				if key!="from":profile[key]=era[key]
+	profile.erase("eras")
+	return profile
+
+func _cash_floor(game,side:String) -> int:
+	return CIVIL_CASH_RESERVE+ceili(float(trait_profile(game,side)["reserve"])/2.0)
+
+func _food_floor(game,side:String) -> int:
+	return CIVIL_FOOD_FLOOR+ceili(float(trait_profile(game,side)["stock"])/3.0)
+
+func _partner_score(game,side:String,peer:String,stock:int) -> int:
+	var p:=trait_profile(game,side)
+	var r:=_civil_relation(game,side,peer)
+	var local:int=Scenario.recommended_participants(side,game.year).find(peer)
+	var region:int=int(p["region"]) if local>=0 else 0
+	var relation:int=int(p["ally"]) if r=="ally" else (int(p["peace"]) if r=="peace" else 0)
+	# Surplus still matters, but a relevant and trusted counterpart can win.
+	return relation*6+region*4+mini(150,maxi(0,stock-_food_floor(game,peer)))
+
+
 func _restore_pacts(game,raw:Variant) -> void:
 	if not raw is Dictionary:return
 	pact_enabled=true
@@ -303,7 +339,7 @@ static func _clean_pact_events(game,raw:Variant,month:int) -> Array[Dictionary]:
 	for row:Variant in raw:
 		if not row is Dictionary or row.get("action")!="civil_pact" or not game._plan_int(row.get("month"),month,month):continue
 		if not actors.has(row.get("side")) or not actors.has(row.get("supplier")) or row["side"]==row["supplier"]:continue
-		if row.get("state") not in ["signed","refused","fulfilled","no_need","missed","ended","expired"] or row.get("reason") not in ["trade","reserve","stock","relation","third_conflict","commitment","port","duration","alternative","two_misses","no_need"]:continue
+		if row.get("state") not in ["signed","refused","fulfilled","no_need","missed","ended","expired"] or row.get("reason") not in ["trade","reserve","stock","relation","third_conflict","commitment","port","duration","alternative","two_misses","no_need","proof"]:continue
 		if not game._plan_int(row.get("amount"),0,PACT_EXCHANGE_CAP) or not game._plan_int(row.get("until"),0,month+PACT_MONTHS):continue
 		result.append({"action":"civil_pact","side":row["side"],"supplier":row["supplier"],"month":month,"state":row["state"],"reason":row["reason"],"amount":int(row["amount"]),"until":int(row["until"])})
 	return result
@@ -353,13 +389,14 @@ func _pact_begin(game,active:Dictionary) -> void:
 			_pact_event(game,buyer,supplier,"expired" if reason=="duration" else "ended",reason,0,pact["until"])
 			civil_pacts.erase(buyer)
 
-func _pact_offer(game,actors:Dictionary,buyer:String,supplier:String,amount:int) -> void:
+func _pact_offer(game,actors:Dictionary,buyer:String,supplier:String,amount:int,streak:int=1) -> void:
 	if civil_pacts.has(buyer) or amount<4:return
 	var reason:=""
 	if _civil_relation(game,buyer,supplier) not in ["peace","ally"]:reason="relation"
 	elif _pact_conflict(game,buyer,supplier):reason="third_conflict"
-	elif int(actors[buyer].gold)<CIVIL_CASH_RESERVE+CIVIL_PRICE*6:reason="reserve"
-	elif int(actors[supplier].resources["food"])<CIVIL_FOOD_FLOOR+6:reason="stock"
+	elif amount<maxi(4,maxi(int(trait_profile(game,buyer)["proof"]),int(trait_profile(game,supplier)["proof"]))-mini(2,streak-1)):reason="proof"
+	elif int(actors[buyer].gold)<CIVIL_CASH_RESERVE+int(trait_profile(game,buyer)["reserve"])+CIVIL_PRICE*6:reason="reserve"
+	elif int(actors[supplier].resources["food"])<CIVIL_FOOD_FLOOR+int(trait_profile(game,supplier)["stock"])+6:reason="stock"
 	else:
 		for other:String in civil_pacts:
 			if other==supplier or civil_pacts[other]["supplier"] in [supplier,buyer]:reason="commitment";break
@@ -384,7 +421,7 @@ func _pact_finish(game,actors:Dictionary,prior:Dictionary,demand:Dictionary,deli
 			_pact_event(game,buyer,supplier,"no_need","no_need",0,pact["until"])
 		else:
 			pact["misses"]+=1
-			var why:="alternative" if not row.is_empty() else ("reserve" if actors[buyer].gold<CIVIL_CASH_RESERVE+CIVIL_PRICE else "stock")
+			var why:="alternative" if not row.is_empty() else ("reserve" if actors[buyer].gold<_cash_floor(game,buyer)+CIVIL_PRICE else "stock")
 			_pact_event(game,buyer,supplier,"missed",why,0,pact["until"])
 			if pact["misses"]>=2:
 				_pact_event(game,buyer,supplier,"ended","two_misses",0,pact["until"])
@@ -400,16 +437,21 @@ func _civil_agreement(game,buyer:String,supplier:String,streak:int) -> Dictionar
 	var third_parties:Array=game.participants.duplicate()
 	third_parties.sort()
 	var shared:=""
+	var shared_count:=0
 	for peer:String in third_parties:
 		if peer in [buyer,supplier]:continue
 		var a:String=game.diplomacy.relation(buyer,peer)
 		var b:String=game.diplomacy.relation(supplier,peer)
 		if (a=="ally" and b=="war") or (a=="war" and b=="ally"):
 			result["decision"]="third_conflict";result["third"]=peer;return result
-		if a=="ally" and b=="ally" and shared.is_empty():shared=peer
+		if a=="ally" and b=="ally":
+			shared_count+=1
+			if shared.is_empty():shared=peer
 	if shared.is_empty():
 		result["decision"]="no_shared_ally";return result
-	if economies[buyer].gold<CIVIL_CASH_RESERVE+CIVIL_AGREEMENT_FEE or economies[supplier].gold<CIVIL_CASH_RESERVE+CIVIL_AGREEMENT_FEE:
+	if traits_enabled and shared_count<2 and maxi(int(trait_profile(game,buyer)["alliance_min"]),int(trait_profile(game,supplier)["alliance_min"]))>=10:
+		result["decision"]="strategic_restraint";return result
+	if economies[buyer].gold<_cash_floor(game,buyer)+CIVIL_AGREEMENT_FEE or economies[supplier].gold<_cash_floor(game,supplier)+CIVIL_AGREEMENT_FEE:
 		result["decision"]="reserve";return result
 	if game.diplomacy.change(buyer,supplier,"ally"):
 		economies[buyer].gold-=CIVIL_AGREEMENT_FEE
@@ -440,9 +482,9 @@ func _civilian_exchange(game, previous:Array[Dictionary]) -> void:
 	var used:Dictionary={}
 	for buyer:String in buyers:
 		var wallet=actors[buyer]
-		if used.has(buyer) or int(wallet.resources["food"])>=CIVIL_FOOD_TARGET or wallet.gold<CIVIL_CASH_RESERVE+CIVIL_PRICE:continue
+		if used.has(buyer) or int(wallet.resources["food"])>=CIVIL_FOOD_TARGET or wallet.gold<_cash_floor(game,buyer)+CIVIL_PRICE:continue
 		var suppliers:Array=active.keys().filter(func(peer):
-			return peer!=buyer and not used.has(peer) and reserved.get(peer,buyer)==buyer and _civil_relation(game,buyer,peer) in ["peace","ally","truce"] and int(actors[peer].resources["food"])>CIVIL_FOOD_FLOOR)
+			return peer!=buyer and not used.has(peer) and reserved.get(peer,buyer)==buyer and _civil_relation(game,buyer,peer) in ["peace","ally","truce"] and int(actors[peer].resources["food"])>_food_floor(game,peer))
 		if suppliers.is_empty():continue
 		var prior:Dictionary={}
 		for row:Dictionary in previous:
@@ -454,6 +496,10 @@ func _civilian_exchange(game, previous:Array[Dictionary]) -> void:
 			if b==promised:return false
 			if a==prior.get("supplier"):return true
 			if b==prior.get("supplier"):return false
+			if traits_enabled:
+				var x:int=_partner_score(game,buyer,a,int(actors[a].resources["food"]))
+				var y:int=_partner_score(game,buyer,b,int(actors[b].resources["food"]))
+				return x>y if x!=y else str(a)<str(b)
 			var aa:bool=_civil_relation(game,buyer,a)=="ally";var bb:bool=_civil_relation(game,buyer,b)=="ally"
 			if aa!=bb:return aa
 			var x:int=actors[a].resources["food"];var y:int=actors[b].resources["food"]
@@ -462,7 +508,7 @@ func _civilian_exchange(game, previous:Array[Dictionary]) -> void:
 		var exporter=actors[supplier]
 		var under_pact:bool=prior_pacts.get(buyer,{}).get("supplier")==supplier
 		var cap:int=PACT_EXCHANGE_CAP if under_pact else CIVIL_EXCHANGE_CAP
-		var amount:int=mini(cap,mini(CIVIL_FOOD_TARGET-int(wallet.resources["food"]),mini(int(exporter.resources["food"])-CIVIL_FOOD_FLOOR,floori(float(wallet.gold-CIVIL_CASH_RESERVE)/CIVIL_PRICE))))
+		var amount:int=mini(cap,mini(CIVIL_FOOD_TARGET-int(wallet.resources["food"]),mini(int(exporter.resources["food"])-_food_floor(game,supplier),floori(float(wallet.gold-_cash_floor(game,buyer))/CIVIL_PRICE))))
 		if amount<=0:continue
 		var paid:int=amount*CIVIL_PRICE
 		wallet.gold-=paid;exporter.gold+=paid
@@ -473,7 +519,7 @@ func _civilian_exchange(game, previous:Array[Dictionary]) -> void:
 		if under_pact:receipt["pact"]=true
 		last_actions.append(receipt)
 		deliveries[buyer]=receipt
-		if pact_enabled and not under_pact and not prior_pacts.has(buyer):_pact_offer(game,actors,buyer,supplier,amount)
+		if pact_enabled and not under_pact and not prior_pacts.has(buyer):_pact_offer(game,actors,buyer,supplier,amount,streak)
 		used[buyer]=true;used[supplier]=true
 	if pact_enabled:_pact_finish(game,actors,prior_pacts,demand,deliveries)
 

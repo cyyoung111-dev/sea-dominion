@@ -925,6 +925,7 @@ func _start_campaign() -> void:
 		if int(_selected(start_scope,0))==0 and not participant_toggle.button_pressed and str(_selected(start_goal,"national"))!="world":
 			campaign.ai.enable_background(campaign)
 		campaign.ai.enable_civil_pacts(campaign)
+		campaign.ai.enable_diplomatic_traits(campaign)
 	_show_game()
 	_refresh_campaign()
 	message.text = "" if campaign.turn == 1 else "함대를 선택해 작전을 시작하세요."
@@ -11968,6 +11969,7 @@ func _render_foreign_council_link() -> void:
 		var repeat:bool=campaign.NationalPolicyPlan.repeat_refusal(campaign,alliance)
 		alliance_btn.disabled=alliance.has("error") or repeat;alliance_btn.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		if repeat:_label(panel,"같은 거절 조건이 유지됩니다. 실제 계약 이행 또는 상대국 조건 변화부터 검토하세요.").name="ForeignAllianceRepeatBlocked"
+		if not alliance.has("error") and alliance.has("personality"):_label(panel,"상대 외교 성향 · "+str(alliance["personality"])).name="ForeignDiplomaticTrait"
 		if not alliance.has("error"):_label(panel,"외교 조건 %d / %d · %s" % [alliance["response"],alliance["minimum"],"수락 시 %d백만" % alliance["cost"] if alliance["accepted"] else "거절 비용 없음"])
 	_render_treaty_trade_bridge(panel,partner)
 	var follow: Dictionary=_selected_headquarters_followup(partner)
@@ -12423,6 +12425,8 @@ func _render_world_council(parent:VBoxContainer,brief:Dictionary) -> void:
 			link.custom_minimum_size.y=44
 		if changed.size()>3:_label(panel,"그 외 %d건 · 외교 화면에서 전체 관계 확인" % (changed.size()-3))
 	var pact_events:Array=campaign.ai.pact_history(campaign)
+	if campaign.ai.traits_enabled:
+		_label(panel,"자국 외교 기본 성향 · "+str(campaign.ai.trait_profile(campaign,campaign.side)["label"])+" · 실제 상대국 판단과 다름").name="InternationalDiplomaticTraits"
 	if campaign.ai.pact_enabled:
 		_label(panel,"AI 통상 협정 %d건 · 우선 공급 상한 %s (실제 보유량·예비금 한도)" % [campaign.ai.civil_pacts.size(),_tonnes(campaign.ai.PACT_EXCHANGE_CAP)]).name="InternationalPacts"
 		pact_events.sort_custom(func(a,b):
@@ -12432,8 +12436,9 @@ func _render_world_council(parent:VBoxContainer,brief:Dictionary) -> void:
 		for i:int in range(mini(3,pact_events.size())):
 			var event:Dictionary=pact_events[i]
 			var result:String={"signed":"협정 수락","refused":"협정 보류","fulfilled":"실제 이행","no_need":"필요량 충족·미발주","missed":"미이행","ended":"협정 종료","expired":"기간 종료"}.get(event["state"],"")
-			var reason:String={"trade":"교역 실적","reserve":"예비금 부족","stock":"공급 여유 부족","relation":"외교 관계","third_conflict":"제3국 이해 충돌","commitment":"다른 약속","port":"항구 운영 중단","duration":"기간 만료","alternative":"대체 거래","two_misses":"연속 미이행","no_need":"현재 수요 없음"}.get(event["reason"],"")
+			var reason:String={"trade":"교역 실적","reserve":"예비금 부족","stock":"공급 여유 부족","relation":"외교 관계","third_conflict":"제3국 이해 충돌","commitment":"다른 약속","port":"항구 운영 중단","duration":"기간 만료","alternative":"대체 거래","two_misses":"연속 미이행","no_need":"현재 수요 없음","proof":"교역 실적 부족"}.get(event["reason"],"")
 			_label(panel,"%d턴 %s ↔ %s · %s · %s / 실제 %s" % [event["month"],_nation_name(event["side"]),_nation_name(event["supplier"]),result,reason,_tonnes(event["amount"])]).name="InternationalPactEvent_"+str(i)
+			if campaign.ai.traits_enabled:_label(panel,"현재 성향 · %s / %s" % [campaign.ai.trait_profile(campaign,event["side"])["label"],campaign.ai.trait_profile(campaign,event["supplier"])["label"]])
 		if pact_events.size()>3:_label(panel,"그 외 협정 결과 %d건" % (pact_events.size()-3))
 	var civil:Array=campaign.ai.civil_history(campaign)
 	if not campaign.ai.background_economies.is_empty():
@@ -12446,7 +12451,7 @@ func _render_world_council(parent:VBoxContainer,brief:Dictionary) -> void:
 		_label(panel,"최근 3개월 AI 민간 교역 상대 %d건 · 실제 이행" % civil.size()).name="InternationalCivilExchange"
 		for i:int in range(mini(3,civil.size())):
 			var row:Dictionary=civil[i]
-			var decision:String={"delivered":"교역 이행","accepted":"반복 이행 후 동맹 수락","third_conflict":"제3국 이해관계로 동맹 보류","historical_conflict":"역사적 관계로 동맹 보류","no_shared_ally":"공통 우호관계 부족으로 동맹 보류","reserve":"재정 예비금 부족으로 동맹 보류"}.get(row["decision"],"교역 이행")
+			var decision:String={"delivered":"교역 이행","accepted":"반복 이행 후 동맹 수락","third_conflict":"제3국 이해관계로 동맹 보류","historical_conflict":"역사적 관계로 동맹 보류","no_shared_ally":"공통 우호관계 부족으로 동맹 보류","strategic_restraint":"독립·중립 성향으로 동맹 보류","reserve":"재정 예비금 부족으로 동맹 보류"}.get(row["decision"],"교역 이행")
 			var line:String="%d턴 %s → %s · 식량 %s / %d백만 · %s" % [row["month"],_nation_name(row["supplier"]),_nation_name(row["side"]),_tonnes(row["amount"]),row["paid"],decision]
 			if not str(row["third"]).is_empty():line+=" · "+_nation_name(row["third"])
 			if row["fee"]>0:line+=" · 각각 %d백만 협정비" % row["fee"]
