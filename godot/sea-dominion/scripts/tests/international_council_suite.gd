@@ -360,6 +360,65 @@ func _ai_strategy_followup(ui,saver) -> void:
 		check(ui.advisor_details.find_child("InternationalAIStrategy_fi",true,false).is_visible_in_tree(),"Background national strategy accessible in expanded report")
 	ui._close_council();ui.campaign=previous;ui._show_game();ui._refresh_campaign();ui.get_tree().root.size=old_size;await frames(ui.get_tree())
 
+func _civil_competition_followup(ui,saver) -> void:
+	var original=ui.campaign
+	var old_size:Vector2i=ui.get_tree().root.size
+	var g:=Game.new()
+	check(g.start("pt",0,["pt","es","fr","uk","de"]),"Competition fixture starts")
+	Historic.configure_regular(g);g.enable_staff_council();g.ai.enable_background(g);g.ai.enable_civil_pacts(g);g.ai.enable_diplomatic_traits(g);g.ai.enable_national_strategy(g);g.ai.enable_trade_competition(g)
+	var a:Dictionary=g.ai._civil_actors()
+	for side:String in a:
+		a[side].gold=500;a[side].resources["food"]=140
+	g.diplomacy.change("es","fr","peace");g.diplomacy.change("uk","fr","peace")
+	a["es"].resources["food"]=125;a["uk"].resources["food"]=120;a["fr"].resources["food"]=400
+	g.ai.national_strategy["fr"]["focus"]="cash";g.ai.national_strategy["fr"]["policy"]="trade"
+	var before:Dictionary=g.monthly_snapshot()
+	var cash:int=0;var food:int=0
+	for side:String in a:cash+=a[side].gold;food+=a[side].resources["food"]
+	g.ai._civilian_exchange(g,[])
+	check(g.ai.competition_history.size()==1,"A real scarce supplier awards one of two bidders")
+	if g.ai.competition_history.is_empty():return
+	var record:Dictionary=g.ai.competition_history[0]
+	var loser:String=record["rival"];var winner:String=record["winner"]
+	check(record["supplier"]=="fr" and winner in ["es","uk"] and loser in ["es","uk"] and winner!=loser,"Three actual countries in competition")
+	check(int(record["won"])>0 and record["received"]==0 and record["alternative"]=="","Denied buyer observes unmet demand without invented cargo")
+	check(a[winner].resources["food"]>125 if winner=="es" else a[winner].resources["food"]>120,"Actual winning buyer receives stock")
+	var cash_after:int=0;var food_after:int=0
+	for side:String in a:cash_after+=a[side].gold;food_after+=a[side].resources["food"]
+	check(cash_after==cash and food_after==food and g.monthly_snapshot()==before,"Civilian competition conserves money and stock; no player debit")
+	# Alternative supplier delivers in a fresh controlled month. The prior month
+	# is deliberately cleared of pacts to isolate competition from pact priority.
+	g.turn=2;g.ai.civil_pacts.clear();g.ai.last_actions.clear()
+	for side:String in a:a[side].resources["food"]=140
+	a["es"].resources["food"]=125;a["uk"].resources["food"]=120;a["fr"].resources["food"]=500
+	a["de"].resources["food"]=170;g.diplomacy.change("es","de","peace");g.diplomacy.change("uk","de","peace")
+	g.ai._civilian_exchange(g,[])
+	var latest:Dictionary={}
+	for row:Dictionary in g.ai.competition_history:
+		if row["month"]==2:latest=row
+	check(not latest.is_empty() and latest.get("alternative")=="de" and int(latest.get("received",0))>0,"Actual rival can negotiate alternate and receives real stock")
+	g.turn=3
+	var snap:Dictionary=saver.snapshot(g)
+	var restored:=Game.new()
+	check(saver.restore(restored,JSON.parse_string(JSON.stringify(snap))) and restored.ai.competition_enabled and restored.ai.competition_history==g.ai.competition_history,"Negotiation outcomes persist and revalidate")
+	var old:Dictionary=snap.duplicate(true);old["ai_staff"].erase("civil_competition")
+	var legacy:=Game.new()
+	check(saver.restore(legacy,old) and not legacy.ai.competition_enabled and legacy.ai.competition_history.is_empty(),"Older saved campaigns retain existing economics")
+	# A failed quarter with actual unresolved contest changes the next plan.
+	g.turn=4;a[loser].gold=500;a[loser].resources["food"]=500;a[loser].resources["steel"]=200;a[loser].resources["parts"]=200
+	g.ai.national_strategy[loser]={"start":1,"focus":"commerce","policy":"trade","baseline":0,"target":12,"actual":0,"settled":3,"months":3,"status":"missed","reason":"identity"}
+	g.ai._strategy_begin(g)
+	check(g.ai.national_strategy[loser]["reason"]=="competition" and g.ai.national_strategy[loser]["focus"]=="food","Actual unmet prior competition changes next quarter policy")
+	ui.campaign=g;ui.playtest_session=false;ui._close_council();ui._show_game();ui._refresh_campaign();ui.get_tree().root.size=Vector2i(360,740)
+	ui._toggle_advisors();ui._choose_advisor_category("priority");await frames(ui.get_tree())
+	check(ui.advisor_details.find_child("InternationalCompetition",true,false)!=null and ui.advisor_details.find_child("InternationalCompetition_0",true,false)!=null,"Actual mobile council reports prior actual supply contest")
+	var review:Button=ui.advisor_details.find_child("InternationalCompetitionReview",true,false)
+	check(review!=null and review.size.y>=44,"Relevant core country has a mobile-friendly trade review")
+	if review!=null:
+		review.pressed.emit();await frames(ui.get_tree())
+		check(ui.advisor_category=="foreign","Competition review opens actual foreign council")
+	ui._close_council();ui.campaign=original;ui._show_game();ui._refresh_campaign();ui.get_tree().root.size=old_size;await frames(ui.get_tree())
+
 func run(ui,saver):
 	var original=ui.campaign
 	var tree:SceneTree=ui.get_tree()
@@ -461,4 +520,5 @@ func run(ui,saver):
 	await _civil_pact_followup(ui,saver)
 	await _diplomatic_traits_followup(ui,saver)
 	await _ai_strategy_followup(ui,saver)
+	await _civil_competition_followup(ui,saver)
 	print("INTERNATIONAL_COUNCIL_CHECKS ",n," failures ",failures)
