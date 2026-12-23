@@ -10096,6 +10096,7 @@ func _refresh_first_turn() -> void:
 	advisor_note.text = ["1. 제안 · 아직 집행 전","2. 토론 · 참모들의 판단","3. 결정 · 집행 또는 보류"][advisor_scene_step] if debating else ("%s · 현재 안건 %d건" % [lane_title,count] if advisor_result.is_empty() else advisor_result+"\n현재 안건 %d건" % count)
 	var compact_note := advisor_note.text
 	if not debating and not playtest_session:
+		compact_note += " · 상설 보직 7개"
 		advisor_note.text+="\n상설 보직 7개 중 이번 달 검토할 안건 수입니다. 보직과 안건의 수는 같지 않을 수 있습니다."
 	advisor_note.tooltip_text = advisor_note.text
 	advisor_note.set_meta("council_header_full",advisor_note.text)
