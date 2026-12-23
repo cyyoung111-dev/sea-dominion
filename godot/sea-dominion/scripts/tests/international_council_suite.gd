@@ -170,6 +170,94 @@ func _recommended_scope_followup(ui,saver) -> void:
 	check(ui.advisor_details.find_child("InternationalBackground",true,false)!=null,"Next meeting distinguishes background civil countries")
 	ui._close_council();ui.campaign=previous;ui._show_game();ui._refresh_campaign();await frames(ui.get_tree())
 
+func _civil_pact_followup(ui,saver) -> void:
+	var previous=ui.campaign
+	var old_size:Vector2i=ui.get_tree().root.size
+	var g:=Game.new()
+	check(g.start("pt",0,["pt","es","fr","uk","de"]),"Pact fixture starts")
+	Historic.configure_regular(g);g.enable_staff_council();g.ai.enable_background(g);g.ai.enable_civil_pacts(g)
+	var buyer=g.ai.economies["es"]
+	var seller=g.ai.background_economies["br"]
+	var actors:Dictionary=g.ai._civil_actors()
+	for e in actors.values():e.resources["food"]=140;e.gold=500
+	buyer.resources["food"]=0;seller.resources["food"]=800
+	var player:Dictionary=g.monthly_snapshot()
+	g.ai._civilian_exchange(g,[])
+	check(g.ai.civil_pacts.has("es") and g.ai.civil_pacts.get("es",{}).get("supplier")=="br" and g.ai.civil_pacts.get("es",{}).get("until")==4,"Actual delivery creates time-bounded offstage pact")
+	check(buyer.resources["food"]==12 and buyer.gold==476 and seller.resources["food"]==788 and seller.gold==524,"Signing does not invent instant additional goods or charges")
+	check(g.monthly_snapshot()==player,"Pact does not spend player funds")
+	g.turn+=1
+	check(g.ai.pact_events(g).any(func(r):return r["state"]=="signed" and r["side"]=="es"),"New pact is a recorded next-month diplomatic event")
+	var loaded:=Game.new()
+	check(saver.restore(loaded,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and loaded.ai.pact_enabled and loaded.ai.civil_pacts==g.ai.civil_pacts,"Pact terms survive save and restore")
+	ui.campaign=g;ui.playtest_session=false;ui._close_council();ui._show_game();ui._refresh_campaign()
+	ui.get_tree().root.size=Vector2i(360,740)
+	ui._toggle_advisors();ui._choose_advisor_category("priority");await frames(ui.get_tree())
+	check(ui.advisor_details.find_child("InternationalPacts",true,false)!=null and ui.advisor_details.find_child("InternationalPactEvent_0",true,false)!=null,"Actual mobile-width next meeting renders pact and event")
+	ui._close_council()
+	buyer.resources["food"]=0;seller.resources["food"]=800
+	buyer.gold=500;seller.gold=500;g.ai.last_actions.clear()
+	g.ai._civilian_exchange(g,[])
+	var deliveries:Array[Dictionary]=g.ai.civil_receipts(g,g.ai.last_actions,g.turn)
+	check(deliveries.any(func(r):return r["side"]=="es" and r.get("pact",false) and r["amount"]==18) and buyer.resources["food"]==18 and buyer.gold==464 and seller.resources["food"]==782 and seller.gold==536,"Next month actual contracted capacity 18 versus spot 12")
+	check(g.ai.civil_pacts.get("es",{}).get("delivered")==18,"Pact progress is actual delivery")
+	g.turn+=1
+	check(g.ai.pact_events(g).any(func(r):return r["state"]=="fulfilled" and r["amount"]==18),"Following council sees real execution")
+	# Two months of actual need but insufficient cash terminates commitment.
+	for month:int in range(2):
+		buyer.resources["food"]=0;buyer.gold=75
+		seller.resources["food"]=800
+		g.ai.last_actions.clear();g.ai._civilian_exchange(g,[])
+		g.turn+=1
+	check(not g.ai.civil_pacts.has("es") and g.ai.pact_events(g).any(func(r):return r["state"]=="ended" and r["reason"]=="two_misses"),"Two verified missed months end pact, no fabricated delivery")
+	# Refusal must not prevent legal spot commerce or fabricate an alliance.
+	buyer.resources["food"]=0;buyer.gold=500;seller.resources["food"]=162;seller.gold=500
+	g.ai.last_actions.clear();g.ai._civilian_exchange(g,[])
+	var spot:Array[Dictionary]=g.ai.civil_receipts(g,g.ai.last_actions,g.turn)
+	check(spot.any(func(r):return r["side"]=="es" and r["amount"]==12) and not g.ai.civil_pacts.has("es"),"Supplier reserve causes agreement refusal after real spot trade")
+	g.turn+=1
+	check(g.ai.pact_events(g).any(func(r):return r["state"]=="refused" and r["reason"]=="stock"),"Refused accord reason appears in following meeting")
+	# A competing commitment is a refusal, not an artificial diplomatic break.
+	var contest:=Game.new()
+	check(contest.start("pt",0,["pt","es","fr","uk","de"]),"Core diplomatic fixture starts")
+	Historic.configure_regular(contest);contest.enable_staff_council();contest.ai.enable_civil_pacts(contest)
+	contest.diplomacy.change("es","fr","peace");contest.diplomacy.change("es","uk","ally");contest.diplomacy.change("fr","uk","war")
+	for e in contest.ai._civil_actors().values():e.gold=500;e.resources["food"]=140
+	contest.ai.economies["es"].resources["food"]=0;contest.ai.economies["fr"].resources["food"]=500
+	contest.ai._civilian_exchange(contest,[]);contest.turn+=1
+	check(contest.ai.pact_events(contest).any(func(r):return r["state"]=="refused" and r["reason"]=="third_conflict") and contest.diplomacy.relation("es","fr")=="peace","Third-country conflict refuses accord without changing political relation")
+	# Normal month, followed by actual journal and reload. No synthetic
+	# relationship changes are required to form the background trade pact.
+	var actual:=Game.new()
+	check(actual.start("pt",0,["pt","es","fr","uk","de"]),"Full monthly pact fixture starts")
+	Historic.configure_regular(actual);actual.enable_staff_council();actual.ai.enable_background(actual);actual.ai.enable_civil_pacts(actual)
+	for e in actual.ai._civil_actors().values():e.gold=1500;e.resources["food"]=140
+	actual.ai.economies["es"].resources["food"]=0;actual.ai.background_economies["br"].resources["food"]=900
+	check(actual.advance(),"Real campaign advances with accord proposals")
+	var journal:Array=actual.last_settlement_record().get("civil_pact_events",[])
+	check(not journal.is_empty() and journal==actual.ai.pact_events(actual),"Actual game journals accord outcomes")
+	var actual_load:=Game.new()
+	check(saver.restore(actual_load,JSON.parse_string(JSON.stringify(saver.snapshot(actual)))) and actual_load.ai.pact_history(actual_load)==actual.ai.pact_history(actual),"Pact journal survives actual monthly save")
+	# Exercise expiry without manufacturing demand or delivered goods.
+	var exp:=Game.new()
+	check(exp.start("pt",0,["pt","es","fr"]),"Expiry fixture starts")
+	Historic.configure_regular(exp);exp.enable_staff_council();exp.ai.enable_civil_pacts(exp)
+	exp.diplomacy.change("es","fr","peace")
+	for e in exp.ai._civil_actors().values():e.gold=500;e.resources["food"]=140
+	exp.ai.economies["es"].resources["food"]=0;exp.ai.economies["fr"].resources["food"]=800
+	exp.ai._civilian_exchange(exp,[])
+	check(exp.ai.civil_pacts.has("es"),"Expiry fixture has actual commercial pact")
+	for month:int in range(2,6):
+		exp.turn=month
+		exp.ai.economies["es"].resources["food"]=140;exp.ai.last_actions.clear()
+		exp.ai._civilian_exchange(exp,[])
+	exp.turn+=1
+	check(not exp.ai.civil_pacts.has("es") and exp.ai.pact_events(exp).any(func(r):return r["state"]=="expired"),"Expiry closes agreement instead of perpetual auto-renew")
+	var legacy:Dictionary=saver.snapshot(g);legacy["ai_staff"].erase("civil_pacts")
+	var old:=Game.new()
+	check(saver.restore(old,legacy) and not old.ai.pact_enabled and old.ai.civil_pacts.is_empty(),"Old campaign does not invent pacts")
+	ui.campaign=previous;ui._show_game();ui._refresh_campaign();ui.get_tree().root.size=old_size;await frames(ui.get_tree())
+
 func run(ui,saver):
 	var original=ui.campaign
 	var tree:SceneTree=ui.get_tree()
@@ -268,4 +356,5 @@ func run(ui,saver):
 	await frames(tree)
 	await _civil_exchange_followup(ui,saver)
 	await _recommended_scope_followup(ui,saver)
+	await _civil_pact_followup(ui,saver)
 	print("INTERNATIONAL_COUNCIL_CHECKS ",n," failures ",failures)
