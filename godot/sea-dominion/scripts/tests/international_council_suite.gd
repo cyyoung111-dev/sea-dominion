@@ -139,7 +139,9 @@ func _recommended_scope_followup(ui,saver) -> void:
 	check(g.start("pt",0,scenario.recommended_participants("pt",1939)),"Recommended game starts")
 	Historic.configure_regular(g);g.enable_staff_council()
 	var original_fleets:int=g.naval.fleets.size()
+	var historical_ports:Array=g.ports.duplicate(true)
 	g.ai.enable_background(g)
+	check(g.ports==historical_ports,"Background initialization preserves every live port")
 	check(g.participants.size()==5 and g.ai.background_economies.size()==22 and g.naval.fleets.size()==original_fleets,"All countries represented without fleet inflation")
 	var core=g.ai.economies["es"]
 	var offstage=g.ai.background_economies["br"]
@@ -152,9 +154,11 @@ func _recommended_scope_followup(ui,saver) -> void:
 	check(receipt.any(func(r):return r["side"]=="es" and r["supplier"]=="br") and core.resources["food"]==12 and core.gold==476 and offstage.resources["food"]==788 and offstage.gold==524,"Offstage export really changes core resources and both wallets")
 	check(g.monthly_snapshot()==before and not g.participants.has("br") and not g.diplomacy.relations.has("br"),"No invisible player charge or false active diplomacy")
 	g.turn+=1
+	g.ports[14]["port"]=5;g.ports[14]["damage"]=32
 	var stored:Dictionary=saver.snapshot(g)
 	var loaded:=Game.new()
 	check(saver.restore(loaded,JSON.parse_string(JSON.stringify(stored))) and loaded.ai._background_snapshot()==g.ai._background_snapshot() and loaded.ai.civil_history(loaded)==g.ai.civil_history(g),"Background wallets and receipts survive load")
+	check(int(loaded.ports[14]["port"])==5 and int(loaded.ports[14]["damage"])==32,"Restoring background preserves damaged and improved saved ports")
 	var legacy:Dictionary=stored.duplicate(true);legacy["ai_staff"].erase("background")
 	var old:=Game.new()
 	check(saver.restore(old,legacy) and old.ai.background_economies.is_empty(),"Existing save never silently activates background countries")

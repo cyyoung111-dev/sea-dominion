@@ -69,7 +69,7 @@ func enable_background(game) -> void:
 	for side:String in GOALS.data:
 		if game.participants.has(side):continue
 		var e=ECONOMY.new()
-		e.initialize(game.ports,side)
+		e.initialize([],side) # Do not reset live historical or saved port levels.
 		e.oil_sector_rate=Historic.sector_rate(side,game.year)
 		e.material_storage_balance=game.economy.material_storage_balance
 		e.surplus_balance=game.economy.surplus_balance
@@ -99,7 +99,7 @@ func _restore_background(game, raw:Variant) -> void:
 		for key:String in ["steel","food","oil","parts"]:
 			if not game._plan_int(stocks.get(key),0,9999):return
 		var e=ECONOMY.new()
-		e.initialize(game.ports,side)
+		e.initialize([],side) # Do not reset live historical or saved port levels.
 		e.material_storage_balance=game.economy.material_storage_balance
 		e.surplus_balance=game.economy.surplus_balance
 		e.policy_tradeoffs=game.economy.policy_tradeoffs
