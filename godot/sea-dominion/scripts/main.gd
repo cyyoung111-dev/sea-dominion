@@ -927,6 +927,7 @@ func _start_campaign() -> void:
 		campaign.ai.enable_civil_pacts(campaign)
 		campaign.ai.enable_diplomatic_traits(campaign)
 		campaign.ai.enable_national_strategy(campaign)
+		campaign.ai.enable_trade_competition(campaign)
 	_show_game()
 	_refresh_campaign()
 	message.text = "" if campaign.turn == 1 else "함대를 선택해 작전을 시작하세요."
@@ -12441,7 +12442,7 @@ func _render_world_council(parent:VBoxContainer,brief:Dictionary) -> void:
 			var host:=panel if i<3 else extra
 			var purpose:String=str(GOALS.data[side][1])
 			var status:String={"active":"진행","met":"달성","missed":"미달"}.get(plan["status"],"")
-			var reason:String={"identity":"국가 특성","reserve":"재정 부족","food":"식량 부족","industry":"생산 기반","adaptation":"이전 분기 미달 후 전략 변경"}.get(plan["reason"],"")
+			var reason:String={"identity":"국가 특성","reserve":"재정 부족","food":"식량 부족","industry":"생산 기반","adaptation":"이전 분기 미달 후 전략 변경","competition":"공급 경쟁 및 실물 부족 후 전략 변경"}.get(plan["reason"],"")
 			_label(host,"%s · %s\n%s %d → %d / 목표 %d · %d/3개월 · %s (%s)" % [_nation_name(side),purpose,focus_names[plan["focus"]],plan["baseline"],plan["actual"],plan["target"],plan["months"],status,reason]).name="InternationalAIStrategy_"+side
 			var prior:Dictionary=plan.get("previous",{})
 			if not prior.is_empty():_label(host,"이전 분기 %s %d/%d · %s" % [focus_names[prior["focus"]],prior["actual"],prior["target"],"달성" if prior["status"]=="met" else "미달"])
@@ -12451,6 +12452,33 @@ func _render_world_council(parent:VBoxContainer,brief:Dictionary) -> void:
 			panel.add_child(extra)
 			more.pressed.connect(func():extra.visible=not extra.visible)
 		else:extra.free()
+	if campaign.ai.competition_enabled and not campaign.ai.competition_history.is_empty():
+		_label(panel,"다국간 공급 협상 · 최근 3개월 실제 교역 경쟁").name="InternationalCompetition"
+		var rows:Array=campaign.ai.competition_history.duplicate()
+		rows.reverse()
+		for i:int in range(mini(3,rows.size())):
+			var row:Dictionary=rows[i]
+			var alternate:String=_nation_name(row["alternative"]) if not row["alternative"].is_empty() else "대체 공급 없음"
+			_label(panel,"%d턴 · %s 공급국: %s 선택 (%s 실제 인도)\n%s 요청 %s → %s %s / 미충족 %s" % [row["month"],_nation_name(row["supplier"]),_nation_name(row["winner"]),_tonnes(row["won"]),_nation_name(row["rival"]),_tonnes(row["wanted"]),alternate,_tonnes(row["received"]),_tonnes(maxi(0,int(row["wanted"])-int(row["received"])))]).name="InternationalCompetition_"+str(i)
+		var relevant:String=""
+		for row:Dictionary in rows:
+			for candidate:String in [row["supplier"],row["alternative"],row["rival"]]:
+				if campaign.participants.has(candidate) and candidate!=campaign.side:
+					relevant=candidate;break
+			if not relevant.is_empty():break
+		if not relevant.is_empty():
+			_label(panel,"공급 경쟁으로 인한 실제 타국 결과입니다. 자국 지출은 별도 안건에서 비교합니다.")
+			var comparison:=_button(panel,_nation_name(relevant)+" 외교·교역 대안 검토",_open_world_peer.bind(relevant,campaign.turn,campaign.get_instance_id()))
+			comparison.name="InternationalCompetitionReview";comparison.custom_minimum_size.y=44
+		if rows.size()>3:
+			var details:=VBoxContainer.new()
+			details.visible=false
+			for i:int in range(3,rows.size()):
+				var row:Dictionary=rows[i]
+				_label(details,"%d턴 · %s 공급 경쟁: %s 인도 %s / %s 대체 %s" % [row["month"],_nation_name(row["supplier"]),_nation_name(row["winner"]),_tonnes(row["won"]),_nation_name(row["rival"]),_tonnes(row["received"])])
+			var more:=_button(panel,"다른 경쟁 결과 %d건" % (rows.size()-3),func():pass)
+			more.name="InternationalCompetitionMore";more.custom_minimum_size.y=44
+			panel.add_child(details);more.pressed.connect(func():details.visible=not details.visible)
 	if campaign.ai.traits_enabled:
 		_label(panel,"자국 외교 기본 성향 · "+str(campaign.ai.trait_profile(campaign,campaign.side)["label"])+" · 실제 상대국 판단과 다름").name="InternationalDiplomaticTraits"
 	if campaign.ai.pact_enabled:

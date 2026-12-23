@@ -24,6 +24,8 @@ var pact_enabled := false
 var traits_enabled := false
 var strategy_enabled := false
 var national_strategy:Dictionary={}
+var competition_enabled:=false
+var competition_history:Array[Dictionary]=[]
 const STRATEGY_FOCUS := ["cash","food","industry","commerce"]
 const STRATEGY_POLICY := {"cash":"trade","food":"security","industry":"industry","commerce":"trade"}
 const TRAITS=preload("res://data/diplomatic_personalities.json")
@@ -42,7 +44,7 @@ func opening_capture_cap(turn: int) -> int:
 func initialize(nations: Array, player: String, ports: Array) -> void:
 	economies.clear()
 	background_economies.clear()
-	pact_enabled=false;traits_enabled=false;strategy_enabled=false;civil_pacts.clear();national_strategy.clear()
+	pact_enabled=false;traits_enabled=false;strategy_enabled=false;civil_pacts.clear();national_strategy.clear();competition_enabled=false;competition_history.clear()
 	staff_enabled=false
 	staff_cabinets.clear()
 	staff_results.clear()
@@ -146,17 +148,19 @@ func staff_snapshot() -> Dictionary:
 	if pact_enabled:result["civil_pacts"]=civil_pacts.duplicate(true)
 	if traits_enabled:result["diplomatic_traits"]=true
 	if strategy_enabled:result["national_strategy"]=national_strategy.duplicate(true)
+	if competition_enabled:result["civil_competition"]=competition_history.duplicate(true)
 	return result
 
 func restore_staff(game, raw: Variant) -> void:
 	staff_enabled=game.staff_council_enabled
-	staff_cabinets.clear();staff_results.clear();background_economies.clear();pact_enabled=false;traits_enabled=false;strategy_enabled=false;civil_pacts.clear();national_strategy.clear()
+	staff_cabinets.clear();staff_results.clear();background_economies.clear();pact_enabled=false;traits_enabled=false;strategy_enabled=false;civil_pacts.clear();national_strategy.clear();competition_enabled=false;competition_history.clear()
 	if not staff_enabled:return
 	var source:Dictionary=raw if raw is Dictionary else {}
 	_restore_background(game,source.get("background",{}))
 	_restore_pacts(game,source.get("civil_pacts"))
 	traits_enabled=pact_enabled and source.get("diplomatic_traits",false)==true
 	_restore_national_strategy(game,source.get("national_strategy"))
+	_restore_competition(game,source.get("civil_competition"))
 	var cabinets:Dictionary=source.get("cabinets",{}) if source.get("cabinets",{}) is Dictionary else {}
 	var results:Dictionary=source.get("results",{}) if source.get("results",{}) is Dictionary else {}
 	for side:String in economies:
@@ -236,6 +240,90 @@ func enable_national_strategy(game) -> void:
 		strategy_enabled=true
 		_strategy_begin(game)
 
+func enable_trade_competition(game) -> void:
+	if strategy_enabled and game.turn==1:competition_enabled=true
+
+# Civil offers are not contracts. Only actual settled delivery is recorded.
+# Existing binding civilian pacts take precedence; no player money is charged.
+func _competition_score(game,supplier:String,buyer:String,actors:Dictionary) -> int:
+	var focus:String=national_strategy.get(supplier,{}).get("focus","")
+	var stock:int=int(actors[buyer].resources["food"])
+	var quantity:int=mini(CIVIL_EXCHANGE_CAP,mini(CIVIL_FOOD_TARGET-stock,floori(float(int(actors[buyer].gold)-_cash_floor(game,buyer))/CIVIL_PRICE)))
+	var score:int=_partner_score(game,supplier,buyer,0)
+	# A treasury-focused seller prefers a larger payable order. A trade-focused
+	# seller prefers cooperative counterparts; otherwise greater need matters.
+	if focus=="cash":score+=maxi(0,quantity)*12
+	elif focus=="commerce":score+=maxi(0,quantity)*4
+	else:score+=maxi(0,CIVIL_FOOD_TARGET-stock)
+	return score
+
+func _competition_proposals(game,actors:Dictionary,active:Dictionary,reserved:Dictionary,prior_pacts:Dictionary,previous:Array[Dictionary]) -> Dictionary:
+	var bids:Dictionary={}
+	for buyer:String in active:
+		var e=actors[buyer]
+		if prior_pacts.has(buyer) or int(e.resources["food"])>=CIVIL_FOOD_TARGET or int(e.gold)<_cash_floor(game,buyer)+CIVIL_PRICE:continue
+		var peers:Array=active.keys().filter(func(peer):
+			return peer!=buyer and not reserved.has(peer) and _civil_relation(game,buyer,peer) in ["peace","ally","truce"] and int(actors[peer].resources["food"])>_food_floor(game,peer))
+		if peers.is_empty():continue
+		var old:Dictionary={}
+		for row:Dictionary in previous:
+			if row["side"]==buyer:old=row;break
+		var old_partner:String=old.get("supplier","")
+		peers.sort_custom(func(a,b):
+			if a==b:return false
+			if a==old_partner:return true
+			if b==old_partner:return false
+			var x:int=_partner_score(game,buyer,a,int(actors[a].resources["food"]))
+			var y:int=_partner_score(game,buyer,b,int(actors[b].resources["food"]))
+			return x>y if x!=y else str(a)<str(b))
+		var supplier:String=peers[0]
+		if not bids.has(supplier):bids[supplier]=[]
+		bids[supplier].append(buyer)
+	var contested:Dictionary={}
+	for supplier:String in bids:
+		var contenders:Array=bids[supplier]
+		if contenders.size()<2:continue
+		contenders.sort_custom(func(a,b):
+			var x:int=_competition_score(game,supplier,a,actors)
+			var y:int=_competition_score(game,supplier,b,actors)
+			return x>y if x!=y else str(a)<str(b))
+		contested[supplier]=contenders
+	return contested
+
+func _competition_record(game,contested:Dictionary,deliveries:Dictionary,offered:Dictionary) -> void:
+	if not competition_enabled:return
+	competition_history=competition_history.filter(func(row):return int(row["month"])>=game.turn-2 and int(row["month"])<game.turn)
+	for supplier:String in contested:
+		var contenders:Array=contested[supplier]
+		var winner:String=contenders[0]
+		var delivery:Dictionary=deliveries.get(winner,{})
+		if delivery.get("supplier","")!=supplier or int(delivery.get("amount",0))<=0:continue
+		for i:int in range(1,contenders.size()):
+			var rival:String=contenders[i]
+			var alternative:Dictionary=deliveries.get(rival,{})
+			var target:int=int(offered.get(rival,0))
+			var obtained:int=int(alternative.get("amount",0))
+			competition_history.append({"month":game.turn,"supplier":supplier,"winner":winner,"rival":rival,"won":int(delivery["amount"]),"wanted":target,"received":obtained,"alternative":str(alternative.get("supplier",""))})
+
+func _restore_competition(game,raw:Variant) -> void:
+	competition_history.clear()
+	if not strategy_enabled or not raw is Array:return
+	competition_enabled=true
+	var actors:=_civil_actors()
+	var seen:Dictionary={}
+	for row:Variant in raw:
+		if not row is Dictionary or not game._plan_int(row.get("month"),maxi(1,game.turn-3),game.turn-1):continue
+		var supplier:Variant=row.get("supplier");var winner:Variant=row.get("winner");var rival:Variant=row.get("rival")
+		if not supplier is String or not winner is String or not rival is String or not actors.has(supplier) or not actors.has(winner) or not actors.has(rival) or supplier in [winner,rival] or winner==rival:continue
+		var alternative:Variant=row.get("alternative","")
+		if not alternative is String or (not alternative.is_empty() and (not actors.has(alternative) or alternative in [supplier,winner,rival])):continue
+		if not game._plan_int(row.get("won"),1,CIVIL_EXCHANGE_CAP) or not game._plan_int(row.get("wanted"),1,CIVIL_EXCHANGE_CAP) or not game._plan_int(row.get("received"),0,CIVIL_EXCHANGE_CAP):continue
+		if (int(row["received"])>0)!=not alternative.is_empty():continue
+		var key:String=str(int(row["month"]))+":"+supplier+":"+rival
+		if seen.has(key):continue
+		seen[key]=true
+		competition_history.append({"month":int(row["month"]),"supplier":supplier,"winner":winner,"rival":rival,"won":int(row["won"]),"wanted":int(row["wanted"]),"received":int(row["received"]),"alternative":alternative})
+
 func _strategy_measure(e,focus:String) -> int:
 	match focus:
 		"cash":return int(e.gold)
@@ -284,6 +372,18 @@ func _strategy_begin(game) -> void:
 		elif role=="small":focus="food" if int(profile["stock"])>=12 else "cash"
 		elif role=="major":focus="industry" if int(profile["region"])>=5 else ("commerce" if available else "cash")
 		else:focus="commerce" if available and int(profile["peace"])>=7 else "industry"
+		# Repeated real allocation shortfalls matter even when a different
+		# quarterly target was met. Preserve immediate treasury/industry needs.
+		if competition_enabled and previous.get("status") in ["met","missed"] and reason not in ["reserve","industry"]:
+			var lost:int=0
+			for row:Dictionary in competition_history:
+				if row["rival"]==side and int(row["month"])>=int(previous["start"]):lost+=maxi(0,int(row["wanted"])-int(row["received"]))
+			if lost>=4:
+				if int(e.resources["food"])<_food_floor(game,side)+20:
+					focus="food";reason="competition"
+				elif previous.get("status")=="missed" and previous.get("focus") in ["food","commerce"]:
+					focus="food" if previous["focus"]=="commerce" else "cash"
+					reason="competition"
 		var baseline:int=_strategy_measure(e,focus)
 		var owned:int=game.ports.filter(func(p):return p["owner"]==side).size()
 		var target:int=0
@@ -329,7 +429,7 @@ func _restore_national_strategy(game,raw:Variant) -> void:
 		if not side is String or not actors.has(side):continue
 		var r:Variant=raw[side]
 		if not r is Dictionary or r.get("focus") not in STRATEGY_FOCUS:continue
-		if r.get("policy")!=STRATEGY_POLICY[r["focus"]] or r.get("status") not in ["active","met","missed"] or r.get("reason") not in ["identity","reserve","food","industry","adaptation"]:continue
+		if r.get("policy")!=STRATEGY_POLICY[r["focus"]] or r.get("status") not in ["active","met","missed"] or r.get("reason") not in ["identity","reserve","food","industry","adaptation","competition"]:continue
 		if not game._plan_int(r.get("start"),maxi(1,game.turn-3),game.turn) or (int(r["start"])-1)%3!=0 or not game._plan_int(r.get("months"),0,3):continue
 		if not game._plan_int(r.get("settled"),int(r["start"])-1,game.turn-1) or int(r["settled"])!=int(r["start"])+int(r["months"])-1:continue
 		if not game._plan_int(r.get("actual"),-1000000000,1000000000) or not game._plan_int(r.get("baseline"),-1000000000,1000000000) or not game._plan_int(r.get("target"),0,1000000000):continue
@@ -595,10 +695,23 @@ func _civilian_exchange(game, previous:Array[Dictionary]) -> void:
 	var reserved:Dictionary={}
 	for buyer:String in prior_pacts:
 		if demand.get(buyer,false):reserved[prior_pacts[buyer]["supplier"]]=buyer
+	var contested:Dictionary={}
+	var preferred:Dictionary={}
+	var wanted:Dictionary={}
+	if competition_enabled:
+		contested=_competition_proposals(game,actors,active,reserved,prior_pacts,previous)
+		for supplier:String in contested:
+			var contenders:Array=contested[supplier]
+			var winner:String=contenders[0]
+			reserved[supplier]=winner
+			preferred[winner]=supplier
+			for buyer:String in contenders:
+				wanted[buyer]=mini(CIVIL_EXCHANGE_CAP,CIVIL_FOOD_TARGET-int(actors[buyer].resources["food"]))
 	var buyers:Array=active.keys()
 	buyers.sort_custom(func(a,b):
 		var aa:bool=prior_pacts.has(a);var bb:bool=prior_pacts.has(b)
 		if aa!=bb:return aa
+		if preferred.has(a)!=preferred.has(b):return preferred.has(a)
 		var x:int=actors[a].resources["food"];var y:int=actors[b].resources["food"]
 		return x<y if x!=y else str(a)<str(b))
 	var used:Dictionary={}
@@ -616,6 +729,8 @@ func _civilian_exchange(game, previous:Array[Dictionary]) -> void:
 			var promised:String=prior_pacts.get(buyer,{}).get("supplier","")
 			if a==promised:return true
 			if b==promised:return false
+			if a==preferred.get(buyer,""):return true
+			if b==preferred.get(buyer,""):return false
 			if a==prior.get("supplier"):return true
 			if b==prior.get("supplier"):return false
 			if traits_enabled:
@@ -644,6 +759,7 @@ func _civilian_exchange(game, previous:Array[Dictionary]) -> void:
 		if pact_enabled and not under_pact and not prior_pacts.has(buyer):_pact_offer(game,actors,buyer,supplier,amount,streak)
 		used[buyer]=true;used[supplier]=true
 	if pact_enabled:_pact_finish(game,actors,prior_pacts,demand,deliveries)
+	_competition_record(game,contested,deliveries,wanted)
 
 func advance(game) -> void:
 	var previous:Array[Dictionary]=[]
