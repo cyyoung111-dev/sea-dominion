@@ -22,6 +22,10 @@ const PACT_EXCHANGE_CAP := 18
 const PACT_MONTHS := 3
 var pact_enabled := false
 var traits_enabled := false
+var strategy_enabled := false
+var national_strategy:Dictionary={}
+const STRATEGY_FOCUS := ["cash","food","industry","commerce"]
+const STRATEGY_POLICY := {"cash":"trade","food":"security","industry":"industry","commerce":"trade"}
 const TRAITS=preload("res://data/diplomatic_personalities.json")
 var civil_pacts:Dictionary={}
 const CIVIL_PRICE := 2
@@ -38,7 +42,7 @@ func opening_capture_cap(turn: int) -> int:
 func initialize(nations: Array, player: String, ports: Array) -> void:
 	economies.clear()
 	background_economies.clear()
-	pact_enabled=false;traits_enabled=false;civil_pacts.clear()
+	pact_enabled=false;traits_enabled=false;strategy_enabled=false;civil_pacts.clear();national_strategy.clear()
 	staff_enabled=false
 	staff_cabinets.clear()
 	staff_results.clear()
@@ -120,8 +124,9 @@ func _settle_background(game) -> void:
 	for side:String in background_economies:
 		var e=background_economies[side]
 		if (game.turn-1)%3==0:
-			e.policy="trade" if e.gold<CIVIL_CASH_RESERVE*2 else ("security" if int(e.resources["food"])<CIVIL_FOOD_TARGET else "balanced")
+			e.policy=str(national_strategy[side]["policy"]) if strategy_enabled and national_strategy.has(side) else ("trade" if e.gold<CIVIL_CASH_RESERVE*2 else ("security" if int(e.resources["food"])<CIVIL_FOOD_TARGET else "balanced"))
 		e.settle(game.ports,side,[])
+		_strategy_policy_terms(game,side,e)
 
 func _civil_actors() -> Dictionary:
 	var result:Dictionary=economies.duplicate()
@@ -140,16 +145,18 @@ func staff_snapshot() -> Dictionary:
 	if not background_economies.is_empty():result["background"]=_background_snapshot()
 	if pact_enabled:result["civil_pacts"]=civil_pacts.duplicate(true)
 	if traits_enabled:result["diplomatic_traits"]=true
+	if strategy_enabled:result["national_strategy"]=national_strategy.duplicate(true)
 	return result
 
 func restore_staff(game, raw: Variant) -> void:
 	staff_enabled=game.staff_council_enabled
-	staff_cabinets.clear();staff_results.clear();background_economies.clear();pact_enabled=false;traits_enabled=false;civil_pacts.clear()
+	staff_cabinets.clear();staff_results.clear();background_economies.clear();pact_enabled=false;traits_enabled=false;strategy_enabled=false;civil_pacts.clear();national_strategy.clear()
 	if not staff_enabled:return
 	var source:Dictionary=raw if raw is Dictionary else {}
 	_restore_background(game,source.get("background",{}))
 	_restore_pacts(game,source.get("civil_pacts"))
 	traits_enabled=pact_enabled and source.get("diplomatic_traits",false)==true
+	_restore_national_strategy(game,source.get("national_strategy"))
 	var cabinets:Dictionary=source.get("cabinets",{}) if source.get("cabinets",{}) is Dictionary else {}
 	var results:Dictionary=source.get("results",{}) if source.get("results",{}) is Dictionary else {}
 	for side:String in economies:
@@ -216,9 +223,124 @@ func _staff_plan(game, side: String, economy) -> void:
 	if economy.gold<maxi(100,int(economy.last_upkeep)*2) and peaceful:choice="trade"
 	elif int(economy.resources["food"])<45:choice="security"
 	elif mini(int(economy.resources["steel"]),int(economy.resources["parts"]))<40 and economy.gold>=100:choice="industry"
+	if strategy_enabled and national_strategy.has(side):choice=str(national_strategy[side]["policy"])
 	if economy.policy!=choice:
 		last_actions.append({"side":side,"action":"staff_policy","from":economy.policy,"to":choice,"person":cabinet.get("finance","")})
 		economy.policy=choice
+
+# Quarter plans are observable civilian objectives, not a separate victory
+# score. Country labels use the existing national goal; hard military rules,
+# actual player victory and diplomatic consent remain unchanged.
+func enable_national_strategy(game) -> void:
+	if traits_enabled and game.turn==1:
+		strategy_enabled=true
+		_strategy_begin(game)
+
+func _strategy_measure(e,focus:String) -> int:
+	match focus:
+		"cash":return int(e.gold)
+		"food":return int(e.resources["food"])
+		"industry":return int(e.resources["steel"])+int(e.resources["parts"])
+		_:return 0
+
+func _has_trade_peer(game,side:String,actors:Dictionary) -> bool:
+	# Only a legal political relationship and an actual operating port qualify.
+	var active:Dictionary={}
+	for port:Dictionary in game.ports:
+		if actors.has(port.get("owner")) and int(port.get("damage",100))<40 and int(port.get("order",0))>=60:active[port["owner"]]=true
+	if not active.has(side):return false
+	for peer:String in active:
+		if peer!=side and _civil_relation(game,side,peer) in ["peace","ally","truce"]:return true
+	return false
+
+func _strategy_begin(game) -> void:
+	if not strategy_enabled or (game.turn-1)%3!=0:return
+	var actors:=_civil_actors()
+	for side:String in actors:
+		var previous:Dictionary=national_strategy.get(side,{})
+		if previous.get("start")==game.turn:continue
+		var e=actors[side]
+		var role:String=GOALS.data[side][0]
+		var profile:=trait_profile(game,side)
+		var available:=_has_trade_peer(game,side,actors)
+		var focus:="cash"
+		var reason:="identity"
+		# Urgent actual needs outrank preference. A failed prior plan changes
+		# the next choice only where there is a safe alternative.
+		if int(e.gold)<_cash_floor(game,side)+35:
+			focus="cash";reason="reserve"
+		elif int(e.resources["food"])<_food_floor(game,side)-40:
+			focus="food";reason="food"
+		elif role in ["major","regional"] and mini(int(e.resources["steel"]),int(e.resources["parts"]))<70:
+			focus="industry";reason="industry"
+		elif previous.get("status")=="missed":
+			reason="adaptation"
+			match str(previous.get("focus","")):
+				"cash":focus="food" if role in ["small","neutral"] else "industry"
+				"food":focus="cash"
+				"industry":focus="commerce" if available else "cash"
+				"commerce":focus="food" if role in ["small","neutral"] and int(e.resources["food"])<250 else ("industry" if int(e.resources["steel"])+int(e.resources["parts"])<1000 else "cash")
+		elif role=="neutral":focus="commerce" if available else "cash"
+		elif role=="small":focus="food" if int(profile["stock"])>=12 else "cash"
+		elif role=="major":focus="industry" if int(profile["region"])>=5 else ("commerce" if available else "cash")
+		else:focus="commerce" if available and int(profile["peace"])>=7 else "industry"
+		var baseline:int=_strategy_measure(e,focus)
+		var owned:int=game.ports.filter(func(p):return p["owner"]==side).size()
+		var target:int=0
+		match focus:
+			"cash":target=maxi(_cash_floor(game,side)+35,baseline+35+mini(60,owned*5))
+			"food":target=mini(9999,maxi(135,baseline+15))
+			"industry":target=mini(19998,baseline+20+mini(40,owned*3))
+			"commerce":target=12 if role in ["small","neutral"] else 18
+		var row:Dictionary={"start":game.turn,"focus":focus,"policy":STRATEGY_POLICY[focus],"baseline":baseline,"target":target,"actual":baseline,"settled":game.turn-1,"months":0,"status":"active","reason":reason}
+		if previous.get("status") in ["met","missed"]:
+			row["previous"]={"start":previous["start"],"focus":previous["focus"],"target":previous["target"],"actual":previous["actual"],"status":previous["status"]}
+		national_strategy[side]=row
+
+func _strategy_policy_terms(game,side:String,e) -> void:
+	if not strategy_enabled or not national_strategy.has(side):return
+	var terms:Dictionary=e.policy_month_terms(game.ports,side)
+	var income:int=int(terms["income"]);var cost:int=int(terms["cost"])
+	e.gold+=income-cost
+	e.last_income+=income;e.last_upkeep+=cost
+	e.last_policy_effect["gold"]=income-cost
+
+func _strategy_settle(game) -> void:
+	if not strategy_enabled:return
+	var actors:=_civil_actors()
+	var trade:Array[Dictionary]=civil_receipts(game,last_actions,game.turn)
+	for side:String in national_strategy:
+		if not actors.has(side):continue
+		var row:Dictionary=national_strategy[side]
+		if row["status"]!="active" or int(row["settled"])>=game.turn:continue
+		if row["focus"]=="commerce":
+			for receipt:Dictionary in trade:
+				if side in [receipt["side"],receipt["supplier"]]:row["actual"]+=int(receipt["amount"])
+		else:row["actual"]=_strategy_measure(actors[side],row["focus"])
+		row["settled"]=game.turn;row["months"]+=1
+		if int(row["months"])>=3:row["status"]="met" if int(row["actual"])>=int(row["target"]) else "missed"
+
+func _restore_national_strategy(game,raw:Variant) -> void:
+	national_strategy.clear()
+	if not traits_enabled or not raw is Dictionary:return
+	strategy_enabled=true
+	var actors:=_civil_actors()
+	for side:Variant in raw:
+		if not side is String or not actors.has(side):continue
+		var r:Variant=raw[side]
+		if not r is Dictionary or r.get("focus") not in STRATEGY_FOCUS:continue
+		if r.get("policy")!=STRATEGY_POLICY[r["focus"]] or r.get("status") not in ["active","met","missed"] or r.get("reason") not in ["identity","reserve","food","industry","adaptation"]:continue
+		if not game._plan_int(r.get("start"),maxi(1,game.turn-3),game.turn) or (int(r["start"])-1)%3!=0 or not game._plan_int(r.get("months"),0,3):continue
+		if not game._plan_int(r.get("settled"),int(r["start"])-1,game.turn-1) or int(r["settled"])!=int(r["start"])+int(r["months"])-1:continue
+		if not game._plan_int(r.get("actual"),-1000000000,1000000000) or not game._plan_int(r.get("baseline"),-1000000000,1000000000) or not game._plan_int(r.get("target"),0,1000000000):continue
+		var status:String="active" if int(r["months"])<3 else ("met" if int(r["actual"])>=int(r["target"]) else "missed")
+		if r["status"]!=status:continue
+		var row:Dictionary={"start":int(r["start"]),"focus":r["focus"],"policy":r["policy"],"baseline":int(r["baseline"]),"target":int(r["target"]),"actual":int(r["actual"]),"settled":int(r["settled"]),"months":int(r["months"]),"status":status,"reason":r["reason"]}
+		var old:Variant=r.get("previous")
+		if old is Dictionary and old.get("focus") in STRATEGY_FOCUS and game._plan_int(old.get("start"),int(r["start"])-3,int(r["start"])-3) and game._plan_int(old.get("target"),0,1000000000) and game._plan_int(old.get("actual"),-1000000000,1000000000):
+			var result:String="met" if int(old["actual"])>=int(old["target"]) else "missed"
+			if old.get("status")==result:row["previous"]={"start":int(old["start"]),"focus":old["focus"],"target":int(old["target"]),"actual":int(old["actual"]),"status":result}
+		national_strategy[side]=row
 
 func _staff_settlement(side:String, economy, before: int, resources: Dictionary) -> void:
 	var author:String=staff_cabinets.get(side,{}).get("finance","")
@@ -527,6 +649,7 @@ func advance(game) -> void:
 	var previous:Array[Dictionary]=[]
 	if staff_enabled:previous=civil_history(game)
 	last_actions.clear()
+	_strategy_begin(game)
 	var policy: Dictionary = LEVELS.data.get(difficulty, LEVELS.data["normal"])
 	# One budget across AI countries, per month. Only completed captures of
 	# the player's ports count. Existing AI attacks and alternate orders still run.
@@ -538,6 +661,7 @@ func advance(game) -> void:
 		var before_cash:int=economy.gold
 		var before_resources:Dictionary=economy.resources.duplicate() if staff_enabled else {}
 		economy.settle(game.ports, side, game.naval.lengths(side), 0.8 if int(game.government.cabinet.get(side, 0)) > game.turn else 1.0)
+		_strategy_policy_terms(game,side,economy)
 		if staff_enabled:_staff_settlement(side,economy,before_cash,before_resources)
 		var acted: int = 0
 		for fleet in game.naval.fleets:
@@ -621,6 +745,7 @@ func advance(game) -> void:
 	if staff_enabled:
 		_settle_background(game)
 		_civilian_exchange(game,previous)
+		_strategy_settle(game)
 
 func _reinforce(game, side: String, economy) -> bool:
 	for order in game.naval.construction:

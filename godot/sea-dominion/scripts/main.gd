@@ -926,6 +926,7 @@ func _start_campaign() -> void:
 			campaign.ai.enable_background(campaign)
 		campaign.ai.enable_civil_pacts(campaign)
 		campaign.ai.enable_diplomatic_traits(campaign)
+		campaign.ai.enable_national_strategy(campaign)
 	_show_game()
 	_refresh_campaign()
 	message.text = "" if campaign.turn == 1 else "함대를 선택해 작전을 시작하세요."
@@ -12425,6 +12426,31 @@ func _render_world_council(parent:VBoxContainer,brief:Dictionary) -> void:
 			link.custom_minimum_size.y=44
 		if changed.size()>3:_label(panel,"그 외 %d건 · 외교 화면에서 전체 관계 확인" % (changed.size()-3))
 	var pact_events:Array=campaign.ai.pact_history(campaign)
+	if campaign.ai.strategy_enabled and not campaign.ai.national_strategy.is_empty():
+		_label(panel,"AI 국가별 분기 전략 · 실제 정산 %d국" % campaign.ai.national_strategy.size()).name="InternationalAIStrategy"
+		var ordered:Array=campaign.ai.national_strategy.keys()
+		ordered.sort_custom(func(a,b):
+			var core_a:bool=campaign.participants.has(a);var core_b:bool=campaign.participants.has(b)
+			return core_a and not core_b if core_a!=core_b else str(a)<str(b))
+		var extra:=VBoxContainer.new()
+		extra.visible=false
+		var focus_names:Dictionary={"cash":"재정 여력","food":"식량 비축","industry":"산업 물자","commerce":"실제 교역"}
+		for i:int in range(ordered.size()):
+			var side:String=ordered[i]
+			var plan:Dictionary=campaign.ai.national_strategy[side]
+			var host:=panel if i<3 else extra
+			var purpose:String=str(GOALS.data[side][1])
+			var status:String={"active":"진행","met":"달성","missed":"미달"}.get(plan["status"],"")
+			var reason:String={"identity":"국가 특성","reserve":"재정 부족","food":"식량 부족","industry":"생산 기반","adaptation":"이전 분기 미달 후 전략 변경"}.get(plan["reason"],"")
+			_label(host,"%s · %s\n%s %d → %d / 목표 %d · %d/3개월 · %s (%s)" % [_nation_name(side),purpose,focus_names[plan["focus"]],plan["baseline"],plan["actual"],plan["target"],plan["months"],status,reason]).name="InternationalAIStrategy_"+side
+			var prior:Dictionary=plan.get("previous",{})
+			if not prior.is_empty():_label(host,"이전 분기 %s %d/%d · %s" % [focus_names[prior["focus"]],prior["actual"],prior["target"],"달성" if prior["status"]=="met" else "미달"])
+		if ordered.size()>3:
+			var more:=_button(panel,"다른 AI 국가 전략 %d개" % (ordered.size()-3),func():pass)
+			more.name="InternationalAIStrategyMore";more.custom_minimum_size.y=44
+			panel.add_child(extra)
+			more.pressed.connect(func():extra.visible=not extra.visible)
+		else:extra.free()
 	if campaign.ai.traits_enabled:
 		_label(panel,"자국 외교 기본 성향 · "+str(campaign.ai.trait_profile(campaign,campaign.side)["label"])+" · 실제 상대국 판단과 다름").name="InternationalDiplomaticTraits"
 	if campaign.ai.pact_enabled:

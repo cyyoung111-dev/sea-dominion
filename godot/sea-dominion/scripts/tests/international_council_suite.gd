@@ -317,6 +317,49 @@ func _diplomatic_traits_followup(ui,saver) -> void:
 	check(ui.advisor_details.find_child("InternationalDiplomaticTraits",true,false)!=null,"Actual council displays diplomatic personality")
 	ui._close_council();ui.campaign=prior;ui._show_game();ui._refresh_campaign();ui.get_tree().root.size=old_size;await frames(ui.get_tree())
 
+func _ai_strategy_followup(ui,saver) -> void:
+	var previous=ui.campaign
+	var old_size:Vector2i=ui.get_tree().root.size
+	var g:=Game.new()
+	check(g.start("pt",0,["pt","es","uk","de","se"]),"AI national strategy fixture starts")
+	Historic.configure_regular(g);g.enable_staff_council();g.ai.enable_background(g);g.ai.enable_civil_pacts(g);g.ai.enable_diplomatic_traits(g)
+	var actors:Dictionary=g.ai._civil_actors()
+	for e in actors.values():
+		e.gold=600;e.resources["food"]=500;e.resources["steel"]=100;e.resources["parts"]=100
+	var player:Dictionary=g.monthly_snapshot()
+	var targets:Dictionary=g.victory.targets.duplicate(true)
+	g.ai.enable_national_strategy(g)
+	check(g.ai.national_strategy.size()==26 and not g.ai.national_strategy.has(g.side),"Every non-player country has its own actual plan")
+	check(g.ai.national_strategy["es"]["focus"]=="commerce" and g.ai.national_strategy["fi"]["focus"]=="food" and g.ai.national_strategy["de"]["focus"]=="industry","Different national objectives choose different actual focus")
+	check(g.monthly_snapshot()==player and g.victory.targets==targets,"Planning does not alter player budget or victory conditions")
+	for month:int in range(3):
+		for e in actors.values():e.resources["food"]=500
+		check(g.advance(),"Real quarter month "+str(month+1))
+	var old:Dictionary=g.ai.national_strategy["es"].duplicate(true)
+	check(old["months"]==3 and old["actual"]==0 and old["status"]=="missed" and old["target"]==12,"Actual lack of deliveries causes failed quarter, no invented progress")
+	var saved:Dictionary=saver.snapshot(g)
+	var restored:=Game.new()
+	check(saver.restore(restored,JSON.parse_string(JSON.stringify(saved))) and restored.ai.strategy_enabled and restored.ai.national_strategy==g.ai.national_strategy,"Quarter plans with actual results persist")
+	g.ai._strategy_begin(g)
+	var next:Dictionary=g.ai.national_strategy["es"]
+	check(next["focus"]!="commerce" and next["reason"]=="adaptation" and next["previous"]["status"]=="missed","Failed commerce changes next quarter based on actual result")
+	check(g.advance() and g.ai.economies["es"].policy==next["policy"] and g.ai.national_strategy["es"]["months"]==1,"Next real settlement executes selected policy")
+	var background=g.ai.background_economies["fi"]
+	check(background.policy==g.ai.national_strategy["fi"]["policy"],"Offstage economy executes its own national policy")
+	var terms:Dictionary=background.policy_month_terms(g.ports,"fi")
+	check(background.last_policy_effect["gold"]==int(terms["income"])-int(terms["cost"]),"AI economic policy terms are real treasury effects")
+	var legacy:Dictionary=saver.snapshot(g);legacy["ai_staff"].erase("national_strategy")
+	var old_game:=Game.new()
+	check(saver.restore(old_game,legacy) and not old_game.ai.strategy_enabled and old_game.ai.national_strategy.is_empty(),"Old save does not invent past strategies")
+	ui.campaign=g;ui.playtest_session=false;ui._close_council();ui._show_game();ui._refresh_campaign();ui.get_tree().root.size=Vector2i(360,740)
+	ui._toggle_advisors();ui._choose_advisor_category("priority");await frames(ui.get_tree())
+	var more:Button=ui.advisor_details.find_child("InternationalAIStrategyMore",true,false)
+	check(ui.advisor_details.find_child("InternationalAIStrategy",true,false)!=null and more!=null and more.size.y>=44,"Real next meeting shows compact AI strategic report")
+	if more!=null:
+		more.pressed.emit();await frames(ui.get_tree())
+		check(ui.advisor_details.find_child("InternationalAIStrategy_fi",true,false).is_visible_in_tree(),"Background national strategy accessible in expanded report")
+	ui._close_council();ui.campaign=previous;ui._show_game();ui._refresh_campaign();ui.get_tree().root.size=old_size;await frames(ui.get_tree())
+
 func run(ui,saver):
 	var original=ui.campaign
 	var tree:SceneTree=ui.get_tree()
@@ -417,4 +460,5 @@ func run(ui,saver):
 	await _recommended_scope_followup(ui,saver)
 	await _civil_pact_followup(ui,saver)
 	await _diplomatic_traits_followup(ui,saver)
+	await _ai_strategy_followup(ui,saver)
 	print("INTERNATIONAL_COUNCIL_CHECKS ",n," failures ",failures)
