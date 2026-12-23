@@ -14187,7 +14187,7 @@ func _fit_advisor_frame() -> void:
 	for button in council_footer_buttons:
 		button.custom_minimum_size.y = maxf(46,touch_min) if compact_mobile else 54
 	for button: Button in advisor_priority_button.get_parent().get_children():
-		button.custom_minimum_size.y = maxf(44,touch_min) if compact_mobile else UI_TAP_HEIGHT
+		button.custom_minimum_size.y = 44 if compact_mobile else UI_TAP_HEIGHT
 	for button: Button in advisor_quick_sections.get_children():
 		button.custom_minimum_size.y = maxf(44,touch_min) if compact_mobile else maxi(44,UI_TAP_HEIGHT)
 	for button in [trial_office_button,council_budget_button]:
