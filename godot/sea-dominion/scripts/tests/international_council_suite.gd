@@ -258,6 +258,65 @@ func _civil_pact_followup(ui,saver) -> void:
 	check(saver.restore(old,legacy) and not old.ai.pact_enabled and old.ai.civil_pacts.is_empty(),"Old campaign does not invent pacts")
 	ui.campaign=previous;ui._show_game();ui._refresh_campaign();ui.get_tree().root.size=old_size;await frames(ui.get_tree())
 
+func _diplomatic_traits_followup(ui,saver) -> void:
+	var prior=ui.campaign
+	var old_size:Vector2i=ui.get_tree().root.size
+	var g:=Game.new()
+	check(g.start("pt",0,["pt","us","uk","ca","se","no","fi"]),"Trait fixture starts")
+	Historic.configure_regular(g);g.enable_staff_council();g.ai.enable_civil_pacts(g);g.ai.enable_diplomatic_traits(g)
+	var actors:Dictionary=g.ai._civil_actors()
+	for a:String in g.participants:
+		for b:String in g.participants:
+			if a!=b:g.diplomacy.change(a,b,"peace")
+	var seen:Dictionary={}
+	for country:String in Game.GOALS.data:
+		var p:Dictionary=g.ai.trait_profile(g,country)
+		check(p.get("label","")!="" and p.has("proof") and p.has("alliance_min") and int(p["reserve"])>=0,"All nation personalities configured "+country)
+		var key:String=str([p["ally"],p["peace"],p["reserve"],p["stock"],p["proof"],p["alliance_min"],p["region"]])
+		seen[key]=true
+	check(seen.size()==27,"27 distinct policy parameter sets at 1939 start")
+	var before:Dictionary=g.monthly_snapshot()
+	var uk_quote:Dictionary=g.government.alliance_quote(g,"uk")
+	var se_quote:Dictionary=g.government.alliance_quote(g,"se")
+	check(not uk_quote.has("error") and not se_quote.has("error") and int(uk_quote["minimum"])<int(se_quote["minimum"]) and uk_quote["personality"]!=se_quote["personality"],"Same player alliance offer uses target personality requirements")
+	check(g.monthly_snapshot()==before,"Personality review spends nothing")
+	g.diplomacy.change("us","uk","ally")
+	var pre_ally:int=g.ai._partner_score(g,"us","uk",300)
+	var pre_neutral:int=g.ai._partner_score(g,"us","ca",300)
+	var pre:String=g.ai.trait_profile(g,"us")["label"]
+	g.turn=28
+	var post_ally:int=g.ai._partner_score(g,"us","uk",300)
+	var post_neutral:int=g.ai._partner_score(g,"us","ca",300)
+	check(pre_neutral>pre_ally and post_ally>post_neutral and pre!=g.ai.trait_profile(g,"us")["label"],"US period changes actual partner ranking")
+	g.turn=1
+	for e in actors.values():e.gold=500;e.resources["food"]=500
+	g.ai._pact_offer(g,actors,"uk","ca",5)
+	g.ai._pact_offer(g,actors,"se","no",5)
+	check(g.ai.civil_pacts.has("uk") and not g.ai.civil_pacts.has("se"),"Same delivered quantity produces different trade pact acceptance")
+	g.turn+=1
+	check(g.ai.pact_events(g).any(func(r):return r["side"]=="se" and r["reason"]=="proof"),"Actual cautious-country refusal explained")
+	g.ai.civil_pacts.clear();g.ai.last_actions.clear()
+	g.ai._pact_offer(g,actors,"se","no",5,3)
+	check(g.ai.civil_pacts.has("se"),"Verified repeat trade overcomes higher proof condition")
+	g.ai.civil_pacts.clear();g.ai.last_actions.clear()
+	for e in actors.values():e.gold=500;e.resources["food"]=140
+	actors["se"].gold=85;actors["se"].resources["food"]=0
+	actors["ca"].gold=85;actors["ca"].resources["food"]=0
+	actors["no"].resources["food"]=700;actors["fi"].resources["food"]=700
+	g.ai._civilian_exchange(g,[])
+	check(actors["se"].gold==85 and actors["se"].resources["food"]==0 and actors["ca"].gold<85 and actors["ca"].resources["food"]>0,"Different treasury priorities affect actual purchases")
+	g.turn+=1
+	var stored:Dictionary=saver.snapshot(g)
+	var loaded:=Game.new()
+	check(saver.restore(loaded,JSON.parse_string(JSON.stringify(stored))) and loaded.ai.traits_enabled and loaded.ai.trait_profile(loaded,"se")==g.ai.trait_profile(g,"se"),"Trait mode and era profile survive save")
+	var legacy:Dictionary=stored.duplicate(true);legacy["ai_staff"].erase("diplomatic_traits")
+	var old:=Game.new()
+	check(saver.restore(old,legacy) and not old.ai.traits_enabled and old.ai.trait_profile(old,"se")["label"]=="공통 기준","Old saves retain former diplomacy rules")
+	ui.campaign=g;ui._close_council();ui._show_game();ui._refresh_campaign();ui.get_tree().root.size=Vector2i(360,740)
+	ui._toggle_advisors();ui._choose_advisor_category("priority");await frames(ui.get_tree())
+	check(ui.advisor_details.find_child("InternationalDiplomaticTraits",true,false)!=null,"Actual council displays diplomatic personality")
+	ui._close_council();ui.campaign=prior;ui._show_game();ui._refresh_campaign();ui.get_tree().root.size=old_size;await frames(ui.get_tree())
+
 func run(ui,saver):
 	var original=ui.campaign
 	var tree:SceneTree=ui.get_tree()
@@ -357,4 +416,5 @@ func run(ui,saver):
 	await _civil_exchange_followup(ui,saver)
 	await _recommended_scope_followup(ui,saver)
 	await _civil_pact_followup(ui,saver)
+	await _diplomatic_traits_followup(ui,saver)
 	print("INTERNATIONAL_COUNCIL_CHECKS ",n," failures ",failures)

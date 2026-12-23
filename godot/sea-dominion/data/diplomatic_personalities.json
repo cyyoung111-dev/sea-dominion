@@ -1,0 +1,346 @@
+{
+  "us": {
+    "label": "국제 협력·경제 실리",
+    "ally": 11,
+    "peace": 4,
+    "reserve": 10,
+    "stock": 8,
+    "proof": 5,
+    "alliance_min": 0,
+    "region": 3,
+    "eras": [
+      {
+        "from": 193909,
+        "label": "중립·경제 실리",
+        "ally": 5,
+        "peace": 11,
+        "alliance_min": 11
+      },
+      {
+        "from": 194112,
+        "label": "국제 협력·동맹 이행",
+        "ally": 14,
+        "peace": 4,
+        "alliance_min": -4
+      }
+    ]
+  },
+  "uk": {
+    "label": "동맹 유지·교역 안정",
+    "ally": 14,
+    "peace": 2,
+    "reserve": 12,
+    "stock": 8,
+    "proof": 5,
+    "alliance_min": -5,
+    "region": 3
+  },
+  "jp": {
+    "label": "권역 자립·자원 실리",
+    "ally": 7,
+    "peace": 5,
+    "reserve": 16,
+    "stock": 14,
+    "proof": 7,
+    "alliance_min": 5,
+    "region": 7
+  },
+  "de": {
+    "label": "독립적 영향력 확대",
+    "ally": 8,
+    "peace": 5,
+    "reserve": 18,
+    "stock": 12,
+    "proof": 7,
+    "alliance_min": 5,
+    "region": 6
+  },
+  "it": {
+    "label": "지중해 영향력",
+    "ally": 8,
+    "peace": 6,
+    "reserve": 10,
+    "stock": 10,
+    "proof": 5,
+    "alliance_min": 3,
+    "region": 8,
+    "eras": [
+      {
+        "from": 194410,
+        "label": "재정 안정·지역 관계 재검토",
+        "reserve": 20,
+        "proof": 7,
+        "alliance_min": 6
+      }
+    ]
+  },
+  "fr": {
+    "label": "협력·국가 재건",
+    "ally": 10,
+    "peace": 6,
+    "reserve": 14,
+    "stock": 9,
+    "proof": 5,
+    "alliance_min": 0,
+    "region": 5,
+    "eras": [
+      {
+        "from": 194006,
+        "label": "국가 재건·협력 유지",
+        "reserve": 20,
+        "proof": 6
+      },
+      {
+        "from": 194410,
+        "label": "재건·국제 협력",
+        "ally": 12,
+        "alliance_min": -2
+      }
+    ]
+  },
+  "su": {
+    "label": "독립·안정 우선",
+    "ally": 5,
+    "peace": 7,
+    "reserve": 22,
+    "stock": 18,
+    "proof": 8,
+    "alliance_min": 10,
+    "region": 5
+  },
+  "cn": {
+    "label": "존속·외교 지원",
+    "ally": 10,
+    "peace": 8,
+    "reserve": 6,
+    "stock": 6,
+    "proof": 4,
+    "alliance_min": -2,
+    "region": 7
+  },
+  "nl": {
+    "label": "해외 교역 보전",
+    "ally": 7,
+    "peace": 10,
+    "reserve": 10,
+    "stock": 7,
+    "proof": 4,
+    "alliance_min": 3,
+    "region": 6
+  },
+  "au": {
+    "label": "지역 협력·안정",
+    "ally": 13,
+    "peace": 5,
+    "reserve": 10,
+    "stock": 8,
+    "proof": 5,
+    "alliance_min": -3,
+    "region": 8
+  },
+  "ca": {
+    "label": "동맹·교역",
+    "ally": 12,
+    "peace": 5,
+    "reserve": 8,
+    "stock": 7,
+    "proof": 4,
+    "alliance_min": -3,
+    "region": 6
+  },
+  "br": {
+    "label": "남대서양 실리",
+    "ally": 6,
+    "peace": 11,
+    "reserve": 9,
+    "stock": 7,
+    "proof": 5,
+    "alliance_min": 4,
+    "region": 7
+  },
+  "pl": {
+    "label": "국가 존속·외교 지원",
+    "ally": 12,
+    "peace": 6,
+    "reserve": 6,
+    "stock": 10,
+    "proof": 4,
+    "alliance_min": -2,
+    "region": 7
+  },
+  "no": {
+    "label": "중립·존속",
+    "ally": 5,
+    "peace": 10,
+    "reserve": 16,
+    "stock": 11,
+    "proof": 6,
+    "alliance_min": 8,
+    "region": 7,
+    "eras": [
+      {
+        "from": 194006,
+        "label": "존속·협력 및 교역 회복",
+        "ally": 10,
+        "peace": 7,
+        "alliance_min": 1
+      }
+    ]
+  },
+  "gr": {
+    "label": "연안 주권·생존",
+    "ally": 8,
+    "peace": 7,
+    "reserve": 10,
+    "stock": 12,
+    "proof": 5,
+    "alliance_min": 2,
+    "region": 9
+  },
+  "nz": {
+    "label": "지역 연대",
+    "ally": 13,
+    "peace": 5,
+    "reserve": 8,
+    "stock": 8,
+    "proof": 5,
+    "alliance_min": -3,
+    "region": 9
+  },
+  "fi": {
+    "label": "독립 유지·실리",
+    "ally": 4,
+    "peace": 11,
+    "reserve": 18,
+    "stock": 16,
+    "proof": 7,
+    "alliance_min": 10,
+    "region": 8,
+    "eras": [
+      {
+        "from": 194410,
+        "label": "독립·관계 안정",
+        "peace": 14,
+        "alliance_min": 12,
+        "stock": 18
+      }
+    ]
+  },
+  "ro": {
+    "label": "자립·협상",
+    "ally": 6,
+    "peace": 9,
+    "reserve": 14,
+    "stock": 14,
+    "proof": 6,
+    "alliance_min": 5,
+    "region": 8,
+    "eras": [
+      {
+        "from": 194410,
+        "label": "자립·기존 협정 재검토",
+        "ally": 9,
+        "peace": 8,
+        "proof": 7
+      }
+    ]
+  },
+  "th": {
+    "label": "자립·균형",
+    "ally": 5,
+    "peace": 10,
+    "reserve": 14,
+    "stock": 10,
+    "proof": 6,
+    "alliance_min": 7,
+    "region": 8
+  },
+  "se": {
+    "label": "무장 중립·균형",
+    "ally": 2,
+    "peace": 13,
+    "reserve": 20,
+    "stock": 15,
+    "proof": 7,
+    "alliance_min": 13,
+    "region": 6
+  },
+  "tr": {
+    "label": "균형 외교·주권",
+    "ally": 3,
+    "peace": 12,
+    "reserve": 20,
+    "stock": 13,
+    "proof": 7,
+    "alliance_min": 12,
+    "region": 8
+  },
+  "es": {
+    "label": "경제 재건·중립",
+    "ally": 3,
+    "peace": 12,
+    "reserve": 18,
+    "stock": 14,
+    "proof": 6,
+    "alliance_min": 11,
+    "region": 7
+  },
+  "pt": {
+    "label": "중립 교역·실익",
+    "ally": 4,
+    "peace": 13,
+    "reserve": 12,
+    "stock": 10,
+    "proof": 5,
+    "alliance_min": 10,
+    "region": 7
+  },
+  "ar": {
+    "label": "남대서양 실리",
+    "ally": 4,
+    "peace": 11,
+    "reserve": 12,
+    "stock": 9,
+    "proof": 5,
+    "alliance_min": 9,
+    "region": 8
+  },
+  "za": {
+    "label": "협력·지역 안정",
+    "ally": 12,
+    "peace": 5,
+    "reserve": 9,
+    "stock": 8,
+    "proof": 5,
+    "alliance_min": -2,
+    "region": 7
+  },
+  "dk": {
+    "label": "존속·중립",
+    "ally": 4,
+    "peace": 11,
+    "reserve": 17,
+    "stock": 11,
+    "proof": 6,
+    "alliance_min": 10,
+    "region": 8,
+    "eras": [
+      {
+        "from": 194006,
+        "label": "존속·주권 회복",
+        "reserve": 20,
+        "proof": 7
+      }
+    ]
+  },
+  "cl": {
+    "label": "지역 경제·중립",
+    "ally": 3,
+    "peace": 12,
+    "reserve": 11,
+    "stock": 10,
+    "proof": 5,
+    "alliance_min": 11,
+    "region": 8
+  }
+}

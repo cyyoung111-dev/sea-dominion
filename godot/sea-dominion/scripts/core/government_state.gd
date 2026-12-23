@@ -594,6 +594,8 @@ func alliance_quote(game,partner:String) -> Dictionary:
 	var treaty_live:bool=treaties.has(partner)
 	var response:int=(10 if relation=="peace" else -20)+(12 if treaty_live else 0)+(15 if delivered>0 else 0)+mini(2,common.size())*16+mini(2,shared.size())*10+(20 if initial=="ally" else (-30 if initial=="war" else 0))+clampi(int(bonus(game,"diplomacy"))*4,0,8)-mini(4,conflict.size())*25
 	var minimum:int=44 if historical else 32
+	var personality:Dictionary=game.ai.trait_profile(game,partner)
+	minimum+=int(personality["alliance_min"])
 	var reason:String="accepted"
 	if not conflict.is_empty():reason="third_conflict"
 	elif historical and initial=="war":reason="historical_adversary"
@@ -609,6 +611,7 @@ func alliance_quote(game,partner:String) -> Dictionary:
 	var quote:Dictionary={"peer":partner,"turn":game.turn,"relation":relation,"initial":initial,"treaty":treaty_live,"delivered":delivered,
 		"common":common,"shared":shared,"conflict":conflict,"response":response,"minimum":minimum,"reason":reason,"accepted":accepted,
 		"fee":fee,"cost":cost,"balance":game.economy.gold-cost,"reserve":game.trade.cash_reserve}
+	if game.ai.traits_enabled:quote["personality"]=personality["label"]
 	if accepted and int(quote["balance"])<int(quote["reserve"]):quote["error"]="수락 조건은 충족하지만 협정비를 지불하면 예비금이 부족합니다."
 	return quote
 
