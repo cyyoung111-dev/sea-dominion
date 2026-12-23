@@ -924,6 +924,7 @@ func _start_campaign() -> void:
 		campaign.enable_staff_council()
 		if int(_selected(start_scope,0))==0 and not participant_toggle.button_pressed and str(_selected(start_goal,"national"))!="world":
 			campaign.ai.enable_background(campaign)
+		campaign.ai.enable_civil_pacts(campaign)
 	_show_game()
 	_refresh_campaign()
 	message.text = "" if campaign.turn == 1 else "함대를 선택해 작전을 시작하세요."
@@ -12421,6 +12422,19 @@ func _render_world_council(parent:VBoxContainer,brief:Dictionary) -> void:
 			link.name="InternationalPeer_"+str(index)
 			link.custom_minimum_size.y=44
 		if changed.size()>3:_label(panel,"그 외 %d건 · 외교 화면에서 전체 관계 확인" % (changed.size()-3))
+	var pact_events:Array=campaign.ai.pact_history(campaign)
+	if campaign.ai.pact_enabled:
+		_label(panel,"AI 통상 협정 %d건 · 우선 공급 상한 %s (실제 보유량·예비금 한도)" % [campaign.ai.civil_pacts.size(),_tonnes(campaign.ai.PACT_EXCHANGE_CAP)]).name="InternationalPacts"
+		pact_events.sort_custom(func(a,b):
+			var aa:bool=campaign.participants.has(a["side"]) or campaign.participants.has(a["supplier"])
+			var bb:bool=campaign.participants.has(b["side"]) or campaign.participants.has(b["supplier"])
+			return aa and not bb if aa!=bb else false)
+		for i:int in range(mini(3,pact_events.size())):
+			var event:Dictionary=pact_events[i]
+			var result:String={"signed":"협정 수락","refused":"협정 보류","fulfilled":"실제 이행","no_need":"필요량 충족·미발주","missed":"미이행","ended":"협정 종료","expired":"기간 종료"}.get(event["state"],"")
+			var reason:String={"trade":"교역 실적","reserve":"예비금 부족","stock":"공급 여유 부족","relation":"외교 관계","third_conflict":"제3국 이해 충돌","commitment":"다른 약속","port":"항구 운영 중단","duration":"기간 만료","alternative":"대체 거래","two_misses":"연속 미이행","no_need":"현재 수요 없음"}.get(event["reason"],"")
+			_label(panel,"%d턴 %s ↔ %s · %s · %s / 실제 %s" % [event["month"],_nation_name(event["side"]),_nation_name(event["supplier"]),result,reason,_tonnes(event["amount"])]).name="InternationalPactEvent_"+str(i)
+		if pact_events.size()>3:_label(panel,"그 외 협정 결과 %d건" % (pact_events.size()-3))
 	var civil:Array=campaign.ai.civil_history(campaign)
 	if not campaign.ai.background_economies.is_empty():
 		_label(panel,"핵심 %d개국 · 배경 %d개국 민간 경제·교역 진행" % [campaign.participants.size(),campaign.ai.background_economies.size()]).name="InternationalBackground"

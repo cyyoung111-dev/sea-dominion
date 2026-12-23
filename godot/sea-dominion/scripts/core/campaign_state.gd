@@ -177,6 +177,8 @@ func advance() -> bool:
 	if staff_council_enabled:
 		var delivered:Array[Dictionary]=ai.civil_receipts(self,ai.last_actions,turn-1)
 		if not delivered.is_empty():record["civil_exchanges"]=delivered
+		var pacts:Array[Dictionary]=ai.pact_events(self)
+		if not pacts.is_empty():record["civil_pact_events"]=pacts
 	if not world_before.is_empty():
 		record["international_before"]=world_before
 		record["international_after"]=CouncilWorld.capture(self)
