@@ -121,9 +121,10 @@ static func date_for_turn(year: int, start_month: int, turn: int) -> Array:
 	var elapsed: int = start_month - 1 + turn - 1
 	return [year + floori(elapsed / 12.0), elapsed % 12 + 1]
 
-func advance() -> bool:
+func advance(alert_snapshot: Variant = null) -> bool:
 	if battle_active or side.is_empty() or outcome.get("win", false) or outcome.get("defeat", false):
 		return false
+	var warning_record := _capture_port_warning_snapshot(alert_snapshot)
 	var before: Dictionary = monthly_snapshot()
 	var world_before: Dictionary=CouncilWorld.capture(self) if staff_council_enabled else {}
 	var plan_relations: Dictionary = NationalPolicyPlan.relations(self)
@@ -198,6 +199,7 @@ func advance() -> bool:
 	var finished: Array[Dictionary] = naval.finish_orders(turn,ports)
 	var record := {"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep,"port_report":_port_turn_report(watch)}
 	if not trade_ledger.is_empty():record["trade_ledger"]=trade_ledger
+	if not warning_record.is_empty():record["warnings_before"]=warning_record
 	if strategic_balance_enabled:
 		record["resource_usage"]=usage
 		record["protected_ports"]=protected_ports
@@ -1043,6 +1045,65 @@ func port_month_review(record: Dictionary) -> Dictionary:
 		seen[int(id)] = true
 		valid.append({"port":int(id),"from":a,"to":b,"own":event["own"],"region":int(region),"captured":event["captured"]})
 	return {"region_before":int(raw["region_before"]),"region_after":int(raw["region_after"]),"events":valid}
+
+# Presentation-only receipt of the warning list displayed immediately before
+# the month is settled. Old callers/saves have no receipt rather than a
+# fabricated empty warning list. No simulation state or decision uses it.
+func _capture_port_warning_snapshot(rows: Variant) -> Dictionary:
+	if not rows is Array or rows.size()>ports.size():
+		return {}
+	var seen: Dictionary = {}
+	var confirmed: Array[int] = []
+	var general: Array[int] = []
+	for row in rows:
+		if not row is Dictionary or not row.get("observed") is bool:
+			return {}
+		var id: Variant = row.get("port")
+		if not id is int or id<0 or id>=ports.size() or seen.has(id) or ports[id]["owner"]!=side:
+			return {}
+		seen[id]=true
+		if row["observed"]:confirmed.append(id)
+		else:general.append(id)
+	confirmed.sort()
+	general.sort()
+	return {"turn":turn,"confirmed":confirmed,"general":general}
+
+func port_warning_month_review(record: Dictionary) -> Dictionary:
+	var raw: Variant = record.get("warnings_before")
+	if not raw is Dictionary or not raw.get("confirmed") is Array or not raw.get("general") is Array:
+		return {}
+	var before_turn: Variant=raw.get("turn")
+	var result_turn: Variant=record.get("turn")
+	for value in [before_turn,result_turn]:
+		if not (value is int or value is float) or not is_finite(float(value)) or value!=floorf(float(value)) or value<1:
+			return {}
+	if int(before_turn)+1!=int(result_turn) or int(result_turn)>turn:
+		return {}
+	var report := port_month_review(record)
+	if report.is_empty() or report["events"].size()!=record["port_report"]["events"].size():
+		return {}
+	var seen: Dictionary={}
+	var confirmed: Array[int]=[]
+	var general: Array[int]=[]
+	for key:String in ["confirmed","general"]:
+		for id in raw[key]:
+			if not (id is int or id is float) or not is_finite(float(id)) or id!=floorf(float(id)) or id<0 or id>=ports.size() or seen.has(int(id)):
+				return {}
+			seen[int(id)]=true
+			if key=="confirmed":confirmed.append(int(id))
+			else:general.append(int(id))
+	var lost: Array[int]=[]
+	for event:Dictionary in report["events"]:
+		if event["own"] and event["from"]==side:
+			lost.append(int(event["port"]))
+	var confirmed_lost: Array[int]=[]
+	var general_lost: Array[int]=[]
+	var outside: Array[int]=[]
+	for id:int in lost:
+		if id in confirmed:confirmed_lost.append(id)
+		elif id in general:general_lost.append(id)
+		else:outside.append(id)
+	return {"confirmed":confirmed,"general":general,"confirmed_lost":confirmed_lost,"general_lost":general_lost,"outside_lost":outside}
 
 # Optional history only. It never restores a pending order or reads arbitrary text.
 func deferred_move_expiry(record: Dictionary) -> Dictionary:

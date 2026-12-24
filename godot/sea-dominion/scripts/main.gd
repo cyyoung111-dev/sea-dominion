@@ -256,6 +256,12 @@ var faction_page: int = 0
 var manual_participants: Array = []
 var game_panel: VBoxContainer
 var map_view: Control
+var map_expand_button: Button
+var map_expanded := false
+var briefing_fold_button: Button
+var briefing_folded := false
+var game_page_scroll: Dictionary = {}
+var game_scroll_revision := 0
 var finance_label: Label
 var goal_label: Label
 var port_info: Label
@@ -739,6 +745,10 @@ func _build_campaign_controls() -> void:
 			port_info.text = "세계 지도 · 항구를 눌러 정보 확인")
 	_button(map_controls, "본거지", _focus_home)
 	_mark(_button(map_controls,"항구 찾기",_open_port_finder),"port")
+	map_expand_button = _button(map_controls,"지도 크게",_toggle_map_expansion)
+	map_expand_button.name="MapExpand"
+	map_expand_button.custom_minimum_size.y=44
+	map_expand_button.hide()
 	chart_art_button = _button(map_controls,"선택 항구 그림",_open_chart_port_art)
 	_mark(chart_art_button,"anchor")
 	chart_art_button.disabled = true
@@ -984,10 +994,20 @@ func _build_compact_game_dock() -> void:
 	compact_game_dock.hide()
 
 func _compact_open_menu() -> void:
-	_scroll_top()
 	if not navigation_expanded:_toggle_navigation_menu()
+	if secondary_navigation.visible:
+		$Center.ensure_control_visible.call_deferred(secondary_navigation)
+	else:
+		$Center.ensure_control_visible.call_deferred(navigation)
+	$Center.scroll_horizontal=0
 
 func _show_game() -> void:
+	game_page_scroll.clear()
+	game_scroll_revision+=1
+	map_expanded=false
+	briefing_folded=false
+	map_expand_button.text="지도 크게"
+	briefing_fold_button.text="요약 접기"
 	selected_port=-1
 	settlement_report_key=""
 	settlement_details_expanded=false
@@ -1126,8 +1146,11 @@ func _advance_turn() -> void:
 		prior_wars = _enemy_roster()
 	var former_ports: int = campaign.owned_count() if playtest_session else 0
 	var before_goal: Array = campaign.victory.council_progress(campaign)["rows"] if playtest_session else []
-	if not campaign.advance():
+	var warnings:Variant=null if playtest_session else _council_opening_port_warnings()
+	if not campaign.advance(warnings):
 		return
+	game_page_scroll.clear()
+	game_scroll_revision+=1
 	_clear_blocked_capture()
 	if playtest_session:
 		_detect_emergency(prior_wars,former_ports)
@@ -1418,6 +1441,7 @@ func _sync_game_page() -> void:
 		map_battle_review.disabled=selected_port<0 or not _action_allowed() or _battle_review_opponents(selected_fleet,selected_port).is_empty()
 	for view in [map_view,map_tools,map_legend,quick_panel,quick_status,port_info,goal_label,regional_focus]:
 		view.visible = chart
+	map_expand_button.visible=chart
 	chart_options.visible = chart
 	chart_filters.visible = chart and chart_options_open
 	chart_state.visible = chart and chart_options_open
@@ -1505,9 +1529,27 @@ func _set_game_page(index: int) -> void:
 	chart_page_button.disabled = index < 0
 	_refresh_first_turn()
 
+func _remember_game_page_scroll() -> void:
+	if not campaign.side.is_empty() and game_panel.visible:
+		game_page_scroll[active_game_page]=int($Center.scroll_vertical)
+
+func _restore_game_page_scroll(page: int, revision: int, instance: int) -> void:
+	if game_scroll_revision!=revision or campaign.get_instance_id()!=instance or active_game_page!=page or not game_panel.visible:
+		return
+	$Center.scroll_horizontal=0
+	$Center.scroll_vertical=int(game_page_scroll.get(page,0))
+
+func _queue_game_page_scroll() -> void:
+	game_scroll_revision+=1
+	_restore_game_page_scroll.call_deferred(active_game_page,game_scroll_revision,campaign.get_instance_id())
+
 func _return_to_chart() -> void:
+	if active_game_page<0:
+		_scroll_to_game_map.call_deferred()
+		return
+	_remember_game_page_scroll()
 	_set_game_page(-1)
-	call_deferred("_scroll_top")
+	_queue_game_page_scroll()
 
 func _close_navigation_menu() -> void:
 	navigation_expanded = false
@@ -1705,13 +1747,14 @@ func _choose_nearby_port(ids: Array[int]) -> void:
 func _open_tab(index: int) -> void:
 	if campaign.side.is_empty() or index < 0 or index >= MENU_PLATES.size():
 		return
+	_remember_game_page_scroll()
 	tabs.current_tab = index
 	if index == 3:
 		_refresh_battle_opponents(campaign.naval.find_fleet(int(_selected(fleet_choice,-1))))
 	_set_game_page(index)
 	_display_heading(action_feedback,25)
 	action_feedback.text = ["함대 작전","내정·교역","외교·정보국","전투","작전 기록"][index]
-	call_deferred("_scroll_top")
+	_queue_game_page_scroll()
 
 func _open_port_fleet() -> void:
 	for fleet in campaign.naval.fleets:
@@ -4993,7 +5036,10 @@ func _settlement_contract_lines(record:Dictionary) -> PackedStringArray:
 func _monthly_port_lines(record: Dictionary, limit: int) -> PackedStringArray:
 	var review: Dictionary = campaign.port_month_review(record)
 	var lines: PackedStringArray = []
-	if review.is_empty() or review["events"].is_empty():
+	if review.is_empty():
+		return lines
+	if review["events"].is_empty():
+		lines.append_array(_warning_result_lines(record))
 		return lines
 	lines.append("자국 항구 %d → %d" % [record["before"]["ports"],record["after"]["ports"]])
 	if review["region_before"]!=review["region_after"]:
@@ -5007,6 +5053,20 @@ func _monthly_port_lines(record: Dictionary, limit: int) -> PackedStringArray:
 		lines.append("외 %d건 · 작전 기록에서 모두 보기" % (review["events"].size()-limit))
 	if review["events"].any(func(event: Dictionary): return event["own"]):
 		lines.append("이번 달 정산은 소유권 변경 전 기준입니다. 새 소유권은 다음 달 정산부터 반영됩니다.")
+	lines.append_array(_warning_result_lines(record))
+	return lines
+
+func _warning_result_lines(record: Dictionary) -> PackedStringArray:
+	var comparison:=campaign.port_warning_month_review(record)
+	var lines:PackedStringArray=[]
+	if comparison.is_empty():
+		return lines
+	lines.append("월말 경보 대조 · 현재 조건 확인 %d곳 중 상실 %d곳 / 일반 주의 %d곳 중 상실 %d곳 / 목록 외 상실 %d곳" % [
+		comparison["confirmed"].size(),comparison["confirmed_lost"].size(),comparison["general"].size(),comparison["general_lost"].size(),comparison["outside_lost"].size()])
+	for pair:Array in [["현재 조건 확인 목록의 상실","confirmed_lost"],["일반 주의 목록의 상실","general_lost"],["목록 외 상실","outside_lost"]]:
+		var ids:Array=comparison[pair[1]]
+		if not ids.is_empty():lines.append(str(pair[0])+" · "+_council_month_port_names(ids))
+	lines.append("경보는 정산 직전 관찰 목록입니다. 미상실이 방어 성공을 뜻하거나, 목록 외 변동이 오류를 뜻하지 않습니다.")
 	return lines
 
 func _settlement_goods_summary(record: Dictionary) -> String:
@@ -5935,7 +5995,6 @@ func _responsive_layout() -> void:
 	var target := Vector2i(clampi(actual.x,360,480), 800) if actual.x < actual.y else Vector2i(960, 540)
 	if window.content_scale_size != target:
 		window.content_scale_size = target
-	map_view.custom_minimum_size.y = 252 if actual.x < actual.y else 290
 	dossier_art.custom_minimum_size.y = 42 if actual.x < actual.y else 58
 	home_cover.custom_minimum_size.y = 230 if actual.x < actual.y else 318
 	home_actions.columns = 2 if actual.x < actual.y else 4
@@ -7010,7 +7069,27 @@ func _setup_columns() -> void:
 	theater_cards.show()
 	start_nation.hide()
 	nation_cards.show()
-	map_view.custom_minimum_size.y = 215 if is_setup and width < 700.0 else 325 if is_setup else 290
+	if is_setup:
+		map_view.custom_minimum_size.y = 215 if width < 700.0 else 325
+	else:
+		_apply_map_height()
+	if is_instance_valid(map_expand_button):
+		map_expand_button.visible=not is_setup and game_panel.visible and active_game_page<0
+
+func _apply_map_height() -> void:
+	var size := get_viewport_rect().size
+	var narrow:bool = size.x<540.0
+	var normal:float = 315.0 if narrow else 310.0
+	var large:float = clampf(size.y-140.0,normal+50.0,560.0)
+	map_view.custom_minimum_size.y=large if map_expanded else normal
+
+func _toggle_map_expansion() -> void:
+	if campaign.side.is_empty() or active_game_page>=0 or not game_panel.visible:
+		return
+	map_expanded=not map_expanded
+	map_expand_button.text="지도 작게" if map_expanded else "지도 크게"
+	_apply_map_height()
+	_scroll_to_game_map.call_deferred()
 
 func _date_card(yi: int) -> void:
 	start_year.select(yi)
@@ -7485,6 +7564,9 @@ func _build_first_turn(parent: Control) -> void:
 	advisor_toggle = _button(actions,"참모회의 열기",_toggle_advisors)
 	_mark(advisor_toggle,"next",true)
 	first_prepare = _button(actions,"첫 이동 준비",_prepare_first_move)
+	briefing_fold_button = _button(actions,"요약 접기",_toggle_briefing_summary)
+	briefing_fold_button.name="BriefingFold"
+	briefing_fold_button.custom_minimum_size.y=44
 	advisor_dialog = AcceptDialog.new()
 	advisor_dialog.title = "해군 참모회의"
 	advisor_dialog.add_theme_stylebox_override("panel",_command_style(Color("#132935"),Color("#71827b")))
@@ -10075,6 +10157,13 @@ func _execute_advice(authorized: bool = false) -> bool:
 			advisor_scroll.set_deferred("scroll_vertical",0)
 	return ok
 
+func _toggle_briefing_summary() -> void:
+	if not first_panel.visible:
+		return
+	briefing_folded=not briefing_folded
+	briefing_fold_button.text="요약 펼치기" if briefing_folded else "요약 접기"
+	_refresh_first_turn()
+
 func _refresh_first_turn() -> void:
 	if first_panel == null:
 		return
@@ -10105,7 +10194,8 @@ func _refresh_first_turn() -> void:
 	var proposals := _staff_proposals()
 	var offer: Dictionary = proposals.get("operations",{})
 	first_prepare.text = "첫 이동 준비" if campaign.turn == 1 else "이동 준비"
-	first_prepare.visible = not offer.is_empty()
+	first_prepare.visible = not briefing_folded and not offer.is_empty()
+	first_hint.visible = not briefing_folded
 	first_hint.text = formation
 	var additional_moves := 0
 	if playtest_session and not offer.is_empty():
@@ -12390,6 +12480,9 @@ func _render_headquarters_port_followup(parent: VBoxContainer) -> void:
 	if not changes["gained"].is_empty():
 		_label(panel,"획득 · "+_council_month_port_names(changes["gained"])).name = "HeadquartersPortGains"
 	_label(panel,"전체 월말 소유권 변동입니다. 특정 결정의 효과로 단정하지 않습니다.")
+	var warning_lines:=_warning_result_lines(campaign.last_settlement_record())
+	if not warning_lines.is_empty():
+		_label(panel,"\n".join(warning_lines)).name="HeadquartersWarningComparison"
 	var all_changes:=VBoxContainer.new()
 	all_changes.name="HeadquartersPortDetails"
 	all_changes.visible=false
