@@ -4,6 +4,9 @@ const GOALS = preload("res://data/national_goals.json")
 const Hull = preload("res://scripts/naval/hull_identity.gd")
 const NationalStaff = preload("res://scripts/core/national_staff.gd")
 var staff_council_enabled := false
+const StrategicBalance = preload("res://scripts/core/strategic_balance.gd")
+var strategic_balance_enabled := false
+var last_treaty_exports:Array[Dictionary]=[]
 const YEARS = [1939, 1940, 1941, 1942, 1943, 1944]
 var scenario = preload("res://scripts/core/scenario_state.gd").new()
 var start_month: int = 1
@@ -64,6 +67,8 @@ func start(nation: String, year_index: int, active: Array, goal_mode: String = "
 	economy.initialize(ports, side)
 	government.reset()
 	staff_council_enabled=false
+	strategic_balance_enabled=false
+	last_treaty_exports.clear()
 	chronicle.clear()
 	international_opening.clear()
 	council_dispatches.clear()
@@ -128,10 +133,17 @@ func advance() -> bool:
 	var program_evidence_before: Dictionary = victory.program_evidence(self) if not program_before.is_empty() else {}
 	var due := council_deferred_move.duplicate() if council_deferred_move.get("due",-1)==turn else {}
 	var watch := _port_watch()
+	var protected_ports:Array[int]=[]
+	if strategic_balance_enabled:
+		for port:Dictionary in ports:
+			if government.has_monthly_defense(self,int(port["id"])):protected_ports.append(int(port["id"]))
 	var observed := _economic_council_markets()
 	government.record_admin_month(self)
 	economy.settle(ports, side, naval.lengths(side), 1.0, true, government.administrator_income(self))
 	var oil_domestic:int=int(economy.resources["oil"])-int(before["oil"])
+	var usage:Dictionary={}
+	last_treaty_exports.clear()
+	if strategic_balance_enabled:usage=StrategicBalance.consume(economy,StrategicBalance.demand(ports,side,naval.lengths(side)))
 	var policy_effect: Dictionary = economy.last_policy_effect.duplicate()
 	_settle_council_policy(active_economic_policy,policy_effect)
 	var oil_market: Dictionary=trade.allocate_rival_oil(self,ports,true)
@@ -148,6 +160,14 @@ func advance() -> bool:
 	_bind_foreign_council_settlement()
 	_settle_council_advice()
 	ai.advance(self)
+	for item:Dictionary in last_treaty_exports:
+		var key:String=item["resource"]
+		var amount:int=item["amount"]
+		if key=="oil":oil_sell+=amount
+		if not plan_trade["by_resource"].is_empty():
+			plan_trade["exports"]+=amount
+			plan_trade["by_resource"][key]["exports"]+=amount
+			plan_trade["partners"][item["peer"]]=int(plan_trade["partners"].get(item["peer"],0))+amount
 	_settle_council_diplomacy()
 	neutral_harbor.settle(self)
 	_settle_council_civil()
@@ -174,6 +194,10 @@ func advance() -> bool:
 	naval.recover_crews()
 	var finished: Array[Dictionary] = naval.finish_orders(turn,ports)
 	var record := {"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep,"port_report":_port_turn_report(watch)}
+	if strategic_balance_enabled:
+		record["resource_usage"]=usage
+		record["protected_ports"]=protected_ports
+		record["treaty_exports"]=last_treaty_exports.duplicate(true)
 	if staff_council_enabled:
 		var delivered:Array[Dictionary]=ai.civil_receipts(self,ai.last_actions,turn-1)
 		if not delivered.is_empty():record["civil_exchanges"]=delivered
@@ -945,7 +969,7 @@ func current_port_alerts() -> Array[int]:
 		var peer:String=fleet["side"]
 		if peer==side or not ai.economies.has(peer) or diplomacy.relation(side,peer)!="war":continue
 		for id:int in ai.adjacent_ports(int(fleet["port"])):
-			if ports[id]["owner"]!=side or id in result:continue
+			if ports[id]["owner"]!=side or id in result or government.has_monthly_defense(self,id):continue
 			if combat.capture_blocker(int(fleet["id"]),id,peer,turn,ports,naval,diplomacy,ai.economies[peer]).is_empty():result.append(id)
 	result.sort()
 	return result

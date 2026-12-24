@@ -95,7 +95,7 @@ func _program_quote_unmet(game, category: String, subject: Variant, action: Stri
 			q["was"]=int(port[action]); q["next"]=int(port[action])+1
 		elif category=="defense":
 			if action!="defense" or int(port.get("fort",0))>=3 or int(port.get("fort",0))+1<=int(old.get("fort",0)):return {}
-			q["cash"]=60*(int(port.get("fort",0))+1)
+			q["cash"]=game.government.defense_cost(game,port)
 			q["was"]=int(port.get("fort",0)); q["next"]=int(port.get("fort",0))+1
 		else:
 			if not game.government.CIVIL_PROGRAMS.has(action):return {}

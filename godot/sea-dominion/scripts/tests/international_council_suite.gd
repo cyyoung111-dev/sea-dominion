@@ -508,6 +508,57 @@ func _first_open_and_treaty_preview(ui,saver) -> void:
 	ui._close_council();ui.campaign=original;tree.root.size=original_size
 	ui._show_game();ui._refresh_campaign();await frames(tree)
 
+
+# MUSE #350 actual-game P0: isolated balance mode, real conserved goods and
+# cash, limited losses, current-turn defense, forecasts and save compatibility.
+func _strategic_balance_review(saver) -> void:
+	var g:=Game.new()
+	check(g.start("pt",2,["pt","es","uk","fr"]),"P0 treaty scenario")
+	Historic.configure_regular(g);g.enable_staff_council();g.strategic_balance_enabled=true
+	g.diplomacy.change("pt","es","peace")
+	check(g.government.treaty(g,"es"),"P0 explicit trade agreement")
+	g.economy.resources["food"]=300;g.ai.economies["es"].resources["food"]=20
+	g.ai.economies["es"].gold=500
+	var wallet:int=g.economy.gold;var amount:int=g.economy.resources["food"]
+	var buyer=g.ai.economies["es"];var peer_cash:int=buyer.gold;var peer_food:int=buyer.resources["food"]
+	var sales:Array=g.StrategicBalance.treaty_exports(g)
+	check(sales.size()==1 and sales[0]["peer"]=="es" and sales[0]["resource"]=="food","P0 actual surplus traded to real partner")
+	if sales.size()==1:
+		var row:Dictionary=sales[0]
+		check(g.economy.gold==wallet+row["cash"] and buyer.gold==peer_cash-row["cash"] and g.economy.resources["food"]==amount-row["amount"] and buyer.resources["food"]==peer_food+row["amount"],"P0 cash and goods both conserved")
+	g.diplomacy.change("pt","es","war")
+	check(g.StrategicBalance.treaty_exports(g).is_empty(),"P0 war blocks treaty export")
+	g.diplomacy.change("pt","es","peace");buyer.gold=75
+	check(g.StrategicBalance.treaty_exports(g).is_empty(),"P0 other nation's reserve respected")
+	var own_home:int=g.goal["home"]
+	var fort_cost:int=g.government.defense_cost(g,g.ports[own_home]);var before:int=g.economy.gold
+	check(fort_cost==35*(int(g.ports[own_home].get("fort",0))+1) and g.government.invest(g,own_home,"defense") and g.economy.gold==before-fort_cost and g.government.has_monthly_defense(g,own_home),"P0 paid current-month protective game rule")
+	var load:=Game.new()
+	check(saver.restore(load,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and load.strategic_balance_enabled and load.government.has_monthly_defense(load,own_home),"Protection and balance survive save")
+	var budget:=preload("res://scripts/core/council_budget.gd").forecast(g)
+	check(g.advance(),"P0 real settlement")
+	var actual:Dictionary=g.StrategicBalance.resource_report(g.last_settlement_record())
+	check(not actual.is_empty() and actual==budget["resource_usage"] and int(actual["used"]["oil"])>0,"P0 actual oil expense forecast and settlement match")
+	check(own_home in g.last_settlement_record()["protected_ports"] and not g.government.has_monthly_defense(g,own_home),"P0 protective period expires after one turn")
+	var snapshot:Dictionary=saver.snapshot(g)
+	var restored:=Game.new()
+	check(saver.restore(restored,JSON.parse_string(JSON.stringify(snapshot))) and restored.strategic_balance_enabled and restored.StrategicBalance.resource_report(restored.last_settlement_record())==actual,"P0 measured costs persist")
+	snapshot.erase("strategic_balance_v1")
+	var legacy:=Game.new()
+	check(saver.restore(legacy,snapshot) and not legacy.strategic_balance_enabled and legacy.government.defense_cost(legacy,legacy.ports[own_home])==60*(int(legacy.ports[own_home].get("fort",0))+1),"P0 pre-upgrade saves retain previous rules")
+	var jp:=Game.new()
+	check(jp.start("jp",3,Game.GOALS.data.keys()),"P0 high-pressure Japan campaign")
+	Historic.configure_regular(jp);jp.enable_staff_council();jp.strategic_balance_enabled=true
+	var cap:int=jp.StrategicBalance.player_port_cap(jp)
+	var exposed:Array=jp.current_port_alerts()
+	var protected:int=-1
+	for ix:int in exposed:
+		if jp.government.invest(jp,ix,"defense"):
+			protected=ix;break
+	check(jp.advance(),"P0 high-pressure month completes")
+	var events:Array=jp.last_settlement_record()["port_report"]["events"]
+	check(events.filter(func(r):return r["own"] and r["from"]=="jp").size()<=cap and events.filter(func(r):return r["own"] and r["from"]=="jp").all(func(r):return int(r["port"]) in exposed and int(r["port"])!=protected),"P0 bounded actual losses after prior visible alerts; paid protection excludes that port")
+
 func run(ui,saver):
 	var original=ui.campaign
 	var tree:SceneTree=ui.get_tree()
@@ -612,4 +663,5 @@ func run(ui,saver):
 	await _civil_competition_followup(ui,saver)
 	_repeated_supply_response()
 	await _first_open_and_treaty_preview(ui,saver)
+	_strategic_balance_review(saver)
 	print("INTERNATIONAL_COUNCIL_CHECKS ",n," failures ",failures)

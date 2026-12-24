@@ -1,4 +1,5 @@
 extends RefCounted
+const StrategicBalance = preload("res://scripts/core/strategic_balance.gd")
 const LEVELS = preload("res://data/ai_difficulty.json")
 const WORLD = preload("res://data/world_registry.json")
 const ROSTER = preload("res://data/naval_roster.json")
@@ -128,6 +129,7 @@ func _settle_background(game) -> void:
 		if (game.turn-1)%3==0:
 			e.policy=str(national_strategy[side]["policy"]) if strategy_enabled and national_strategy.has(side) else ("trade" if e.gold<CIVIL_CASH_RESERVE*2 else ("security" if int(e.resources["food"])<CIVIL_FOOD_TARGET else "balanced"))
 		e.settle(game.ports,side,[])
+		if game.strategic_balance_enabled:StrategicBalance.consume(e,StrategicBalance.demand(game.ports,side,[]))
 		_strategy_policy_terms(game,side,e)
 
 func _civil_actors() -> Dictionary:
@@ -821,6 +823,8 @@ func advance(game) -> void:
 	# One budget across AI countries, per month. Only completed captures of
 	# the player's ports count. Existing AI attacks and alternate orders still run.
 	var player_capture_cap := opening_capture_cap(int(game.turn))
+	var exposed:Array=game.current_port_alerts() if game.strategic_balance_enabled else []
+	if game.strategic_balance_enabled:player_capture_cap=StrategicBalance.player_port_cap(game)
 	var player_captures := 0
 	for side in economies:
 		var economy = economies[side]
@@ -828,6 +832,7 @@ func advance(game) -> void:
 		var before_cash:int=economy.gold
 		var before_resources:Dictionary=economy.resources.duplicate() if staff_enabled else {}
 		economy.settle(game.ports, side, game.naval.lengths(side), 0.8 if int(game.government.cabinet.get(side, 0)) > game.turn else 1.0)
+		if game.strategic_balance_enabled:StrategicBalance.consume(economy,StrategicBalance.demand(game.ports,side,game.naval.lengths(side)))
 		_strategy_policy_terms(game,side,economy)
 		if staff_enabled:_staff_settlement(side,economy,before_cash,before_resources)
 		var acted: int = 0
@@ -888,7 +893,7 @@ func advance(game) -> void:
 				if owner != "neutral" and game.diplomacy.relation(side, owner) != "war":
 					continue
 				var is_player_port: bool = owner==game.side
-				if is_player_port and player_capture_cap>=0 and player_captures>=player_capture_cap:
+				if is_player_port and ((player_capture_cap>=0 and player_captures>=player_capture_cap) or (game.strategic_balance_enabled and destination not in exposed)):
 					continue
 				if game.combat.capture(fleet["id"], destination, side, game.turn, game.ports, game.naval, game.diplomacy, economy):
 					if is_player_port:
@@ -911,6 +916,7 @@ func advance(game) -> void:
 
 	if staff_enabled:
 		_settle_background(game)
+		if game.strategic_balance_enabled:game.last_treaty_exports=StrategicBalance.treaty_exports(game)
 		_civilian_exchange(game,previous)
 		_strategy_settle(game)
 

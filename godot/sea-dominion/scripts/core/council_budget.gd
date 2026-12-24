@@ -1,5 +1,6 @@
 extends RefCounted
 ## Planning uses actual settlement on isolated copies; it never submits orders.
+const StrategicBalance = preload("res://scripts/core/strategic_balance.gd")
 const Economy = preload("res://scripts/economy/economy_state.gd")
 const Trade = preload("res://scripts/economy/trade_state.gd")
 const Yard = preload("res://scripts/core/yard_readiness.gd")
@@ -53,6 +54,8 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 	var produced: Dictionary = {}
 	for key in economy.resources:
 		produced[key] = int(economy.resources[key])-int(game.economy.resources[key])
+	var usage:Dictionary={}
+	if game.strategic_balance_enabled:usage=StrategicBalance.consume(economy,StrategicBalance.demand(ports,game.side,lengths))
 	var trade := Trade.new()
 	trade.policy = game.trade.policy
 	trade.cash_reserve = game.trade.cash_reserve
@@ -91,7 +94,7 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 		if fleet["side"] == game.side and game.combat.strength(fleet,game.naval.ships)>0:
 			fleets += 1
 	var reserve: int = maxi(45,int(trade.cash_reserve)+economy.last_upkeep*(1 if trade.policy=="liquidity" else 0))
-	return {"trade_flows":trade_flows,"last_trade":trade.last,"cash_delta":economy.gold-game.economy.gold,"cash_due":economy.gold,"income":economy.last_income,"upkeep":economy.last_upkeep,"resources":economy.resources,"delta":changes,"production_delta":produced,"policy_effect":economy.last_policy_effect.duplicate(),"fleet_oil":fleets*2,"reserve":reserve,"cash_now":game.economy.gold}
+	return {"trade_flows":trade_flows,"last_trade":trade.last,"cash_delta":economy.gold-game.economy.gold,"cash_due":economy.gold,"income":economy.last_income,"upkeep":economy.last_upkeep,"resources":economy.resources,"delta":changes,"production_delta":produced,"resource_usage":usage,"policy_effect":economy.last_policy_effect.duplicate(),"fleet_oil":fleets*2,"reserve":reserve,"cash_now":game.economy.gold}
 
 # Finance prioritizes the actual forecast reserve and national cash target;
 # otherwise the most depleted material relative to its storage target.

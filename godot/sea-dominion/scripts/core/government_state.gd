@@ -113,6 +113,12 @@ func confirm_civil_investment(game, approved: Dictionary) -> bool:
 	var q := civil_investment_quote(game,int(approved.get("id",-1)),str(approved.get("kind","")))
 	return q==approved and not q.has("error") and invest(game,int(q["id"]),str(q["kind"]))
 
+func defense_cost(game,port:Dictionary) -> int:
+	return (35 if game.strategic_balance_enabled else 60)*(int(port.get("fort",0))+1)
+
+func has_monthly_defense(game,id:int) -> bool:
+	return game.strategic_balance_enabled and id>=0 and id<game.ports.size() and game.ports[id]["owner"]==game.side and int(game.ports[id].get("fort",0))>0 and int(used.get(str(id),0))==game.turn and int(used.get("fortify/"+str(id),0))==game.turn
+
 func invest(game, port_id: int, kind: String) -> bool:
 	if game.battle_active or port_id < 0 or port_id >= game.ports.size() or used.get(str(port_id), 0) == game.turn:
 		return false
@@ -127,10 +133,12 @@ func invest(game, port_id: int, kind: String) -> bool:
 			return false
 	elif kind == "defense":
 		var fort: int = int(port.get("fort", 0))
-		if fort >= 3 or game.economy.gold < 60 * (fort + 1):
+		var cost:int=defense_cost(game,port)
+		if fort >= 3 or game.economy.gold < cost:
 			return false
-		game.economy.gold -= 60 * (fort + 1)
+		game.economy.gold -= cost
 		port["fort"] = fort + 1
+		if game.strategic_balance_enabled:used["fortify/"+str(port_id)]=game.turn
 	elif CIVIL_PROGRAMS.has(kind):
 		var quote := civil_program_quote(game,port_id,kind)
 		if quote.has("error"):
@@ -589,6 +597,9 @@ func alliance_quote(game,partner:String) -> Dictionary:
 	for i:int in range(mini(game.trade.routes.size(),game.trade.last.size())):
 		if game.trade.routes[i].get("partner")==partner:
 			delivered+=maxi(0,int(game.trade.last[i].get("amount",0)))
+	if game.strategic_balance_enabled:
+		for item:Dictionary in game.StrategicBalance.export_report(game,game.last_settlement_record()):
+			if item["peer"]==partner:delivered+=int(item["amount"])
 	var initial:String=Scenario.opening_relation(game.side,partner,game.year,game.trade.legacy_opening)
 	var historical:bool=not game.alternate_history
 	var treaty_live:bool=treaties.has(partner)
