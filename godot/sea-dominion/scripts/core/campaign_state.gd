@@ -4,6 +4,7 @@ const GOALS = preload("res://data/national_goals.json")
 const Hull = preload("res://scripts/naval/hull_identity.gd")
 const NationalStaff = preload("res://scripts/core/national_staff.gd")
 var staff_council_enabled := false
+const TradeLedger = preload("res://scripts/core/monthly_trade_ledger.gd")
 const StrategicBalance = preload("res://scripts/core/strategic_balance.gd")
 var strategic_balance_enabled := false
 var last_treaty_exports:Array[Dictionary]=[]
@@ -148,7 +149,9 @@ func advance() -> bool:
 	_settle_council_policy(active_economic_policy,policy_effect)
 	var oil_market: Dictionary=trade.allocate_rival_oil(self,ports,true)
 	var steel_bids: Array[Dictionary]=trade.allocate_rival_steel(self,ports,economy,true)
+	var trade_cash_before:int=economy.gold
 	trade.settle(side, ports, economy, diplomacy,oil_market)
+	var trade_ledger:=TradeLedger.capture(trade.routes,trade.last,trade_cash_before,economy.gold)
 	var plan_trade: Dictionary = NationalPolicyPlan.trade_receipts(self)
 	var oil_buy:int=0
 	var oil_sell:int=0
@@ -194,6 +197,7 @@ func advance() -> bool:
 	naval.recover_crews()
 	var finished: Array[Dictionary] = naval.finish_orders(turn,ports)
 	var record := {"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep,"port_report":_port_turn_report(watch)}
+	if not trade_ledger.is_empty():record["trade_ledger"]=trade_ledger
 	if strategic_balance_enabled:
 		record["resource_usage"]=usage
 		record["protected_ports"]=protected_ports

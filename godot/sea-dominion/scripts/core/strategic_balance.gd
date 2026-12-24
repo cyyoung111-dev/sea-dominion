@@ -38,33 +38,38 @@ static func player_port_cap(game) -> int:
 	var max_loss:int=int({"easy":2,"normal":3,"hard":4,"expert":5}.get(game.ai.difficulty,3))
 	return maxi(1,mini(max_loss,ceili(n*0.15)))
 
+static func treaty_quote(game,peer:String,remaining:int=SALE_CAP) -> Dictionary:
+	if not game.ai.economies.has(peer) or not game.diplomacy.relation(game.side,peer) in ["ally","peace","truce"]:return {}
+	if not game.ports.any(func(p):return p["owner"]==game.side) or not game.ports.any(func(p):return p["owner"]==peer):return {}
+	var buyer=game.ai.economies[peer]
+	var target_usage:Dictionary=demand(game.ports,peer,game.naval.lengths(peer))
+	var seller_usage:Dictionary=demand(game.ports,game.side,game.naval.lengths(game.side))
+	var offer:Dictionary={}
+	for key:String in KEYS:
+		# Explicit player routes take priority, even paused routes. A treaty
+		# provides bounded surplus exports only; never incurs a new player purchase.
+		if game.trade.routes.any(func(r):return r["partner"]==peer and r["resource"]==key):continue
+		var reserve:int=maxi(int(game.trade.limits(key)[0]),int(seller_usage[key])*2)
+		var available:int=maxi(0,int(game.economy.resources[key])-reserve)
+		var target:int=maxi(int(TARGETS[key]),int(target_usage[key])*3)
+		var gap:int=maxi(0,target-int(buyer.resources[key]))
+		var price:int=PRICES[key]
+		var amount:int=mini(mini(SALE_CAP,remaining),mini(available,mini(gap,mini(9999-int(buyer.resources[key]),maxi(0,floori(float(buyer.gold-75)/price))))))
+		if amount<=0:continue
+		var cash:int=amount*price
+		if offer.is_empty() or cash>int(offer["cash"]):
+			offer={"peer":peer,"resource":key,"amount":amount,"price":price,"cash":cash,"reserve":reserve}
+	return offer
+
 static func treaty_exports(game) -> Array[Dictionary]:
 	var result:Array[Dictionary]=[]
 	var remaining:int=MONTH_CAP
 	var peers:Array=game.government.treaties.duplicate();peers.sort()
 	for peer:String in peers:
 		if remaining<=0:break
-		if not game.ai.economies.has(peer) or not game.diplomacy.relation(game.side,peer) in ["ally","peace","truce"]:continue
-		if not game.ports.any(func(p):return p["owner"]==game.side) or not game.ports.any(func(p):return p["owner"]==peer):continue
-		var buyer=game.ai.economies[peer]
-		var target_usage:Dictionary=demand(game.ports,peer,game.naval.lengths(peer))
-		var seller_usage:Dictionary=demand(game.ports,game.side,game.naval.lengths(game.side))
-		var offer:Dictionary={}
-		for key:String in KEYS:
-			# Explicit player routes take priority, even paused routes. A treaty
-			# provides bounded surplus exports only; never incurs a new player purchase.
-			if game.trade.routes.any(func(r):return r["partner"]==peer and r["resource"]==key):continue
-			var reserve:int=maxi(int(game.trade.limits(key)[0]),int(seller_usage[key])*2)
-			var available:int=maxi(0,int(game.economy.resources[key])-reserve)
-			var target:int=maxi(int(TARGETS[key]),int(target_usage[key])*3)
-			var gap:int=maxi(0,target-int(buyer.resources[key]))
-			var price:int=PRICES[key]
-			var amount:int=mini(mini(SALE_CAP,remaining),mini(available,mini(gap,mini(9999-int(buyer.resources[key]),maxi(0,floori(float(buyer.gold-75)/price))))))
-			if amount<=0:continue
-			var cash:int=amount*price
-			if offer.is_empty() or cash>int(offer["cash"]):
-				offer={"peer":peer,"resource":key,"amount":amount,"price":price,"cash":cash,"reserve":reserve}
+		var offer:=treaty_quote(game,peer,remaining)
 		if offer.is_empty():continue
+		var buyer=game.ai.economies[peer]
 		var key:String=offer["resource"];var amount:int=offer["amount"];var cash:int=offer["cash"]
 		game.economy.resources[key]-=amount
 		buyer.resources[key]+=amount

@@ -559,7 +559,66 @@ func _strategic_balance_review(saver) -> void:
 	var events:Array=jp.last_settlement_record()["port_report"]["events"]
 	check(events.filter(func(r):return r["own"] and r["from"]=="jp").size()<=cap and events.filter(func(r):return r["own"] and r["from"]=="jp").all(func(r):return int(r["port"]) in exposed and int(r["port"])!=protected),"P0 bounded actual losses after prior visible alerts; paid protection excludes that port")
 
+func _trade_ledger_review(ui,saver) -> void:
+	var g:=Game.new()
+	check(g.start("pt",2,["pt","uk","es","fr","de"]),"Ledger fixture opens")
+	Historic.configure_regular(g);g.enable_staff_council();g.strategic_balance_enabled=true
+	g.diplomacy.change("pt","uk","peace")
+	g.diplomacy.change("pt","es","peace")
+	check(g.government.treaty(g,"es"),"Ledger fixture treaty")
+	g.economy.gold=1500
+	g.economy.resources["food"]=300
+	g.economy.resources["oil"]=1
+	g.ai.economies["es"].resources["food"]=5
+	g.ai.economies["es"].gold=500
+	var snapshot:Dictionary=saver.snapshot(g)
+	var quote:Dictionary=g.StrategicBalance.treaty_quote(g,"es")
+	check(not quote.is_empty() and saver.snapshot(g)==snapshot,"Treaty conditional potential is read-only")
+	var from:int=int(g.ports.filter(func(p):return p["owner"]=="pt")[0]["id"])
+	var to:int=int(g.ports.filter(func(p):return p["owner"]=="uk")[0]["id"])
+	check(g.trade.add_route("pt","uk","oil",4,"buy",from,to,g.ports,g.diplomacy),"Real monthly contract registration")
+	check(g.trade.add_route("pt","uk","steel",3,"sell",from,to,g.ports,g.diplomacy),"Real monthly sale contract")
+	g.trade.foreign["uk"]["oil"]=300;g.trade.treasury["uk"]=500
+	var route:Dictionary=g.trade.routes[0].duplicate(true)
+	check(g.advance(),"Actual monthly cash settles")
+	var r:Dictionary=g.last_settlement_record()
+	var ledger:Dictionary=g.TradeLedger.report(g,r)
+	check(not ledger.is_empty() and ledger.get("routes",[]).size()==2,"Actual receipts bind both route identities")
+	if not ledger.is_empty():
+		check(int(ledger["paid"])==int(g.trade.last[0].get("amount",0))*int(g.trade.last[0].get("price",0)),"Purchase receipt equals delivered amount times unit price")
+		check(int(ledger["received"])==int(g.trade.last[1].get("amount",0))*int(g.trade.last[1].get("price",0)),"Sale receipt equals delivered amount times unit price")
+		check(int(r["income"])-int(r["upkeep"])+int(ledger["received"])-int(ledger["paid"])+int(ledger["treaty"])+int(ledger["other"])==int(r["after"]["gold"])-int(r["before"]["gold"]),"Cash components reconcile exactly")
+		var own:Dictionary=g.TradeLedger.find_route(ledger["routes"],route)
+		check(not own.is_empty(),"Prior route identity lookup")
+		var misidentified:=route.duplicate(true);misidentified["quantity"]=int(route["quantity"])+1
+		check(g.TradeLedger.find_route(ledger["routes"],misidentified).is_empty(),"Changed quantity never misattributes receipt")
+		g.trade.toggle_route(0)
+		check(g.trade.last.is_empty() and g.TradeLedger.report(g,g.last_settlement_record())==ledger,"Route edit does not erase prior actual receipt")
+		var restored:=Game.new()
+		check(saver.restore(restored,JSON.parse_string(JSON.stringify(saver.snapshot(g)))) and restored.TradeLedger.report(restored,restored.last_settlement_record())==ledger,"Ledger survives JSON save and restore")
+		var old:=r.duplicate(true);old.erase("trade_ledger")
+		check(g.TradeLedger.report(g,old).is_empty(),"Legacy absent ledger never interpreted as zero")
+		var corrupt:=r.duplicate(true);corrupt["trade_ledger"]["routes"][0]["cash"]+=1
+		check(g.TradeLedger.report(g,corrupt).is_empty(),"Reject tampered payment")
+		var zero=route.duplicate(true);var synthetic:=g.TradeLedger.capture([zero],[{"status":"reserve","amount":0,"price":4}],100,100)
+		check(not synthetic.is_empty() and synthetic["routes"][0]["cash"]==0,"Zero delivery records zero payment")
+		check(g.TradeLedger.capture([zero],[{"status":"reserve","amount":0,"price":4}],100,96).is_empty(),"Cannot mislabel unrelated cash payment as zero-delivery contract")
+		var original=ui.campaign
+		ui.campaign=g
+		check(ui._settlement_cash_summary(r).contains("협정 수출") and ui._settlement_cash_summary(r).contains("계약 판매") and ui._settlement_cash_summary(r).contains("매입"),"Visible cash separates sources")
+		check(ui._settlement_contract_lines(r).size()==3,"Both historical route details with explanation")
+		ui.campaign=original
+	# An unaffiliated third-country relation is shown without attributing it to the player.
+	g.diplomacy.change("pt","fr","peace");g.diplomacy.change("pt","de","peace")
+	g.diplomacy.change("fr","de","peace")
+	var before:=World.capture(g)
+	g.diplomacy.change("fr","de","ally")
+	var after:=World.capture(g)
+	var all:=World.changes(g,before,after,true)
+	check(all.any(func(x):return not x["own"] and x["a"]=="de" and x["b"]=="fr" and x["after"]=="ally"),"All-pair view includes independent third-country change")
+
 func run(ui,saver):
+
 	var original=ui.campaign
 	var tree:SceneTree=ui.get_tree()
 	var size:=tree.root.size
@@ -664,4 +723,5 @@ func run(ui,saver):
 	_repeated_supply_response()
 	await _first_open_and_treaty_preview(ui,saver)
 	_strategic_balance_review(saver)
+	_trade_ledger_review(ui,saver)
 	print("INTERNATIONAL_COUNCIL_CHECKS ",n," failures ",failures)

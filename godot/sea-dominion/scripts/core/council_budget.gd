@@ -1,5 +1,6 @@
 extends RefCounted
 ## Planning uses actual settlement on isolated copies; it never submits orders.
+const TradeLedger = preload("res://scripts/core/monthly_trade_ledger.gd")
 const StrategicBalance = preload("res://scripts/core/strategic_balance.gd")
 const Economy = preload("res://scripts/economy/economy_state.gd")
 const Trade = preload("res://scripts/economy/trade_state.gd")
@@ -94,7 +95,8 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 		if fleet["side"] == game.side and game.combat.strength(fleet,game.naval.ships)>0:
 			fleets += 1
 	var reserve: int = maxi(45,int(trade.cash_reserve)+economy.last_upkeep*(1 if trade.policy=="liquidity" else 0))
-	return {"trade_flows":trade_flows,"last_trade":trade.last,"cash_delta":economy.gold-game.economy.gold,"cash_due":economy.gold,"income":economy.last_income,"upkeep":economy.last_upkeep,"resources":economy.resources,"delta":changes,"production_delta":produced,"resource_usage":usage,"policy_effect":economy.last_policy_effect.duplicate(),"fleet_oil":fleets*2,"reserve":reserve,"cash_now":game.economy.gold}
+	var cash_receipts:=TradeLedger.totals(TradeLedger.rows(trade.routes,trade.last))
+	return {"contract_paid":cash_receipts["paid"],"contract_received":cash_receipts["received"],"trade_flows":trade_flows,"last_trade":trade.last,"cash_delta":economy.gold-game.economy.gold,"cash_due":economy.gold,"income":economy.last_income,"upkeep":economy.last_upkeep,"resources":economy.resources,"delta":changes,"production_delta":produced,"resource_usage":usage,"policy_effect":economy.last_policy_effect.duplicate(),"fleet_oil":fleets*2,"reserve":reserve,"cash_now":game.economy.gold}
 
 # Finance prioritizes the actual forecast reserve and national cash target;
 # otherwise the most depleted material relative to its storage target.

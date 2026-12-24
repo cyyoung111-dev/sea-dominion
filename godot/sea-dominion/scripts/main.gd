@@ -16,6 +16,7 @@ const PORTRAITS = preload("res://data/historical_portraits.json")
 const MEETING_BIOGRAPHIES = preload("res://data/meeting_biographies.json")
 const WEB_ARCHIVE = preload("res://data/web_entity_archive.json")
 const YardReadiness = preload("res://scripts/core/yard_readiness.gd")
+const TradeLedger = preload("res://scripts/core/monthly_trade_ledger.gd")
 const BudgetPlan = preload("res://scripts/core/council_budget.gd")
 const OpeningNetwork = preload("res://scripts/core/historic_opening_network.gd")
 const HistoricOpening = preload("res://scripts/core/historic_opening.gd")
@@ -2757,6 +2758,7 @@ func _refresh_economy() -> void:
 	_select_value(policy_choice,campaign.economy.policy)
 	_trade_ports()
 	var lines: PackedStringArray = []
+	var ledger:=TradeLedger.report(campaign,campaign.last_settlement_record())
 	for i in range(campaign.trade.routes.size()):
 		var route: Dictionary = campaign.trade.routes[i]
 		var summary: String = "%s %s %s %s" % [_nation_name(route["partner"]),RES[route["resource"]],"매입" if route["direction"]=="buy" else "판매",_tonnes(int(route["quantity"]))]
@@ -2771,11 +2773,11 @@ func _refresh_economy() -> void:
 		elif route.has("opening_review"):
 			summary += " [%d턴 재검토]" % int(route["opening_review"])
 		_item(trade_route,summary,i)
-		var result: Dictionary = campaign.trade.last[i] if i < campaign.trade.last.size() else {}
+		var result:Dictionary=TradeLedger.find_route(ledger.get("routes",[]),route)
 		var transit: Dictionary = campaign.trade.civilian_transit(route,campaign.side,campaign.ports,campaign.diplomacy)
 		if not str(transit["id"]).is_empty():
 			summary += " | 현재 "+_canal_transit_text(transit)
-		lines.append(summary + (" | 지난 정산 %s" % _tonnes(int(result.get("amount",0))) if not result.is_empty() else ""))
+		lines.append(summary + (" | 지난 정산 %s · %s %d백만" % [_tonnes(result["amount"]),"지급" if result["direction"]=="buy" else "수입",result["cash"]] if not result.is_empty() else " | 일치하는 이전 계약 영수증 없음"))
 	if not _select_value(trade_route,prior_route):
 		_unselect_option(trade_route)
 	var budget: Dictionary = campaign.trade.projection()
@@ -4968,7 +4970,25 @@ func _settlement_cash_summary(record: Dictionary) -> String:
 	var cash_change: int = int(record["after"]["gold"])-int(record["before"]["gold"])
 	var allocation: int = record["income"]
 	var upkeep: int = record["upkeep"]
+	var ledger:=TradeLedger.report(campaign,record)
+	if not ledger.is_empty():
+		return "월말 정산 | 세입 %d · 유지비 %d · 계약 판매 +%d · 매입 -%d · 협정 수출 +%d · 기타 %+d → 자금 %+d백만" % [allocation,upkeep,ledger["received"],ledger["paid"],ledger["treaty"],ledger["other"],cash_change]
 	return "월말 정산 | 세입 %d · 유지비 %d · 교역 등 %+d → 자금 %+d백만" % [allocation,upkeep,cash_change-allocation+upkeep,cash_change]
+
+func _contract_receipt_line(row:Dictionary) -> String:
+	var status:String={"paused":"중지","blocked":"관계/항구 조건 불충족","canal_detour":"통행 제한","reserve":"비축/예비금 조건","shortage":"공급 부족","delivered":"실제 거래"}.get(row["status"],"미확인")
+	return "%s · %s %s · 계약 %s / 실제 %s · %s %d백만 (%s)" % [_nation_name(row["peer"]),RES[row["resource"]],"매입" if row["direction"]=="buy" else "판매",_tonnes(row["quantity"]),_tonnes(row["amount"]),"지급" if row["direction"]=="buy" else "수입",row["cash"],status]
+
+func _settlement_contract_lines(record:Dictionary) -> PackedStringArray:
+	var lines:=PackedStringArray()
+	var ledger:=TradeLedger.report(campaign,record)
+	if ledger.is_empty():
+		return lines
+	for row:Dictionary in ledger["routes"]:
+		lines.append(_contract_receipt_line(row))
+	if lines.is_empty():lines.append("지난 월말 등록 계약 없음")
+	lines.append("계약 대금은 실제 입고·판매량에만 지급/수령. 기타 정산은 미분리 자금 증감이며 교역 수익으로 단정하지 않습니다.")
+	return lines
 
 func _monthly_port_lines(record: Dictionary, limit: int) -> PackedStringArray:
 	var review: Dictionary = campaign.port_month_review(record)
@@ -5008,8 +5028,9 @@ func _settlement_outlook_text() -> String:
 	var estimate := BudgetPlan.forecast(campaign)
 	var date: Array = campaign.current_date()
 	var resources: Dictionary = estimate["delta"]
-	return "다음 정산 전망 · %d년 %02d월 · 현재 보유 항구 기준\n세입 %d · 유지비 %d · 교역 등 %+d → 자금 %+d백만\n철강 %s · 식량 %s · 석유 %s · 부품 %s\n추가 명령과 소유권 변동 전 전망입니다." % [
-		date[0],date[1],estimate["income"],estimate["upkeep"],int(estimate["cash_delta"])-int(estimate["income"])+int(estimate["upkeep"]),estimate["cash_delta"],
+	var other:int=int(estimate["cash_delta"])-int(estimate["income"])+int(estimate["upkeep"])-int(estimate["contract_received"])+int(estimate["contract_paid"])
+	return "다음 정산 전망 · %d년 %02d월 · 현재 보유 항구 기준\n세입 %d · 유지비 %d · 계약 판매 +%d · 매입 -%d · 기타 %+d → 자금 %+d백만\n철강 %s · 식량 %s · 석유 %s · 부품 %s\n협정 수출·타국 결산과 소유권 변동은 아직 미확정이므로 전망에 포함하지 않습니다." % [
+		date[0],date[1],estimate["income"],estimate["upkeep"],estimate["contract_received"],estimate["contract_paid"],other,estimate["cash_delta"],
 		_tonnes(int(resources["steel"]),true),_tonnes(int(resources["food"]),true),_tonnes(int(resources["oil"]),true),_tonnes(int(resources["parts"]),true)]
 
 func _refresh_settlement() -> void:
@@ -5032,6 +5053,8 @@ func _refresh_settlement() -> void:
 	var date: Array = CampaignState.date_for_turn(campaign.year,campaign.start_month,int(record["turn"])-1)
 	settlement_cash.text = "확정 · %d년 %02d월 %s" % [date[0],date[1],_settlement_cash_summary(record)]
 	settlement_goods.text = _settlement_goods_summary(record)
+	var contract_lines:=_settlement_contract_lines(record)
+	if not contract_lines.is_empty():settlement_goods.text+="\n"+ "\n".join(contract_lines)
 	var usage:Dictionary=campaign.StrategicBalance.resource_report(record)
 	if not usage.is_empty():
 		var goods:=PackedStringArray()
@@ -9830,6 +9853,7 @@ func _render_council_settlement(parent: VBoxContainer) -> void:
 		var treasury := _label(panel,"확정 · %d년 %02d월\n실제 월말 자금 %d → %d백만\n%s" % [settled[0],settled[1],settlement["before"]["gold"],settlement["after"]["gold"],_settlement_cash_summary(settlement)])
 		treasury.name = "CouncilSettlementTreasury"
 		_label(panel,_settlement_goods_summary(settlement))
+		for line:String in _settlement_contract_lines(settlement):_label(panel,line)
 		_label(panel,"턴 종료 직전과 월말 정산 직후를 비교합니다. 개별 안건 집행비는 이미 직전 잔액에 반영됐습니다.")
 		var movements := _monthly_port_lines(settlement,5)
 		if not movements.is_empty():
@@ -11464,6 +11488,13 @@ func _treaty_preview_lines(peer:String) -> PackedStringArray:
 		return lines
 	lines.append("보류 / 협정만: 월말 자금 %d / %d백만 · 예비금 %d백만" % [preview["held_cash"],preview["treaty_cash"],preview["reserve"]])
 	lines.append("협정은 일회 30백만. 상대의 실제 수요·자금 및 자국 비축 여유가 있으면 월말 잉여 물자 수출(최대 800톤), 대금이 발생합니다. 자동 구매·수입 보장은 없습니다." if campaign.strategic_balance_enabled else "협정은 30백만 일회 지출이며 교역 노선·입고·수입을 자동 보장하지 않습니다.")
+	if campaign.strategic_balance_enabled:
+		var possible:Dictionary=campaign.StrategicBalance.treaty_quote(campaign,peer)
+		if possible.is_empty():lines.append("현재 재고·수요 기준 협정 수출 예상 수입 0백만 · 다음 월말 다시 확인")
+		else:
+			var income:int=int(possible["cash"])
+			lines.append("현재 조건 추정 · %s 수출 가능 %s · 수입 0~%d백만 / 협정비 단순 회수 최소 약 %d개월 (동일 실적 가정, 미보장)" % [RES[possible["resource"]],_tonnes(possible["amount"]),income,ceili(30.0/income)])
+			lines.append("실제 수요·비축·상대 재정·다른 협정의 월간 공급 한도에 따라 수입이 달라집니다.")
 	for offer:Dictionary in preview["offers"]:
 		lines.append("%s 별도 계약: 신청 %s / 예상 입고 %s · 100톤당 %d백만 · 예상 지급 %d · 월말 자금 %d백만" % [RES[offer["resource"]],_tonnes(offer["quantity"]),_tonnes(offer["delivered"]),offer["price"],offer["paid"],offer["cash_due"]])
 	if preview["offers"].is_empty():lines.append("현 조건에서 별도로 검토할 수 있는 부족 물자 계약 없음 · 보류하면 30백만 보존.")
@@ -11939,20 +11970,16 @@ func _render_treaty_trade_bridge(parent:VBoxContainer,partner:String) -> void:
 	var relation:String=campaign.diplomacy.relation(campaign.side,partner)
 	var routes:Array=campaign.trade.routes.filter(func(route):return route["partner"]==partner)
 	var valid:bool=relation in ["ally","peace","truce"]
-	var flows_known:bool=campaign.turn>1 and campaign.trade.last.size()==campaign.trade.routes.size()
+	var ledger:=TradeLedger.report(campaign,campaign.last_settlement_record())
+	var flows_known:bool=not ledger.is_empty()
 	var bought:int=0
 	var sold:int=0
 	var paid:int=0
 	var received:int=0
-	if flows_known:
-		for i:int in range(campaign.trade.routes.size()):
-			var route:Dictionary=campaign.trade.routes[i]
-			if route["partner"]!=partner:continue
-			var receipt:Dictionary=campaign.trade.last[i]
-			var amount:int=int(receipt.get("amount",0))
-			var value:int=amount*int(receipt.get("price",0))
-			if route["direction"]=="buy":bought+=amount;paid+=value
-			else:sold+=amount;received+=value
+	var past:Array=ledger.get("routes",[]).filter(func(r):return r["peer"]==partner)
+	for row:Dictionary in past:
+		if row["direction"]=="buy":bought+=int(row["amount"]);paid+=int(row["cash"])
+		else:sold+=int(row["amount"]);received+=int(row["cash"])
 	var goal:Dictionary=campaign._council_goal_snapshot().get("국가 발전 과제",{})
 	var state:String="협정 유효" if valid else "협정은 있으나 교역 불가"
 	_label(panel,"%s · 가동/등록 노선 %d/%d · 협정은 노선을 자동 개설하지 않습니다." % [state,routes.filter(func(r):return not r.get("paused",false)).size(),routes.size()]).name="TreatyTradeState"
@@ -11961,8 +11988,9 @@ func _render_treaty_trade_bridge(parent:VBoxContainer,partner:String) -> void:
 		if sales.is_empty():_label(panel,"협정 수출: 지난 월말 거래 없음 · 상대 수요, 자금, 자국 예비량 조건 필요.")
 		else:
 			for r:Dictionary in sales:_label(panel,"협정 실적 · %s %s · 수입 %d백만" % [RES[r["resource"]],_tonnes(r["amount"]),r["cash"]]).name="TreatyCivilExportActual"
-	if flows_known and not routes.is_empty():
+	if flows_known and not past.is_empty():
 		_label(panel,"지난 월말 실물 · 수입 %s / 수출 %s · 지급 %d / 수입 %d백만" % [_tonnes(bought),_tonnes(sold),paid,received]).name="TreatyTradeActual"
+		for row:Dictionary in past:_label(panel,_contract_receipt_line(row))
 	elif routes.is_empty():
 		_label(panel,"직접 등록 노선 없음 · 협정 수출은 위 실적에서 확인." if campaign.strategic_balance_enabled else "현재 등록 노선 없음 · 연결된 월말 실물 영수증 없음.").name="TreatyTradeActual"
 	else:
@@ -11982,7 +12010,7 @@ func _render_treaty_trade_bridge(parent:VBoxContainer,partner:String) -> void:
 		offer.custom_minimum_size.y=44
 		allowed+=1
 	if allowed==0:_label(panel,"현재 선택 가능한 부족 물자 계약이 없습니다. 유지 중인 노선·예비금·상대 재고를 확인하세요.")
-	_label(panel,"계약은 별도 확정해야 하며, 실제 입고와 대금은 다음 월말에만 확정됩니다. 보류는 자금을 쓰지 않습니다.")
+	_label(panel,"계약은 별도 확정 후 매월 재검토·정산되는 노선입니다. 약정량은 월 상한이며 실제 입고·대금은 월말에 확정됩니다. 중지·삭제 및 관계 악화로 거래가 중단될 수 있습니다.")
 
 func _render_foreign_council_link() -> void:
 	if playtest_session or not campaign.foreign_council_enabled():
@@ -12480,17 +12508,29 @@ func _render_world_council(parent:VBoxContainer,brief:Dictionary) -> void:
 	if not current["exposed"].is_empty():_label(panel,"수입 관계 위험 · "+_world_peer_names(current["exposed"]))
 	for conflict:Dictionary in current["conflicts"].slice(0,2):
 		_label(panel,"제3국 이해관계 충돌 · %s / 우리 동맹 %s 교전 중" % [_nation_name(conflict["peer"]),_nation_name(conflict["other"])]).name="InternationalConflict_"+conflict["peer"]+"_"+conflict["other"]
-	var changed:Array=campaign.CouncilWorld.monthly(campaign)
+	var changed:Array=campaign.CouncilWorld.monthly(campaign,true)
 	if not changed.is_empty():
 		_label(panel,"지난 달 실제 국제 관계 변화 → 이번 회의 (%d건)" % changed.size()).name="InternationalNextMeeting"
-		for index:int in range(mini(3,changed.size())):
+		var extra_changes:=VBoxContainer.new()
+		extra_changes.visible=false
+		for index:int in range(changed.size()):
+			var host:VBoxContainer=panel if index<3 else extra_changes
 			var row:Dictionary=changed[index]
 			var peer:String=row["b"] if row["a"]==campaign.side else row["a"]
-			_label(panel,"%s · %s : %s → %s" % [_nation_name(row["a"]),_nation_name(row["b"]),REL.get(row["before"],row["before"]),REL.get(row["after"],row["after"])]).name="InternationalChange_"+str(index)
-			var link:=_button(panel,_nation_name(peer)+" 외교·교역 재검토",_open_world_peer.bind(peer,campaign.turn,campaign.get_instance_id()))
+			_label(host,("%s · " % ("우리 관련" if row["own"] else "제3국"))+"%s · %s : %s → %s" % [_nation_name(row["a"]),_nation_name(row["b"]),REL.get(row["before"],row["before"]),REL.get(row["after"],row["after"])]).name="InternationalChange_"+str(index)
+			var link:=_button(host,_nation_name(peer)+" 외교·교역 재검토",_open_world_peer.bind(peer,campaign.turn,campaign.get_instance_id()))
 			link.name="InternationalPeer_"+str(index)
 			link.custom_minimum_size.y=44
-		if changed.size()>3:_label(panel,"그 외 %d건 · 외교 화면에서 전체 관계 확인" % (changed.size()-3))
+		if changed.size()>3:
+			var more_changes:=_button(panel,"나머지 국제 관계 변화 %d건" % (changed.size()-3),func():pass)
+			more_changes.custom_minimum_size.y=44
+			panel.add_child(extra_changes)
+			more_changes.pressed.connect(func():extra_changes.visible=not extra_changes.visible)
+		else:extra_changes.free()
+		_label(panel,"관계 전후 상태를 대조한 실제 기록입니다. 타국 사건의 원인 또는 우리 선택의 효과로 자동 귀속하지 않습니다.")
+	else:
+		_label(panel,"지난 달 관측된 관계 변화 없음" if not campaign.CouncilWorld.recorded(campaign,campaign.last_settlement_record(),"after",campaign.turn).is_empty() else "이전 월말 관계 기록 부족 · 미확인")
+
 	var pact_events:Array=campaign.ai.pact_history(campaign)
 	if campaign.ai.strategy_enabled and not campaign.ai.national_strategy.is_empty():
 		_label(panel,"AI 국가별 분기 전략 · 실제 정산 %d국" % campaign.ai.national_strategy.size()).name="InternationalAIStrategy"
@@ -13380,6 +13420,13 @@ func _month_goal_evidence() -> Array[Dictionary]:
 		var context_note:String=""
 		if name=="보유 자금" and b!=a:
 			context_note=_settlement_cash_summary(record)
+		elif name=="해역 확보" and not events.is_empty():
+			var own_delta:int=0
+			var foreign_delta:int=0
+			for event:Dictionary in events:
+				if campaign.side in [event["from"],event["to"]]:own_delta+=int(event["region"])
+				else:foreign_delta+=int(event["region"])
+			context_note="목표 해역 순변화 %+d · 우리 관련 %+d / 제3국 소유·관계 변화 %+d (월말 실제 기록)" % [a-b,own_delta,foreign_delta]
 		elif name=="국가 발전 과제":
 			var report:Dictionary=campaign.program_month_followup()
 			var labels:=PackedStringArray()
@@ -13460,6 +13507,12 @@ func _render_month_goal_review(parent:VBoxContainer,story:Dictionary) -> void:
 		_label(box,("전월 말 → 정산 직전 → 정산 후 · %d → %d → %d" % [row["opening"],row["before"],row["after"]]) if row["opening_verified"] else "정산 직전 → 정산 후 · 전월 말 증빙 없음")
 		if row["after"]!=row["current"]:_label(box,"현재 %d · 정산 후 추가 변경" % row["current"])
 		if not row["context"].is_empty():_label(box,row["context"])
+		if row["name"]=="보유 자금":
+			var gap:int=maxi(0,int(row["target"])-int(row["current"]))
+			var estimate:=BudgetPlan.forecast(campaign)
+			var recurring:int=int(estimate.get("cash_delta",0))
+			if gap>0:_label(box,"현재 목표 부족 %d백만 · 월 전망 %+d백만 · %s" % [gap,recurring,("동일 순증감 가정 약 %d개월 (미보장)" % ceili(gap/float(recurring))) if recurring>0 else "현 전망으로 회수 기간 미산정"])
+
 		for event:Dictionary in row["events"].slice(0,3):
 			_label(box,_month_review_event_text(event))
 		if row["events"].size()>3:_label(box,"외 %d건 · 월말 항구 상세와 기록에서 확인" % (row["events"].size()-3))

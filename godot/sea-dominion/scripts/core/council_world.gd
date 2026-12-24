@@ -102,7 +102,7 @@ static func recorded(game, record:Dictionary, phase:String, stamp:int) -> Dictio
 
 # Changes include third-country relations, but only where a party has
 # an actual trade/diplomatic relationship with the player's country.
-static func changes(game, before: Dictionary, after: Dictionary) -> Array[Dictionary]:
+static func changes(game, before: Dictionary, after: Dictionary, include_all:bool=false) -> Array[Dictionary]:
 	var result: Array[Dictionary]=[]
 	if before.is_empty() or after.is_empty():return result
 	for key: String in after["pairs"]:
@@ -114,11 +114,11 @@ static func changes(game, before: Dictionary, after: Dictionary) -> Array[Dictio
 			if peer==game.side:continue
 			if relation(before,game.side,peer) in ["ally","war"] or relation(after,game.side,peer) in ["ally","war"] or before["imports"].any(func(r):return r["peer"]==peer) or after["imports"].any(func(r):return r["peer"]==peer):
 				relevant=true
-		if relevant:result.append({"a":ends[0],"b":ends[1],"before":before["pairs"][key],"after":after["pairs"][key],"own":own})
+		if relevant or include_all:result.append({"a":ends[0],"b":ends[1],"before":before["pairs"][key],"after":after["pairs"][key],"own":own})
 	result.sort_custom(func(a,b):return a["own"] and not b["own"] if a["own"]!=b["own"] else (a["a"]+a["b"])<(b["a"]+b["b"]))
 	return result
 
-static func monthly(game) -> Array[Dictionary]:
+static func monthly(game,include_all:bool=false) -> Array[Dictionary]:
 	var last: Dictionary=game.last_settlement_record()
 	if last.is_empty():return []
 	var after:=recorded(game,last,"after",game.turn)
@@ -130,7 +130,7 @@ static func monthly(game) -> Array[Dictionary]:
 	var prior:=recorded(game,previous,"after",game.turn-1)
 	if game.turn==2:prior=clean(game,game.international_opening,1)
 	if not prior.is_empty():before=prior
-	return changes(game,before,after)
+	return changes(game,before,after,include_all)
 
 static func mission_order(info:Dictionary) -> Array:
 	var specialty:String=info.get("specialty","balanced")
