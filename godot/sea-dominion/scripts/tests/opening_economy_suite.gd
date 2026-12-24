@@ -133,6 +133,9 @@ func _run() -> void:
 	ui._start_campaign()
 	await process_frame
 	check(ui.campaign.economy.material_storage_balance and ui.campaign.economy.resources["food"]==82,"Briefing and actual new campaign use the same profile")
+	var opening_brief_suite=preload("res://scripts/tests/opening_brief_suite.gd").new()
+	await opening_brief_suite.run(ui,saver)
+	count+=opening_brief_suite.n;failed+=opening_brief_suite.failures
 	print("OPENING_BALANCE_REPORT ",JSON.stringify(report))
 	print("OPENING_ECONOMY_CHECKS ",count," failures ",failed)
 	quit(1 if failed else 0)
