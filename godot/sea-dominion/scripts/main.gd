@@ -26,10 +26,11 @@ var feedback_sound := FeedbackSound.new()
 const GOALS = preload("res://data/national_goals.json")
 const REL = {"ally":"동맹", "peace":"평화", "war":"전쟁", "truce":"휴전", "neutral":"중립", "self":"자국"}
 const RES = {"steel":"철강", "food":"식량", "oil":"석유", "parts":"부품"}
-var campaign = CampaignState.new()
+var campaign: CampaignState = CampaignState.new()
 var saver = preload("res://scripts/save/campaign_save.gd").new()
 var playtest_session: bool = false
-var strategy_trial = preload("res://scripts/core/council_strategy.gd").new()
+const OpeningStrategy = preload("res://scripts/core/council_strategy.gd")
+var strategy_trial: OpeningStrategy = OpeningStrategy.new()
 var strategy_resources: Label
 var council_fleet_page := 0
 var opening_staff_confirmed := false
@@ -900,18 +901,52 @@ func _active_participants() -> Array:
 		return manual_participants.duplicate()
 	return _automatic_participants()
 
+# Shared isolated constructor: both preview and Start use the same game state
+# initialization. This never writes a save or changes the active campaign.
+func _recommended_opening_mode() -> bool:
+	return int(_selected(start_scope,0))==0 and not participant_toggle.button_pressed and str(_selected(start_goal,"national"))!="world"
+
+func _build_opening(side: String, year_index: int, active: Array, goal_mode: String, difficulty: String, alternate: bool, trial_mode: bool, recommended: bool) -> Dictionary:
+	var game := CampaignState.new()
+	game.ai.difficulty = difficulty
+	if not game.start(side,year_index,active,goal_mode):
+		return {}
+	game.alternate_history = alternate
+	game.ai.opening_capture_pacing = not trial_mode and not alternate and difficulty=="easy"
+	var strategy = preload("res://scripts/core/council_strategy.gd").new()
+	var profile: Dictionary = {}
+	var network: Dictionary = {}
+	if trial_mode:
+		game.naval.add_trial_detachments(game.side,game.year,game.ports)
+		profile = HistoricOpening.configure(game)
+		network = OpeningNetwork.seed(game,strategy)
+		game.outcome = game.victory.evaluate(game)
+		strategy.seed_review(game)
+		strategy.offer_directive(game)
+	else:
+		profile = HistoricOpening.configure_regular(game)
+		game.strategic_balance_enabled=not alternate
+		game.enable_staff_council()
+		if recommended:
+			game.ai.enable_background(game)
+		game.ai.enable_civil_pacts(game)
+		game.ai.enable_diplomatic_traits(game)
+		game.ai.enable_national_strategy(game)
+		game.ai.enable_trade_competition(game)
+	return {"game":game,"strategy":strategy,"profile":profile,"network":network}
+
+func _selected_opening(side: String, year_index: int) -> Dictionary:
+	return _build_opening(side,year_index,_active_participants(),str(_selected(start_goal,"national")),str(_selected(start_difficulty,"normal")),history_choice.button_pressed,playtest_session,_recommended_opening_mode())
+
 func _start_campaign() -> void:
 	if not setup.is_visible_in_tree():
 		return
-	if not campaign.side.is_empty():
-		campaign = CampaignState.new()
-	campaign.ai.difficulty = str(_selected(start_difficulty, "normal"))
-	if not campaign.start(chosen_side, chosen_year, _active_participants(), str(_selected(start_goal, "national"))):
+	var opening := _selected_opening(chosen_side,chosen_year)
+	if opening.is_empty():
 		message.text = "캠페인을 시작할 수 없습니다."
 		return
-	campaign.alternate_history = history_choice.button_pressed
-	campaign.ai.opening_capture_pacing = not playtest_session and not campaign.alternate_history and campaign.ai.difficulty=="easy"
-	strategy_trial = preload("res://scripts/core/council_strategy.gd").new()
+	campaign = opening["game"]
+	strategy_trial = opening["strategy"]
 	trial_merits.clear()
 	trial_merit_events.clear()
 	opening_staff_confirmed = false
@@ -922,24 +957,7 @@ func _start_campaign() -> void:
 	council_choices.clear()
 	council_victory_expanded = false
 	_clear_blocked_capture()
-	opening_network.clear()
-	if playtest_session:
-		campaign.naval.add_trial_detachments(campaign.side,campaign.year,campaign.ports)
-		HistoricOpening.configure(campaign)
-		opening_network = OpeningNetwork.seed(campaign,strategy_trial)
-		campaign.outcome = campaign.victory.evaluate(campaign)
-		strategy_trial.seed_review(campaign)
-		strategy_trial.offer_directive(campaign)
-	else:
-		HistoricOpening.configure_regular(campaign)
-		campaign.strategic_balance_enabled=not campaign.alternate_history
-		campaign.enable_staff_council()
-		if int(_selected(start_scope,0))==0 and not participant_toggle.button_pressed and str(_selected(start_goal,"national"))!="world":
-			campaign.ai.enable_background(campaign)
-		campaign.ai.enable_civil_pacts(campaign)
-		campaign.ai.enable_diplomatic_traits(campaign)
-		campaign.ai.enable_national_strategy(campaign)
-		campaign.ai.enable_trade_competition(campaign)
+	opening_network = opening["network"]
 	_show_game()
 	_refresh_campaign()
 	message.text = "" if campaign.turn == 1 else "함대를 선택해 작전을 시작하세요."
@@ -6338,6 +6356,8 @@ func _brief_preview() -> void:
 	flag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	flag.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	flag.texture = WebBrief.identity(side,y,campaign.scenario.month(y))
+	flag.name = "OpeningNationIdentityIcon"
+	flag.tooltip_text = WebBrief.identity_note(side) if not WebBrief.identity_note(side).is_empty() else "국가 식별용 해군기 표식 · 국가 국기와 같다는 뜻은 아닙니다."
 	badge.add_child(flag)
 	if not WebBrief.identity_note(side).is_empty():
 		var navy_flag := TextureRect.new()
@@ -6350,8 +6370,9 @@ func _brief_preview() -> void:
 	var name_label := _label(badge,str(brief.get("title",_nation_name(side))))
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_display_heading(name_label,UI_SECTION_SIZE)
-	if not WebBrief.identity_note(side).is_empty():
-		_label(brief_body,WebBrief.identity_note(side)).add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
+	var identity_caption := _label(brief_body,"국가 식별 · "+str(brief.get("title",_nation_name(side)))+" · "+(WebBrief.identity_note(side) if not WebBrief.identity_note(side).is_empty() else "해군기 도안 사용 (국기와 같다는 뜻은 아님)"))
+	identity_caption.name = "OpeningNationIdentityCaption"
+	identity_caption.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
 	var ensign_caption := _label(brief_body,"당시 해군기 · 국가 대표 국기와 다를 수 있습니다.")
 	ensign_caption.name = "HistoricalEnsignCaption"
 	ensign_caption.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
@@ -6361,15 +6382,15 @@ func _brief_preview() -> void:
 	if not ensign_note.is_empty():
 		_label(brief_body,ensign_note).add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
 	var context := _paper(brief_body,Color("#263c44"),true)
-	_brief_heading(context,"국가 상황")
-	_label(context,"시작 배치 · "+_opening_reference_date(y))
+	_brief_heading(context,"국가 상황 · 역사 배경")
+	_label(context,"역사 기준일 · "+_opening_reference_date(y))
 	var opening: Dictionary = ScenarioState.period(y)
 	var local: Dictionary = opening.get("country",{})
 	if local.has(side):
 		_label(context,str(local[side]))
 	else:
 		_label(context,_phase_context(y))
-	_label(context,str(COUNTRY_CONTEXT.data[side][0]))
+	_label(context,"게임에서 중점적으로 볼 국가 특성 · "+str(COUNTRY_CONTEXT.data[side][0]))
 	if playtest_session:
 		var leadership := _leadership_text(side,y*100+campaign.scenario.month(y))
 		if not leadership.is_empty():
@@ -6378,24 +6399,17 @@ func _brief_preview() -> void:
 	for source_id in _brief_historical_context(side,y,context):
 		if not source_id in historical_sources:
 			historical_sources.append(source_id)
-	var trial := CampaignState.new()
-	trial.ai.difficulty = str(_selected(start_difficulty,"normal"))
-	if trial.start(side,CampaignState.YEARS.find(y),_active_participants(),str(_selected(start_goal,"national"))):
-		var starting_profile: Dictionary = {}
-		var network: Dictionary = {}
-		trial.alternate_history = history_choice.button_pressed
-		if playtest_session:
-			trial.naval.add_trial_detachments(side,y,trial.ports)
-			starting_profile = HistoricOpening.configure(trial)
-			network = OpeningNetwork.seed(trial,preload("res://scripts/core/council_strategy.gd").new())
-		else:
-			starting_profile = HistoricOpening.configure_regular(trial)
-			trial.strategic_balance_enabled=not trial.alternate_history
+	var configured := _selected_opening(side,CampaignState.YEARS.find(y))
+	if not configured.is_empty():
+		var trial: CampaignState = configured["game"]
+		var starting_profile: Dictionary = configured["profile"]
+		var network: Dictionary = configured["network"]
 		var strength := _paper(brief_body,Color("#263c44"),true)
-		_brief_heading(strength,"시작 전력")
-		_label(strength,_opening_balance(trial))
+		_brief_heading(strength,"시작 전력 · 실제 게임 배정")
+		_label(strength,"시작 버튼을 누르면 적용되는 게임 편제·비축·전력입니다. 역사적 실측 숫자가 아닙니다.")
+		_label(strength,_opening_balance(trial)).name = "OpeningFleetSummary"
 		var stock: Dictionary = trial.economy.resources
-		_label(strength,"시작 자금 %d백만 · 철강 %s · 식량 %s · 석유 %s · 부품 %s" % [trial.economy.gold,_tonnes(stock["steel"]),_tonnes(stock["food"]),_tonnes(stock["oil"]),_tonnes(stock["parts"])])
+		_label(strength,"시작 자금 %d백만 · 철강 %s · 식량 %s · 석유 %s · 부품 %s" % [trial.economy.gold,_tonnes(stock["steel"]),_tonnes(stock["food"]),_tonnes(stock["oil"]),_tonnes(stock["parts"])]).name = "OpeningStockSummary"
 		var first_month := BudgetPlan.forecast(trial)
 		# Every country/date receives a specific game-state chapter, independent
 		# from the availability of an archival historical paragraph.
@@ -6428,6 +6442,8 @@ func _brief_preview() -> void:
 			_label(strength,"대체역사 모드 · 기본 시작 자원")
 		else:
 			_label(strength,"기본 게임 배정 · 이 조합은 역사형 시작 자원표가 아직 없습니다.")
+		if trial.staff_council_enabled:
+			_render_opening_staff(brief_body,trial)
 		if not network.is_empty():
 			var prewar := _paper(brief_body,Color("#263c44"),true)
 			_brief_heading(prewar,"시작 인사와 교역")
@@ -6446,8 +6462,10 @@ func _brief_preview() -> void:
 				link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 				brief_body.add_child(link)
 		var relations := _paper(brief_body,Color("#263c44"),true)
-		_brief_heading(relations,"참가국 관계")
-		_label(relations,_opening_relations(trial,y))
+		_brief_heading(relations,"참가국 관계 · 실제 게임 시작")
+		_label(relations,_opening_relations(trial,y)).name = "OpeningRelationsSummary"
+		if not trial.ai.background_economies.is_empty():
+			_label(relations,"비참가 국가 %d개는 비군사적 배경 경제로 참여합니다. 위 관계는 선택한 직접 참가국 기준입니다." % trial.ai.background_economies.size())
 		var victory := _paper(brief_body,Color("#293e40"),true)
 		_brief_heading(victory,"승리 조건")
 		_label(victory,_display_goal_title(str(trial.outcome.get("title","")),side,y))
@@ -6475,6 +6493,42 @@ func _brief_preview() -> void:
 	else:
 		_label(brief_body,"플레이 국가를 포함해 참가국을 두 나라 이상 선택하세요.")
 	_brief_historical_sources(historical_sources)
+
+# Use identical, conservative history labels in setup and the game council.
+func _staff_office_suffix(office: Dictionary) -> String:
+	match str(office.get("basis","vacant")):
+		"historical":return " · 확인된 재임: "+str(office.get("office",""))
+		"specialist":return " · 당시 전문 분야·게임상 보직"
+		"game":return " · 게임상 보직"
+		"period_unverified":return " · 활동기간 미확인·게임 배치"
+	return ""
+
+func _render_opening_staff(parent: Control, trial: CampaignState) -> void:
+	var staff := _paper(parent,Color("#263c44"),true)
+	staff.name = "OpeningStaff"
+	_brief_heading(staff,"시작 참모 7인 · 실제 초기 인사")
+	var offices := trial.staff_offices()
+	var named: int = offices.filter(func(o):return o["basis"]!="vacant").size()
+	var historical: int = offices.filter(func(o):return o["basis"]=="historical").size()
+	_label(staff,"실명 참모 %d/7 · 확인된 재임 %d · 대행 %d" % [named,historical,7-named]).name = "OpeningStaffSummary"
+	_label(staff,"확인된 역사 재임과 게임상 보직을 구분합니다. 자료가 부족한 자리는 대행 또는 활동기간 미확인으로 표시합니다.").add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
+	for office: Dictionary in offices:
+		var role: String = office["role"]
+		var line := _label(staff,COUNCIL_OFFICES[role]+" · "+str(office["name"])+_staff_office_suffix(office))
+		line.name = "OpeningStaff_"+role
+		line.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
+		var source: Variant = office.get("source","")
+		var url: String = str(source[1]) if source is Array and source.size()>=2 else (str(source) if source is String else "")
+		if url.begins_with("https://"):
+			var link := LinkButton.new()
+			link.name = "OpeningStaffSource_"+role
+			link.text = "재임·인물 근거: "+str(office["name"])
+			link.uri = url
+			link.tooltip_text = str(source[0])+"\n"+url if source is Array and source.size()>=2 else url
+			link.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
+			link.custom_minimum_size.y = 38
+			link.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			staff.add_child(link)
 
 func _opening_forecast_text(estimate: Dictionary) -> String:
 	var rates: Dictionary = estimate["delta"]
@@ -6838,8 +6892,10 @@ func _enable_setup_touch_scroll(control: Control, compact: bool = true) -> void:
 			_enable_setup_touch_scroll(child,compact)
 
 func _briefing_source_at(point: Vector2) -> LinkButton:
-	for control in brief_body.get_children():
-		if control is LinkButton and control.get_global_rect().has_point(point):
+	# Source links may be nested in the starting-staff card. Retain the outer
+	# touch scroller's tap-versus-drag behavior for all visible source links.
+	for control in brief_body.find_children("*","LinkButton",true,false):
+		if control.is_visible_in_tree() and control.get_global_rect().has_point(point):
 			return control
 	return null
 
@@ -13385,7 +13441,7 @@ func _render_national_story(proposals:Dictionary) -> void:
 		toggle.text="참모 7인 · 재임 근거 접기" if staff_box.visible else "참모 7인 · 재임 근거 펼치기")
 	for office:Dictionary in offices:
 		var role:String=office["role"]
-		var suffix:String=" · 확인된 재임: "+str(office["office"]) if office["basis"]=="historical" else (" · 당시 전문 분야" if office["basis"]=="specialist" else (" · 게임상 보직" if office["basis"]=="game" else (" · 활동기간 미확인·게임 배치" if office["basis"]=="period_unverified" else "")))
+		var suffix:String=_staff_office_suffix(office)
 		var line:=_label(staff_box,COUNCIL_OFFICES[role]+" · "+office["name"]+suffix)
 		line.name="NationalStaff_"+role
 		var source:Variant=office.get("source","")

@@ -1,0 +1,116 @@
+extends RefCounted
+# Independent previous-start baseline and actual preview controls; no real saves.
+const Game=preload("res://scripts/core/campaign_state.gd")
+const Historic=preload("res://scripts/core/historic_opening.gd")
+const Budget=preload("res://scripts/core/council_budget.gd")
+const WebBrief=preload("res://scripts/ui/web_campaign_brief.gd")
+const Scenario=preload("res://scripts/core/scenario_state.gd")
+var n:=0
+var failures:=0
+func check(ok: bool,msg: String) -> void:
+	n+=1
+	if not ok:
+		failures+=1
+		push_error(msg)
+
+func previous_regular(side: String,index: int,active: Array,difficulty: String,alternate: bool,recommended: bool,goal: String="national") -> Game:
+	var g:=Game.new()
+	g.ai.difficulty=difficulty
+	assert(g.start(side,index,active,goal))
+	g.alternate_history=alternate
+	g.ai.opening_capture_pacing=not alternate and difficulty=="easy"
+	Historic.configure_regular(g)
+	g.strategic_balance_enabled=not alternate
+	g.enable_staff_council()
+	if recommended:g.ai.enable_background(g)
+	g.ai.enable_civil_pacts(g)
+	g.ai.enable_diplomatic_traits(g)
+	g.ai.enable_national_strategy(g)
+	g.ai.enable_trade_competition(g)
+	return g
+
+func run(ui,saver) -> void:
+	var previous=ui.campaign
+	var previous_trial:bool=ui.playtest_session
+	var previous_strategy=ui.strategy_trial
+	var before: Dictionary=saver.snapshot(previous) if not previous.side.is_empty() else {}
+	var countries:Array=Game.GOALS.data.keys()
+	var combinations:=0
+	for index:int in range(Game.YEARS.size()):
+		var year:int=Game.YEARS[index]
+		var month:int=Scenario.period(year)["month"]
+		var identities:Dictionary={}
+		for side:String in countries:
+			var active:Array=Scenario.recommended_participants(side,year)
+			if active.is_empty():active=Scenario.ANCHORS.data[str(year)]["defaults"][side]["4"].duplicate()
+			var result:Dictionary=ui._build_opening(side,index,active,"national","normal",false,false,true)
+			check(not result.is_empty(),"Opening briefing constructs "+side+str(year))
+			if result.is_empty():continue
+			combinations+=1
+			var game:Game=result["game"]
+			var expected:Game=previous_regular(side,index,active,"normal",false,true)
+			var snap:Dictionary=saver.snapshot(game)
+			check(snap==saver.snapshot(expected),"Opening state equals previous live initialization "+side+str(year))
+			check(Budget.forecast(game)==Budget.forecast(expected),"Exact starting forecast "+side+str(year))
+			check(game.staff_offices().size()==7 and game.government.appointments==Game.NationalStaff.opening(side,game.current_date()),"Seven staff seats match selected date "+side+str(year))
+			var box:=VBoxContainer.new()
+			ui._render_opening_staff(box,game)
+			var summary:Label=box.find_child("OpeningStaffSummary",true,false)
+			var named:int=game.government.appointments.size()
+			check(summary!=null and summary.text.contains("실명 참모 %d/7" % named),"Brief shows actual named seat count "+side+str(year))
+			for office:Dictionary in game.staff_offices():
+				var role:String=office["role"]
+				var line:Label=box.find_child("OpeningStaff_"+role,true,false)
+				check(line!=null and line.text.contains(str(office["name"])) and line.text.ends_with(ui._staff_office_suffix(office)),"Actual seat shown without historical overclaim "+side+str(year)+role)
+				var source:Variant=office.get("source","")
+				var url:String=str(source[1]) if source is Array and source.size()>=2 else (str(source) if source is String else "")
+				var link:LinkButton=box.find_child("OpeningStaffSource_"+role,true,false)
+				check((link!=null and link.uri==url) if url.begins_with("https://") else link==null,"Exact known source only "+side+str(year)+role)
+			box.free()
+			check(saver.snapshot(game)==snap,"Opening staff rendering is read only "+side+str(year))
+			var flag:=WebBrief.flag(side,year,month)
+			var identity:=WebBrief.identity(side,year,month)
+			check(flag!=null and identity!=null,"Both identity and historical ensign load "+side+str(year))
+			if identity!=null:
+				check(not identities.has(identity.resource_path),"Distinct country identity "+side+str(year))
+				identities[identity.resource_path]=true
+		check(identities.size()==countries.size(),"All identities distinct in year "+str(year))
+	check(combinations==162,"27 countries × six start dates")
+	check(ui.campaign==previous and (before.is_empty() or saver.snapshot(previous)==before),"Matrix does not modify live scene campaign")
+	# Manual and alternate mode preserve their existing separate rules.
+	for sample:Array in [["us",2,["us","jp","uk","de"],"easy",true,false,"survival"],["fi",5,["fi","su","de","uk"],"hard",false,false,"national"],["uk",0,countries,"normal",false,false,"world"]]:
+		var configured:Dictionary=ui._build_opening(sample[0],sample[1],sample[2],sample[6],sample[3],sample[4],false,sample[5])
+		var expected:=previous_regular(sample[0],sample[1],sample[2],sample[3],sample[4],sample[5],sample[6])
+		check(not configured.is_empty() and saver.snapshot(configured["game"])==saver.snapshot(expected),"Existing non-recommended mode is unchanged "+str(sample[0]))
+	# Actual setup scene: mobile briefing, selected state, and actual Start.
+	ui.playtest_session=false
+	ui._show_setup()
+	ui._date_card(0)
+	ui._theater_card("atlantic")
+	ui._country_card("uk")
+	ui._open_setup_section("brief")
+	await ui.get_tree().process_frame
+	var chosen:Dictionary=ui._selected_opening(ui.chosen_side,ui.chosen_year)
+	var anticipated:Game=chosen["game"]
+	var real_staff:Label=ui.brief_body.find_child("OpeningStaff_operations",true,false)
+	var identity_caption:Label=ui.brief_body.find_child("OpeningNationIdentityCaption",true,false)
+	var ensign_caption:Label=ui.brief_body.find_child("HistoricalEnsignCaption",true,false)
+	var fleet:Label=ui.brief_body.find_child("OpeningFleetSummary",true,false)
+	var relations:Label=ui.brief_body.find_child("OpeningRelationsSummary",true,false)
+	var forecast:Label=ui.brief_body.find_child("OpeningCashForecast",true,false)
+	check(real_staff!=null and real_staff.text.contains(str(anticipated.staff_offices()[0]["name"])),"Actual scene displays start staff")
+	var source_link:LinkButton=ui.brief_body.find_child("OpeningStaffSource_operations",true,false)
+	if source_link!=null:
+		check(ui._briefing_source_at(source_link.get_global_rect().get_center())==source_link,"Nested staff source is touch-targetable")
+	check(identity_caption!=null and identity_caption.text.contains("국가 식별") and ensign_caption!=null and ensign_caption.text.contains("White Ensign"),"Actual scene distinguishes identity and common naval ensign")
+	check(fleet!=null and fleet.text==ui._opening_balance(anticipated) and relations!=null and relations.text==ui._opening_relations(anticipated,anticipated.year) and forecast!=null and forecast.text==ui._opening_forecast_text(Budget.forecast(anticipated)),"Actual preview fleet, relations and forecast match expected game")
+	ui._start_campaign()
+	await ui.get_tree().process_frame
+	check(saver.snapshot(ui.campaign)==saver.snapshot(anticipated),"Actual Start applies identical staff and opening state")
+	ui.campaign=previous
+	ui.strategy_trial=previous_strategy
+	ui.playtest_session=previous_trial
+	ui._show_game()
+	ui._refresh_campaign()
+	await ui.get_tree().process_frame
+	print("OPENING_BRIEF_COMBINATIONS ",combinations," CHECKS ",n," failures ",failures)
