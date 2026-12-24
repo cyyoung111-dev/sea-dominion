@@ -921,6 +921,7 @@ func _start_campaign() -> void:
 		strategy_trial.offer_directive(campaign)
 	else:
 		HistoricOpening.configure_regular(campaign)
+		campaign.strategic_balance_enabled=not campaign.alternate_history
 		campaign.enable_staff_council()
 		if int(_selected(start_scope,0))==0 and not participant_toggle.button_pressed and str(_selected(start_goal,"national"))!="world":
 			campaign.ai.enable_background(campaign)
@@ -3300,7 +3301,7 @@ func _spending_quote(kind: String, target_id: int = -1) -> Dictionary:
 				if civil_results.is_empty():
 					return {"error":"일반 캠페인에서만 사용할 수 있습니다."}
 			"commerce","industry","port": cash = campaign.economy.development_cost(port,kind)
-			"defense": cash = 60*(int(port.get("fort",0))+1) if int(port.get("fort",0))<3 else -1
+			"defense": cash = campaign.government.defense_cost(campaign,port) if int(port.get("fort",0))<3 else -1
 			"civil": cash = 50
 			"repair":
 				cash = 35 if int(port["damage"])>0 else -1
@@ -3341,6 +3342,8 @@ func _require_spending_review(kind: String, reviewed: Dictionary, council_defens
 	if playtest_session:
 		costs.append("지휘력 %d 소모" % quote["cp"] if int(quote["cp"])>0 else "지휘력 소모 없음")
 	dialog.dialog_text = "%s\n%s\n%s\n집행 후 자금 %d백만" % [quote["title"],_port_name(quote["port"])," · ".join(costs),quote["money_now"]-quote["cash"]]
+	if kind=="defense" and campaign.strategic_balance_enabled:
+		dialog.dialog_text+="\n이번 턴 항구 자동 점령 유예 · 교전과 다음 달 위험은 별도입니다."
 	if not quote["civil_results"].is_empty():
 		dialog.dialog_text += "\n민심 %d → %d · 치안 %d → %d" % quote["civil_results"]
 	dialog.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -3891,6 +3894,7 @@ func _review_incoming_civic() -> void:
 		context_line="\n교역 방침을 채택한 상대국의 외교 참모 "+str(person.get("name","대행"))+"가 제안을 검토했습니다."
 	_open_civic_review("상대국 제안 · "+_nation_name(offer["partner"]),"%s\n비용 %d백만 · 집행 후 %d백만 · 예비금 %d백만\n취소 시 차감 없음" % ["평화 협정" if offer["kind"]=="peace" else "통상협정",offer["cost"],offer["balance"],offer["reserve"]]+context_line,
 		func(): return campaign.government.answer_incoming(campaign,offer,true))
+	if is_instance_valid(civic_review) and campaign.strategic_balance_enabled and offer["kind"]!="peace":civic_review.dialog_text+="\n잉여 물자 수출에 동의 · 상대 수요, 자금 및 자국 비축 기준 확인 후 월말 실물·대금 반영. 자동 구매 없음."
 	if is_instance_valid(civic_review):
 		civic_review.get_cancel_button().text = "나중에"
 		civic_review.get_ok_button().disabled = int(offer["balance"])<int(offer["reserve"]) or campaign.government.used.get("diplomacy",0)==campaign.turn
@@ -4220,6 +4224,10 @@ func _government_command() -> void:
 		var reason: String = campaign.government.treaty_blocker(campaign,partner)
 		if not reason.is_empty():
 			_finish_command(false,"통상협정",reason)
+			return
+		if campaign.strategic_balance_enabled:
+			var terms:String=_nation_name(partner)+" · "+str(campaign.economy.gold-30)+"백만 잔액\n"+ "\n".join(_treaty_preview_lines(partner))
+			_open_civic_review("통상협정",terms,func():return str(_selected(partner_choice,""))==partner and str(_selected(command_choice,""))=="treaty" and campaign.government.treaty(campaign,partner))
 			return
 	if not playtest_session and (command=="extend" or (command=="peace" and campaign.diplomacy.relation(campaign.side,partner) in ["truce","war"])):
 		var quote: Dictionary = campaign.government.settlement_quote(campaign,partner,command)
@@ -5024,6 +5032,15 @@ func _refresh_settlement() -> void:
 	var date: Array = CampaignState.date_for_turn(campaign.year,campaign.start_month,int(record["turn"])-1)
 	settlement_cash.text = "확정 · %d년 %02d월 %s" % [date[0],date[1],_settlement_cash_summary(record)]
 	settlement_goods.text = _settlement_goods_summary(record)
+	var usage:Dictionary=campaign.StrategicBalance.resource_report(record)
+	if not usage.is_empty():
+		var goods:=PackedStringArray()
+		for key:String in campaign.StrategicBalance.KEYS:
+			goods.append(RES[key]+" "+_tonnes(usage["used"][key])+(" (부족 "+_tonnes(usage["unmet"][key])+")" if usage["unmet"][key]>0 else ""))
+		settlement_goods.text+="\n월 운영 소비 · "+" · ".join(goods)
+	var exports:Array=campaign.StrategicBalance.export_report(campaign,record)
+	if campaign.strategic_balance_enabled and not record.get("protected_ports",[]).is_empty():settlement_goods.text+="\n이번 달 요새 강화 유예 적용 %d곳" % record["protected_ports"].size()
+	for r:Dictionary in exports:settlement_goods.text+="\n협정 수출 · "+_nation_name(r["peer"])+" · "+RES[r["resource"]]+" "+_tonnes(r["amount"])+" · +%d백만" % r["cash"]
 	var oil:Dictionary=campaign.oil_month_report(record)
 	if not oil.is_empty():
 		settlement_goods.text+="\n석유 정산 · 국내 입고 %s · 수입 %s · 수출 %s · 기타 증감 %s → 순증감 %s" % [_tonnes(oil["domestic"]),_tonnes(oil["buy"]),_tonnes(oil["sell"]),_tonnes(oil["other"],true),_tonnes(oil["net"],true)]
@@ -6291,6 +6308,7 @@ func _brief_preview() -> void:
 			network = OpeningNetwork.seed(trial,preload("res://scripts/core/council_strategy.gd").new())
 		else:
 			starting_profile = HistoricOpening.configure_regular(trial)
+			trial.strategic_balance_enabled=not trial.alternate_history
 		var strength := _paper(brief_body,Color("#263c44"),true)
 		_brief_heading(strength,"시작 전력")
 		_label(strength,_opening_balance(trial))
@@ -10322,7 +10340,10 @@ func _render_opening_port_warnings() -> void:
 	var actual:int=warnings.filter(func(w):return w.get("observed",false)).size()
 	_label(card,"현재 게임 조건 확인 %d곳 · 일반 주의 %d곳. 실제 위험 확인과 단순 인접 주의는 다릅니다. 점령 예측은 아닙니다." % [actual,warnings.size()-actual]).name="CouncilWarningRiskCounts"
 	var cap: int = campaign.ai.opening_capture_cap(campaign.turn)
-	if cap>=0:
+	if campaign.strategic_balance_enabled:
+		cap=campaign.StrategicBalance.player_port_cap(campaign)
+		_label(card,"월말 자국 항구 상실 상한 %d곳 · 현재 경보에 없던 신규 위험은 다음 달 재검토됩니다. 교전과 타국 간 변동은 별도입니다." % cap)
+	elif cap>=0:
 		_label(card,"신규 초급 · 이번 달 AI의 자국 항구 점령은 총 %d곳까지입니다. 교전은 제한하지 않습니다." % cap)
 	var max_page := floori(float(warnings.size()-1)/3.0)
 	warning_port_page = clampi(warning_port_page,0,max_page)
@@ -10354,9 +10375,10 @@ func _render_opening_port_warnings() -> void:
 				var pick := _button(comparison,"재배치 결정 검토",_open_warning_move.bind(move,id,campaign.turn))
 				pick.name = "CouncilWarningMove_%d" % id
 			var fort: int = int(campaign.ports[id].get("fort",0))
-			var cash: int = 60*(fort+1)
+			var cash: int = campaign.government.defense_cost(campaign,campaign.ports[id])
 			var cp := _cp("fortify")
 			var price := "요새 %d → %d단계 · 자금 %d백만" % [fort,fort+1,cash]
+			if campaign.strategic_balance_enabled:price+=" · 이번 달 자동 점령 유예"
 			if playtest_session:
 				price = _with_cp(price,cp)
 			_label(comparison,price).name = "CouncilWarningDefenseCost"
@@ -10408,7 +10430,7 @@ func _render_opening_combination(panel: VBoxContainer, id: int, move: Dictionary
 		if other<0:
 			detail.text = "항구를 선택하면 합계 비용이 나옵니다. 점령 여부는 예측하지 않습니다."
 			return
-		var cash: int = 60*(int(campaign.ports[other].get("fort",0))+1)
+		var cash: int = campaign.government.defense_cost(campaign,campaign.ports[other])
 		var quote := _spending_quote("defense",other)
 		detail.text = "둘 다 집행할 경우: 자금 %d백만 · 석유 %s · 함대 행동 1회\n집행 후 자금 %d백만 · 점령 방지를 보장하지 않습니다." % [cash,_tonnes(campaign.naval.MOVE_OIL),campaign.economy.gold-cash]
 		button.disabled = quote.has("error")
@@ -11441,7 +11463,7 @@ func _treaty_preview_lines(peer:String) -> PackedStringArray:
 		lines.append("현재 통상협정 조건을 충족하지 않아 비교할 수 없습니다.")
 		return lines
 	lines.append("보류 / 협정만: 월말 자금 %d / %d백만 · 예비금 %d백만" % [preview["held_cash"],preview["treaty_cash"],preview["reserve"]])
-	lines.append("협정은 30백만 일회 지출이며 교역 노선·입고·수입을 자동 보장하지 않습니다.")
+	lines.append("협정은 일회 30백만. 상대의 실제 수요·자금 및 자국 비축 여유가 있으면 월말 잉여 물자 수출(최대 800톤), 대금이 발생합니다. 자동 구매·수입 보장은 없습니다." if campaign.strategic_balance_enabled else "협정은 30백만 일회 지출이며 교역 노선·입고·수입을 자동 보장하지 않습니다.")
 	for offer:Dictionary in preview["offers"]:
 		lines.append("%s 별도 계약: 신청 %s / 예상 입고 %s · 100톤당 %d백만 · 예상 지급 %d · 월말 자금 %d백만" % [RES[offer["resource"]],_tonnes(offer["quantity"]),_tonnes(offer["delivered"]),offer["price"],offer["paid"],offer["cash_due"]])
 	if preview["offers"].is_empty():lines.append("현 조건에서 별도로 검토할 수 있는 부족 물자 계약 없음 · 보류하면 30백만 보존.")
@@ -11934,10 +11956,15 @@ func _render_treaty_trade_bridge(parent:VBoxContainer,partner:String) -> void:
 	var goal:Dictionary=campaign._council_goal_snapshot().get("국가 발전 과제",{})
 	var state:String="협정 유효" if valid else "협정은 있으나 교역 불가"
 	_label(panel,"%s · 가동/등록 노선 %d/%d · 협정은 노선을 자동 개설하지 않습니다." % [state,routes.filter(func(r):return not r.get("paused",false)).size(),routes.size()]).name="TreatyTradeState"
+	if campaign.strategic_balance_enabled:
+		var sales:Array=campaign.StrategicBalance.export_report(campaign,campaign.last_settlement_record()).filter(func(r):return r["peer"]==partner)
+		if sales.is_empty():_label(panel,"협정 수출: 지난 월말 거래 없음 · 상대 수요, 자금, 자국 예비량 조건 필요.")
+		else:
+			for r:Dictionary in sales:_label(panel,"협정 실적 · %s %s · 수입 %d백만" % [RES[r["resource"]],_tonnes(r["amount"]),r["cash"]]).name="TreatyCivilExportActual"
 	if flows_known and not routes.is_empty():
 		_label(panel,"지난 월말 실물 · 수입 %s / 수출 %s · 지급 %d / 수입 %d백만" % [_tonnes(bought),_tonnes(sold),paid,received]).name="TreatyTradeActual"
 	elif routes.is_empty():
-		_label(panel,"현재 등록 노선 없음 · 연결된 월말 실물 영수증 없음.").name="TreatyTradeActual"
+		_label(panel,"직접 등록 노선 없음 · 협정 수출은 위 실적에서 확인." if campaign.strategic_balance_enabled else "현재 등록 노선 없음 · 연결된 월말 실물 영수증 없음.").name="TreatyTradeActual"
 	else:
 		_label(panel,"현재 노선과 지난 영수증의 결속이 달라 실제 정산액은 확인할 수 없습니다.").name="TreatyTradeActual"
 	if not goal.is_empty():_label(panel,"국가 발전 과제 · 실제 %d/%d (통상협정의 유효 상태와 별개로 물자 입고는 월말에 측정)" % [goal["actual"],goal["target"]])
