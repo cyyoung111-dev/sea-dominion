@@ -28,6 +28,9 @@ func initialize(game) -> void:
 	var expansion: int = mini(available, mini(maxi(1, int(g["growth"]) + int(d[0])), maxi(1, floori(count * 0.16))))
 	var desire: int = maxi(ceili(regional * (float(d[2]) if g["kind"] == "major" else float(d[2]) - 0.15)), friendly + mini(1, regional - friendly))
 	targets = {"own": maxi(1, ceili(own * (1.0 if neutral else 0.75))) if small else own + expansion, "region": 0 if small else mini(regional, mini(desire, friendly + maxi(1, int(g["growth"]) + int(d[1])))), "turns": span if small else maxi(4, floori(span / 2.0)), "gold": game.economy.gold + maxi(150 if neutral else 80, maxi(0, net) * int(d[4] if neutral else d[3])) if small else 0, "commerce": mini(5, int(game.ports[g["home"]]["commerce"]) + int(d[5])) if small else 0, "neutral": neutral, "program": mini(2 if count <= 24 else 3, int(d[6])) if small else 0}
+	if small and game.economy.strategy_balance_v2:
+		# Keep the same objective dimensions while requiring sustained progress.
+		targets["gold"]=maxi(int(targets["gold"]),game.economy.gold+(150 if neutral else 100)+maxi(0,net)*(12 if neutral else 8))
 	var mode: String = g.get("mode", "national")
 	if mode == "world":
 		g["title"] = "세계 해양패권"

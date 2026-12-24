@@ -85,10 +85,11 @@ static func _regular_profile(side: String, year: int, month: int, ports: Array, 
 		result["national_priority"] = str(national["priority"])
 	return result
 
-static func configure_regular(game) -> Dictionary:
+static func configure_regular(game, strategy_v2:bool=false) -> Dictionary:
 	if game.turn!=1 or not storage_balance_eligible(game.side,game.year,game.start_month,game.alternate_history):
 		return apply_resources(game,true)
 	adjust_ports(game.ports,game.year,game.start_month)
+	game.economy.strategy_balance_v2=strategy_v2
 	game.economy.oil_sector_rate = sector_rate(game.side,game.year)
 	_enable_opening_balance(game)
 	game.economy.parts_surplus_balance = game.economy.surplus_balance and parts_surplus_eligible(game.ai.difficulty,game.alternate_history)

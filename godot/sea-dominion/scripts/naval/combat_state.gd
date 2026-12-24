@@ -69,16 +69,22 @@ func engage(attacker_id: int, defender_id: int, side: String, turn: int, naval, 
 				"defender":defender_id,"damage_attacker":0,"damage_defender":0,"loss_cap":loss_cap}
 			reports.append(limited)
 			return limited
+	var sunk:Array[String]=[]
 	for key in attacker["ships"]:
-		naval.ships[key]["hp"] = maxi(0, int(naval.ships[key]["hp"]) - damage_a)
+		var hp:int=int(naval.ships[key]["hp"])
+		naval.ships[key]["hp"] = maxi(0,hp-damage_a)
+		if hp>0 and int(naval.ships[key]["hp"])==0:sunk.append(str(key))
 	for key in defender["ships"]:
-		naval.ships[key]["hp"] = maxi(0, int(naval.ships[key]["hp"]) - damage_b)
+		var hp:int=int(naval.ships[key]["hp"])
+		naval.ships[key]["hp"] = maxi(0,hp-damage_b)
+		if hp>0 and int(naval.ships[key]["hp"])==0:sunk.append(str(key))
 	attacker["supply"] = maxi(0, int(attacker["supply"]) - 10)
 	defender["supply"] = maxi(0, int(defender["supply"]) - 5)
 	attacker["used"] = turn
 	naval.crew_activity(attacker,20,5)
 	naval.crew_activity(defender,20,5)
 	var report: Dictionary = {"turn": turn, "attacker": attacker_id, "defender": defender_id, "damage_attacker": damage_a, "damage_defender": damage_b, "attacker_remaining": strength(attacker, naval.ships), "defender_remaining": strength(defender, naval.ships)}
+	if not sunk.is_empty():report["sunk"]=sunk
 	if loss_cap>0:
 		report["action"] = "delegated_engagement"
 		report["loss_cap"] = loss_cap

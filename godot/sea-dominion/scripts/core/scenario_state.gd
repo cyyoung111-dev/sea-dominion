@@ -28,6 +28,15 @@ static func recommended_participants(side:String,year:int) -> Array:
 static func period(year: int) -> Dictionary:
 	return TIMELINE.data[str(year)]
 
+# Political/legal history is distinct from a playable naval foothold. These
+# are start-date facts, not dynamically inferred from a later battle.
+static func political_status(side: String, year: int) -> Dictionary:
+	return period(year).get("political",{}).get(side,{}).duplicate(true)
+
+static func historical_base_note(port: Dictionary, year: int) -> String:
+	var historical: String = str(port.get("historical_control",""))
+	return "역사상 " + historical + " · 게임상 가상 운영 거점(실제 통치권 아님)" if not historical.is_empty() else ""
+
 func month(year: int) -> int:
 	return int(period(year)["month"])
 
@@ -41,10 +50,18 @@ func owners(ports: Array, year: int, legacy: bool = false) -> void:
 	for port in ports:
 		if port.has("owners"):
 			port["owner"] = port["owners"][index]
-		# Playable national home is preserved as in the original web scenario.
+		var name: String = port["name"]
+		# Explicitly mark occupied/exiled playable bases rather than presenting
+		# an abstract starting base as territorial sovereignty. Keep a second
+		# commandable foothold only where recorded for the playable country.
+		if not legacy:
+			var original: String=str(port["owner"])
+			var political:=political_status(original,year)
+			if name in political.get("game_bases",[]) and not str(political.get("historical_control","")).is_empty():
+				port["historical_control"]=political["historical_control"]
+				continue
 		if int(port["id"]) in homes:
 			continue
-		var name: String = port["name"]
 		if JANUARY.has(name):
 			port["owner"] = JANUARY[name][index]
 		if JULY.get(year,{}).has(name):

@@ -83,6 +83,18 @@
       "pl": "독일과 소련의 침공으로 본토의 기반이 흔들립니다. 게임은 플레이를 위해 시작 본항을 보존하므로 실제 당시의 점령 상태와는 다릅니다.",
       "us": "미국은 유럽 전쟁에 아직 참전하지 않았습니다. 바다에서의 이익을 지키면서 직접 교전을 피하는 것이 출발점입니다.",
       "jp": "유럽에서는 전쟁이 시작됐지만 일본의 교전은 아직 주로 중국에 집중돼 있습니다. 태평양 전쟁 개전과는 다른 출발점입니다."
+    },
+    "political": {
+      "pl": {
+        "state": "망명 정부",
+        "detail": "본토의 자치 정부와 다르게 프랑스에서 조직된 망명 정부를 플레이합니다.",
+        "source": "https://www.gov.pl/web/un/polands-peace-initiatives-history",
+        "historical_control": "독일 점령(해당 해안)",
+        "game_bases": [
+          "그디니아",
+          "헬"
+        ]
+      }
     }
   },
   "1940": {
@@ -110,14 +122,81 @@
     "source": "italy",
     "war": [],
     "ally": [],
-    "owners": {},
+    "owners": {
+      "프레데릭스하운": "de",
+      "에스비에르": "de",
+      "올보르": "de",
+      "크리스티안산": "de",
+      "스타방에르": "de",
+      "올레순": "de",
+      "보되": "de",
+      "트롬쇠": "de",
+      "로테르담": "de"
+    },
     "country": {
       "it": "6월 참전하면서 지중해 연안의 항만은 전시 거점이 됐습니다. 이탈리아 본토와 북아프리카 거점이 서로 떨어져 있다는 점이 첫 과제입니다.",
       "uk": "프랑스 휴전으로 이전과 같은 지원을 기대하기 어려워졌습니다. 대서양 본토 보급과 지중해 연락을 동시에 지켜야 합니다.",
       "fr": "휴전으로 프랑스의 통제와 연합국과의 관계가 복잡해졌습니다. 게임은 프랑스 본항과 함대를 남겨 두며 비시·자유 프랑스를 별도 국가로 구현하지 않습니다.",
       "no": "노르웨이는 독일에 점령됐지만 망명 정부와 상선 전력은 전쟁을 계속했습니다. 게임에서는 본항을 남겨 두고 주변 항만의 소유 변화로 압박을 표현했습니다.",
       "de": "프랑스·노르웨이 연안 점령으로 독일이 쓸 수 있는 대서양 접근로가 늘었습니다. 그러나 본토와 새 기지의 연결을 운영해야 그 이점을 살릴 수 있습니다."
-    }
+    },
+    "political": {
+      "pl": {
+        "state": "망명 정부",
+        "detail": "런던 망명 정부와 해외 해군을 플레이합니다. 본토의 실제 점령과 게임 거점은 구분합니다.",
+        "source": "https://www.gov.pl/web/un/polands-peace-initiatives-history",
+        "historical_control": "독일 점령(해당 해안)",
+        "game_bases": [
+          "그디니아",
+          "헬"
+        ]
+      },
+      "dk": {
+        "state": "독일 점령하 제한 자치",
+        "detail": "1940년 4월 점령 이후 일반적인 대독 교전국이 아닙니다. 제한된 자치 및 저항 활동을 별도로 표현합니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/denmark",
+        "historical_control": "독일 점령",
+        "game_bases": [
+          "코펜하겐",
+          "오르후스"
+        ]
+      },
+      "no": {
+        "state": "점령·런던 망명 정부",
+        "detail": "본토의 독일 점령과 해외의 정통 정부를 구분합니다.",
+        "source": "https://www.regjeringen.no/en/the-government/previous-governments/regjeringer-siden-1814/historiske-regjeringer/norways-governments-1940-1945/johan-nygaardsvolds-government/id438691/",
+        "historical_control": "독일 점령",
+        "game_bases": [
+          "오슬로",
+          "베르겐 외항"
+        ]
+      },
+      "nl": {
+        "state": "점령·런던 망명 정부",
+        "detail": "본토의 독일 점령과 해외의 정통 정부 및 식민지 작전은 구분합니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/german-wartime-expansion",
+        "historical_control": "독일 점령(본토)",
+        "game_bases": [
+          "덴헬더"
+        ]
+      },
+      "fr": {
+        "state": "휴전 · 정부 분기",
+        "detail": "독일과의 휴전이 발효되고 자유프랑스의 별도 저항이 시작되었습니다. 플레이 세력은 자유프랑스 성격을 보존합니다.",
+        "source": "https://history.state.gov/historicaldocuments/frus1941v05/d412",
+        "historical_control": "휴전 이후 프랑스 행정·독일 점령 구역",
+        "game_bases": [
+          "툴롱",
+          "마르세유"
+        ]
+      }
+    },
+    "truce": [
+      [
+        "de",
+        "dk"
+      ]
+    ]
   },
   "1941": {
     "month": 12,
@@ -185,6 +264,14 @@
       [
         "it",
         "us"
+      ],
+      [
+        "fi",
+        "su"
+      ],
+      [
+        "ro",
+        "su"
       ]
     ],
     "ally": [
@@ -203,6 +290,10 @@
       [
         "jp",
         "th"
+      ],
+      [
+        "pl",
+        "su"
       ]
     ],
     "owners": {
@@ -211,7 +302,16 @@
       "마닐라": "us",
       "싱가포르": "uk",
       "라바울": "au",
-      "과달카날": "uk"
+      "과달카날": "uk",
+      "프레데릭스하운": "de",
+      "에스비에르": "de",
+      "올보르": "de",
+      "크리스티안산": "de",
+      "스타방에르": "de",
+      "올레순": "de",
+      "보되": "de",
+      "트롬쇠": "de",
+      "로테르담": "de"
     },
     "country": {
       "us": "일본에 이어 독일·이탈리아와도 전쟁 상태가 됐습니다. 이제 태평양의 피해를 수습하면서 대서양 쪽 전쟁 부담도 함께 감당해야 합니다.",
@@ -219,7 +319,98 @@
       "cn": "일본과 이미 수년째 싸워 온 중국은 전선 확대와 함께 미국·영국과 협력할 여지가 커졌습니다. 다만 외부 지원은 연안과 내륙을 연결할 통로가 있어야 쓸 수 있습니다.",
       "au": "태평양 전쟁이 벌어지면서 호주 북쪽의 접근로가 직접적인 안보 문제가 됐습니다. 라바울은 이 시작 시점에는 아직 호주 쪽에 있습니다.",
       "nl": "일본과의 전쟁이 시작됐지만 네덜란드령 동인도의 핵심 항구는 아직 일본군에 넘어가지 않았습니다. 섬마다 흩어진 거점을 연결하는 것이 급합니다."
-    }
+    },
+    "political": {
+      "pl": {
+        "state": "망명 정부",
+        "detail": "런던 망명 정부와 해외 해군을 플레이합니다. 본토의 실제 점령과 게임 거점은 구분합니다.",
+        "source": "https://www.gov.pl/web/un/polands-peace-initiatives-history",
+        "historical_control": "독일 점령(해당 해안)",
+        "game_bases": [
+          "그디니아",
+          "헬"
+        ]
+      },
+      "dk": {
+        "state": "독일 점령하 제한 자치",
+        "detail": "1940년 4월 점령 이후 일반적인 대독 교전국이 아닙니다. 제한된 자치 및 저항 활동을 별도로 표현합니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/denmark",
+        "historical_control": "독일 점령",
+        "game_bases": [
+          "코펜하겐",
+          "오르후스"
+        ]
+      },
+      "no": {
+        "state": "점령·런던 망명 정부",
+        "detail": "본토의 독일 점령과 해외의 정통 정부를 구분합니다.",
+        "source": "https://www.regjeringen.no/en/the-government/previous-governments/regjeringer-siden-1814/historiske-regjeringer/norways-governments-1940-1945/johan-nygaardsvolds-government/id438691/",
+        "historical_control": "독일 점령",
+        "game_bases": [
+          "오슬로",
+          "베르겐 외항"
+        ]
+      },
+      "nl": {
+        "state": "점령·런던 망명 정부",
+        "detail": "본토의 독일 점령과 해외의 정통 정부 및 식민지 작전은 구분합니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/german-wartime-expansion",
+        "historical_control": "독일 점령(본토)",
+        "game_bases": [
+          "덴헬더"
+        ]
+      },
+      "gr": {
+        "state": "본토 점령·망명 정부",
+        "detail": "독일·이탈리아·불가리아의 점령과 해외 연합국 소속 정부를 분리합니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/greece",
+        "historical_control": "추축국 점령",
+        "game_bases": [
+          "피레아스",
+          "살라미스"
+        ]
+      },
+      "fi": {
+        "state": "계속전쟁 중",
+        "detail": "1941년부터 소련과 교전 중인 공동교전국입니다. 추축 정식 동맹과 구분합니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/axis-powers-in-world-war-ii",
+        "historical_control": "",
+        "game_bases": []
+      },
+      "ro": {
+        "state": "소련과 교전 중",
+        "detail": "1941년 6월 소련 공격에 참여한 추축국입니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/romania",
+        "historical_control": "",
+        "game_bases": []
+      },
+      "fr": {
+        "state": "비시·자유프랑스 분리",
+        "detail": "이 게임의 플레이 프랑스는 자유프랑스/연합 진영 운영을 표현합니다. 비시 행정과 본토 통제는 같은 정부로 취급하지 않습니다.",
+        "source": "https://history.state.gov/historicaldocuments/frus1941v05/d412",
+        "historical_control": "비시 행정·독일 점령 구역",
+        "game_bases": [
+          "툴롱",
+          "마르세유"
+        ]
+      },
+      "cn": {
+        "state": "중일전쟁 · 상하이 점령",
+        "detail": "상하이의 일본군 점령과 중국 국민정부의 지속적인 저항을 구분합니다. 게임 거점은 실제 통치권을 뜻하지 않습니다.",
+        "source": "https://history.state.gov/historicaldocuments/frus1931-41v01/d301",
+        "historical_control": "일본 점령",
+        "game_bases": [
+          "상하이",
+          "칭다오"
+        ]
+      }
+    },
+    "truce": [
+      [
+        "de",
+        "dk"
+      ]
+    ]
   },
   "1942": {
     "month": 8,
@@ -250,17 +441,131 @@
       "asia": "일본은 필리핀과 동남아의 거점을 확보했지만 미드웨이 이후 모든 전선을 동시에 지원하기 어려워졌습니다."
     },
     "source": "pacific42",
-    "war": [],
-    "ally": [],
+    "war": [
+      [
+        "fi",
+        "su"
+      ],
+      [
+        "ro",
+        "su"
+      ]
+    ],
+    "ally": [
+      [
+        "pl",
+        "su"
+      ]
+    ],
     "owners": {
       "과달카날": "jp",
       "라바울": "jp",
       "싱가포르": "jp",
-      "마닐라": "jp"
+      "마닐라": "jp",
+      "프레데릭스하운": "de",
+      "에스비에르": "de",
+      "올보르": "de",
+      "크리스티안산": "de",
+      "스타방에르": "de",
+      "올레순": "de",
+      "보되": "de",
+      "트롬쇠": "de",
+      "로테르담": "de"
     },
     "country": {
       "nz": "과달카날을 둘러싼 위기는 뉴질랜드와 호주 북쪽의 해상 연결 문제이기도 합니다. 미국과 협력하더라도 자국 항만을 비워 둘 수는 없습니다."
-    }
+    },
+    "political": {
+      "pl": {
+        "state": "망명 정부",
+        "detail": "런던 망명 정부와 해외 해군을 플레이합니다. 본토의 실제 점령과 게임 거점은 구분합니다.",
+        "source": "https://www.gov.pl/web/un/polands-peace-initiatives-history",
+        "historical_control": "독일 점령(해당 해안)",
+        "game_bases": [
+          "그디니아",
+          "헬"
+        ]
+      },
+      "dk": {
+        "state": "독일 점령하 제한 자치",
+        "detail": "1940년 4월 점령 이후 일반적인 대독 교전국이 아닙니다. 제한된 자치 및 저항 활동을 별도로 표현합니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/denmark",
+        "historical_control": "독일 점령",
+        "game_bases": [
+          "코펜하겐",
+          "오르후스"
+        ]
+      },
+      "no": {
+        "state": "점령·런던 망명 정부",
+        "detail": "본토의 독일 점령과 해외의 정통 정부를 구분합니다.",
+        "source": "https://www.regjeringen.no/en/the-government/previous-governments/regjeringer-siden-1814/historiske-regjeringer/norways-governments-1940-1945/johan-nygaardsvolds-government/id438691/",
+        "historical_control": "독일 점령",
+        "game_bases": [
+          "오슬로",
+          "베르겐 외항"
+        ]
+      },
+      "nl": {
+        "state": "점령·런던 망명 정부",
+        "detail": "본토의 독일 점령과 해외의 정통 정부 및 식민지 작전은 구분합니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/german-wartime-expansion",
+        "historical_control": "독일 점령(본토)",
+        "game_bases": [
+          "덴헬더"
+        ]
+      },
+      "gr": {
+        "state": "본토 점령·망명 정부",
+        "detail": "독일·이탈리아·불가리아의 점령과 해외 연합국 소속 정부를 분리합니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/greece",
+        "historical_control": "추축국 점령",
+        "game_bases": [
+          "피레아스",
+          "살라미스"
+        ]
+      },
+      "fi": {
+        "state": "계속전쟁 중",
+        "detail": "1941년부터 소련과 교전 중인 공동교전국입니다. 추축 정식 동맹과 구분합니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/axis-powers-in-world-war-ii",
+        "historical_control": "",
+        "game_bases": []
+      },
+      "ro": {
+        "state": "소련과 교전 중",
+        "detail": "1941년 6월 소련 공격에 참여한 추축국입니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/romania",
+        "historical_control": "",
+        "game_bases": []
+      },
+      "fr": {
+        "state": "비시·자유프랑스 분리",
+        "detail": "이 게임의 플레이 프랑스는 자유프랑스/연합 진영 운영을 표현합니다. 비시 행정과 본토 통제는 같은 정부로 취급하지 않습니다.",
+        "source": "https://history.state.gov/historicaldocuments/frus1941v05/d412",
+        "historical_control": "비시 행정·독일 점령 구역",
+        "game_bases": [
+          "툴롱",
+          "마르세유"
+        ]
+      },
+      "cn": {
+        "state": "중일전쟁 · 상하이 점령",
+        "detail": "상하이의 일본군 점령과 중국 국민정부의 지속적인 저항을 구분합니다. 게임 거점은 실제 통치권을 뜻하지 않습니다.",
+        "source": "https://history.state.gov/historicaldocuments/frus1931-41v01/d301",
+        "historical_control": "일본 점령",
+        "game_bases": [
+          "상하이",
+          "칭다오"
+        ]
+      }
+    },
+    "truce": [
+      [
+        "de",
+        "dk"
+      ]
+    ]
   },
   "1943": {
     "month": 5,
@@ -285,18 +590,133 @@
       "med": "북아프리카의 전쟁이 막바지에 들어섰으나 이탈리아는 아직 추축국 편입니다."
     },
     "source": "atlantic43",
-    "war": [],
+    "war": [
+      [
+        "fi",
+        "su"
+      ],
+      [
+        "ro",
+        "su"
+      ]
+    ],
     "ally": [],
     "owners": {
       "과달카날": "us",
-      "트리폴리": "uk"
+      "트리폴리": "uk",
+      "프레데릭스하운": "de",
+      "에스비에르": "de",
+      "올보르": "de",
+      "크리스티안산": "de",
+      "스타방에르": "de",
+      "올레순": "de",
+      "보되": "de",
+      "트롬쇠": "de",
+      "로테르담": "de"
     },
     "country": {
       "de": "5월 초에는 잠수함이 여전히 연합국 호송에 큰 위협입니다. 그러나 호위 전력이 강해지면서 이전처럼 항로에 압박을 유지하기가 어려워지고 있습니다.",
       "uk": "호위와 항공 협조가 개선되는 시점입니다. 항로의 형세를 바꾸려면 양쪽 항구가 계속 작동하도록 지켜야 합니다.",
       "ca": "캐나다 항구는 북미 호송이 모이는 출발점입니다. 독일 잠수함이 위협하는 구간에 들어가기 전부터 물자를 모으고 호위를 이어 주는 역할이 중요합니다.",
       "us": "태평양에서 공세를 지속하면서 대서양 호송에도 자원을 보내야 합니다. 대서양이 안전해져야 유럽으로 병력과 물자를 더 안정적으로 보낼 수 있습니다."
-    }
+    },
+    "political": {
+      "pl": {
+        "state": "망명 정부",
+        "detail": "런던 망명 정부와 해외 해군을 플레이합니다. 본토의 실제 점령과 게임 거점은 구분합니다.",
+        "source": "https://www.gov.pl/web/un/polands-peace-initiatives-history",
+        "historical_control": "독일 점령(해당 해안)",
+        "game_bases": [
+          "그디니아",
+          "헬"
+        ]
+      },
+      "dk": {
+        "state": "독일 점령하 제한 자치",
+        "detail": "1940년 4월 점령 이후 일반적인 대독 교전국이 아닙니다. 제한된 자치 및 저항 활동을 별도로 표현합니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/denmark",
+        "historical_control": "독일 점령",
+        "game_bases": [
+          "코펜하겐",
+          "오르후스"
+        ]
+      },
+      "no": {
+        "state": "점령·런던 망명 정부",
+        "detail": "본토의 독일 점령과 해외의 정통 정부를 구분합니다.",
+        "source": "https://www.regjeringen.no/en/the-government/previous-governments/regjeringer-siden-1814/historiske-regjeringer/norways-governments-1940-1945/johan-nygaardsvolds-government/id438691/",
+        "historical_control": "독일 점령",
+        "game_bases": [
+          "오슬로",
+          "베르겐 외항"
+        ]
+      },
+      "nl": {
+        "state": "점령·런던 망명 정부",
+        "detail": "본토의 독일 점령과 해외의 정통 정부 및 식민지 작전은 구분합니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/german-wartime-expansion",
+        "historical_control": "독일 점령(본토)",
+        "game_bases": [
+          "덴헬더"
+        ]
+      },
+      "gr": {
+        "state": "본토 점령·망명 정부",
+        "detail": "독일·이탈리아·불가리아의 점령과 해외 연합국 소속 정부를 분리합니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/greece",
+        "historical_control": "추축국 점령",
+        "game_bases": [
+          "피레아스",
+          "살라미스"
+        ]
+      },
+      "fi": {
+        "state": "계속전쟁 중",
+        "detail": "1941년부터 소련과 교전 중인 공동교전국입니다. 추축 정식 동맹과 구분합니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/axis-powers-in-world-war-ii",
+        "historical_control": "",
+        "game_bases": []
+      },
+      "ro": {
+        "state": "소련과 교전 중",
+        "detail": "1941년 6월 소련 공격에 참여한 추축국입니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/romania",
+        "historical_control": "",
+        "game_bases": []
+      },
+      "fr": {
+        "state": "비시·자유프랑스 분리",
+        "detail": "이 게임의 플레이 프랑스는 자유프랑스/연합 진영 운영을 표현합니다. 비시 행정과 본토 통제는 같은 정부로 취급하지 않습니다.",
+        "source": "https://history.state.gov/historicaldocuments/frus1941v05/d412",
+        "historical_control": "비시 행정·독일 점령 구역",
+        "game_bases": [
+          "툴롱",
+          "마르세유"
+        ]
+      },
+      "cn": {
+        "state": "중일전쟁 · 상하이 점령",
+        "detail": "상하이의 일본군 점령과 중국 국민정부의 지속적인 저항을 구분합니다. 게임 거점은 실제 통치권을 뜻하지 않습니다.",
+        "source": "https://history.state.gov/historicaldocuments/frus1931-41v01/d301",
+        "historical_control": "일본 점령",
+        "game_bases": [
+          "상하이",
+          "칭다오"
+        ]
+      }
+    },
+    "truce": [
+      [
+        "de",
+        "dk"
+      ]
+    ],
+    "peace": [
+      [
+        "pl",
+        "su"
+      ]
+    ]
   },
   "1944": {
     "month": 10,
@@ -329,11 +749,11 @@
     "source": "leyte",
     "war": [
       [
-        "ro",
+        "fi",
         "de"
       ],
       [
-        "fi",
+        "ro",
         "de"
       ]
     ],
@@ -344,24 +764,133 @@
       ]
     ],
     "truce": [
-      ["su", "fi"],
-      ["uk", "fi"],
-      ["ca", "fi"],
-      ["au", "fi"],
-      ["nz", "fi"],
-      ["za", "fi"]
+      [
+        "uk",
+        "fi"
+      ],
+      [
+        "ca",
+        "fi"
+      ],
+      [
+        "au",
+        "fi"
+      ],
+      [
+        "nz",
+        "fi"
+      ],
+      [
+        "za",
+        "fi"
+      ],
+      [
+        "de",
+        "dk"
+      ],
+      [
+        "fi",
+        "su"
+      ]
     ],
     "owners": {
       "사이판": "us",
       "브레스트": "fr",
       "마닐라": "jp",
-      "과달카날": "us"
+      "과달카날": "us",
+      "프레데릭스하운": "de",
+      "에스비에르": "de",
+      "올보르": "de",
+      "크리스티안산": "de",
+      "스타방에르": "de",
+      "올레순": "de",
+      "보되": "de",
+      "트롬쇠": "de",
+      "로테르담": "de"
     },
     "country": {
       "us": "레이테에 도착했지만 필리핀 전체를 되찾은 것은 아닙니다. 사이판을 전진기지로 활용할 수 있는 반면, 마닐라와 연결 항로는 아직 확보하지 못했습니다.",
       "jp": "사이판을 잃었고 필리핀에서 상대의 상륙이 시작됐습니다. 마닐라는 아직 자국 항구지만 본토와 남쪽 거점이 단절되면 유지하기 어렵습니다.",
       "cn": "태평양에서 연합국이 필리핀으로 진출해도 중국 연안의 문제가 저절로 해결되지는 않습니다. 중국은 별도로 연결 항구와 내륙 보급을 유지해야 합니다.",
       "fr": "연합국이 노르망디에 상륙한 뒤 프랑스에서 본토 항만을 되찾는 단계입니다. 되찾은 항구의 기능이 회복돼야 대서양 함대가 다시 활동할 수 있습니다."
-    }
+    },
+    "political": {
+      "pl": {
+        "state": "망명 정부",
+        "detail": "런던 망명 정부와 해외 해군을 플레이합니다. 본토의 실제 점령과 게임 거점은 구분합니다.",
+        "source": "https://www.gov.pl/web/un/polands-peace-initiatives-history",
+        "historical_control": "독일 점령(해당 해안)",
+        "game_bases": [
+          "그디니아",
+          "헬"
+        ]
+      },
+      "dk": {
+        "state": "독일 점령하 군정",
+        "detail": "1943년 이후 독일 점령 통치 아래 있습니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/denmark",
+        "historical_control": "독일 점령",
+        "game_bases": [
+          "코펜하겐",
+          "오르후스"
+        ]
+      },
+      "no": {
+        "state": "점령·런던 망명 정부",
+        "detail": "본토의 독일 점령과 해외의 정통 정부를 구분합니다.",
+        "source": "https://www.regjeringen.no/en/the-government/previous-governments/regjeringer-siden-1814/historiske-regjeringer/norways-governments-1940-1945/johan-nygaardsvolds-government/id438691/",
+        "historical_control": "독일 점령",
+        "game_bases": [
+          "오슬로",
+          "베르겐 외항"
+        ]
+      },
+      "nl": {
+        "state": "점령·런던 망명 정부",
+        "detail": "본토의 독일 점령과 해외의 정통 정부 및 식민지 작전은 구분합니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/german-wartime-expansion",
+        "historical_control": "독일 점령(본토)",
+        "game_bases": [
+          "덴헬더"
+        ]
+      },
+      "cn": {
+        "state": "중일전쟁 · 상하이 점령",
+        "detail": "상하이의 일본군 점령과 중국 국민정부의 지속적인 저항을 구분합니다. 게임 거점은 실제 통치권을 뜻하지 않습니다.",
+        "source": "https://history.state.gov/historicaldocuments/frus1931-41v01/d301",
+        "historical_control": "일본 점령",
+        "game_bases": [
+          "상하이",
+          "칭다오"
+        ]
+      },
+      "fi": {
+        "state": "소련과 휴전 · 독일군 철수 요구",
+        "detail": "1944년 가을 휴전 이후 독일과 교전 중이며 소련과 비전투 상태입니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/axis-powers-in-world-war-ii",
+        "historical_control": "",
+        "game_bases": []
+      },
+      "ro": {
+        "state": "연합국 전환",
+        "detail": "1944년 8월 정권 전환과 휴전 이후 독일과 싸우고 소련과 협력합니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/romania",
+        "historical_control": "",
+        "game_bases": []
+      },
+      "gr": {
+        "state": "본토 해방 · 정부 복귀",
+        "detail": "1944년 10월 그리스 정부가 아테네로 복귀하는 시기입니다. 지역마다 해방 시점은 다릅니다.",
+        "source": "https://encyclopedia.ushmm.org/content/en/article/greece",
+        "historical_control": "",
+        "game_bases": []
+      }
+    },
+    "peace": [
+      [
+        "pl",
+        "su"
+      ]
+    ]
   }
 }

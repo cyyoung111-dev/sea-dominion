@@ -16,6 +16,7 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 	economy.surplus_balance = game.economy.surplus_balance
 	economy.parts_surplus_balance = game.economy.parts_surplus_balance
 	economy.policy_tradeoffs = game.economy.policy_tradeoffs
+	economy.strategy_balance_v2 = game.economy.strategy_balance_v2
 	economy.gold = game.economy.gold
 	economy.resources = game.economy.resources.duplicate(true)
 	economy.projects_enabled = game.economy.projects_enabled

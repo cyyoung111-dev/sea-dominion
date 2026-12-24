@@ -48,6 +48,7 @@ func snapshot(game) -> Dictionary:
 		saved["economy"]["surplus_balance"] = true
 	if game.economy.parts_surplus_balance:
 		saved["economy"]["parts_surplus_balance"] = true
+	if game.economy.strategy_balance_v2:saved["economy"]["strategy_balance_v2"]=true
 	if game.economy.policy_tradeoffs:
 		saved["economy"]["policy_tradeoffs"] = true
 	return saved
@@ -86,6 +87,69 @@ func _write_snapshot(path: String,data: Dictionary,rotate: bool) -> bool:
 		if DirAccess.copy_absolute(absolute, absolute + ".bak") != OK:
 			return false
 	return DirAccess.rename_absolute(absolute + ".tmp", absolute) == OK
+
+# New-campaign archives are separate from the rotating emergency .bak and
+# cloud undo. The original JSON bytes remain unchanged and every distinct
+# snapshot receives its own content-addressed slot.
+func _current_snapshot_text() -> String:
+	for path in [save_path,save_path+".bak"]:
+		if FileAccess.file_exists(path):
+			var text:=FileAccess.get_file_as_string(path)
+			if _valid_snapshot(JSON.parse_string(text)):
+				return text
+	return ""
+
+func current_snapshot_digest() -> String:
+	var text:=_current_snapshot_text()
+	return "" if text.is_empty() else text.sha256_text()
+
+func _archive_path(digest: String) -> String:
+	return save_path+".archive-"+digest+".json"
+
+func _archive_text(text: String) -> bool:
+	if text.is_empty():return true
+	if not _valid_snapshot(JSON.parse_string(text)):return false
+	var path:=_archive_path(text.sha256_text())
+	if FileAccess.file_exists(path):return FileAccess.get_file_as_string(path)==text
+	var tmp:=path+".tmp"
+	var handle:=FileAccess.open(tmp,FileAccess.WRITE)
+	if handle==null:return false
+	handle.store_string(text)
+	handle.flush()
+	var ok:=handle.get_error()==OK
+	handle.close()
+	if not ok or FileAccess.get_file_as_string(tmp)!=text:return false
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp),ProjectSettings.globalize_path(path))!=OK:return false
+	return FileAccess.get_file_as_string(path)==text
+
+func archive_current_campaign(expected_digest: String) -> bool:
+	var text:=_current_snapshot_text()
+	var actual: String="" if text.is_empty() else text.sha256_text()
+	return actual==expected_digest and _archive_text(text)
+
+func archive_live_campaign(game) -> bool:
+	return not game.battle_active and (game.side.is_empty() or _archive_text(JSON.stringify(snapshot(game))))
+
+func read_campaign_archive(digest: String) -> Dictionary:
+	if digest.length()!=64 or not digest.is_valid_hex_number(false):return {}
+	var path:=_archive_path(digest)
+	if not FileAccess.file_exists(path):return {}
+	var text:=FileAccess.get_file_as_string(path)
+	if text.sha256_text()!=digest:return {}
+	var data=JSON.parse_string(text)
+	return data if _valid_snapshot(data) else {}
+
+func list_campaign_archives() -> Array[Dictionary]:
+	var out:Array[Dictionary]=[]
+	var prefix:=save_path.get_file()+".archive-"
+	for name: String in DirAccess.get_files_at(save_path.get_base_dir()):
+		if not name.begins_with(prefix) or not name.ends_with(".json"):continue
+		var digest:=name.trim_prefix(prefix).trim_suffix(".json")
+		var data:=read_campaign_archive(digest)
+		if data.is_empty():continue
+		out.append({"digest":digest,"side":data["side"],"year":int(data["year"]),"month":int(data.get("start_month",1)),"turn":int(data["turn"]),"modified":FileAccess.get_modified_time(_archive_path(digest))})
+	out.sort_custom(func(a:Dictionary,b:Dictionary):return a["modified"]>b["modified"] if a["modified"]!=b["modified"] else a["digest"]<b["digest"])
+	return out
 
 func read_snapshot() -> Dictionary:
 	for path in [save_path, save_path + ".bak"]:
@@ -304,6 +368,7 @@ func restore(game, data: Dictionary) -> bool:
 	game.economy.resources = data["economy"]["resources"].duplicate(true)
 	game.economy.policy = str(data["economy"]["policy"])
 	game.economy.oil_sector_rate = _sector_rate(data["economy"],game.side,game.year,game.alternate_history)
+	game.economy.strategy_balance_v2 = data["economy"].get("strategy_balance_v2",false)==true and HistoricOpening.storage_balance_eligible(game.side,game.year,game.start_month,game.alternate_history)
 	var storage_rule: Variant = data["economy"].get("material_storage_balance",false)
 	game.economy.material_storage_balance = storage_rule is bool and storage_rule and HistoricOpening.storage_balance_eligible(game.side,game.year,game.start_month,game.alternate_history)
 	var policy_rule: Variant = data["economy"].get("policy_tradeoffs",false)
