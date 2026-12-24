@@ -724,4 +724,97 @@ func run(ui,saver):
 	await _first_open_and_treaty_preview(ui,saver)
 	_strategic_balance_review(saver)
 	_trade_ledger_review(ui,saver)
+	await _warning_layout_review(ui,saver)
 	print("INTERNATIONAL_COUNCIL_CHECKS ",n," failures ",failures)
+
+func _warning_layout_review(ui,saver) -> void:
+	var original=ui.campaign
+	var size:Vector2i=ui.get_tree().root.size
+	var g:=Game.new()
+	check(g.start("uk",0,["uk","de","fr","us"]),"Warning display fixture starts")
+	Historic.configure_regular(g);g.enable_staff_council()
+	var ids:Array[int]=[]
+	for p:Dictionary in g.ports:
+		if p["owner"]==g.side:ids.append(int(p["id"]))
+	check(ids.size()>=3,"Enough owned port IDs in fixture")
+	if ids.size()<3:return
+	var warnings:Array[Dictionary]=[{"port":ids[0],"observed":true},{"port":ids[1],"observed":false}]
+	var baseline:Dictionary=saver.snapshot(g)
+	var other:=Game.new()
+	check(saver.restore(other,baseline),"Identical baseline restore")
+	check(g.advance(warnings) and other.advance(),"Warning receipt and baseline advance")
+	var stored:Dictionary=g.last_settlement_record().get("warnings_before",{})
+	check(stored.get("confirmed",[])==[ids[0]] and stored.get("general",[])==[ids[1]],"Actual pre-month warning categories retained")
+	var compare:Dictionary=g.port_warning_month_review(g.last_settlement_record())
+	check(not compare.is_empty(),"Actual settled month compares warning receipt")
+	var saved:Dictionary=saver.snapshot(g)
+	var preserved:=Game.new()
+	check(saver.restore(preserved,JSON.parse_string(JSON.stringify(saved))) and preserved.port_warning_month_review(preserved.last_settlement_record())==compare,"Warning/history comparison survives JSON restore")
+	var no_receipt:Dictionary=saved.duplicate(true)
+	no_receipt["chronicle"].back().erase("warnings_before")
+	check(no_receipt==saver.snapshot(other),"Only presentation receipt differs; no gameplay outcome changes")
+	var legacy:=Game.new()
+	check(saver.restore(legacy,no_receipt) and legacy.port_warning_month_review(legacy.last_settlement_record()).is_empty(),"Legacy save has no fabricated warning receipt")
+	# Fixture for all three categories using existing, valid report schema; no action is issued.
+	var fixture:Dictionary=g.last_settlement_record().duplicate(true)
+	fixture["port_report"]["events"]=[]
+	for id:int in ids.slice(0,3):
+		fixture["port_report"]["events"].append({"port":id,"from":"uk","to":"de","own":true,"region":0,"captured":false})
+	var categories:=g.port_warning_month_review(fixture)
+	check(categories.get("confirmed_lost",[])==[ids[0]] and categories.get("general_lost",[])==[ids[1]] and categories.get("outside_lost",[])==[ids[2]],"Prior warning groups and outside-list actual changes separated")
+	var malformed:=fixture.duplicate(true)
+	malformed["warnings_before"]["general"]=[ids[0]]
+	check(g.port_warning_month_review(malformed).is_empty(),"Duplicate IDs rejected rather than fabricated history")
+	malformed=fixture.duplicate(true);malformed["warnings_before"]["turn"]=99
+	check(g.port_warning_month_review(malformed).is_empty(),"Wrong month rejected")
+	malformed=fixture.duplicate(true);malformed["port_report"]["events"].append({"port":-1})
+	check(g.port_warning_month_review(malformed).is_empty(),"Incomplete result journal not presented as validated comparison")
+	ui.campaign=g;ui.playtest_session=false;ui._close_council();ui._show_game();ui._refresh_campaign()
+	await frames(ui.get_tree())
+	var report_lines:PackedStringArray=ui._warning_result_lines(fixture)
+	check("\n".join(report_lines).contains("목록 외 상실 1곳") and "\n".join(report_lines).contains("정산 직전 관찰"),"Report distinguishes actual result and time-bound observations")
+	var frozen:Dictionary=saver.snapshot(g)
+	for width:int in [360,412,1440]:
+		ui.get_tree().root.size=Vector2i(width,740 if width<500 else 900)
+		ui._setup_columns()
+		await frames(ui.get_tree())
+		var base_height:float=ui.map_view.custom_minimum_size.y
+		check(ui.map_expand_button.visible and ui.map_expand_button.custom_minimum_size.y>=44,"Map expansion accessible "+str(width))
+		ui.map_expand_button.pressed.emit()
+		await frames(ui.get_tree())
+		check(ui.map_expanded and ui.map_view.custom_minimum_size.y>=base_height+50 and ui.compact_game_dock.is_visible_in_tree(),"Expanded map retains fixed menu "+str(width))
+		ui._setup_columns()
+		check(ui.map_view.custom_minimum_size.y>=base_height+50,"Responsive refresh preserves chosen map height "+str(width))
+		ui.map_expand_button.pressed.emit()
+		ui.briefing_fold_button.pressed.emit()
+		await frames(ui.get_tree())
+		check(not ui.map_expanded and ui.briefing_folded and not ui.first_hint.visible and ui.advisor_toggle.visible,"Summary folds but meeting action remains "+str(width))
+		ui.briefing_fold_button.pressed.emit()
+		ui._compact_open_menu()
+		await frames(ui.get_tree())
+		check(ui.secondary_navigation.visible and ui.compact_game_dock.get_global_rect().end.y<=ui.get_viewport_rect().size.y,"Fixed menu accessible "+str(width))
+		ui._close_navigation_menu()
+		check(saver.snapshot(g)==frozen,"UI operations do not change saved game "+str(width))
+	var shell:ScrollContainer=ui.get_node("Center")
+	ui._open_tab(4);await frames(ui.get_tree())
+	ui.logs.text+="\n"+"\n".join(PackedStringArray(Array(range(30)).map(func(n):return "test record "+str(n))))
+	await frames(ui.get_tree())
+	var bar:=shell.get_v_scroll_bar()
+	var desired:int=mini(80,maxi(0,int(bar.max_value-bar.page)))
+	if desired>0:
+		shell.scroll_vertical=desired
+		ui._open_tab(1);await frames(ui.get_tree())
+		check(shell.scroll_horizontal==0,"Opening another panel clears horizontal offset")
+		ui._open_tab(4);await frames(ui.get_tree())
+		check(abs(shell.scroll_vertical-desired)<=1,"Return retains only same panel vertical position")
+	else: check(false,"Long test log must be scrollable")
+	check(saver.snapshot(g)==frozen,"Panel navigation remains read-only")
+	var before_warning:Array[Dictionary]=ui._council_opening_port_warnings()
+	var expected:=g._capture_port_warning_snapshot(before_warning)
+	ui._advance_turn()
+	check(g.last_settlement_record().get("warnings_before",{})==expected,"Real UI month close captures current warning list before settlement")
+	ui._close_council();ui.campaign=original
+	if original.side.is_empty():ui._home()
+	else:ui._show_game();ui._refresh_campaign()
+	ui.get_tree().root.size=size
+	await frames(ui.get_tree())
