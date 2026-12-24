@@ -131,6 +131,7 @@ func _run() -> void:
 	var label:Label=ui.brief_body.find_child("OpeningCashForecast",true,false)
 	check(label!=null and label.text.contains("첫 월말 예상") and ["순자금","철강","식량","석유","부품"].all(func(key): return label.text.contains(key)),"Opening forecast shows cash and all materials in actual scene")
 	ui._start_campaign()
+	if is_instance_valid(ui.start_save_review):ui.start_save_review.confirmed.emit()
 	await process_frame
 	check(ui.campaign.economy.material_storage_balance and ui.campaign.economy.resources["food"]==82,"Briefing and actual new campaign use the same profile")
 	var opening_brief_suite=preload("res://scripts/tests/opening_brief_suite.gd").new()

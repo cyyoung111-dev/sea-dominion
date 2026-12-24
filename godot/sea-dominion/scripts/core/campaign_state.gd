@@ -1606,9 +1606,13 @@ func emergency_repair(key: String) -> bool:
 func finish_battle(retreat: bool = false) -> bool:
 	if not battle_active or (not retreat and tactical.winner().is_empty()):
 		return false
+	var sunk:Array[String]=[]
 	for key in tactical.units:
+		if int(naval.ships[key]["hp"])>0 and int(tactical.units[key]["hp"])<=0:sunk.append(str(key))
 		naval.ships[key]["hp"] = tactical.units[key]["hp"]
-	combat.reports.append({"turn": turn, "action": "tactical", "attacker": battle_attacker, "defender": battle_defender, "winner": tactical.sides[1] if retreat else tactical.winner(), "retreat": retreat})
+	var report:Dictionary={"turn": turn, "action": "tactical", "attacker": battle_attacker, "defender": battle_defender, "winner": tactical.sides[1] if retreat else tactical.winner(), "retreat": retreat}
+	if not sunk.is_empty():report["sunk"]=sunk
+	combat.reports.append(report)
 	battle_active = false
 	outcome = victory.evaluate(self)
 	return true

@@ -36,6 +36,9 @@ static func player_port_cap(game) -> int:
 	# actions and AI-vs-AI changes remain available. Do not count neutral ports.
 	var n:int=game.ports.filter(func(p):return p["owner"]==game.side).size()
 	var max_loss:int=int({"easy":2,"normal":3,"hard":4,"expert":5}.get(game.ai.difficulty,3))
+	if game.economy.strategy_balance_v2:
+		var ceiling:int=int({"easy":1,"normal":2,"hard":3,"expert":4}.get(game.ai.difficulty,2))
+		return maxi(1,mini(ceiling,ceili(n*0.10)))
 	return maxi(1,mini(max_loss,ceili(n*0.15)))
 
 static func treaty_quote(game,peer:String,remaining:int=SALE_CAP) -> Dictionary:

@@ -235,6 +235,7 @@ func _test_regular_opening_and_settlement(ui) -> void:
 		var preview := "시작 자금 %d백만" % row[3]
 		check(_contains_label(ui.brief_body,preview) and _contains_label(ui.brief_body,"석유 "+ui._tonnes(row[4])),"briefing matches stock for "+str(row))
 		ui._start_campaign()
+		if is_instance_valid(ui.start_save_review):ui.start_save_review.confirmed.emit()
 		check(ui.campaign.economy.gold==row[3] and ui.campaign.economy.resources["oil"]==row[4],"historical starting values for "+str(row))
 		# The regular mode now opts into the already authored historical opening
 		# port and station adjustments, rather than leaving the unconfigured base.
@@ -268,6 +269,7 @@ func _test_regular_opening_and_settlement(ui) -> void:
 	ui.history_choice.button_pressed = true
 	check(_contains_label(ui.brief_body,"대체역사 모드 · 기본 시작 자원") and _contains_label(ui.brief_body,"석유 4,500톤"),"alternate-history briefing updates on toggle")
 	ui._start_campaign()
+	if is_instance_valid(ui.start_save_review):ui.start_save_review.confirmed.emit()
 	check(ui.campaign.economy.gold==340 and ui.campaign.economy.resources["oil"]==45,"alternate history keeps baseline")
 	ui._show_setup()
 	ui.history_choice.set_pressed_no_signal(false)
@@ -275,6 +277,7 @@ func _test_regular_opening_and_settlement(ui) -> void:
 	ui._theater_card("atlantic")
 	ui._country_card("uk")
 	ui._start_campaign()
+	if is_instance_valid(ui.start_save_review):ui.start_save_review.confirmed.emit()
 	check(ui.campaign.economy.gold==270 and ui.campaign.economy.resources["oil"]==45,"unsupported opening keeps baseline")
 	for width in [320,360,430]:
 		root.size = Vector2i(width,720)

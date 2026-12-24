@@ -31,6 +31,8 @@ var parts_surplus_balance := false
 # Only new opted-in campaigns use these policy tradeoffs. Legacy saved
 # economies keep their existing formulas and policy selection behavior.
 var policy_tradeoffs := false
+# Opt-in for new regular historical campaigns only; legacy saves retain their budget.
+var strategy_balance_v2 := false
 # New historical openings only. Abstract domestic market contribution; no archival volume claim.
 var oil_sector_rate := 0
 const POLICY_LABELS := {"balanced":"균형","industry":"산업 집중","security":"민생 안정","trade":"상업·무역"}
@@ -64,6 +66,7 @@ func initialize(ports: Array, side: String) -> void:
 	surplus_balance = false
 	parts_surplus_balance = false
 	policy_tradeoffs = false
+	strategy_balance_v2 = false
 	policy = "balanced"
 	oil_sector_rate = 0
 	gold = 340
@@ -159,9 +162,11 @@ func monthly_finances(ports: Array, side: String, fleet_lengths: Array, command_
 	var civilian_base := 0
 	var commerce_delta := 0
 	var facility_income := 0
+	var owned_ports := 0
 	for port in ports:
 		if port["owner"] != side:
 			continue
+		owned_ports += 1
 		var level: int = int(port["size"])
 		civilian_base += [0, 22, 35, 55][level] + (10 if port["kind"] == "무역항" else 0)
 		commerce_delta += int(port["commerce"]) - level
@@ -177,6 +182,10 @@ func monthly_finances(ports: Array, side: String, fleet_lengths: Array, command_
 		upkeep += roundi(maxi(0,income-50)*0.60)
 	elif command_budget and surplus_balance:
 		upkeep += roundi(maxi(0,income-90)*0.45)
+	# Base administrative costs scale with the inherited network, not marginal
+	# commerce or research gains. Thus investment keeps its return.
+	if command_budget and strategy_balance_v2:
+		upkeep += roundi(civilian_base*0.05)+owned_ports+ceili(total*0.20)
 	if side==nation and research.completed.has("market"):
 		income += int(Research.PROGRAMS["market"][3])
 	var terms := policy_month_terms(ports,side) if command_budget else {"cost":0,"income":0}

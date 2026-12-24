@@ -19,7 +19,7 @@ func previous_regular(side: String,index: int,active: Array,difficulty: String,a
 	assert(g.start(side,index,active,goal))
 	g.alternate_history=alternate
 	g.ai.opening_capture_pacing=not alternate and difficulty=="easy"
-	Historic.configure_regular(g)
+	Historic.configure_regular(g,true)
 	g.strategic_balance_enabled=not alternate
 	g.enable_staff_council()
 	if recommended:g.ai.enable_background(g)
@@ -105,6 +105,7 @@ func run(ui,saver) -> void:
 	check(identity_caption!=null and identity_caption.text.contains("국가 식별") and ensign_caption!=null and ensign_caption.text.contains("White Ensign"),"Actual scene distinguishes identity and common naval ensign")
 	check(fleet!=null and fleet.text==ui._opening_balance(anticipated) and relations!=null and relations.text==ui._opening_relations(anticipated,anticipated.year) and forecast!=null and forecast.text==ui._opening_forecast_text(Budget.forecast(anticipated)),"Actual preview fleet, relations and forecast match expected game")
 	ui._start_campaign()
+	if is_instance_valid(ui.start_save_review):ui.start_save_review.confirmed.emit()
 	await ui.get_tree().process_frame
 	check(saver.snapshot(ui.campaign)==saver.snapshot(anticipated),"Actual Start applies identical staff and opening state")
 	ui.campaign=previous
