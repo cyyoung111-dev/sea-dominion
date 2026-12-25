@@ -9889,6 +9889,17 @@ func _render_council_outcome_summary(parent: VBoxContainer, role: String, propos
 		var paired := _label(parent,"자금 %d → %d백만 · 석유 %s → %s · 부품 %s → %s" % [
 			baseline["cash_due"],projection["cash_due"],_tonnes(base_stock["oil"]),_tonnes(planned["oil"]),_tonnes(base_stock["parts"]),_tonnes(planned["parts"])])
 		paired.name = "CouncilDecisionBalances"
+		var reserve := BudgetPlan.reserve_comparison(baseline,projection)
+		if role=="finance" and not reserve.is_empty():
+			var reserve_label := _label(parent,"교역 예비금 기준 %d → %d백만" % [baseline["reserve"],projection["reserve"]])
+			reserve_label.name = "CouncilDecisionReserveTarget"
+			var held_buffer := int(reserve["held_buffer"])
+			var adopted_buffer := int(reserve["adopted_buffer"])
+			var held_text := "%d백만" % held_buffer if held_buffer>=0 else "%d백만 부족" % -held_buffer
+			var adopted_text := "%d백만" % adopted_buffer if adopted_buffer>=0 else "%d백만 부족" % -adopted_buffer
+			var available := _label(parent,"예비금 제외 가용 여유 %s → %s (차이 %+d백만)" % [held_text,adopted_text,adopted_buffer-held_buffer])
+			available.name = "CouncilDecisionReserveComparison"
+			_label(parent,"예비금은 교역과 월말 재정 판단 기준입니다. 실제 자금 차감이나 지출 금지가 아닙니다.")
 		_label(parent,"차이: "+_forecast_delta(baseline,projection)+" · 다른 명령과 사건은 포함하지 않습니다.")
 	else:
 		_label(parent,"이 안건의 월말 효과는 예측할 수 없습니다.").name = "CouncilOutcomeUncertain"

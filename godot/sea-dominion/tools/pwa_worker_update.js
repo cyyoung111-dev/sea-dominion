@@ -1,6 +1,6 @@
 /* Explicit, single-client update; never reload every game window. */
 self.addEventListener('message', event => {
-  if (event.data !== 'sd-safe-update' || !event.ports || event.ports.length !== 1) return;
+  if (!['sd-build-id','sd-safe-update'].includes(event.data) || !event.ports || event.ports.length !== 1) return;
   const port = event.ports[0];
   event.waitUntil((async () => {
     try {
@@ -8,6 +8,10 @@ self.addEventListener('message', event => {
       if (!source || event.origin !== self.origin ||
           !source.url.startsWith(self.registration.scope)) {
         port.postMessage({status:'blocked'});
+        return;
+      }
+      if (event.data === 'sd-build-id') {
+        port.postMessage({build: SD_PWA_BUILD});
         return;
       }
       const games = (await self.clients.matchAll({type:'window', includeUncontrolled:true}))
