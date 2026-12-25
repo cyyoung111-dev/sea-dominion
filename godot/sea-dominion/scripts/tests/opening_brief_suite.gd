@@ -76,6 +76,15 @@ func run(ui,saver) -> void:
 				identities[identity.resource_path]=true
 		check(identities.size()==countries.size(),"All identities distinct in year "+str(year))
 	check(combinations==162,"27 countries × six start dates")
+	# Exact historical starts, not retroactive changes to saved diplomatic state.
+	for year: int in Game.YEARS:
+		var relation_game := Game.new()
+		check(relation_game.start("uk",Game.YEARS.find(year),countries),"Full relation matrix starts "+str(year))
+		for pair: Array in [["de","su"],["de","gr"],["uk","gr"]]:
+			var expected_relation: String = "peace" if year<1941 else ("ally" if pair[0]=="uk" else "war")
+			check(Scenario.opening_relation(pair[0],pair[1],year)==expected_relation and Scenario.opening_relation(pair[1],pair[0],year)==expected_relation,"Historical briefing pair "+str([year,pair]))
+			check(relation_game.diplomacy.relation(pair[0],pair[1])==expected_relation and relation_game.diplomacy.relation(pair[1],pair[0])==expected_relation,"Live symmetric opening pair "+str([year,pair]))
+
 	check(ui.campaign==previous and (before.is_empty() or saver.snapshot(previous)==before),"Matrix does not modify live scene campaign")
 	# Manual and alternate mode preserve their existing separate rules.
 	for sample:Array in [["us",2,["us","jp","uk","de"],"easy",true,false,"survival"],["fi",5,["fi","su","de","uk"],"hard",false,false,"national"],["uk",0,countries,"normal",false,false,"world"]]:

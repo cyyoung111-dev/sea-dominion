@@ -110,6 +110,19 @@ func _review_suite(game) -> void:
 	check(cp.evaluate_review(game) and game.outcome["defeat"] and game.outcome["failure_reason"].contains("보직 해임"), "second low evaluation fails mission")
 	check(not game.advance(), "failed mission cannot advance")
 	game.outcome = game.victory.evaluate(game)
+	game.turn = 2
+	var improving := Council.new()
+	improving.confidence = 20
+	improving.seed_review(game)
+	check(not improving.evaluate_review(game) and improving.warning_confidence==20,"warning records actual review confidence")
+	game.turn=3
+	improving.confidence=25
+	check(not improving.evaluate_review(game) and improving.warning_turn==3 and improving.warning_confidence==25 and improving.review_reason.contains("실제 회복"),"measured progress below threshold earns a further review")
+	game.turn=4
+	improving.confidence=25
+	check(improving.evaluate_review(game) and game.outcome["defeat"],"no further progress still dismisses")
+
+	game.outcome = game.victory.evaluate(game)
 	game.turn=32
 	var shift := Council.new()
 	shift.seed_review(game)
