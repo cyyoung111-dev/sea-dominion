@@ -35,7 +35,7 @@ static func political_status(side: String, year: int) -> Dictionary:
 
 static func historical_base_note(port: Dictionary, year: int) -> String:
 	var historical: String = str(port.get("historical_control",""))
-	return "역사상 " + historical + " · 게임상 가상 운영 거점(실제 통치권 아님)" if not historical.is_empty() else ""
+	return "시작 시점 실제 역사: " + historical + " · 게임상 가상 운영 거점(실제 통치권 아님)" if not historical.is_empty() else ""
 
 func month(year: int) -> int:
 	return int(period(year)["month"])

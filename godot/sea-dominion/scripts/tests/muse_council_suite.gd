@@ -3926,6 +3926,7 @@ func _government_personnel_paths(ui,saver) -> void:
 	var previous_size:=root.size
 	var campaigns:=0
 	var covered:=0
+	var expected_covered:=0
 	for index:int in range(Game.YEARS.size()):
 		for side:String in Game.GOALS.data.keys():
 			var g:=Game.new()
@@ -3937,13 +3938,18 @@ func _government_personnel_paths(ui,saver) -> void:
 			var listed:Array=ui._government_personnel_candidates().map(func(p):return p["en"])
 			var roles:Array=ui._government_staff_roles()
 			check(roles.size()==7 and listed.size()==Game.NationalStaff.candidates(side,g.current_date()).size(),"Dated candidate list and seven roles "+side)
+			var expected:Dictionary=Game.NationalStaff.opening(side,g.current_date())
+			check(g.government.appointments==expected,"Every dated opening appointment is reachable "+side+str(g.current_date()))
+			expected_covered+=expected.size()
 			for role:String in g.government.appointments:
 				var person:String=g.government.appointments[role]
 				check(listed.count(person)==1 and role in ui._government_eligible_roles(person),"Appointed historical specialist selectable in general roster "+side+"/"+role)
 				covered+=1
 			check(saver.snapshot(g)==snap,"Roster listing and eligibility do not issue orders "+side)
 			campaigns+=1
-	check(campaigns==162 and covered==840,"162 starts and all 840 appointed roles covered")
+	# The historical Nordic additions add 21 named seats across the 162 starts.
+	# Keep the explicit coverage guard as well as the per-start roster comparison.
+	check(campaigns==162 and covered==861 and expected_covered==861,"162 starts and all 861 appointed roles covered")
 	var uk:=Game.new()
 	check(uk.start("uk",0,["uk","de","us","pt"]),"British specialist UI fixture")
 	Historic.apply_resources(uk,true);uk.enable_staff_council()

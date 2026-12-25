@@ -50,6 +50,12 @@ func run(ui,saver) -> void:
 			var game:Game=result["game"]
 			var expected:Game=previous_regular(side,index,active,"normal",false,true)
 			var snap:Dictionary=saver.snapshot(game)
+			var home:Dictionary=game.ports[int(game.goal["home"])]
+			var abstract:bool=not str(home.get("historical_control","")).is_empty()
+			check(ui._goal_measure_label("본토 유지",game)==("게임 운영 거점 유지" if abstract else "본토 유지"),"Objective distinguishes model base from sovereignty "+side+str(year))
+			if abstract:
+				check(Scenario.historical_base_note(home,year).contains("실제 통치권 아님") and ui._campaign_chapter(game,Budget.forecast(game)).contains("가상 거점"),"Historical note matches actual playable state "+side+str(year))
+
 			check(snap==saver.snapshot(expected),"Opening state equals previous live initialization "+side+str(year))
 			check(Budget.forecast(game)==Budget.forecast(expected),"Exact starting forecast "+side+str(year))
 			check(game.staff_offices().size()==7 and game.government.appointments==Game.NationalStaff.opening(side,game.current_date()),"Seven staff seats match selected date "+side+str(year))
@@ -79,11 +85,24 @@ func run(ui,saver) -> void:
 				identities[identity.resource_path]=true
 		check(identities.size()==countries.size(),"All identities distinct in year "+str(year))
 	check(combinations==162,"27 countries × six start dates")
+	check(Scenario.political_status("fr",1943)["source"].ends_with("frus1942v02/d206") and Scenario.political_status("fr",1943)["historical_control"].contains("독일 점령"),"May 1943 France shows occupation of former unoccupied zone")
+	check(Scenario.political_status("fr",1944)["state"].contains("임시정부") and Scenario.political_status("fr",1944).get("game_bases",[]).is_empty(),"October 1944 France provisional administration, no fabricated virtual bases")
+
 	for side:String in ["us","uk","no","br","jp","fi","ro","su"]:
 		var flag:=WebBrief.flag(side,1941,12)
 		check(flag.get_width()==600 and flag.get_height()!=360,"Historical artwork retains varied native proportions "+side)
 	check(WebBrief.flag("no",1941,12).get_image().get_pixel(590,178).a>0.2,"Norwegian central pennant present")
 	check(WebBrief.flag("es",1939,9).resource_path.ends_with("historical-es.png") and WebBrief.ensign_info("es",1939,1)["note"].contains("실제 군함기가 아닙니다"),"Spain actual start and civil-war legacy badge distinguished")
+
+	# Verify documented Nordic civilian seats without inventing post-occupation incumbents.
+	for row:Array in [["dk",[1939,9],"finance","Vilhelm Buhl"],["dk",[1940,6],"diplomacy","P. Munch"],["dk",[1941,12],"diplomacy","Erik Scavenius"],["dk",[1942,8],"finance","Alsing Andersen"],["dk",[1943,5],"finance","K. H. Kofoed"],["se",[1939,9],"finance","Ernst Wigforss"],["se",[1941,12],"diplomacy","Christian Günther"]]:
+		var office:Dictionary=Game.NationalStaff.historical(row[0],row[1],row[2])
+		check(office.get("person","")==row[3] and not office.get("source",[]).is_empty() and Game.NationalStaff.opening(row[0],row[1]).get(row[2],"")==row[3],"Verified Nordic office "+str(row))
+		check(not Game.NationalStaff.allowed(row[3],row[0],row[1],"operations"),"Civilian minister not an operations officer "+str(row))
+	check(Game.NationalStaff.historical("dk",[1944,10],"finance").is_empty() and Game.NationalStaff.historical("dk",[1944,10],"diplomacy").is_empty(),"No false functioning Danish minister in October 1944")
+	for row:Array in [["dk",0,"Vilhelm Buhl"],["dk",3,"Alsing Andersen"],["dk",4,"K. H. Kofoed"],["se",2,"Ernst Wigforss"]]:
+		var trial:Dictionary=ui._build_opening(row[0],row[1],countries,"national","normal",false,true,false)
+		check(not trial.is_empty() and trial["game"].government.appointments.get("finance","")==row[2],"Isolated trial assigns sourced Nordic finance office "+str(row))
 
 	# Exact historical starts, not retroactive changes to saved diplomatic state.
 	for year: int in Game.YEARS:

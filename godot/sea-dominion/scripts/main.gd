@@ -715,7 +715,7 @@ func _build_campaign_controls() -> void:
 	council_resume_button.hide()
 	var settlement := _paper(panel,Color("#203643"),true)
 	settlement_panel = settlement.get_parent()
-	settlement_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	settlement_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settlement_cash = _label(settlement)
 	settlement_brief = _label(settlement)
 	settlement_brief.name = "MonthlyQuickSummary"
@@ -1890,9 +1890,10 @@ func _show_port(id: int) -> void:
 	port_archive_button.visible = not port_detail.is_empty() or WEB_ARCHIVE.data["ports"].has(str(port["name"]))
 	port_art.texture = ART.harbor(port)
 	port_art.show()
-	var designation: String = "소유: %s | %s" % [_nation_name(port["owner"]),port["kind"]]
+	var abstract: bool = not str(port.get("historical_control","")).is_empty()
+	var designation: String = "%s: %s | %s" % ["게임상 소유" if abstract else "소유",_nation_name(port["owner"]),port["kind"]]
 	port_info.text = "%s | %s%s" % [port["name"], designation, " | 상업 %s · 산업 %s · 군항 %s · 치안 %s" % [port.get("commerce",0),port.get("industry",0),port.get("port",0),port.get("order",0)] if not campaign.side.is_empty() else ""]
-	if setup.is_visible_in_tree() or campaign.turn==1:
+	if abstract:
 		var historical:=ScenarioState.historical_base_note(port,_country_preview_year() if setup.is_visible_in_tree() else campaign.year)
 		if not historical.is_empty():port_info.text+="\n"+historical
 	var stage: String = ART.named_harbor_stage(port)
@@ -5335,6 +5336,10 @@ func _monthly_port_lines(record: Dictionary, limit: int) -> PackedStringArray:
 		var change: String = "상실" if event["from"]==campaign.side and event["own"] else ("확보" if event["own"] else "목표 해역 변동")
 		var to := "중립" if event["to"]=="neutral" else _nation_name(event["to"])
 		var cause := (" · "+to+" 점령") if event["captured"] and event["from"]!=event["to"] else (" · 현재 "+to+" 소유" if event["from"]!=event["to"] else " · 외교 상태 변경")
+		if int(event["region"])!=0:
+			cause += " · 목표 해역 %+d" % int(event["region"])
+			if event.has("relation_before") and event.has("relation_after"):
+				cause += " · 관계 %s → %s" % [REL.get(event["relation_before"],event["relation_before"]),REL.get(event["relation_after"],event["relation_after"])]
 		lines.append("%s %s%s" % [_port_name(event["port"]),change,cause])
 	if review["events"].size()>limit:
 		lines.append("외 %d건 · 작전 기록에서 모두 보기" % (review["events"].size()-limit))
@@ -5455,6 +5460,8 @@ func _toggle_settlement_details() -> void:
 		return
 	settlement_details_expanded=not settlement_details_expanded
 	_sync_settlement_details()
+	if settlement_details_expanded:
+		$Center.ensure_control_visible.call_deferred(settlement_detail_button)
 
 func _refresh_logs() -> void:
 	var lines: PackedStringArray = []
@@ -6871,11 +6878,11 @@ func _brief_preview() -> void:
 			var measure: String = str(condition[0])
 			var target := "%s  %s%s" % [measure,str(condition[2]),units.get(measure,"")]
 			if measure == "본토 유지":
-				target = "본항 유지 · " + _port_name(int(trial.goal["home"]))
+				target = _goal_measure_label("본토 유지",trial)+" · " + _port_name(int(trial.goal["home"]))
 			elif measure == "비교전 상태":
 				target = "비교전 유지"
 			elif measure in ["자국 항구","해역 확보","보유 자금","본토 상업","국가 발전 과제"]:
-				target = _opening_threshold_text(measure,int(condition[1]),int(condition[2]),units[measure])
+				target = _opening_threshold_text(measure,int(condition[1]),int(condition[2]),units[measure],trial)
 			var label := _label(goals,target)
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			label.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
@@ -6926,11 +6933,18 @@ func _opening_forecast_text(estimate: Dictionary) -> String:
 	var rates: Dictionary = estimate["delta"]
 	return "첫 월말 예상 · 순자금 %+d백만 · 유지비 %d백만\n철강 %s · 식량 %s · 석유 %s · 부품 %s\n현재 배치·등록 교역 기준. 턴 중 명령과 사건에 따라 달라질 수 있습니다." % [estimate["cash_delta"],estimate["upkeep"],_tonnes(rates["steel"],true),_tonnes(rates["food"],true),_tonnes(rates["oil"],true),_tonnes(rates["parts"],true)]
 
-func _goal_measure_label(measure: String) -> String:
-	return AFFILIATED_REGION_GOAL if measure=="해역 확보" else measure
+func _goal_measure_label(measure: String, game: Variant = null) -> String:
+	if measure=="해역 확보":return AFFILIATED_REGION_GOAL
+	var g = campaign if game==null else game
+	if g!=null and not g.side.is_empty():
+		var home: int=int(g.goal.get("home",-1))
+		if home>=0 and home<g.ports.size() and not str(g.ports[home].get("historical_control","")).is_empty():
+			if measure=="본토 유지":return "게임 운영 거점 유지"
+			if measure=="본토 상업":return "게임 운영 거점 상업"
+	return measure
 
-func _opening_threshold_text(measure: String, current: int, target: int, unit: String) -> String:
-	measure = _goal_measure_label(measure)
+func _opening_threshold_text(measure: String, current: int, target: int, unit: String, game: Variant = null) -> String:
+	measure = _goal_measure_label(measure,game)
 	if current >= target:
 		return "%s · 충족 (현재 %d%s, 기준 %d%s 이상)" % [measure,current,unit,target,unit]
 	return "%s · 현재 %d%s / 목표 %d%s 이상" % [measure,current,unit,target,unit]
@@ -6938,7 +6952,7 @@ func _opening_threshold_text(measure: String, current: int, target: int, unit: S
 func _brief_ports(trial, references: Array, year: int) -> void:
 	_brief_heading(brief_body,"주요 항구")
 	var groups: Dictionary = CampaignPortBrief.groups(trial,references)
-	var names := {"own":"보유 항구","enemy":"교전국 거점","recapture":"탈환 대상","other":"동맹·기타"}
+	var names := {"own":"게임상 보유 항구","enemy":"교전국 거점","recapture":"탈환 대상","other":"동맹·기타"}
 	var palette := {"own":Color("#9fe0d1"),"enemy":Color("#ff9d91"),"recapture":Color("#f2c777"),"other":Color("#c0d4df")}
 	for key in ["own","enemy","recapture","other"]:
 		if groups[key].is_empty():
@@ -6980,6 +6994,8 @@ func _brief_ports(trial, references: Array, year: int) -> void:
 			var port: Dictionary = entry["port"]
 			var owner: String = str(port["owner"])
 			var qualifier: String = str(port["kind"]) if key == "own" else (WebBrief.name_for(owner,year,_nation_name(owner),campaign.scenario.month(year)) if owner != "neutral" else "미소속")
+			if not str(port.get("historical_control","")).is_empty():
+				qualifier += " / 가상 운영 거점·시작 역사: "+str(port["historical_control"])
 			if entry["required"]:
 				qualifier += " / 필수"
 			else:
@@ -11157,10 +11173,13 @@ func _campaign_chapter(game, held: Dictionary) -> String:
 	var next_cash := int(held.get("cash_due",cash))
 	var reserve := int(game.trade.cash_reserve)
 	var own_ports: int = game.owned_count()
+	var abstract_ports: int = game.ports.filter(func(p):return p["owner"]==game.side and not str(p.get("historical_control","")).is_empty()).size()
+	var port_summary := "게임상 항구 %d곳" % own_ports
+	if abstract_ports>0:port_summary += " (가상 거점 %d곳 포함)" % abstract_ports
 	var routes: int = game.trade.routes.size()
 	var specialty: Array = game.economy.SPECIALIZATIONS.data.get(game.side,[])
 	var industry: String = str(specialty[0]) if not specialty.is_empty() else "국가 경제"
-	return "%s · %d년 %d월 · %s / 항구 %d곳 · 교역 계약 %d건 · 현재 자금 %d백만, 추가 집행 없는 월말 예상 %d백만(예비금 설정 %d백만)" % [country,date[0],date[1],industry,own_ports,routes,cash,next_cash,reserve]
+	return "%s · %d년 %d월 · %s / %s · 교역 계약 %d건 · 현재 자금 %d백만, 추가 집행 없는 월말 예상 %d백만(예비금 설정 %d백만)" % [country,date[0],date[1],industry,port_summary,routes,cash,next_cash,reserve]
 
 # The fiction is generated from the currently reviewed legal proposal and
 # verified treasury/goal evidence. This does not dispatch a command.
@@ -14012,7 +14031,10 @@ func _month_review_event_text(event:Dictionary) -> String:
 	var b:String="중립" if event["to"]=="neutral" else _nation_name(event["to"])
 	var line:String=_port_name(event["port"])+" · "+a+" → "+b if a!=b else _port_name(event["port"])+" · "+a
 	line+=" · 점령 기록 확인" if event["captured"] else (" · 외교 상태로 해역 산정 변경" if a==b else " · 소유권 변경 기록")
-	if int(event["region"])!=0:line+=" · 목표 해역 %+d" % int(event["region"])
+	if int(event["region"])!=0:
+		line+=" · 목표 해역 %+d" % int(event["region"])
+		if event.has("relation_before") and event.has("relation_after"):
+			line+=" · 관계 %s → %s" % [REL.get(event["relation_before"],event["relation_before"]),REL.get(event["relation_after"],event["relation_after"])]
 	return line
 
 func _open_month_review_from_report() -> void:

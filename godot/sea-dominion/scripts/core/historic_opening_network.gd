@@ -1,6 +1,7 @@
 extends RefCounted
 const DATA = preload("res://data/historic_opening_network.json")
 const TERM := 4
+const NationalStaff = preload("res://scripts/core/national_staff.gd")
 
 static func _rule(game) -> Dictionary:
 	if game.alternate_history or game.turn!=1:
@@ -10,11 +11,11 @@ static func _rule(game) -> Dictionary:
 
 static func seed(game, strategy) -> Dictionary:
 	var rule := _rule(game)
-	if rule.is_empty():
+	if rule.is_empty() and (game.alternate_history or game.turn!=1 or not game.side in ["se","dk"]):
 		return {}
 	var staffed: Array[Dictionary] = []
 	var citations: Array = rule.get("sources",[]).duplicate()
-	for person: Array in rule["staff"]:
+	for person: Array in rule.get("staff",[]):
 		var seat: String = person[0]
 		if seat.begins_with("admiral:"):
 			var station := _port(game,seat.get_slice(":",1),game.side)
@@ -35,6 +36,18 @@ static func seed(game, strategy) -> Dictionary:
 		staffed.append({"seat":seat,"key":key,"name":display_name(key,str(record["name"])),"actual":person[2]})
 		if not person[3] in citations:
 			citations.append(person[3])
+	# Only sourced civilian incumbents; never fill a vacant seat with a fabricated person.
+	var office_sources:Array=[]
+	if game.side in ["se","dk"]:
+		for role:String in ["finance","diplomacy"]:
+			if not strategy.posting(game,role).is_empty():continue
+			var exact:=NationalStaff.historical(game.side,game.current_date(),role)
+			var key:String=exact.get("person","")
+			if key.is_empty() or not strategy.can_post(game,role,key):continue
+			game.government.appointments[role]=key
+			var record:Dictionary=strategy.person_entry(game,key)
+			staffed.append({"seat":role,"key":key,"name":record["name"],"actual":exact["office"]})
+			if not exact["source"] in office_sources:office_sources.append(exact["source"])
 	for item: Array in rule.get("routes",[]):
 		var origin := _port(game,item[3],game.side)
 		var dest := _port(game,item[4],item[0])
@@ -42,7 +55,7 @@ static func seed(game, strategy) -> Dictionary:
 			var route: Dictionary = game.trade.routes.back()
 			route["opening_review"] = game.turn+TERM
 			route["opening_expired"] = false
-	return {"staff":staffed,"sources":citations.map(func(id):return DATA.data["sources"][id]),"note":rule["note"]}
+	return {"staff":staffed,"sources":citations.map(func(id):return DATA.data["sources"][id])+office_sources,"note":rule.get("note","확인된 재임 기록만 반영하며 미확인 보직은 공석으로 남깁니다.")}
 
 static func display_name(key: String, original: String) -> String:
 	return str(DATA.data["display_names"].get(key,original))

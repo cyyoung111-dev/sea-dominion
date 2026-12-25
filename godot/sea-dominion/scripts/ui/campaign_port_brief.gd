@@ -40,6 +40,6 @@ static func groups(game, references: Array) -> Dictionary:
 		elif referenced:
 			key = "other"
 		if not key.is_empty():
-			result[key].append({"port":p,"required":false})
+			result[key].append({"port":p,"required":key=="own" and (id==home or world_goal)})
 			visited[id] = true
 	return result
