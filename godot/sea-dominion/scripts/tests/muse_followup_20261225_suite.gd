@@ -98,6 +98,10 @@ func _run()->void:
 	check(is_instance_valid(ui.fleet_destination_menu),"fleet destination menu opens")
 	if is_instance_valid(ui.fleet_destination_menu):
 		ui.fleet_destination_menu.canceled.emit()
+	var trial_suite=preload("res://scripts/tests/trial_economy_suite.gd").new()
+	await trial_suite.run(ui,save)
+	check(trial_suite.completed,"Trial economy suite reached its final assertion")
+	checks+=trial_suite.checks;failures+=trial_suite.failures
 	ui.queue_free()
 	await process_frame
 	print("MUSE_FOLLOWUP_CHECKS ",checks," failures ",failures)

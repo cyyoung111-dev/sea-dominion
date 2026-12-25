@@ -926,6 +926,10 @@ func _build_opening(side: String, year_index: int, active: Array, goal_mode: Str
 		game.naval.add_trial_detachments(game.side,game.year,game.ports)
 		profile = HistoricOpening.configure(game)
 		network = OpeningNetwork.seed(game,strategy)
+		var trial_balance := BudgetPlan.configure_trial_economy(game)
+		if not trial_balance.is_empty():
+			profile=profile.duplicate(true)
+			profile["trial_economy"]=trial_balance
 		game.outcome = game.victory.evaluate(game)
 		strategy.seed_review(game)
 		strategy.offer_directive(game)
@@ -6820,6 +6824,9 @@ func _brief_preview() -> void:
 			_label(strength,storage_note)
 		if trial.economy.port_overhead_balance:
 			_label(strength,trial.economy.PORT_OVERHEAD_RULE_NOTE)
+		if starting_profile.has("trial_economy"):
+			var trial_balance:Dictionary=starting_profile["trial_economy"]
+			_label(strength,"플레이 테스트 경제 · 실제 정책 비교 가능. "+("대형 잉여 경제에 기존 행정비 적용: 첫 월 순증 %+d → %+d백만, 추가 운영비 %d백만." % [trial_balance["baseline"],trial_balance["surplus"],trial_balance["cost"]] if trial_balance["regular_operating_costs"] else "소규모 경제의 추가 행정비는 적용하지 않습니다.")).name="OpeningTrialEconomy"
 		if not starting_profile.is_empty():
 			_label(strength,starting_profile["challenge"])
 			if starting_profile.has("national_focus"):
@@ -10779,10 +10786,10 @@ func _refresh_first_turn() -> void:
 		_render_council_latest_receipt()
 	if advisor_category=="foreign":
 		_render_foreign_council_link()
-	if not playtest_session and advisor_category=="home":
-		_render_program_council(advisor_details)
+	if advisor_category=="home":
+		if not playtest_session:_render_program_council(advisor_details)
 		_render_council_economic_policy(advisor_details,BudgetPlan.forecast(campaign))
-		_render_council_civil_toggle(advisor_details,BudgetPlan.forecast(campaign))
+		if not playtest_session:_render_council_civil_toggle(advisor_details,BudgetPlan.forecast(campaign))
 	_render_scheduled_move()
 	if not playtest_session:
 		_render_last_council_dispatch()

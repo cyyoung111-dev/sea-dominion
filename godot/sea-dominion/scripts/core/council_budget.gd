@@ -100,6 +100,25 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 	var cash_receipts:=TradeLedger.totals(TradeLedger.rows(trade.routes,trade.last))
 	return {"contract_paid":cash_receipts["paid"],"contract_received":cash_receipts["received"],"trade_flows":trade_flows,"last_trade":trade.last,"cash_delta":economy.gold-game.economy.gold,"cash_due":economy.gold,"income":economy.last_income,"upkeep":economy.last_upkeep,"resources":economy.resources,"delta":changes,"production_delta":produced,"resource_usage":usage,"policy_effect":economy.last_policy_effect.duplicate(),"fleet_oil":fleets*2,"reserve":reserve,"reserve_terms":reserve_terms,"cash_now":game.economy.gold}
 
+# Test campaigns previously omitted the ordinary policy comparison and kept
+# excess passive income. New historical test starts reuse the existing
+# administrative-cost model only where its projected surplus can support it.
+# These are game tuning thresholds, not historical financial statistics.
+static func configure_trial_economy(game) -> Dictionary:
+	if game.turn!=1 or game.alternate_history or not game.economy.material_storage_balance:
+		return {}
+	var economy=game.economy
+	economy.policy_tradeoffs=true
+	var before:=forecast(game)
+	var threshold:=maxi(75,ceili(economy.gold*0.20))
+	if int(before["cash_delta"])>=threshold:
+		economy.strategy_balance_v2=true
+		var adjusted:=forecast(game)
+		if int(adjusted["cash_delta"])<maxi(15,ceili(economy.gold*0.05)) or int(adjusted["cash_due"])<int(adjusted["reserve"]):
+			economy.strategy_balance_v2=false
+	var after:=forecast(game)
+	return {"regular_operating_costs":economy.strategy_balance_v2,"baseline":int(before["cash_delta"]),"surplus":int(after["cash_delta"]),"cost":int(after["upkeep"])-int(before["upkeep"])}
+
 # Finance prioritizes the actual forecast reserve and national cash target;
 # otherwise the most depleted material relative to its storage target.
 # A choice with no measurable direct benefit is never scored as advice.
