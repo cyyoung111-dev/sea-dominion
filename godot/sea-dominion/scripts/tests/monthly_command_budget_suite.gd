@@ -66,6 +66,8 @@ func _run() -> void:
 	await _test_regular_opening_and_settlement(ui)
 	await _test_regular_council_dispatch(ui)
 	await _test_finance_reserve_comparison(ui)
+	await _test_direct_treaty_and_settled_reserve(ui)
+	_test_commerce_payback(ui)
 	await _test_mobile_resources(ui)
 	await _test_regular_personnel(ui)
 	await _test_civil_and_supply(ui)
@@ -427,7 +429,12 @@ func _test_finance_reserve_comparison(ui) -> void:
 		await process_frame
 		var target: Label = ui.advisor_details.find_child("CouncilDecisionReserveTarget",true,false)
 		var margin: Label = ui.advisor_details.find_child("CouncilDecisionReserveComparison",true,false)
-		check(target!=null and target.text=="교역 예비금 기준 %d → %d백만" % [held["reserve"],adopted["reserve"]],"decision reserve target matches forecast at %dpx" % width)
+		var components: Label = ui.advisor_details.find_child("CouncilDecisionReserveComponents",true,false)
+		var floor: Label = ui.advisor_details.find_child("CouncilDecisionReserveFloor",true,false)
+		check(components!=null and components.text.contains("설정 예비금 %d → %d" % [held["reserve_terms"]["configured"],adopted["reserve_terms"]["configured"]]),"Configured reserve separated "+str(width))
+		check(floor!=null and floor.text.contains("실제 교역 하한 %d → %d" % [held["reserve_terms"]["trade_floor"],adopted["reserve_terms"]["trade_floor"]]),"Trade floor separated "+str(width))
+
+		check(target!=null and target.text=="월말 참모 권고 예비 기준 %d → %d백만" % [held["reserve"],adopted["reserve"]],"decision reserve target matches forecast at %dpx" % width)
 		check(margin!=null and margin.text.contains("%d백만 → %d백만" % [buffer["held_buffer"],buffer["adopted_buffer"]]) and margin.text.contains("차이 %+d백만" % (int(buffer["adopted_buffer"])-int(buffer["held_buffer"]))),"decision buffer delta matches forecast at %dpx" % width)
 		if margin!=null:
 			ui.advisor_scroll.ensure_control_visible(margin)
@@ -445,6 +452,86 @@ func _test_finance_reserve_comparison(ui) -> void:
 	panel.queue_free()
 	check(ui.saver.snapshot(game)==original,"shortfall preview also leaves original unchanged")
 	print("FINANCE_RESERVE_PROOF ",JSON.stringify({"cash":held["cash_due"],"adopted_cash":adopted["cash_due"],"reserve":held["reserve"],"adopted_reserve":adopted["reserve"],"buffer":buffer}))
+
+func _test_direct_treaty_and_settled_reserve(ui) -> void:
+	var game = Campaign.new()
+	check(game.start("us",2,["us","au","jp","uk"]),"Direct treaty fixture starts")
+	Historic.configure_regular(game,true)
+	game.strategic_balance_enabled = true
+	ui.playtest_session=false
+	ui.campaign=game
+	ui.saver.save_path="user://direct_treaty_%d.json" % Time.get_ticks_usec()
+	ui._show_game()
+	ui._refresh_campaign()
+	ui._open_tab(2)
+	for width: int in [360,1280]:
+		root.size=Vector2i(width,740)
+		await process_frame
+		ui._select_value(ui.command_choice,"treaty")
+		ui._select_value(ui.partner_choice,"jp")
+		ui._refresh_government_command_quote()
+		check(ui.government_command_quote.text.contains("현재 불가") and ui.government_command_quote.text.contains("30백만"),"Blocked treaty shows reason and cost "+str(width))
+		var original: Dictionary=ui.saver.snapshot(game)
+		ui._government_command()
+		check(not is_instance_valid(ui.civic_review) and ui.saver.snapshot(game)==original,"Blocked treaty does not spend "+str(width))
+		ui._select_value(ui.partner_choice,"au")
+		ui._refresh_government_command_quote()
+		check(ui.government_command_quote.text.contains("30백만") and ui.government_command_quote.text.contains("확정 후 잔액"),"Eligible treaty shows preview "+str(width))
+		ui._government_command()
+		check(is_instance_valid(ui.civic_review) and ui.civic_review.dialog_text.contains("일회 협정비 30백만"),"Review matches cost "+str(width))
+		ui.civic_review.canceled.emit()
+		check(ui.saver.snapshot(game)==original,"Cancel preserves full state "+str(width))
+	ui._government_command()
+	var stale=ui.civic_review
+	ui._select_value(ui.partner_choice,"uk")
+	stale.confirmed.emit()
+	check(game.government.treaties.is_empty(),"Changing target invalidates quote")
+	ui._select_value(ui.partner_choice,"au")
+	var cash: int=game.economy.gold
+	ui._government_command()
+	var submitted=ui.civic_review
+	submitted.confirmed.emit()
+	submitted.confirmed.emit()
+	check(game.government.treaties==["au"] and game.economy.gold==cash-30,"Confirmation executes exactly once, exact charge")
+	game.trade.cash_reserve=45
+	game.trade.policy="liquidity"
+	var forecast: Dictionary=Budget.forecast(game)
+	check(forecast["reserve_terms"]["configured"]==45 and forecast["reserve_terms"]["upkeep_buffer"]==forecast["upkeep"] and forecast["reserve_terms"]["trade_floor"]==45+forecast["upkeep"],"Forecast decomposes exact same actual floor")
+	check(game.advance(),"Actual monthly settlement")
+	var receipt: Dictionary=game.last_settlement_record()["reserve_terms"]
+	check(receipt["configured"]==45 and receipt["trade_floor"]==45+game.economy.last_upkeep and receipt["buffer_after"]==game.economy.gold-receipt["trade_floor"],"Actual receipt separates floor and balance")
+	ui._refresh_campaign()
+	check(ui.settlement_cash.text.contains("실제 교역 예비금") and ui.settlement_cash.text.contains("별도 차감 없음"),"Actual receipt renders")
+	var saved: Dictionary=ui.saver.snapshot(game)
+	var restored=Campaign.new()
+	check(ui.saver.restore(restored,saved) and restored.last_settlement_record()["reserve_terms"]==receipt,"Receipt survives save restore")
+	saved["chronicle"].back().erase("reserve_terms")
+	check(ui.saver.restore(restored,saved) and not restored.last_settlement_record().has("reserve_terms"),"Legacy receipt remains unknown, no fabrication")
+	for suffix in ["",".bak",".tmp"]:
+		var path:String=ui.saver.save_path+suffix
+		if FileAccess.file_exists(path):DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+func _test_commerce_payback(ui) -> void:
+	for side: String in ["us","uk","se","dk","jp","de"]:
+		for trial: bool in [false,true]:
+			var game=Campaign.new()
+			game.ai.difficulty="normal"
+			check(game.start(side,2,["us","uk","se","dk","jp","de"]),"Payback fixture "+side)
+			if trial:Historic.configure(game)
+			else:Historic.configure_regular(game,true)
+			var options:Array=game.ports.filter(func(port):return port["owner"]==side and int(port["commerce"])<5)
+			if options.is_empty():continue
+			var port:Dictionary=options[0]
+			var id:int=int(port["id"])
+			var before:Dictionary=ui.saver.snapshot(game)
+			var terms:Dictionary=Budget.commerce_return(game,id)
+			check(not terms.is_empty() and ui.saver.snapshot(game)==before,"Commerce preview never spends "+str([side,trial]))
+			var baseline:Dictionary=game.economy.monthly_finances(game.ports,game.side,game.naval.lengths(game.side),true)
+			var cash:int=game.economy.gold
+			check(game.economy.develop(port,"commerce"),"Actual commerce investment "+str([side,trial]))
+			var after:Dictionary=game.economy.monthly_finances(game.ports,game.side,game.naval.lengths(game.side),true)
+			check(cash-game.economy.gold==terms["cost"] and after["net"]-baseline["net"]==terms["net_delta"] and terms["six_month_delta"]==6*terms["net_delta"]-terms["cost"],"Actual charge and recurring return agree "+str([side,trial]))
+			print("COMMERCE_PAYBACK ",side," trial=",trial," ",JSON.stringify(terms))
 
 func _test_mobile_resources(ui) -> void:
 	ui.playtest_session = false

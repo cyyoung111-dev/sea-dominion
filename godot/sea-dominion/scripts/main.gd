@@ -374,6 +374,7 @@ var government_appoint_button: Button
 var government_remove_button: Button
 var government_person_info: Button
 var command_choice: OptionButton
+var government_command_quote: Label
 var policy_choice: OptionButton
 var trade_partner: OptionButton
 var trade_origin: OptionButton
@@ -3226,6 +3227,13 @@ func _trade_remove() -> void:
 
 const DEVELOPMENT_LABELS = {"commerce":"상업","industry":"산업","port":"항만"}
 
+func _commerce_return_text(id: int) -> String:
+	var q: Dictionary = BudgetPlan.commerce_return(campaign,id)
+	if q.is_empty():
+		return ""
+	var payback := "%d개월" % q["payback_months"] if int(q["payback_months"])>=0 else "현 조건에서 회수 불가"
+	return "상업 투자: 월 세입 %+d · 운영비 %+d → 순증 %+d백만 / 6개월 누적 %+d백만(비용 포함) · 단순 회수 %s. 보유·운영 조건 유지 가정." % [q["income_delta"],q["upkeep_delta"],q["net_delta"],q["six_month_delta"],payback]
+
 func _refresh_development_note() -> void:
 	var id: int = int(_selected(port_choice,-1))
 	development_art_button.disabled = id < 0 or id >= campaign.ports.size()
@@ -3244,6 +3252,9 @@ func _refresh_development_note() -> void:
 		var cost: int = campaign.economy.development_cost(port,field)
 		fields.append("%s %d%s" % [DEVELOPMENT_LABELS[field],level,"→%d (%d백만)" % [level+1,cost] if cost >= 0 else " (최대)"])
 	development_note.text = " · ".join(fields)
+	var commercial := _commerce_return_text(id)
+	if not commercial.is_empty():
+		development_note.text += "\n"+commercial
 	if campaign.government.used.get(str(id),0) == campaign.turn:
 		development_note.text += "\n이 항구의 이번 턴 개발은 끝났습니다."
 
@@ -3462,6 +3473,8 @@ func _open_civic_review(title: String, terms: String, apply: Callable, owner: Wi
 	dialog.canceled.connect(close)
 	dialog.close_requested.connect(close)
 	dialog.confirmed.connect(func():
+		if civic_review != dialog:
+			return
 		close.call()
 		if campaign==token and campaign.turn==opened_turn and _action_allowed():
 			if bool(apply.call()):
@@ -3593,6 +3606,9 @@ func _require_spending_review(kind: String, reviewed: Dictionary, council_defens
 	if playtest_session:
 		costs.append("지휘력 %d 소모" % quote["cp"] if int(quote["cp"])>0 else "지휘력 소모 없음")
 	dialog.dialog_text = "%s\n%s\n%s\n집행 후 자금 %d백만" % [quote["title"],_port_name(quote["port"])," · ".join(costs),quote["money_now"]-quote["cash"]]
+	if kind=="commerce":
+		var commercial := _commerce_return_text(int(quote["port"]))
+		if not commercial.is_empty(): dialog.dialog_text += "\n"+commercial
 	if kind=="defense" and campaign.strategic_balance_enabled:
 		dialog.dialog_text+="\n이번 턴 항구 자동 점령 유예 · 교전과 다음 달 위험은 별도입니다."
 	if not quote["civil_results"].is_empty():
@@ -3605,6 +3621,8 @@ func _require_spending_review(kind: String, reviewed: Dictionary, council_defens
 	else:
 		add_child(dialog)
 	dialog.confirmed.connect(func():
+		if spending_confirmation != dialog:
+			return
 		spending_confirmation = null
 		dialog.hide()
 		dialog.queue_free()
@@ -3995,7 +4013,11 @@ func _build_government_tab(panel: VBoxContainer) -> void:
 	for command in ["treaty","recon","counterintelligence","break_alliance","provoke","coup","war","peace","ally","truce","extend","neutral"]:
 		_item(command_choice,{"treaty":"통상협정","recon":"정찰","counterintelligence":"방첩","break_alliance":"동맹 이간 80금·기본 35%","provoke":"분쟁 유도 100금·기본 30%","coup":"가상 정부 위기 120금·기본 25%","war":"선전포고","peace":"평화","ally":"동맹","truce":"휴전 (6턴)","extend":"휴전 갱신 (45백만)" if playtest_session else "휴전 갱신 조건 보기","neutral":"중립"}[command],command)
 	intel_other = _option(row,"제3국 (이간·분쟁)")
-	_button(row,"실행",_government_command)
+	_button(row,"검토/실행",_government_command)
+	government_command_quote = _label(diplomacy_actions)
+	government_command_quote.name = "DirectGovernmentQuote"
+	for control: OptionButton in [partner_choice,command_choice,intel_other]:
+		control.item_selected.connect(func(_idx): _refresh_government_command_quote())
 	offers_button = _button(diplomacy_actions,"들어온 외교 제안",_review_incoming_civic)
 	offers_button.hide()
 	var personnel := _game_section(panel,"참모 인사")
@@ -4057,6 +4079,7 @@ func _refresh_government() -> void:
 			_item(partner_choice,"%s · %s" % [_nation_name(partner),relation],partner)
 			relations.append("%s: %s" % [_nation_name(partner),relation])
 	_select_value(partner_choice,prev)
+	_refresh_government_command_quote()
 	for person:Dictionary in _government_personnel_candidates():
 		var key:String=person["en"]
 		var caption:String="%s (승진 %d/3)" % [person["name"],campaign.government.staff.get(key,0)]
@@ -4467,6 +4490,36 @@ func _open_alliance_followup(peer:String,stamp:int,game_id:int) -> void:
 	foreign_council_partner=peer
 	_choose_advisor_category("foreign")
 
+func _refresh_government_command_quote() -> void:
+	if not is_instance_valid(government_command_quote) or campaign.side.is_empty():
+		return
+	var peer := str(_selected(partner_choice,""))
+	var command := str(_selected(command_choice,""))
+	if peer.is_empty() or not campaign.participants.has(peer) or peer==campaign.side:
+		government_command_quote.text = "상대국을 선택하면 비용과 현재 조건을 표시합니다."
+		return
+	var quote: Dictionary = {}
+	var label := _nation_name(peer)+" · "+str(REL.get(campaign.diplomacy.relation(campaign.side,peer),"미확인"))
+	if command=="treaty":
+		quote = campaign.government.treaty_quote(campaign,peer)
+		var blocker := str(quote["blocker"])
+		government_command_quote.text = label+" · 통상협정 1회 %d백만" % quote["cost"]
+		government_command_quote.text += "\n"+("확정 후 잔액 %d백만 · 설정 예비금 %d백만 (월말 거래는 별도)" % [quote["balance"],quote["reserve"]] if blocker.is_empty() else "현재 불가 · "+str(ACTION_BLOCKERS.get(blocker,"현재 조건을 확인하세요.")))
+		return
+	if command=="ally" and not playtest_session and campaign.staff_council_enabled:
+		quote = campaign.government.alliance_quote(campaign,peer)
+		government_command_quote.text = label+" · "+(str(quote["error"]) if quote.has("error") else ("수락 시 %d백만 · 확인 전 차감 없음" % quote["cost"] if quote.get("accepted",false) else "상대 거절 예상 · 자금 차감 없음"))
+		return
+	if not playtest_session and (command=="extend" or (command=="peace" and campaign.diplomacy.relation(campaign.side,peer) in ["truce","war"])):
+		quote = campaign.government.settlement_quote(campaign,peer,command)
+		government_command_quote.text = label+" · "+(str(quote["error"]) if quote.has("error") else "협상 지급 %d백만 · 확정 후 잔액 %d백만" % [quote["cost"],quote["balance"]])
+		return
+	var charges := {"recon":25,"counterintelligence":25,"break_alliance":80,"provoke":100,"coup":120,"war":0,"peace":40,"ally":40,"truce":40,"extend":45,"neutral":40}
+	if charges.has(command):
+		government_command_quote.text = label+" · 집행 시 기본 비용 %d백만 · 선택과 현재 조건 충족 필요" % charges[command]
+	else:
+		government_command_quote.text = label+" · 명령을 선택하세요."
+
 func _government_command() -> void:
 	if not _action_allowed():
 		return
@@ -4480,9 +4533,11 @@ func _government_command() -> void:
 		if not reason.is_empty():
 			_finish_command(false,"통상협정",reason)
 			return
-		if campaign.strategic_balance_enabled:
-			var terms:String=_nation_name(partner)+" · "+str(campaign.economy.gold-30)+"백만 잔액\n"+ "\n".join(_treaty_preview_lines(partner))
-			_open_civic_review("통상협정",terms,func():return str(_selected(partner_choice,""))==partner and str(_selected(command_choice,""))=="treaty" and campaign.government.treaty(campaign,partner))
+		if not playtest_session or campaign.strategic_balance_enabled:
+			var quote: Dictionary = campaign.government.treaty_quote(campaign,partner)
+			var terms:String="%s · 일회 협정비 %d백만\n집행 후 잔액 %d백만 · 설정 예비금 %d백만\n취소 시 차감 없음. 개별 교역은 별도." % [_nation_name(partner),quote["cost"],quote["balance"],quote["reserve"]]
+			if campaign.strategic_balance_enabled: terms += "\n"+"\n".join(_treaty_preview_lines(partner))
+			_open_civic_review("통상협정",terms,func():return str(_selected(partner_choice,""))==partner and str(_selected(command_choice,""))=="treaty" and campaign.government.confirm_treaty(campaign,quote))
 			return
 	if not playtest_session and (command=="extend" or (command=="peace" and campaign.diplomacy.relation(campaign.side,partner) in ["truce","war"])):
 		var quote: Dictionary = campaign.government.settlement_quote(campaign,partner,command)
@@ -4497,6 +4552,7 @@ func _government_command() -> void:
 		if partner.is_empty() or partner==campaign.side:
 			return
 		var topic: String = command_choice.get_item_text(command_choice.selected)
+		if command=="treaty": topic += " · 협정비 30백만"
 		_request_headquarters(topic+" · "+_nation_name(partner),"war" if command in ["war","provoke"] else "diplomacy",-1,_apply_government.bind(command,partner,other))
 		return
 	_apply_government(command,partner,other)
@@ -5224,9 +5280,15 @@ func _settlement_cash_summary(record: Dictionary) -> String:
 	var allocation: int = record["income"]
 	var upkeep: int = record["upkeep"]
 	var ledger:=TradeLedger.report(campaign,record)
+	var summary := ""
 	if not ledger.is_empty():
-		return "월말 정산 | 세입 %d · 유지비 %d · 계약 판매 +%d · 매입 -%d · 협정 수출 +%d · 기타 %+d → 자금 %+d백만" % [allocation,upkeep,ledger["received"],ledger["paid"],ledger["treaty"],ledger["other"],cash_change]
-	return "월말 정산 | 세입 %d · 유지비 %d · 교역 등 %+d → 자금 %+d백만" % [allocation,upkeep,cash_change-allocation+upkeep,cash_change]
+		summary = "월말 정산 | 세입 %d · 유지비 %d · 계약 판매 +%d · 매입 -%d · 협정 수출 +%d · 기타 %+d → 자금 %+d백만" % [allocation,upkeep,ledger["received"],ledger["paid"],ledger["treaty"],ledger["other"],cash_change]
+	else:
+		summary = "월말 정산 | 세입 %d · 유지비 %d · 교역 등 %+d → 자금 %+d백만" % [allocation,upkeep,cash_change-allocation+upkeep,cash_change]
+	var settled_reserve: Variant = record.get("reserve_terms",{})
+	if settled_reserve is Dictionary and settled_reserve.has("configured") and settled_reserve.has("upkeep_buffer") and settled_reserve.has("trade_floor") and settled_reserve.has("buffer_after"):
+		summary += "\n실제 교역 예비금: 설정 %d + 유지비 비축 %d = 하한 %d백만 · 월말 여유 %+d백만 (별도 차감 없음)" % [settled_reserve["configured"],settled_reserve["upkeep_buffer"],settled_reserve["trade_floor"],settled_reserve["buffer_after"]]
+	return summary
 
 func _contract_receipt_line(row:Dictionary) -> String:
 	var status:String={"paused":"중지","blocked":"관계/항구 조건 불충족","canal_detour":"통행 제한","reserve":"비축/예비금 조건","shortage":"공급 부족","delivered":"실제 거래"}.get(row["status"],"미확인")
@@ -9980,8 +10042,14 @@ func _render_council_outcome_summary(parent: VBoxContainer, role: String, propos
 		paired.name = "CouncilDecisionBalances"
 		var reserve := BudgetPlan.reserve_comparison(baseline,projection)
 		if role=="finance" and not reserve.is_empty():
-			var reserve_label := _label(parent,"교역 예비금 기준 %d → %d백만" % [baseline["reserve"],projection["reserve"]])
+			var reserve_label := _label(parent,"월말 참모 권고 예비 기준 %d → %d백만" % [baseline["reserve"],projection["reserve"]])
 			reserve_label.name = "CouncilDecisionReserveTarget"
+			var bterms: Dictionary = baseline.get("reserve_terms",{})
+			var pterms: Dictionary = projection.get("reserve_terms",{})
+			if not bterms.is_empty() and not pterms.is_empty():
+				_label(parent,"설정 예비금 %d → %d백만 · 유지비 비축 추가 %d → %d백만" % [bterms["configured"],pterms["configured"],bterms["upkeep_buffer"],pterms["upkeep_buffer"]]).name="CouncilDecisionReserveComponents"
+				_label(parent,"실제 교역 하한 %d → %d백만 · 참모 권고 보정 %d → %d백만" % [bterms["trade_floor"],pterms["trade_floor"],bterms["advisory_extra"],pterms["advisory_extra"]]).name="CouncilDecisionReserveFloor"
+
 			var held_buffer := int(reserve["held_buffer"])
 			var adopted_buffer := int(reserve["adopted_buffer"])
 			var held_text := "%d백만" % held_buffer if held_buffer>=0 else "%d백만 부족" % -held_buffer
@@ -9989,6 +10057,9 @@ func _render_council_outcome_summary(parent: VBoxContainer, role: String, propos
 			var available := _label(parent,"예비금 제외 가용 여유 %s → %s (차이 %+d백만)" % [held_text,adopted_text,adopted_buffer-held_buffer])
 			available.name = "CouncilDecisionReserveComparison"
 			_label(parent,"예비금은 교역과 월말 재정 판단 기준입니다. 실제 자금 차감이나 지출 금지가 아닙니다.")
+		if role=="administration" and proposal.has("port"):
+			var commercial := _commerce_return_text(int(proposal["port"]))
+			if not commercial.is_empty(): _label(parent,commercial).name="CouncilCommercePayback"
 		_label(parent,"차이: "+_forecast_delta(baseline,projection)+" · 다른 명령과 사건은 포함하지 않습니다.")
 	else:
 		_label(parent,"이 안건의 월말 효과는 예측할 수 없습니다.").name = "CouncilOutcomeUncertain"

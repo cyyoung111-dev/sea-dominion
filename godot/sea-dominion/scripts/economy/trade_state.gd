@@ -118,6 +118,14 @@ func limits(resource: String) -> Array:
 	var cfg: Dictionary = POLICIES[policy]
 	return [cfg["target"][i],cfg["floor"][i]]
 
+# Keep the actual trade floor and the council's advisory minimum distinct.
+func reserve_breakdown(upkeep: int) -> Dictionary:
+	var configured := maxi(0,cash_reserve)
+	var extra := maxi(0,upkeep)*int(POLICIES[policy]["buffer"])
+	var trade_floor := configured+extra
+	return {"configured":configured,"upkeep_buffer":extra,"trade_floor":trade_floor,
+		"advisory_floor":maxi(45,trade_floor),"advisory_extra":maxi(0,45-trade_floor)}
+
 func projection() -> Dictionary:
 	var result := {"buy":0,"sell":0}
 	for route in routes:
@@ -213,7 +221,7 @@ func allocate_rival_steel(game, ports: Array, economy, settle_rivals: bool) -> A
 		regions[owner][port["region"]]=true
 	var target: int=int(limits("steel")[0])
 	var gap: int=maxi(0,target-int(economy.resources["steel"]))
-	var available_cash: int=maxi(0,int(economy.gold)-cash_reserve-int(economy.last_upkeep)*int(POLICIES[policy]["buffer"]))
+	var available_cash: int=maxi(0,int(economy.gold)-int(reserve_breakdown(int(economy.last_upkeep))["trade_floor"]))
 	if gap==0 or available_cash==0: return results
 	var buyers: Array=regions.keys().filter(func(n): return n!=game.side and int(game.ai.economies[n].resources["steel"])<40)
 	buyers.sort_custom(func(a,b):
@@ -287,7 +295,7 @@ func settle(side: String, ports: Array, economy, diplomacy, oil_market: Dictiona
 			if not pool.is_empty(): price=int(pool["price"])
 			var target_gap: int=maxi(0,int(limits(resource)[0])-int(economy.resources[resource]))
 			var possible: int=mini(int(transit["ceiling"]),target_gap)
-			var spendable: int=int(economy.gold)-cash_reserve-int(economy.last_upkeep)*int(POLICIES[policy]["buffer"])
+			var spendable: int=int(economy.gold)-int(reserve_breakdown(int(economy.last_upkeep))["trade_floor"])
 			var affordable := maxi(0,floori(float(spendable)/price))
 			var available := maxi(0,stock-floor_stock)
 			var wanted:=mini(possible,affordable)
@@ -315,7 +323,7 @@ func settle(side: String, ports: Array, economy, diplomacy, oil_market: Dictiona
 			var boundary: Array = limits(resource)
 			var held: int = int(economy.resources[resource])
 			if buying:
-				var floor_cash: int = cash_reserve + int(economy.last_upkeep) * int(POLICIES[policy]["buffer"])
+				var floor_cash: int = int(reserve_breakdown(int(economy.last_upkeep))["trade_floor"])
 				amount = mini(amount, mini(int(boundary[0])-held, floori(float(economy.gold-floor_cash)/price)))
 			else:
 				amount = mini(amount,held-int(boundary[1]))

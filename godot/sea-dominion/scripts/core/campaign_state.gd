@@ -198,6 +198,11 @@ func advance(alert_snapshot: Variant = null) -> bool:
 	naval.recover_crews()
 	var finished: Array[Dictionary] = naval.finish_orders(turn,ports)
 	var record := {"turn":turn,"before":before,"after":monthly_snapshot(),"income":economy.last_income,"upkeep":economy.last_upkeep,"port_report":_port_turn_report(watch)}
+	# Evidence taken from the settled month; an older record without this key
+	# has no reconstructed reserve history.
+	var reserve_terms: Dictionary = trade.reserve_breakdown(int(record["upkeep"]))
+	reserve_terms["buffer_after"] = int(record["after"]["gold"])-int(reserve_terms["trade_floor"])
+	record["reserve_terms"] = reserve_terms
 	if not trade_ledger.is_empty():record["trade_ledger"]=trade_ledger
 	if not warning_record.is_empty():record["warnings_before"]=warning_record
 	if strategic_balance_enabled:
