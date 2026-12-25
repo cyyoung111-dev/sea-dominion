@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1798155471|3683044';
+const CACHE_VERSION = '1798168210|2992826';
 /** @type {string} */
 const CACHE_PREFIX = 'Sea Dominion — G-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -165,9 +165,10 @@ self.addEventListener('message', (event) => {
 });
 
 
+const SD_PWA_BUILD = "775a054c3a49fa938af6038155ca785811a4e6e6";
 /* Explicit, single-client update; never reload every game window. */
 self.addEventListener('message', event => {
-  if (event.data !== 'sd-safe-update' || !event.ports || event.ports.length !== 1) return;
+  if (!['sd-build-id','sd-safe-update'].includes(event.data) || !event.ports || event.ports.length !== 1) return;
   const port = event.ports[0];
   event.waitUntil((async () => {
     try {
@@ -175,6 +176,10 @@ self.addEventListener('message', event => {
       if (!source || event.origin !== self.origin ||
           !source.url.startsWith(self.registration.scope)) {
         port.postMessage({status:'blocked'});
+        return;
+      }
+      if (event.data === 'sd-build-id') {
+        port.postMessage({build: SD_PWA_BUILD});
         return;
       }
       const games = (await self.clients.matchAll({type:'window', includeUncontrolled:true}))
