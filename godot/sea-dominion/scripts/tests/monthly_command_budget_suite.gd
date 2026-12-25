@@ -65,6 +65,7 @@ func _run() -> void:
 	await _test_mobile_battle_and_council(ui)
 	await _test_regular_opening_and_settlement(ui)
 	await _test_regular_council_dispatch(ui)
+	await _test_finance_reserve_comparison(ui)
 	await _test_mobile_resources(ui)
 	await _test_regular_personnel(ui)
 	await _test_civil_and_supply(ui)
@@ -377,6 +378,53 @@ func _test_regular_council_dispatch(ui) -> void:
 	ui._close_council()
 	check(restored.advance() and restored.council_dispatches==[record],"third settled month is retained")
 	check(restored.advance() and restored.council_dispatches.is_empty(),"older dispatch expires at bounded history horizon")
+
+func _test_finance_reserve_comparison(ui) -> void:
+	ui.playtest_session = false
+	var game = Campaign.new()
+	check(game.start("us",3,["us","jp","au","uk"]),"finance comparison campaign starts")
+	Historic.configure_regular(game,true)
+	game.strategic_balance_enabled=true
+	ui.campaign = game
+	ui.saver.save_path = "user://finance_comparison_%d.json" % Time.get_ticks_usec()
+	ui._show_game()
+	ui._refresh_campaign()
+	var original: Dictionary = ui.saver.snapshot(game)
+	var proposal: Dictionary = ui._finance_offer()
+	var held: Dictionary = Budget.forecast(game)
+	var adopted: Dictionary = Budget.alternatives(game,"finance",proposal)
+	var buffer: Dictionary = Budget.reserve_comparison(held,adopted)
+	check(not proposal.is_empty() and held["cash_due"]==adopted["cash_due"] and held["reserve"]!=adopted["reserve"],"reserve-only policy: unchanged cash but different reserve")
+	for width: int in [1280,390]:
+		root.size=Vector2i(width,740)
+		ui._toggle_advisors()
+		ui._choose_advisor_category("home")
+		ui._open_advisor_role("finance",proposal,true)
+		if ui.advisor_scene_step<2:
+			ui._proceed_advice_scene()
+		if ui.advisor_scene_step<2:
+			ui._proceed_advice_scene()
+		await process_frame
+		var target: Label = ui.advisor_details.find_child("CouncilDecisionReserveTarget",true,false)
+		var margin: Label = ui.advisor_details.find_child("CouncilDecisionReserveComparison",true,false)
+		check(target!=null and target.text=="교역 예비금 기준 %d → %d백만" % [held["reserve"],adopted["reserve"]],"decision reserve target matches forecast at %dpx" % width)
+		check(margin!=null and margin.text.contains("%d백만 → %d백만" % [buffer["held_buffer"],buffer["adopted_buffer"]]) and margin.text.contains("차이 %+d백만" % (int(buffer["adopted_buffer"])-int(buffer["held_buffer"]))),"decision buffer delta matches forecast at %dpx" % width)
+		if margin!=null:
+			ui.advisor_scroll.ensure_control_visible(margin)
+			await process_frame
+			check(margin.get_global_rect().intersects(ui.advisor_scroll.get_global_rect()) and margin.get_global_rect().end.x<=ui.get_viewport_rect().size.x+1,"reserve line scrolls into viewport at %dpx" % width)
+		check(ui.saver.snapshot(game)==original,"reading finance decision does not alter campaign")
+		ui._close_council()
+	var panel := VBoxContainer.new()
+	root.add_child(panel)
+	var shortfall: Dictionary = adopted.duplicate(true)
+	shortfall["reserve"] = int(shortfall["cash_due"])+15
+	ui._render_council_outcome_summary(panel,"finance",proposal,held,shortfall)
+	var deficit: Label = panel.find_child("CouncilDecisionReserveComparison",true,false)
+	check(deficit!=null and deficit.text.contains("15백만 부족"),"reserve deficit explicitly labeled, no false available cash")
+	panel.queue_free()
+	check(ui.saver.snapshot(game)==original,"shortfall preview also leaves original unchanged")
+	print("FINANCE_RESERVE_PROOF ",JSON.stringify({"cash":held["cash_due"],"adopted_cash":adopted["cash_due"],"reserve":held["reserve"],"adopted_reserve":adopted["reserve"],"buffer":buffer}))
 
 func _test_mobile_resources(ui) -> void:
 	ui.playtest_session = false

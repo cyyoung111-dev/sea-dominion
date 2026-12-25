@@ -12,20 +12,40 @@
   let registration, remote = '', lastCheck = 0, checking = false;
   let dismissed = '', pending = false;
   const seen = new WeakSet();
+  const workerBuild = new WeakMap();
+  const changed = () => Boolean(remote && remote !== build);
+  const ready = () => registration && registration.waiting &&
+    changed() && workerBuild.get(registration.waiting) === remote;
   function show(message, canApply = true) {
     notice.textContent = message;
     button.disabled = !canApply;
     box.hidden = false;
   }
   function signal() {
-    const waiting = registration && registration.waiting;
     if (pending) return;
-    const changed = remote && remote !== build;
-    if (!waiting && !changed) return;
-    const key = changed ? remote : 'waiting';
-    if (dismissed === key) return;
-    show(waiting ? '새 버전 준비 완료 · 게임을 저장한 후 적용하세요.' :
+    if (!changed() || dismissed === remote) {
+      box.hidden = true;
+      return;
+    }
+    show(ready() ? '새 버전 준비 완료 · 게임을 저장한 후 적용하세요.' :
       '새 버전이 있습니다 · 다운로드 확인 후 적용할 수 있습니다.');
+  }
+  // A waiting worker alone may be this very build on first installation.
+  // Verify its own build stamp against the independently fetched marker.
+  function identify(worker) {
+    if (!worker || workerBuild.has(worker)) return Promise.resolve();
+    return new Promise(resolve => {
+      const channel = new MessageChannel();
+      const done = () => { clearTimeout(timer); channel.port1.close(); resolve(); };
+      const timer = setTimeout(done, 2000);
+      channel.port1.onmessage = event => {
+        const value = event.data && event.data.build;
+        if (/^[0-9a-f]{40}$/.test(value)) workerBuild.set(worker, value);
+        done();
+      };
+      try { worker.postMessage('sd-build-id', [channel.port2]); }
+      catch (_) { done(); }
+    });
   }
   function watch(worker) {
     if (!worker || seen.has(worker)) return;
@@ -52,28 +72,26 @@
       watchRegistration(reg);
       if (reg) await reg.update().catch(() => {});
       const response = await fetch(new URL('build-commit.txt', origin), {cache:'no-store'});
-      if (response.ok) {
-        const value = (await response.text()).trim();
-        if (/^[0-9a-f]{40}$/.test(value)) remote = value;
-      }
-      signal();
+      const value = response.ok ? (await response.text()).trim() : '';
+      remote = /^[0-9a-f]{40}$/.test(value) ? value : '';
+      if (changed()) await identify(registration && registration.waiting);
     } catch (_) {
-      // Offline play stays untouched.
-    } finally { checking = false; }
+      // Offline play stays untouched; an unverifiable marker is not an update.
+      remote = '';
+    } finally { checking = false; signal(); }
   }
   async function apply() {
-    if (pending) return;
-    if (!registration || !registration.waiting) {
-      dismissed = '';
-      await check(true);
-      if (!registration || !registration.waiting) {
-        show('아직 새 버전을 설치하는 중입니다. 저장된 게임은 그대로 유지됩니다.');
-        return;
-      }
+    if (pending || checking || !changed()) return;
+    dismissed = '';
+    await check(true);
+    if (!changed()) return;
+    if (!ready()) {
+      show('새 버전 다운로드를 아직 확인하지 못했습니다. 게임을 저장한 후 다시 시도하거나 모든 게임 창을 닫고 다시 여세요.');
+      return;
     }
-    if (!window.confirm('게임을 저장하셨나요? 확인하면 이 화면만 새 버전으로 다시 열립니다. 다른 게임 창은 먼저 닫아주세요.')) return;
     const target = registration.waiting;
-    if (!target) return;
+    if (!window.confirm('게임을 저장하셨나요? 확인하면 이 화면만 새 버전으로 다시 열립니다. 다른 게임 창은 먼저 닫아주세요.')) return;
+    if (!ready() || target !== registration.waiting) return;
     pending = true;
     show('새 버전을 적용하는 중…', false);
     const channel = new MessageChannel();
@@ -106,7 +124,7 @@
   }
   button.addEventListener('click', apply);
   dismiss.addEventListener('click', () => {
-    dismissed = remote && remote !== build ? remote : 'waiting';
+    dismissed = remote;
     box.hidden = true;
   });
   document.addEventListener('visibilitychange', () => {

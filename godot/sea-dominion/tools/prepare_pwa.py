@@ -70,7 +70,7 @@ assert not build or re.fullmatch(r"[0-9a-f]{40}", build), "invalid build commit"
 tools = pathlib.Path(__file__).resolve().parent
 update_script = (tools / "pwa_update.js").read_text(encoding="utf-8")
 worker = out / "index.service.worker.js"
-worker.write_text(worker.read_text(encoding="utf-8") + "\n" +
+worker.write_text(worker.read_text(encoding="utf-8") + "\nconst SD_PWA_BUILD = " + json.dumps(build) + ";\n" +
                   (tools / "pwa_worker_update.js").read_text(encoding="utf-8"), encoding="utf-8")
 update_shell = """<style>
 #sd-update {position:fixed; z-index:10; top:max(.4rem, env(safe-area-inset-top)); right:max(.4rem, env(safe-area-inset-right)); max-width:min(22rem,calc(100vw - 1rem)); box-sizing:border-box; padding:.6rem; border:1px solid #8ab8cc; border-radius:.5rem; color:#fff; background:#10283bf5; font:14px system-ui,sans-serif;}
