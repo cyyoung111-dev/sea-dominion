@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1798177634|4406442';
+const CACHE_VERSION = '1798178218|3786286';
 /** @type {string} */
 const CACHE_PREFIX = 'Sea Dominion — G-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -165,7 +165,7 @@ self.addEventListener('message', (event) => {
 });
 
 
-const SD_PWA_BUILD = "c2fb37abb8f3653fd3b282d8f7c66e8bf83a6fec";
+const SD_PWA_BUILD = "dc79fd2200b63fef16244fcdacca42d7fc666381";
 /* Explicit, single-client update; never reload every game window. */
 self.addEventListener('message', event => {
   if (!['sd-build-id','sd-safe-update'].includes(event.data) || !event.ports || event.ports.length !== 1) return;
