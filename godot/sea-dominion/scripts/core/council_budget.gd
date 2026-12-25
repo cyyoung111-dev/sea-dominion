@@ -95,9 +95,10 @@ static func forecast(game, added_route: Dictionary = {}, adjustment: Dictionary 
 	for fleet: Dictionary in game.naval.fleets:
 		if fleet["side"] == game.side and game.combat.strength(fleet,game.naval.ships)>0:
 			fleets += 1
-	var reserve: int = maxi(45,int(trade.cash_reserve)+economy.last_upkeep*(1 if trade.policy=="liquidity" else 0))
+	var reserve_terms: Dictionary = trade.reserve_breakdown(int(economy.last_upkeep))
+	var reserve: int = int(reserve_terms["advisory_floor"])
 	var cash_receipts:=TradeLedger.totals(TradeLedger.rows(trade.routes,trade.last))
-	return {"contract_paid":cash_receipts["paid"],"contract_received":cash_receipts["received"],"trade_flows":trade_flows,"last_trade":trade.last,"cash_delta":economy.gold-game.economy.gold,"cash_due":economy.gold,"income":economy.last_income,"upkeep":economy.last_upkeep,"resources":economy.resources,"delta":changes,"production_delta":produced,"resource_usage":usage,"policy_effect":economy.last_policy_effect.duplicate(),"fleet_oil":fleets*2,"reserve":reserve,"cash_now":game.economy.gold}
+	return {"contract_paid":cash_receipts["paid"],"contract_received":cash_receipts["received"],"trade_flows":trade_flows,"last_trade":trade.last,"cash_delta":economy.gold-game.economy.gold,"cash_due":economy.gold,"income":economy.last_income,"upkeep":economy.last_upkeep,"resources":economy.resources,"delta":changes,"production_delta":produced,"resource_usage":usage,"policy_effect":economy.last_policy_effect.duplicate(),"fleet_oil":fleets*2,"reserve":reserve,"reserve_terms":reserve_terms,"cash_now":game.economy.gold}
 
 # Finance prioritizes the actual forecast reserve and national cash target;
 # otherwise the most depleted material relative to its storage target.
@@ -489,6 +490,24 @@ static func short_comparison(base: Dictionary, later: Dictionary) -> String:
 
 # Separate a proposal's forecast and the projected reserve. This is advice,
 # never a spending gate or a forecast of enemy actions.
+# Isolate recurring income and operating cost from one-time investment.
+# This is a constant-state comparison, not a prediction of future events.
+static func commerce_return(game, id: int) -> Dictionary:
+	if id<0 or id>=game.ports.size() or game.ports[id]["owner"]!=game.side:
+		return {}
+	var cost: int = game.economy.development_cost(game.ports[id],"commerce")
+	if cost<0:
+		return {}
+	var lengths: Array = game.naval.lengths(game.side)
+	var base: Dictionary = game.economy.monthly_finances(game.ports,game.side,lengths,true)
+	var ports: Array = game.ports.duplicate()
+	ports[id]=ports[id].duplicate(true)
+	ports[id]["commerce"]=int(ports[id]["commerce"])+1
+	var after: Dictionary = game.economy.monthly_finances(ports,game.side,lengths,true)
+	var recurring: int=int(after["net"])-int(base["net"])
+	return {"cost":cost,"income_delta":int(after["income"])-int(base["income"]),"upkeep_delta":int(after["upkeep"])-int(base["upkeep"]),
+		"net_delta":recurring,"six_month_delta":6*recurring-cost,"payback_months":ceili(float(cost)/recurring) if recurring>0 else -1}
+
 static func reserve_comparison(held: Dictionary, adopted: Dictionary) -> Dictionary:
 	if not held.has("cash_due") or not held.has("reserve") or not adopted.has("cash_due") or not adopted.has("reserve"):
 		return {}

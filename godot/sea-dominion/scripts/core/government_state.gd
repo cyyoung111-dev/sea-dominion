@@ -266,6 +266,14 @@ func treaty_blocker(game, partner: String) -> String:
 		return "treaty_exists"
 	return "treaty_cash" if game.economy.gold < 30 else ""
 
+func treaty_quote(game, partner: String) -> Dictionary:
+	return {"partner":partner,"turn":game.turn,"relation":game.diplomacy.relation(game.side,partner),"cost":30,"balance":int(game.economy.gold)-30,
+		"reserve":int(game.trade.cash_reserve),"blocker":treaty_blocker(game,partner)}
+
+func confirm_treaty(game, expected: Dictionary) -> bool:
+	var actual := treaty_quote(game,str(expected.get("partner","")))
+	return actual==expected and str(actual["blocker"]).is_empty() and treaty(game,str(actual["partner"]))
+
 func treaty(game, partner: String) -> bool:
 	if not treaty_blocker(game,partner).is_empty():
 		return false
