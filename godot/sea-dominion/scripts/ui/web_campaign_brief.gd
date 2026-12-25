@@ -1,6 +1,7 @@
 extends RefCounted
 const DATA = preload("res://data/web_campaign_brief.json")
 const IDENTITY = preload("res://data/nation_identity.json")
+const ENSIGN_SOURCES = preload("res://data/naval_ensign_sources.json")
 
 static func edition(year: int) -> Dictionary:
 	return DATA.data["years"].get(str(year), {})
@@ -26,3 +27,12 @@ static func identity(key: String, year: int, month: int = 0) -> Texture2D:
 
 static func identity_note(key: String) -> String:
 	return str(IDENTITY.data.get(key,{}).get("label",""))
+
+static func ensign_info(key: String, year: int, month: int = 0) -> Dictionary:
+	var row: Dictionary = ENSIGN_SOURCES.data.get(key,{}).duplicate()
+	if country(key,year,month).get("flag_kind","")=="civil-overlap":
+		row["note"]="내전 중립 식별 배지 · 실제 군함기가 아닙니다."
+		row["asset"]=country(key,year,month).get("flag","")
+		row["art_source"]=""
+		row["license"]=""
+	return row

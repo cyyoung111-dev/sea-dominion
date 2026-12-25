@@ -71,11 +71,20 @@ func run(ui,saver) -> void:
 			var flag:=WebBrief.flag(side,year,month)
 			var identity:=WebBrief.identity(side,year,month)
 			check(flag!=null and identity!=null,"Both identity and historical ensign load "+side+str(year))
+			var ensign:Dictionary=WebBrief.ensign_info(side,year,month)
+			check(not ensign.is_empty() and str(ensign.get("source","")).begins_with("https://") and flag.resource_path.ends_with(str(ensign.get("asset",""))),"Dated naval ensign has traceable source and matching asset "+side+str(year))
+
 			if identity!=null:
 				check(not identities.has(identity.resource_path),"Distinct country identity "+side+str(year))
 				identities[identity.resource_path]=true
 		check(identities.size()==countries.size(),"All identities distinct in year "+str(year))
 	check(combinations==162,"27 countries × six start dates")
+	for side:String in ["us","uk","no","br","jp","fi","ro","su"]:
+		var flag:=WebBrief.flag(side,1941,12)
+		check(flag.get_width()==600 and flag.get_height()!=360,"Historical artwork retains varied native proportions "+side)
+	check(WebBrief.flag("no",1941,12).get_image().get_pixel(590,178).a>0.2,"Norwegian central pennant present")
+	check(WebBrief.flag("es",1939,9).resource_path.ends_with("historical-es.png") and WebBrief.ensign_info("es",1939,1)["note"].contains("실제 군함기가 아닙니다"),"Spain actual start and civil-war legacy badge distinguished")
+
 	# Exact historical starts, not retroactive changes to saved diplomatic state.
 	for year: int in Game.YEARS:
 		var relation_game := Game.new()
