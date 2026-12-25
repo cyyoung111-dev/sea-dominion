@@ -6671,6 +6671,32 @@ func _brief_preview() -> void:
 	ensign_caption.add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
 	if side in ["uk","ca","au","nz","za"]:
 		ensign_caption.text = _nation_name(side)+" · 해군기(국기 아님) · 영국·캐나다·호주·뉴질랜드·남아프리카연방 함정의 공통 White Ensign 도안"
+	var historical_ensign := WebBrief.ensign_info(side,y,campaign.scenario.month(y))
+	if not historical_ensign.is_empty():
+		if brief.get("flag_kind","")=="civil-overlap":
+			ensign_caption.text="내전 중립 식별 배지 · 실제 군함기 아님"
+		_label(brief_body,str(historical_ensign.get("note",""))).add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
+		var ensign_source := LinkButton.new()
+		ensign_source.name="HistoricalEnsignSource"
+		ensign_source.text="해군기 역사 자료"
+		ensign_source.uri=str(historical_ensign["source"])
+		ensign_source.custom_minimum_size.y=38
+		brief_body.add_child(ensign_source)
+		if not str(historical_ensign.get("art_source","")).is_empty():
+			var art_source := LinkButton.new()
+			art_source.name="HistoricalEnsignArtSource"
+			art_source.text="해군기 도안 출처 · "+str(historical_ensign["license"]).split(" / ")[0]
+			art_source.uri=str(historical_ensign["art_source"])
+			art_source.custom_minimum_size.y=38
+			art_source.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			brief_body.add_child(art_source)
+			if str(historical_ensign["license"]).begins_with("CC BY-SA"):
+				_label(brief_body,str(historical_ensign["author"])+" · SVG→PNG").add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
+				var license_source := LinkButton.new()
+				license_source.text=str(historical_ensign["license"])
+				license_source.uri=str(historical_ensign["license_url"])
+				license_source.custom_minimum_size.y=38
+				brief_body.add_child(license_source)
 	var ensign_note: String = str(brief.get("flag_note",""))
 	if not ensign_note.is_empty():
 		_label(brief_body,ensign_note).add_theme_font_size_override("font_size",UI_DETAIL_SIZE)
