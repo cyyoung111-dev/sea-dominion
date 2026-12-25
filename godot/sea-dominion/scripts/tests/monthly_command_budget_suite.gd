@@ -92,9 +92,29 @@ func _test_trade_and_campaign_resume(ui) -> void:
 			check(ui._select_value(ui.trade_origin,6) and ui._select_value(ui.trade_destination,59),"select Pearl Harbor and Sydney")
 			ui._refresh_economy()
 			check(ui._selected(ui.trade_origin) == 6 and ui._selected(ui.trade_destination) == 59,"both port choices survive refresh")
-			ui.trade_quantity.value = 2
-			ui.trade_quantity.get_line_edit().text = "1"
+			var initial_cash: int = game.economy.gold
+			for invalid: String in ["250","0","-100","100.5","1000000","abc",""]:
+				ui.trade_quantity.text = invalid
+				ui._trade_add()
+				check(game.trade.routes.is_empty() and not is_instance_valid(ui.trade_confirmation),"Invalid quantity never rounded or committed: "+invalid)
+			ui.trade_quantity.text = "200"
 			ui._trade_add()
+			check(game.trade.routes.is_empty() and is_instance_valid(ui.trade_confirmation) and ui.trade_confirmation.dialog_text.contains("200"),"Physical tonnes quoted before mutation")
+			ui.trade_confirmation.canceled.emit()
+			check(game.trade.routes.is_empty() and game.economy.gold==initial_cash,"Cancel preserves funds and contracts")
+			ui.trade_quantity.text = "100"
+			ui._trade_add()
+			var stale = ui.trade_confirmation
+			ui.trade_quantity.text = "300"
+			stale.confirmed.emit()
+			check(game.trade.routes.is_empty(),"Changed input cannot confirm stale terms")
+			ui.trade_quantity.text = "100"
+			ui._trade_add()
+			var confirm = ui.trade_confirmation
+			confirm.confirmed.emit()
+			confirm.confirmed.emit()
+			check(game.trade.routes.size()==1 and game.economy.gold==initial_cash,"One registration, no immediate cash charge")
+
 			var route: Dictionary = game.trade.routes[0] if game.trade.routes.size() == 1 else {}
 			check(route.get("quantity") == 1 and route.get("origin") == 6 and route.get("destination") == 59,"unsubmitted 100 t input and selected route are saved exactly")
 			check(ui._selected(ui.trade_origin) == 6 and ui._selected(ui.trade_destination) == 59,"both choices survive order execution refresh")

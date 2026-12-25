@@ -383,7 +383,8 @@ var trade_direction: OptionButton
 var trade_route: OptionButton
 var trade_policy: OptionButton
 var trade_reserve: SpinBox
-var trade_quantity: SpinBox
+var trade_quantity: LineEdit
+var trade_confirmation: ConfirmationDialog
 var battle_preparation: VBoxContainer
 var battle_panel: VBoxContainer
 var battle_grid: GridContainer
@@ -1226,7 +1227,7 @@ func _advance_turn() -> void:
 		_close_council()
 		var result := AcceptDialog.new()
 		result.title = "미션 실패 · 보직 해임"
-		result.dialog_text = strategy_trial.review_text(campaign) + "\n경고 후 재심사에서도 해임 기준 이하였습니다."
+		result.dialog_text = strategy_trial.review_text(campaign) + "\n경고 후 재심사에서 신임이 회복되지 않았고 해임 기준 이하였습니다."
 		if strategy_trial.review_reason != "":
 			result.dialog_text += "\n" + strategy_trial.review_reason
 		result.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1235,7 +1236,7 @@ func _advance_turn() -> void:
 		result.canceled.connect(result.queue_free)
 		result.popup_centered(Vector2i(int(minf(450,get_viewport_rect().size.x-24)),0))
 	elif playtest_session and strategy_trial.warning_turn == campaign.turn:
-		message.text = "해임 경고 · 다음 월말까지 신임을 기준 위로 회복하세요."
+		message.text = "해임 경고 · " + strategy_trial.recovery_text(campaign)
 	if message.text.is_empty():
 		var changes := _council_month_ports()
 		if not changes.is_empty():
@@ -2824,14 +2825,17 @@ func _build_economy_tab(panel: VBoxContainer) -> void:
 	trade_direction = _option(row,"교역 방식")
 	_item(trade_direction,"매입","buy")
 	_item(trade_direction,"판매","sell")
-	trade_quantity = SpinBox.new()
-	trade_quantity.min_value = 1
-	trade_quantity.max_value = 9999
-	trade_quantity.suffix = "×100톤"
-	trade_quantity.tooltip_text = "교역 수량: 1은 100톤입니다."
-	trade_quantity.value = 2
+	trade_quantity = LineEdit.new()
+	trade_quantity.name = "TradeTonnes"
+	trade_quantity.custom_minimum_size = Vector2(132,UI_TAP_HEIGHT)
+	trade_quantity.placeholder_text = "수량 (톤)"
+	trade_quantity.tooltip_text = "실제 톤 수량 · 100톤 단위 (예: 200)"
+	trade_quantity.accessibility_name = "교역 수량 (톤, 100톤 단위)"
+	trade_quantity.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	trade_quantity.text = "200"
 	row.add_child(trade_quantity)
-	_button(row,"교역로 개설",_trade_add)
+	_label(row,"톤 (100톤 단위)")
+	_button(row,"교역 계약 검토",_trade_add)
 	trade_route = _roomy_option(trade,"기존 교역로")
 	row = _row(trade)
 	_button(row,"교역 일시 중지/재개",_trade_pause)
@@ -2851,7 +2855,10 @@ func _build_economy_tab(panel: VBoxContainer) -> void:
 	canal_trade_note = _label(trade)
 	for picker: OptionButton in [trade_origin,trade_destination]:
 		picker.item_selected.connect(func(_i): _refresh_canal_trade_quote())
-	trade_quantity.value_changed.connect(func(_value): _refresh_canal_trade_quote())
+	trade_quantity.text_changed.connect(func(_value): _refresh_canal_trade_quote())
+	trade_quantity.text_submitted.connect(func(_value): _trade_add())
+	for picker: OptionButton in [trade_resource,trade_direction]:
+		picker.item_selected.connect(func(_i): _refresh_canal_trade_quote())
 	civil_access_box = _game_section(panel,"민간 기항 협정","평화 관계 항구에서 식량만 계약합니다. 소유권·외교 관계는 변하지 않습니다.")
 	civil_access_port = _option(_row(civil_access_box),"외국 항구")
 	civil_access_note = _label(civil_access_box)
@@ -2967,7 +2974,7 @@ func _canal_transit_text(transit: Dictionary) -> String:
 func _refresh_canal_trade_quote() -> void:
 	if not is_instance_valid(canal_trade_note) or campaign.side.is_empty():
 		return
-	var draft := {"origin":int(_selected(trade_origin,-1)),"destination":int(_selected(trade_destination,-1)),"quantity":int(trade_quantity.value)}
+	var draft := {"origin":int(_selected(trade_origin,-1)),"destination":int(_selected(trade_destination,-1)),"quantity":maxi(0,_trade_units())}
 	var transit: Dictionary = campaign.trade.civilian_transit(draft,campaign.side,campaign.ports,campaign.diplomacy)
 	var states: PackedStringArray = []
 	for id: String in campaign.trade.CANALS:
@@ -2977,6 +2984,15 @@ func _refresh_canal_trade_quote() -> void:
 	if not str(transit["id"]).is_empty():
 		canal_trade_note.text += "\n선택 항로: "+_canal_transit_text(transit)
 	canal_trade_note.text += "\n제한 시 계약은 유지되고 월말 화물만 최대 75%입니다. 실제 정산은 재고와 비축 조건에 따라 적을 수 있습니다."
+	var amount := _trade_units()
+	var partner := str(_selected(trade_partner,""))
+	var resource := str(_selected(trade_resource,""))
+	if amount <= 0:
+		canal_trade_note.text += "\n수량은 100~999900톤, 100톤 단위로 입력하세요."
+	elif campaign.trade.foreign.has(partner) and campaign.trade.foreign[partner].has(resource):
+		var price: int = campaign.trade.quotation(resource,partner)
+		canal_trade_note.text += "\n계약 %s · 100톤당 %d백만 · 월 계약 상한 %d백만" % [_tonnes(amount),price,amount*price]
+
 
 func _refresh_civil_access_ports() -> void:
 	civil_access_box.visible = not playtest_session
@@ -3108,20 +3124,67 @@ func _trade_ports() -> void:
 		_unselect_option(trade_destination)
 	_refresh_canal_trade_quote()
 
+# UI uses physical tonnes; the saved contract ledger retains 100-tonne units.
+# Do not use SpinBox clamping/rounding, which can silently reinterpret typed text.
+func _trade_units() -> int:
+	var raw := trade_quantity.text.strip_edges()
+	if not raw.is_valid_int() or raw.length()>6:
+		return -1
+	var tonnes := raw.to_int()
+	if tonnes<100 or tonnes>999900 or tonnes%100!=0:
+		return -1
+	return int(tonnes/100)
+
+func _trade_draft() -> Dictionary:
+	return {"side":campaign.side,"turn":campaign.turn,"game":campaign.get_instance_id(),
+		"partner":str(_selected(trade_partner,"")),"resource":str(_selected(trade_resource,"")),
+		"amount":_trade_units(),"direction":str(_selected(trade_direction,"")),
+		"cash":campaign.economy.gold,"reserve":campaign.trade.cash_reserve,
+		"origin":int(_selected(trade_origin,-1)),"destination":int(_selected(trade_destination,-1))}
+
 func _trade_add() -> void:
-	if not _action_allowed():
+	if not _action_allowed() or is_instance_valid(trade_confirmation):
 		return
-	var partner := str(_selected(trade_partner,""))
-	var resource := str(_selected(trade_resource,""))
-	# Commit pending keyboard input before reading the SpinBox value.
-	trade_quantity.apply()
-	var amount := int(trade_quantity.value)
-	var direction := str(_selected(trade_direction,""))
-	var origin := int(_selected(trade_origin,-1))
-	var destination := int(_selected(trade_destination,-1))
-	var reason: String = campaign.trade.route_blocker(campaign.side,partner,resource,amount,direction,origin,destination,campaign.ports,campaign.diplomacy)
-	var ok: bool = reason.is_empty() and campaign.trade.add_route(campaign.side,partner,resource,amount,direction,origin,destination,campaign.ports,campaign.diplomacy)
-	_finish_command(ok,"교역로 개설",reason)
+	var draft := _trade_draft()
+	if draft["amount"] <= 0:
+		_show_blocker("교역 계약","실제 톤을 100톤 단위로 입력하세요. 250톤은 등록할 수 없으며 200톤 또는 300톤을 선택해야 합니다.")
+		return
+	var reason: String = campaign.trade.route_blocker(draft["side"],draft["partner"],draft["resource"],draft["amount"],draft["direction"],draft["origin"],draft["destination"],campaign.ports,campaign.diplomacy)
+	if not reason.is_empty():
+		_finish_command(false,"교역로 개설",reason)
+		return
+	var price: int = campaign.trade.quotation(draft["resource"],draft["partner"])
+	var dialog := ConfirmationDialog.new()
+	trade_confirmation = dialog
+	dialog.title = "교역 계약 확인"
+	dialog.ok_button_text = "계약 등록"
+	dialog.get_cancel_button().text = "취소"
+	dialog.dialog_text = "%s → %s\n%s %s · %s\n100톤당 %d백만 · 월 계약 %s 상한 %d백만\n현재 자금 %d백만 · 설정 예비금 %d백만\n즉시 지급하지 않습니다. 실제 월말 정산은 가격·비축·재고에 따라 달라집니다." % [
+		_port_name(draft["origin"]),_port_name(draft["destination"]),_nation_name(draft["partner"]),RES[draft["resource"]],
+		_tonnes(draft["amount"]),price,"매입" if draft["direction"]=="buy" else "판매",price*int(draft["amount"]),campaign.economy.gold,campaign.trade.cash_reserve]
+	dialog.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(dialog)
+	var close := func():
+		if trade_confirmation == dialog:
+			trade_confirmation = null
+		dialog.hide()
+		dialog.queue_free()
+	dialog.canceled.connect(close)
+	dialog.close_requested.connect(close)
+	dialog.confirmed.connect(func():
+		if trade_confirmation != dialog:
+			return
+		close.call()
+		if not _action_allowed() or _trade_draft() != draft:
+			_show_blocker("교역 계약","선택 또는 진행 상태가 바뀌었습니다. 다시 검토하세요.")
+			return
+		var blocker: String = campaign.trade.route_blocker(draft["side"],draft["partner"],draft["resource"],draft["amount"],draft["direction"],draft["origin"],draft["destination"],campaign.ports,campaign.diplomacy)
+		if not blocker.is_empty() or campaign.trade.quotation(draft["resource"],draft["partner"]) != price:
+			_show_blocker("교역 계약","항구·관계·가격이 바뀌었습니다. 다시 검토하세요.")
+			return
+		var ok: bool = campaign.trade.add_route(draft["side"],draft["partner"],draft["resource"],draft["amount"],draft["direction"],draft["origin"],draft["destination"],campaign.ports,campaign.diplomacy)
+		_finish_command(ok,"교역로 개설",blocker))
+	dialog.popup_centered(Vector2i(int(minf(450,get_viewport_rect().size.x-24)),0))
 
 func _selected_trade_route_for(label: String) -> int:
 	var id: int = int(_selected(trade_route,-1))
@@ -7571,7 +7634,7 @@ func _trial_management(opening: bool = false) -> void:
 		if strategy_trial.review_reason != "":
 			_label(content,"지난 심사 · "+strategy_trial.review_reason)
 		if strategy_trial.warning_turn == campaign.turn:
-			_label(content,"회복 가능한 조치: 상부 지시 이행, 본거지 방비 강화, 함정 전력 또는 예비금 회복.")
+			_label(content,strategy_trial.recovery_text(campaign))
 	var opening_message := "보직을 하나 이상 배치한 뒤 회의를 시작하세요. 빈 보직은 의견을 내지 않습니다."
 	if not opening_network.get("staff",[]).is_empty():
 		opening_message = "기본 인사를 검토하세요. 그대로 회의를 시작하거나 인사를 바꿀 수 있습니다."
@@ -10536,7 +10599,7 @@ func _refresh_first_turn() -> void:
 	if playtest_session:
 		strategy_resources.text = "지휘력 %d/%d · 신임 %d" % [strategy_trial.remaining(),strategy_trial.capacity,strategy_trial.confidence]
 		if strategy_trial.warning_turn == campaign.turn:
-			strategy_resources.text += "\n해임 경고 · 다음 월말에 재심사"
+			strategy_resources.text += "\n해임 경고 · 다음 월말 재심사 (상부 지시에서 회복 조건 확인)"
 	var lane_title: String = {"priority":"우선 과제","fleets":"함대·군수","home":"내정·재정","foreign":"외교·정보"}.get(advisor_category,"참모회의")
 	advisor_note.text = ["1. 제안 · 아직 집행 전","2. 토론 · 참모들의 판단","3. 결정 · 집행 또는 보류"][advisor_scene_step] if debating else ("%s · 현재 안건 %d건" % [lane_title,count] if advisor_result.is_empty() else advisor_result+"\n현재 안건 %d건" % count)
 	var compact_note := advisor_note.text
@@ -14905,6 +14968,7 @@ func _render_directive() -> void:
 		var warning := _paper(advisor_details,Color("#553b30"),true)
 		_display_heading(_label(warning,"해임 위험 · 다음 달 재심사"),16)
 		_label(warning,"신임 %d 이상 필요 · 현재 %d" % [int(policy["threshold"])+1,strategy_trial.confidence])
+		_label(warning,strategy_trial.recovery_text(campaign))
 	if not strategy_trial.review_reason.is_empty():
 		_label(advisor_details,"지난 평가: "+strategy_trial.review_reason)
 	if o.is_empty():

@@ -30,6 +30,7 @@ var last_directive_outcome: Dictionary = {}
 var last_review := 0
 var warning_turn := 0
 var warning_authority := ""
+var warning_confidence := 0
 var dismissed := false
 var review_reason := ""
 var prior: Dictionary = {}
@@ -225,6 +226,11 @@ func review_text(game) -> String:
 	var policy := board_policy(game)
 	return "%s · %s 중시  |  신임 %d / 해임 기준 %d 이하" % [policy["officer"],policy["focus"],confidence,policy["threshold"]]
 
+func recovery_text(game) -> String:
+	var policy := board_policy(game)
+	var needed := maxi(0,int(policy["threshold"])+1-confidence)
+	return "다음 월말 신임 %d점 회복 필요 · 실제 개선으로 신임이 상승하면 한 달 재심사, 같은 수준 또는 하락이면 해임. 상부 지시와 재정·운영 보고를 확인하세요." % needed
+
 func seed_review(game) -> void:
 	prior = game.monthly_snapshot()
 	var base: Dictionary = game.ports[int(game.goal["home"])]
@@ -283,13 +289,17 @@ func evaluate_review(game) -> bool:
 	if confidence > int(policy["threshold"]):
 		warning_turn = 0
 		warning_authority = ""
-	elif warning_turn == game.turn-1 and warning_authority == policy["officer"]:
+		warning_confidence = 0
+	elif warning_turn == game.turn-1 and warning_authority == policy["officer"] and confidence <= warning_confidence:
 		dismissed = true
 		game.outcome["defeat"] = true
 		game.outcome["failure_reason"] = "보직 해임 · %s (신임 %d, 기준 %d 이하)" % [policy["officer"],confidence,policy["threshold"]]
 	else:
+		if warning_turn == game.turn-1 and warning_authority == policy["officer"] and confidence > warning_confidence:
+			review_reason += (" · " if not review_reason.is_empty() else "")+"신임 실제 회복 +%d · 다음 월말 재심사" % (confidence-warning_confidence)
 		warning_turn = game.turn
 		warning_authority = policy["officer"]
+		warning_confidence = confidence
 	return dismissed
 
 func home_ready(game) -> int:
