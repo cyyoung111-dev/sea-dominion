@@ -998,7 +998,7 @@ func _port_watch() -> Array[Dictionary]:
 	for port: Dictionary in ports:
 		var owner: String = port["owner"]
 		var counts: bool = int(port["region"])==region and (owner==side or diplomacy.relation(side,owner)=="ally")
-		watch.append({"owner":owner,"covered":counts})
+		watch.append({"owner":owner,"covered":counts,"relation":diplomacy.relation(side,owner)})
 	return watch
 
 func _port_turn_report(before: Array[Dictionary]) -> Dictionary:
@@ -1017,7 +1017,11 @@ func _port_turn_report(before: Array[Dictionary]) -> Dictionary:
 			continue
 		var captured: bool = a["owner"]!=b["owner"] and combat.reports.any(func(action):
 			return action.get("action","")=="capture" and int(action.get("turn",-1))==turn-1 and int(action.get("port",-1))==i and action.get("side","")==b["owner"] and action.get("previous_owner","")==a["owner"])
-		events.append({"port":i,"from":a["owner"],"to":b["owner"],"own":own_change,"region":int(b["covered"])-int(a["covered"]),"captured":captured})
+		var event := {"port":i,"from":a["owner"],"to":b["owner"],"own":own_change,"region":int(b["covered"])-int(a["covered"]),"captured":captured}
+		if a.has("relation") and b.has("relation"):
+			event["relation_before"]=a["relation"]
+			event["relation_after"]=b["relation"]
+		events.append(event)
 	return {"region_before":old_region,"region_after":new_region,"events":events}
 
 # This report is optional in old saves. Malformed data cannot affect play
@@ -1048,7 +1052,15 @@ func port_month_review(record: Dictionary) -> Dictionary:
 		if event["own"]!=((a==side)!=(b==side)) or (not event["own"] and int(region)==0) or (event["captured"] and a==b):
 			continue
 		seen[int(id)] = true
-		valid.append({"port":int(id),"from":a,"to":b,"own":event["own"],"region":int(region),"captured":event["captured"]})
+		var row := {"port":int(id),"from":a,"to":b,"own":event["own"],"region":int(region),"captured":event["captured"]}
+		var r1: Variant=event.get("relation_before")
+		var r2: Variant=event.get("relation_after")
+		var relations: Array=["ally","war","peace","truce","neutral"]
+		# Old or malformed optional evidence does not get reconstructed.
+		if r1 is String and r2 is String and r1 in relations and r2 in relations:
+			row["relation_before"]=r1
+			row["relation_after"]=r2
+		valid.append(row)
 	return {"region_before":int(raw["region_before"]),"region_after":int(raw["region_after"]),"events":valid}
 
 # Presentation-only receipt of the warning list displayed immediately before

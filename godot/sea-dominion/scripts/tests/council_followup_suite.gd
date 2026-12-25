@@ -139,6 +139,8 @@ func _run() -> void:
 		var correct := not result.is_empty()
 		for event: Dictionary in result.get("events",[]):
 			correct = correct and event["from"]==ownership_before[event["port"]]["owner"] and event["to"]==pacific.ports[event["port"]]["owner"]
+			correct = correct and event.get("relation_before","")==ownership_before[event["port"]]["relation"] and event.get("relation_after","")==pacific.diplomacy.relation(pacific.side,event["to"])
+
 			var loss: bool = event["own"] and event["from"]=="jp"
 			all_loss += int(loss)
 			if event["own"]:
@@ -157,6 +159,11 @@ func _run() -> void:
 	var older: Dictionary = last_with_changes.duplicate(true)
 	older.erase("port_report")
 	check(pacific.port_month_review(older).is_empty(),"Old saves do not infer events that were never recorded")
+	var legacy_relation:Dictionary=last_with_changes.duplicate(true)
+	for event:Dictionary in legacy_relation["port_report"]["events"]:
+		event.erase("relation_before");event.erase("relation_after")
+	check(pacific.port_month_review(legacy_relation)["events"].all(func(e):return not e.has("relation_before") and not e.has("relation_after")),"Older event logs never fabricate relation evidence")
+
 	var broken: Dictionary = JSON.parse_string(JSON.stringify(last_with_changes))
 	broken["port_report"]["events"].append_array([null,{"port":-1,"region":1},{"port":1,"region":100}])
 	check(pacific.port_month_review(broken)==pacific.port_month_review(last_with_changes),"Malformed display records do not invent events")

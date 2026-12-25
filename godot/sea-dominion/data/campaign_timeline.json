@@ -697,10 +697,10 @@
         "game_bases": []
       },
       "fr": {
-        "state": "비시·자유프랑스 분리",
-        "detail": "이 게임의 플레이 프랑스는 자유프랑스/연합 진영 운영을 표현합니다. 비시 행정과 본토 통제는 같은 정부로 취급하지 않습니다.",
-        "source": "https://history.state.gov/historicaldocuments/frus1941v05/d412",
-        "historical_control": "비시 행정·독일 점령 구역",
+        "state": "독일 점령하 비시 행정 · 자유프랑스 별도",
+        "detail": "1942년 11월 이후 독일이 기존 비점령 구역까지 점령했습니다. 플레이 프랑스는 연합 진영의 가상 운영 거점을 가진 독립 세력이며 비시 행정의 실제 본토 통치와 구분합니다.",
+        "source": "https://history.state.gov/historicaldocuments/frus1942v02/d206",
+        "historical_control": "독일 점령(기존 비점령 구역 포함)",
         "game_bases": [
           "툴롱",
           "마르세유"
@@ -827,6 +827,11 @@
       "fr": "연합국이 노르망디에 상륙한 뒤 프랑스에서 본토 항만을 되찾는 단계입니다. 되찾은 항구의 기능이 회복돼야 대서양 함대가 다시 활동할 수 있습니다."
     },
     "political": {
+      "fr": {
+        "state": "프랑스 공화국 임시정부 · 해방 지역 통치",
+        "detail": "파리의 임시정부가 해방된 지역을 관할하고 있습니다. 10월 20일 기준 연합국의 정식 승인 절차는 아직 완료되지 않았습니다. 게임의 전국 항만 배정은 실제 점령지의 전수 재현이 아닙니다.",
+        "source": "https://history.state.gov/historicaldocuments/frus1944v03/d683"
+      },
       "pl": {
         "state": "망명 정부",
         "detail": "런던 망명 정부와 해외 해군을 플레이합니다. 본토의 실제 점령과 게임 거점은 구분합니다.",
