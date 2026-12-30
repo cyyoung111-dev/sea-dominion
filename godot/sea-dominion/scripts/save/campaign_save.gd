@@ -53,6 +53,15 @@ func snapshot(game) -> Dictionary:
 		saved["economy"]["policy_tradeoffs"] = true
 	return saved
 
+# All local write entry points (automatic, manual, archive, cloud undo)
+# use the same persistence rule. Web sync is a request, not an acknowledgement.
+func device_storage_available() -> bool:
+	return not OS.has_feature("web") or OS.is_userfs_persistent()
+
+func _flush_device_storage() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.force_fs_sync()
+
 func save(game) -> bool:
 	if game.side.is_empty() or game.battle_active:
 		return false
@@ -73,10 +82,13 @@ func read_before_cloud() -> Dictionary:
 	return data if _valid_snapshot(data) else {}
 
 func _write_snapshot(path: String,data: Dictionary,rotate: bool) -> bool:
+	if not device_storage_available():
+		return false
+	var text:=JSON.stringify(data)
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(JSON.stringify(data))
+	file.store_string(text)
 	file.flush()
 	var ok: bool = file.get_error() == OK
 	file.close()
@@ -86,7 +98,10 @@ func _write_snapshot(path: String,data: Dictionary,rotate: bool) -> bool:
 	if rotate and FileAccess.file_exists(path) and _valid_snapshot(JSON.parse_string(FileAccess.get_file_as_string(path))):
 		if DirAccess.copy_absolute(absolute, absolute + ".bak") != OK:
 			return false
-	return DirAccess.rename_absolute(absolute + ".tmp", absolute) == OK
+	if DirAccess.rename_absolute(absolute + ".tmp", absolute)!=OK or FileAccess.get_file_as_string(path)!=text:
+		return false
+	_flush_device_storage()
+	return true
 
 # New-campaign archives are separate from the rotating emergency .bak and
 # cloud undo. The original JSON bytes remain unchanged and every distinct
@@ -108,9 +123,12 @@ func _archive_path(digest: String) -> String:
 
 func _archive_text(text: String) -> bool:
 	if text.is_empty():return true
-	if not _valid_snapshot(JSON.parse_string(text)):return false
+	if not device_storage_available() or not _valid_snapshot(JSON.parse_string(text)):return false
 	var path:=_archive_path(text.sha256_text())
-	if FileAccess.file_exists(path):return FileAccess.get_file_as_string(path)==text
+	if FileAccess.file_exists(path):
+		if FileAccess.get_file_as_string(path)!=text:return false
+		_flush_device_storage()
+		return true
 	var tmp:=path+".tmp"
 	var handle:=FileAccess.open(tmp,FileAccess.WRITE)
 	if handle==null:return false
@@ -120,7 +138,9 @@ func _archive_text(text: String) -> bool:
 	handle.close()
 	if not ok or FileAccess.get_file_as_string(tmp)!=text:return false
 	if DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp),ProjectSettings.globalize_path(path))!=OK:return false
-	return FileAccess.get_file_as_string(path)==text
+	if FileAccess.get_file_as_string(path)!=text:return false
+	_flush_device_storage()
+	return true
 
 func archive_current_campaign(expected_digest: String) -> bool:
 	var text:=_current_snapshot_text()

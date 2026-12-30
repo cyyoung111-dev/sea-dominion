@@ -427,6 +427,9 @@ var battle_choice_note: Label
 var delegation_order: OptionButton
 var blocked_capture: Dictionary = {}
 var mobile_turn: Button
+var turn_end_prompt: ConfirmationDialog
+var direct_turn_at := -1000
+var direct_turn_campaign := 0
 var intel_other: OptionButton
 var history_choice: CheckButton
 var setup_jump: Button
@@ -1061,6 +1064,7 @@ func _compact_open_menu() -> void:
 	$Center.scroll_horizontal=0
 
 func _show_game() -> void:
+	_cancel_turn_prompt()
 	game_page_scroll.clear()
 	game_scroll_revision+=1
 	map_expanded=false
@@ -1123,8 +1127,25 @@ func _show_game() -> void:
 	status.hide()
 	save_controls.hide()
 
+# Desktop and mobile share one pending action; consume before performing any
+# side effect. Godot signals can arrive twice before queue_free actually runs.
+func _cancel_turn_prompt() -> void:
+	var dialog := turn_end_prompt
+	turn_end_prompt = null
+	if is_instance_valid(dialog) and not dialog.is_queued_for_deletion():
+		dialog.hide()
+		dialog.queue_free()
+
+func _consume_turn_prompt(dialog: ConfirmationDialog, expected_game: int, expected_turn: int) -> bool:
+	if not is_instance_valid(dialog) or dialog != turn_end_prompt or dialog.is_queued_for_deletion():
+		return false
+	_cancel_turn_prompt()
+	return campaign.get_instance_id()==expected_game and campaign.turn==expected_turn and not campaign.battle_active
+
 func _confirm_turn() -> void:
-	if end_turn.disabled or campaign.side.is_empty():
+	if is_instance_valid(turn_end_prompt) or end_turn.disabled or campaign.side.is_empty() or campaign.battle_active:
+		return
+	if direct_turn_campaign==campaign.get_instance_id() and Time.get_ticks_msec()-direct_turn_at<350:
 		return
 	if playtest_session and _headquarters_due():
 		_open_headquarters(false)
@@ -1145,9 +1166,16 @@ func _confirm_turn() -> void:
 	for id:int in exact_alerts:
 		if id not in alerts:alerts.append(id)
 	if available == 0 and not due and alerts.is_empty():
+		# No confirmation is shown on this path. Suppress a double-tap rather
+		# than accidentally settle two months with one gesture.
+		direct_turn_campaign=campaign.get_instance_id()
 		_advance_turn()
+		direct_turn_at=Time.get_ticks_msec()
 		return
 	var dialog := ConfirmationDialog.new()
+	turn_end_prompt=dialog
+	var expected_turn:int=campaign.turn
+	var expected_game:int=campaign.get_instance_id()
 	if due:
 		dialog.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dialog.name = "TurnEndConfirmation"
@@ -1160,10 +1188,8 @@ func _confirm_turn() -> void:
 		dialog.ok_button_text = "넘어가기"
 		dialog.add_button("재검토",true,"deferred_review")
 		dialog.custom_action.connect(func(action):
-			if action!="deferred_review":
+			if action!="deferred_review" or not _consume_turn_prompt(dialog,expected_game,expected_turn):
 				return
-			dialog.hide()
-			dialog.queue_free()
 			if not advisor_dialog.visible:
 				_toggle_advisors()
 			_choose_advisor_category("priority")
@@ -1175,19 +1201,18 @@ func _confirm_turn() -> void:
 		dialog.dialog_text+="\n\n항구 경보 · 실제 조건 확인 %d곳 / 일반 주의 %d곳 · %s. 소유권 변동을 보장하거나 예측하는 것이 아닙니다." % [exact_alerts.size(),alerts.size()-exact_alerts.size(),_council_month_port_names(alerts)]
 		dialog.add_button("경보 검토",true,"port_alert_review")
 		var wanted:int=alerts[0]
-		var expected_turn:int=campaign.turn
-		var expected_game:int=campaign.get_instance_id()
 		dialog.custom_action.connect(func(action):
-			if action!="port_alert_review":return
-			dialog.hide();dialog.queue_free()
-			if campaign.get_instance_id()!=expected_game or campaign.turn!=expected_turn:return
+			if action!="port_alert_review" or not _consume_turn_prompt(dialog,expected_game,expected_turn):return
 			if not advisor_dialog.visible:_toggle_advisors()
 			if advisor_dialog.visible:
 				_choose_advisor_category("priority")
 				_show_priority_port_comparison(wanted,expected_turn))
 	add_child(dialog)
-	dialog.confirmed.connect(func(): dialog.hide(); dialog.queue_free(); _advance_turn())
-	dialog.canceled.connect(dialog.queue_free)
+	dialog.confirmed.connect(func():
+		if _consume_turn_prompt(dialog,expected_game,expected_turn):
+			_advance_turn())
+	dialog.canceled.connect(func():
+		if dialog==turn_end_prompt:_cancel_turn_prompt())
 	if due or not alerts.is_empty():
 		dialog.popup_centered(Vector2i(int(minf(480,get_viewport_rect().size.x-16)),0))
 	else:
@@ -1259,17 +1284,17 @@ func _autosave() -> void:
 		return
 	if not "--smoke-test" in OS.get_cmdline_user_args() and not campaign.battle_active:
 		if not saver.save(campaign):
-			message.text += " (자동 저장 실패)"
+			if not message.text.is_empty():message.text+="\n"
+			message.text += "자동 저장 실패 · 현재 진행은 기기에 저장되지 않았습니다. 저장 가능 여부를 확인하세요."
+			message.show()
 
 func _save_campaign() -> void:
 	if playtest_session:
 		return
 	message.show()
 	var web := OS.has_feature("web")
-	var persistent := not web or OS.is_userfs_persistent()
+	var persistent := saver.device_storage_available()
 	var saved: bool = persistent and saver.save(campaign)
-	if web and saved:
-		JavaScriptBridge.force_fs_sync()
 	message.text = _device_save_feedback(web,persistent,saved)
 	action_feedback.text = message.text
 
@@ -6335,6 +6360,9 @@ func _responsive_layout() -> void:
 func _open_cloud() -> void:
 	if playtest_session:
 		return
+	for child in get_children():
+		if child is AcceptDialog and child.title=="Godot 클라우드 저장" and not child.is_queued_for_deletion():
+			return
 	if campaign.battle_active:
 		message.text = "전투 중에는 클라우드 저장을 사용할 수 없습니다."
 		return
@@ -6430,6 +6458,7 @@ func _build_home(panel: VBoxContainer) -> void:
 	academy.hide()
 
 func _home() -> void:
+	_cancel_turn_prompt()
 	feedback_toast.hide()
 	for child in $Center/Panel.get_children():
 		if child is Control:
@@ -6541,6 +6570,7 @@ func _show_playtest_setup() -> void:
 	_country_card("us")
 
 func _show_setup() -> void:
+	_cancel_turn_prompt()
 	setup_country_pinned = false
 	setup_theater_pinned = false
 	setup_reveal_country = false

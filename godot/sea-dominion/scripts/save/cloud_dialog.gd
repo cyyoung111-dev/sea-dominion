@@ -36,7 +36,7 @@ func open_for(owner: Control) -> void:
 	close_button = Button.new()
 	close_button.text = "닫기"
 	close_button.custom_minimum_size.y = 44
-	close_button.pressed.connect(queue_free)
+	close_button.pressed.connect(_request_close)
 	layout.add_child(close_button)
 	var panel := VBoxContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -77,8 +77,9 @@ func open_for(owner: Control) -> void:
 	http.timeout = 20
 	http.body_size_limit = 3000000
 	add_child(http)
-	confirmed.connect(queue_free)
-	canceled.connect(queue_free)
+	confirmed.connect(_request_close)
+	canceled.connect(_request_close)
+	close_requested.connect(_request_close)
 	_buttons()
 	main.get_viewport().size_changed.connect(_fit_dialog,CONNECT_DEFERRED)
 	var desired := _dialog_size()
@@ -102,7 +103,19 @@ func _fit_dialog() -> void:
 	size = desired
 	move_to_center()
 
+func _request_close() -> void:
+	if busy:
+		# A server write may already have happened even if its response is
+		# still pending. Keep the status available until the request settles.
+		if not visible:show()
+		return
+	if not is_queued_for_deletion():
+		queue_free()
+
 func _buttons() -> void:
+	close_button.disabled=busy
+	close_button.text="처리 중 · 잠시 기다려 주세요" if busy else "닫기"
+	dialog_close_on_escape=not busy
 	login.disabled = busy
 	download.disabled = busy or token.is_empty() or revision <= 0
 	upload.disabled = busy or token.is_empty() or revision < 0 or main.campaign.side.is_empty() or main.campaign.battle_active
@@ -197,6 +210,7 @@ func _server_status(version: int, when: String) -> String:
 	return "서버 저장 버전 %d" % version + (" · 마지막 저장 %s" % when if not when.is_empty() else " · 마지막 저장 시각 미확인")
 
 func _login() -> void:
+	if busy or is_queued_for_deletion():return
 	busy = true
 	token = ""
 	revision = -1
@@ -223,14 +237,19 @@ func _login() -> void:
 	_buttons()
 
 func _download() -> void:
-	if main.campaign.battle_active:
+	if busy or is_queued_for_deletion() or token.is_empty() or revision<=0 or main.campaign.battle_active:
 		return
+	var expected_game:int=main.campaign.get_instance_id()
+	var expected_digest:String=main.saver.current_snapshot_digest()
+	var expected_payload:Dictionary=main.saver.snapshot(main.campaign)
 	busy = true
 	notice.text = "클라우드 저장본을 내려받는 중입니다."
 	_buttons()
 	var remote := await _request("/rest/v1/sea_godot_campaigns?select=revision,payload,updated_at", HTTPClient.METHOD_GET)
 	var restored = preload("res://scripts/core/campaign_state.gd").new()
-	if remote.get("ok", false) and remote.get("data") is Array and remote["data"].size() == 1 and remote["data"][0].get("payload") is Dictionary and main.saver.restore(restored, remote["data"][0]["payload"]):
+	if main.campaign.get_instance_id()!=expected_game or main.campaign.battle_active or main.saver.current_snapshot_digest()!=expected_digest or main.saver.snapshot(main.campaign)!=expected_payload:
+		notice.text = "불러오기 중 기기 진행이 바뀌었습니다. 현재 게임을 유지합니다."
+	elif remote.get("ok", false) and remote.get("data") is Array and remote["data"].size() == 1 and remote["data"][0].get("payload") is Dictionary and main.saver.restore(restored, remote["data"][0]["payload"]):
 		if not main.saver.save_before_cloud_replace(main.campaign):
 			notice.text = "현재 캠페인 백업 실패. 불러오기 중단."
 		elif main.saver.save(restored):
@@ -246,6 +265,7 @@ func _download() -> void:
 	_buttons()
 
 func _upload() -> void:
+	if busy or is_queued_for_deletion() or token.is_empty() or revision<0:return
 	if main.campaign.side.is_empty() or main.campaign.battle_active or not main.saver.save(main.campaign):
 		notice.text = "로컬 저장 실패. 업로드 중단."
 		return

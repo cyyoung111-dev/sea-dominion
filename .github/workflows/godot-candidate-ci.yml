@@ -60,6 +60,15 @@ jobs:
         run: |
           timeout 150 godot --headless --script scripts/tests/capital_council_suite.gd
           timeout 150 godot --headless --script scripts/tests/civil_planning_suite.gd
+      - name: Verify turn and device/cloud action integrity
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/godot-action-data" XDG_CONFIG_HOME="$RUNNER_TEMP/godot-action-config" XDG_CACHE_HOME="$RUNNER_TEMP/godot-action-cache"
+          timeout 90 godot --headless --script scripts/tests/turn_action_integrity_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-turn-integrity.log"
+          timeout 90 godot --headless --script scripts/tests/save_action_integrity_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-save-integrity.log"
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-turn-integrity.log" "$RUNNER_TEMP/godot-save-integrity.log"; then exit 1; fi
+          grep -E '^TURN_ACTION_INTEGRITY [0-9]+ checks 0 failures$' "$RUNNER_TEMP/godot-turn-integrity.log"
+          grep -E '^SAVE_ACTION_INTEGRITY [0-9]+ checks 0 failures$' "$RUNNER_TEMP/godot-save-integrity.log"
       - name: Verify the restored features and cloud undo in the game scene
         run: timeout 150 godot --headless --script scripts/tests/restored_conversion_suite.gd
 
