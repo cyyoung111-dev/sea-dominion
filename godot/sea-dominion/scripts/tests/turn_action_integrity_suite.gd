@@ -82,6 +82,24 @@ func _run()->void:
 	ui._confirm_turn()
 	await process_frame
 	check(peaceful.turn==peaceful_turn+1 and dialogs(ui).is_empty(),"direct no-action path ignores a rapid second tap")
+	# Multiple UI transitions can draw a chart before a new campaign's
+	# ports are supplied. No stale edge, fleet, or selection may be read.
+	var map=ui.map_view
+	map.set_state(peaceful.side,peaceful.ports,peaceful.diplomacy)
+	map.select_port(0)
+	map.set_fleets([{"side":peaceful.side,"port":0,"ships":["fixture"]}],{"fixture":{"hp":1}},0,[0,9999])
+	map.zoom=2.5
+	await process_frame
+	check(map.selected_port==0 and map.route_ports==[0] and map.fleet_ports.has(0),"valid map state retained; invalid route excluded")
+	map.set_state("",[],null)
+	await process_frame
+	await process_frame
+	check(map.selected_port==-1 and map.active_fleet_port==-1 and map.route_ports.is_empty() and map.fleet_ports.is_empty(),"empty transition clears stale chart state")
+	check(map._ports_at(Vector2(50,50)).is_empty(),"empty map pick cannot invent a port")
+	map.set_state(peaceful.side,peaceful.ports,peaceful.diplomacy)
+	map.select_port(0)
+	await process_frame
+	check(map.selected_port==0 and not map.current_ports.is_empty(),"new map restored normally")
 	ui.queue_free()
 	await process_frame
 	print("TURN_ACTION_INTEGRITY ",checks," checks ",failures," failures")

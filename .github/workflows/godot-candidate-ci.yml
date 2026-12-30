@@ -52,8 +52,11 @@ jobs:
         run: timeout 150 godot --headless --script scripts/tests/opening_economy_suite.gd
       - name: Run functional and MUSE council regressions
         run: |
+          set -euo pipefail
           timeout 150 godot --headless --script scripts/tests/functional_suite.gd
-          timeout 420 godot --headless --script scripts/tests/muse_council_suite.gd
+          timeout 420 godot --headless --script scripts/tests/muse_council_suite.gd 2>&1 | tee "$RUNNER_TEMP/godot-candidate-council.log"
+          if grep -E 'SCRIPT ERROR:|ERROR:' "$RUNNER_TEMP/godot-candidate-council.log"; then exit 1; fi
+          grep -E '^MUSE_COUNCIL_CHECKS [0-9]+ failures 0$' "$RUNNER_TEMP/godot-candidate-council.log"
           timeout 150 godot --headless --script scripts/tests/monthly_command_budget_suite.gd
           timeout 180 godot --headless --script scripts/tests/muse_followup_20261225_suite.gd
       - name: Verify capital and national investment forecasts
