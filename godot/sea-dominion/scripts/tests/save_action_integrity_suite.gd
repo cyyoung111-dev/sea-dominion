@@ -11,8 +11,10 @@ class TestSave extends "res://scripts/save/campaign_save.gd":
 class MockCloud extends "res://scripts/save/cloud_dialog.gd":
 	signal response(value:Dictionary)
 	var requests:Array[String]=[]
+	var last_payload:Dictionary={}
 	func _request(path:String, _method:int, _payload:Dictionary={}) -> Dictionary:
 		requests.append(path)
+		if path.contains('/rpc/sea_godot_save'):last_payload=_payload.get('p_payload',{}).duplicate(true)
 		var result:Dictionary=await response
 		return result
 var checks:=0
@@ -73,7 +75,7 @@ func _run()->void:
 	cloud.response.emit({"ok":true,"data":[{"revision":2}]})
 	await process_frame
 	check(cloud.requests.size()==2 and cloud.busy,"upload awaits independent server status")
-	cloud.response.emit({"ok":true,"data":[{"revision":2,"updated_at":"2026-12-30T22:00:00Z"}]})
+	cloud.response.emit({"ok":true,"data":[{"revision":2,"updated_at":"2026-12-30T22:00:00Z","payload":JSON.parse_string(JSON.stringify(cloud.last_payload))}]})
 	await process_frame
 	check(not cloud.busy and not cloud.close_button.disabled and cloud.revision==2 and cloud.notice.text.contains("업로드 완료"),"terminal server receipt shown before close enabled")
 	var remote=Game.new()
@@ -85,6 +87,34 @@ func _run()->void:
 	await process_frame
 	check(not cloud.busy and ui.campaign.side=="uk" and ui.campaign.turn==after_turn and cloud.notice.text.contains("진행이 바뀌었습니다"),"stale download cannot overwrite changed game")
 	check(save.read_snapshot().get("side")=="uk" and save.read_before_cloud().get("side")=="uk","stale response preserves device and undo backup")
+	# A stale undo confirmation must not replace progress, and double
+	# signals on a fresh confirmation must consume exactly one save.
+	cloud.undo_button.pressed.emit()
+	check(is_instance_valid(cloud.undo_confirmation) and cloud.upload.disabled and cloud.download.disabled,"undo and server writes use one pending action")
+	var before_undo_bytes:=FileAccess.get_file_as_string(save.save_path)
+	ui.campaign.turn+=1
+	var changed_turn:int=ui.campaign.turn
+	cloud.undo_ok.pressed.emit()
+	await process_frame
+	check(ui.campaign.turn==changed_turn and FileAccess.get_file_as_string(save.save_path)==before_undo_bytes and cloud.notice.text.contains("진행이 바뀌었습니다"),"old undo cannot overwrite changed campaign")
+	cloud.undo_button.pressed.emit()
+	var before_flush:int=save.flushes
+	var button:Button=cloud.undo_ok
+	button.pressed.emit()
+	button.pressed.emit()
+	await process_frame
+	check(save.flushes==before_flush+1 and ui.campaign.turn==int(save.read_before_cloud()["turn"]),"fresh double undo writes precisely once")
+	# A matching revision without matching data is not a successful readback.
+	cloud.upload.pressed.emit()
+	cloud.response.emit({"ok":true,"data":[{"revision":3}]})
+	await process_frame
+	cloud.response.emit({"ok":true,"data":[{"revision":3,"payload":save.snapshot(remote),"updated_at":"2026-12-31T14:00:00Z"}]})
+	await process_frame
+	check(not cloud.busy and cloud.revision==-1 and cloud.notice.text.contains("재조회 불일치") and cloud.upload.disabled,"mismatched payload does not certify cloud save")
+	var request_count:int=cloud.requests.size()
+	cloud.upload.pressed.emit()
+	check(cloud.requests.size()==request_count,"ambiguous server receipt cannot trigger automatic or repeated upload")
+	check(cloud._verified_row({"ok":true,"data":[{"revision":1.5}]}).is_empty() and cloud._verified_row({"ok":true,"data":[{}]}).is_empty(),"malformed server revision rejected")
 	cloud.close_button.pressed.emit()
 	await process_frame
 	check(not is_instance_valid(cloud),"close works after pending request terminates")
