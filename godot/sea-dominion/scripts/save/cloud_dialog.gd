@@ -310,6 +310,7 @@ func _upload() -> void:
 	notice.text = "기기에 저장했습니다. 명시적으로 요청한 클라우드 업로드를 진행합니다."
 	_buttons()
 	var expected_revision:=revision
+	var sent_campaign_id:int=main.campaign.get_instance_id()
 	var sent_payload:Dictionary=main.saver.snapshot(main.campaign)
 	var result := await _request("/rest/v1/rpc/sea_godot_save",HTTPClient.METHOD_POST,{"p_expected":expected_revision,"p_payload":sent_payload})
 	var ack:=_verified_row(result)
@@ -324,6 +325,8 @@ func _upload() -> void:
 			revision=int(row["revision"])
 			server_saved_at=_server_save_time(str(row.get("updated_at","")))
 			notice.text="업로드 완료 · "+_server_status(revision,server_saved_at)
+			if main.campaign.get_instance_id()!=sent_campaign_id or main.saver.snapshot(main.campaign)!=sent_payload:
+				notice.text+="\n요청 뒤 바뀐 현재 진행은 서버에 포함되지 않았습니다. 필요하면 다시 업로드하세요."
 		else:
 			revision=-1
 			notice.text="서버 저장 응답은 받았으나 원본 재조회 불일치 또는 확인 실패. 재시도하지 않고 다시 로그인하여 확인하세요."

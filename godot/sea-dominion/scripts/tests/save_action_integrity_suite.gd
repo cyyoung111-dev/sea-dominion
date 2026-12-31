@@ -4,6 +4,13 @@ const Scene=preload("res://scenes/main.tscn")
 class TestSave extends "res://scripts/save/campaign_save.gd":
 	var available:=true
 	var flushes:=0
+	var corrupt_stage_suffix:=""
+	func _write_stage_text(path:String,text:String)->bool:
+		if not corrupt_stage_suffix.is_empty() and path.ends_with(corrupt_stage_suffix):
+			corrupt_stage_suffix=""
+			# Simulate an acknowledged but incomplete disk write.
+			return super._write_stage_text(path,text.substr(0,7))
+		return super._write_stage_text(path,text)
 	func device_storage_available()->bool:
 		return available
 	func _flush_device_storage()->void:
@@ -51,6 +58,28 @@ func _run()->void:
 	save.available=true
 	check(save.archive_current_campaign(save.current_snapshot_digest()) and save.save_before_cloud_replace(ui.campaign) and save.flushes==3,"archive and cloud backup use same persistence route")
 	check(FileAccess.get_file_as_string(save.save_path)==original,"archive and cloud backup leave active save untouched")
+	# Make two valid snapshots so that the rotating fallback also has
+	# distinct bytes. Test invalid content and short writes without touching
+	# real user storage or changing the campaign's gameplay rules.
+	var prior_gold=ui.campaign.economy.gold
+	ui.campaign.economy.gold+=1
+	check(save.save(ui.campaign),"valid changed campaign is saved")
+	var active_bytes:=FileAccess.get_file_as_string(save.save_path)
+	var fallback_bytes:=FileAccess.get_file_as_string(save.save_path+".bak")
+	var undo_bytes:=FileAccess.get_file_as_string(save.save_path+".before-cloud")
+	var before_failures:int=save.flushes
+	check(active_bytes!=fallback_bytes and fallback_bytes==original,"rotating fallback contains exact prior valid snapshot")
+	var invalid:Dictionary=save.snapshot(ui.campaign)
+	invalid["turn"]=0
+	check(not save._write_snapshot(save.save_path,invalid,true) and FileAccess.get_file_as_string(save.save_path)==active_bytes and FileAccess.get_file_as_string(save.save_path+".bak")==fallback_bytes,"invalid incoming snapshot cannot replace valid active or fallback data")
+	save.corrupt_stage_suffix=".json.tmp"
+	check(not save.save(ui.campaign) and FileAccess.get_file_as_string(save.save_path)==active_bytes and FileAccess.get_file_as_string(save.save_path+".bak")==fallback_bytes and not FileAccess.file_exists(save.save_path+".tmp"),"short primary write is rejected before any existing slot is touched")
+	save.corrupt_stage_suffix=".bak.tmp"
+	check(not save.save(ui.campaign) and FileAccess.get_file_as_string(save.save_path)==active_bytes and FileAccess.get_file_as_string(save.save_path+".bak")==fallback_bytes and not FileAccess.file_exists(save.save_path+".bak.tmp") and not FileAccess.file_exists(save.save_path+".tmp"),"short fallback write preserves both slots and discards candidates")
+	save.corrupt_stage_suffix=".before-cloud.tmp"
+	check(not save.save_before_cloud_replace(ui.campaign) and FileAccess.get_file_as_string(save.save_path+".before-cloud")==undo_bytes and save.flushes==before_failures,"short cloud undo slot write leaves independent backup and rejects success")
+	ui.campaign.economy.gold=prior_gold
+	check(save.save(ui.campaign),"normal saves resume after failed staging")
 	ui._open_cloud()
 	ui._open_cloud()
 	await process_frame
@@ -75,9 +104,11 @@ func _run()->void:
 	cloud.response.emit({"ok":true,"data":[{"revision":2}]})
 	await process_frame
 	check(cloud.requests.size()==2 and cloud.busy,"upload awaits independent server status")
+	ui.campaign.turn+=1
 	cloud.response.emit({"ok":true,"data":[{"revision":2,"updated_at":"2026-12-30T22:00:00Z","payload":JSON.parse_string(JSON.stringify(cloud.last_payload))}]})
 	await process_frame
 	check(not cloud.busy and not cloud.close_button.disabled and cloud.revision==2 and cloud.notice.text.contains("업로드 완료"),"terminal server receipt shown before close enabled")
+	check(cloud.notice.text.contains("현재 진행은 서버에 포함되지 않았습니다") and int(cloud.last_payload["turn"])==ui.campaign.turn-1,"successful older upload explicitly distinguishes live progress")
 	var remote=Game.new()
 	remote.start("se",0,["se","de","jp","us"])
 	cloud.download.pressed.emit()

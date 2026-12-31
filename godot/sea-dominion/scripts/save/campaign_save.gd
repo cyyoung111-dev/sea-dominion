@@ -72,7 +72,7 @@ func save_before_cloud_replace(game) -> bool:
 	if game.battle_active:
 		return false
 	var data: Dictionary = read_snapshot() if game.side.is_empty() else snapshot(game)
-	return data.is_empty() or (_valid_snapshot(data) and _write_snapshot(save_path+".before-cloud",data,false))
+	return data.is_empty() or _write_snapshot(save_path+".before-cloud",data,false)
 
 func read_before_cloud() -> Dictionary:
 	var path := save_path+".before-cloud"
@@ -81,24 +81,54 @@ func read_before_cloud() -> Dictionary:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return data if _valid_snapshot(data) else {}
 
-func _write_snapshot(path: String,data: Dictionary,rotate: bool) -> bool:
-	if not device_storage_available():
-		return false
-	var text:=JSON.stringify(data)
-	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+# Persist only a complete, independently readable JSON snapshot. Verify
+# the exact staged bytes before touching any existing save or fallback.
+func _write_stage_text(path: String,text: String) -> bool:
+	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		return false
 	file.store_string(text)
 	file.flush()
 	var ok: bool = file.get_error() == OK
 	file.close()
-	if not ok:
+	return ok
+
+func _discard_stage(path: String) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+func _stage_exact(path: String,text: String) -> bool:
+	if _write_stage_text(path,text) and FileAccess.get_file_as_string(path)==text:
+		return true
+	_discard_stage(path)
+	return false
+
+func _write_snapshot(path: String,data: Dictionary,rotate: bool) -> bool:
+	if not device_storage_available():
+		return false
+	var text:=JSON.stringify(data)
+	if not _valid_snapshot(JSON.parse_string(text)):
+		return false
+	var tmp:=path+".tmp"
+	if not _stage_exact(tmp,text):
 		return false
 	var absolute: String = ProjectSettings.globalize_path(path)
-	if rotate and FileAccess.file_exists(path) and _valid_snapshot(JSON.parse_string(FileAccess.get_file_as_string(path))):
-		if DirAccess.copy_absolute(absolute, absolute + ".bak") != OK:
-			return false
-	if DirAccess.rename_absolute(absolute + ".tmp", absolute)!=OK or FileAccess.get_file_as_string(path)!=text:
+	if rotate and FileAccess.file_exists(path):
+		var previous:=FileAccess.get_file_as_string(path)
+		if _valid_snapshot(JSON.parse_string(previous)):
+			# Do not partially overwrite the fallback if backup staging fails.
+			var backup_tmp:=path+".bak.tmp"
+			if not _stage_exact(backup_tmp,previous):
+				_discard_stage(tmp)
+				return false
+			if DirAccess.rename_absolute(ProjectSettings.globalize_path(backup_tmp),absolute+".bak")!=OK:
+				_discard_stage(backup_tmp)
+				_discard_stage(tmp)
+				return false
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), absolute)!=OK:
+		_discard_stage(tmp)
+		return false
+	if FileAccess.get_file_as_string(path)!=text:
 		return false
 	_flush_device_storage()
 	return true
@@ -130,14 +160,10 @@ func _archive_text(text: String) -> bool:
 		_flush_device_storage()
 		return true
 	var tmp:=path+".tmp"
-	var handle:=FileAccess.open(tmp,FileAccess.WRITE)
-	if handle==null:return false
-	handle.store_string(text)
-	handle.flush()
-	var ok:=handle.get_error()==OK
-	handle.close()
-	if not ok or FileAccess.get_file_as_string(tmp)!=text:return false
-	if DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp),ProjectSettings.globalize_path(path))!=OK:return false
+	if not _stage_exact(tmp,text):return false
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp),ProjectSettings.globalize_path(path))!=OK:
+		_discard_stage(tmp)
+		return false
 	if FileAccess.get_file_as_string(path)!=text:return false
 	_flush_device_storage()
 	return true
