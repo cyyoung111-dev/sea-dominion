@@ -32,10 +32,28 @@ func _ready() -> void:
 
 	resized.connect(func(): _clamp_pan(); queue_redraw())
 
+# Rendering and picking use only references valid in the current map
+# snapshot. During return-home, restore or scenario switching it can be empty.
+func _valid_port_id(id: int) -> bool:
+	return id>=0 and id<current_ports.size()
+
 func set_state(side: String, ports: Array, relations = null) -> void:
+	var changed_side:=selected_side!=side
 	selected_side = side
 	current_ports = ports
 	diplomacy = relations
+	if changed_side or not _valid_port_id(selected_port):
+		selected_port=-1
+	if changed_side or not _valid_port_id(active_fleet_port):
+		active_fleet_port=-1
+		route_ports.clear()
+	else:
+		route_ports=route_ports.filter(func(id):return _valid_port_id(int(id)))
+	if changed_side:
+		fleet_ports.clear()
+	else:
+		for id in fleet_ports.keys():
+			if not _valid_port_id(int(id)):fleet_ports.erase(id)
 	queue_redraw()
 
 func set_fleets(fleets: Array, ships: Dictionary, active_port: int, routes: Array) -> void:
@@ -43,17 +61,18 @@ func set_fleets(fleets: Array, ships: Dictionary, active_port: int, routes: Arra
 	for fleet in fleets:
 		if fleet["side"] != selected_side:
 			continue
+		var id:int=int(fleet["port"])
+		if not _valid_port_id(id):continue
 		for key in fleet["ships"]:
-			if int(ships[key]["hp"]) > 0:
-				var id: int = int(fleet["port"])
+			if ships.has(key) and int(ships[key]["hp"]) > 0:
 				fleet_ports[id] = int(fleet_ports.get(id,0)) + 1
 				break
-	active_fleet_port = active_port
-	route_ports = routes.duplicate()
+	active_fleet_port = active_port if _valid_port_id(active_port) else -1
+	route_ports = routes.filter(func(id):return _valid_port_id(int(id))) if active_fleet_port>=0 else []
 	queue_redraw()
 
 func select_port(id: int) -> void:
-	selected_port = id
+	selected_port = id if _valid_port_id(id) else -1
 	queue_redraw()
 
 func focus_port(id: int, scale: float = 2.5) -> void:
@@ -317,14 +336,19 @@ func _draw() -> void:
 			draw_line(_raw_project(lon,-88)+offset,_raw_project(lon,88)+offset,Color(0.77,0.89,0.86,0.14),0.6)
 		for lat in range(-60,90,30):
 			draw_line(_raw_project(-180,lat)+offset,_raw_project(180,lat)+offset,Color(0.77,0.89,0.86,0.14),0.6)
-	for edge in WORLD.data["edges"]:
-		var a: Array = current_ports[int(edge[0])]["geo"]
-		var b: Array = current_ports[int(edge[1])]["geo"]
-		if not setup_preview and zoom > 1.25 and _passes(current_ports[int(edge[0])]) and _passes(current_ports[int(edge[1])]):
-			_draw_wrapped_route(a,b, Color(0.55,0.70,0.68,0.39), 0.85, 4.0)
-	if active_fleet_port >= 0 and active_fleet_port < current_ports.size():
+	if not setup_preview and zoom>1.25:
+		for edge in WORLD.data["edges"]:
+			var from_id:int=int(edge[0])
+			var to_id:int=int(edge[1])
+			if not _valid_port_id(from_id) or not _valid_port_id(to_id):continue
+			var a:Dictionary=current_ports[from_id]
+			var b:Dictionary=current_ports[to_id]
+			if _passes(a) and _passes(b):
+				_draw_wrapped_route(a["geo"],b["geo"], Color(0.55,0.70,0.68,0.39), 0.85, 4.0)
+	if _valid_port_id(active_fleet_port):
 		var origin: Array = current_ports[active_fleet_port]["geo"]
 		for id in route_ports:
+			if not _valid_port_id(int(id)):continue
 			var dest: Array = current_ports[id]["geo"]
 			_draw_wrapped_route(origin,dest,Color("#e8c76c"),1.5,5.0)
 	var name_slots: Array[Rect2] = [_compass_bounds()]

@@ -36,7 +36,7 @@ func open_for(owner: Control) -> void:
 	close_button = Button.new()
 	close_button.text = "닫기"
 	close_button.custom_minimum_size.y = 44
-	close_button.pressed.connect(queue_free)
+	close_button.pressed.connect(_request_close)
 	layout.add_child(close_button)
 	var panel := VBoxContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -77,8 +77,9 @@ func open_for(owner: Control) -> void:
 	http.timeout = 20
 	http.body_size_limit = 3000000
 	add_child(http)
-	confirmed.connect(queue_free)
-	canceled.connect(queue_free)
+	confirmed.connect(_request_close)
+	canceled.connect(_request_close)
+	close_requested.connect(_request_close)
 	_buttons()
 	main.get_viewport().size_changed.connect(_fit_dialog,CONNECT_DEFERRED)
 	var desired := _dialog_size()
@@ -102,11 +103,24 @@ func _fit_dialog() -> void:
 	size = desired
 	move_to_center()
 
+func _request_close() -> void:
+	if busy:
+		# A server write may already have happened even if its response is
+		# still pending. Keep the status available until the request settles.
+		if not visible:show()
+		return
+	if not is_queued_for_deletion():
+		queue_free()
+
 func _buttons() -> void:
-	login.disabled = busy
-	download.disabled = busy or token.is_empty() or revision <= 0
-	upload.disabled = busy or token.is_empty() or revision < 0 or main.campaign.side.is_empty() or main.campaign.battle_active
-	undo_button.disabled = busy or main.campaign.battle_active or main.saver.read_before_cloud().is_empty()
+	var action_pending:=busy or is_instance_valid(undo_confirmation)
+	close_button.disabled=busy
+	close_button.text="처리 중 · 잠시 기다려 주세요" if busy else "닫기"
+	dialog_close_on_escape=not busy
+	login.disabled = action_pending
+	download.disabled = action_pending or token.is_empty() or revision <= 0
+	upload.disabled = action_pending or token.is_empty() or revision < 0 or main.campaign.side.is_empty() or main.campaign.battle_active
+	undo_button.disabled = action_pending or main.campaign.battle_active or main.saver.read_before_cloud().is_empty()
 
 func _adopt(restored) -> void:
 	main.campaign = restored
@@ -115,14 +129,26 @@ func _adopt(restored) -> void:
 	main._show_game()
 	main._refresh_campaign()
 
+func _cancel_undo() -> void:
+	var dialog:=undo_confirmation
+	undo_confirmation=null
+	if is_instance_valid(dialog) and not dialog.is_queued_for_deletion():
+		dialog.hide()
+		dialog.queue_free()
+	_buttons()
+
 func _confirm_undo() -> void:
-	if busy or main.campaign.battle_active or is_instance_valid(undo_confirmation):
+	if busy or is_queued_for_deletion() or main.campaign.battle_active or is_instance_valid(undo_confirmation):
 		return
 	var backup: Dictionary = main.saver.read_before_cloud()
 	if backup.is_empty():
 		_buttons()
 		return
+	var expected_game:int=main.campaign.get_instance_id()
+	var expected_payload:Dictionary=main.saver.snapshot(main.campaign)
+	var expected_digest:String=main.saver.current_snapshot_digest()
 	undo_confirmation = AcceptDialog.new()
+	var dialog:=undo_confirmation
 	undo_confirmation.title = "기기 저장 되돌리기"
 	add_child(undo_confirmation)
 	undo_confirmation.get_ok_button().hide()
@@ -145,11 +171,20 @@ func _confirm_undo() -> void:
 		button.custom_minimum_size.y = 44
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		actions.add_child(button)
-	undo_cancel.pressed.connect(undo_confirmation.queue_free)
-	undo_confirmation.canceled.connect(undo_confirmation.queue_free)
+	undo_cancel.pressed.connect(func():
+		if dialog==undo_confirmation:_cancel_undo())
+	undo_confirmation.canceled.connect(func():
+		if dialog==undo_confirmation:_cancel_undo())
+	undo_confirmation.close_requested.connect(func():
+		if dialog==undo_confirmation:_cancel_undo())
 	undo_ok.pressed.connect(func():
-		_restore_local_backup(backup)
-		undo_confirmation.queue_free())
+		if dialog!=undo_confirmation or not is_instance_valid(dialog) or dialog.is_queued_for_deletion():return
+		_cancel_undo()
+		if busy or main.campaign.battle_active or main.campaign.get_instance_id()!=expected_game or main.saver.current_snapshot_digest()!=expected_digest or main.saver.snapshot(main.campaign)!=expected_payload:
+			notice.text="되돌리기 확인 중 기기 진행이 바뀌었습니다. 현재 게임을 유지합니다."
+			return
+		_restore_local_backup(backup))
+	_buttons()
 	undo_confirmation.popup_centered(Vector2i(dialog_width,180))
 	undo_cancel.grab_focus()
 
@@ -196,7 +231,19 @@ func _server_save_time(value: String) -> String:
 func _server_status(version: int, when: String) -> String:
 	return "서버 저장 버전 %d" % version + (" · 마지막 저장 %s" % when if not when.is_empty() else " · 마지막 저장 시각 미확인")
 
+# One checked row contract for every server response. A malformed or stale
+# response never becomes authorization to overwrite a local/server save.
+func _verified_row(result: Dictionary) -> Dictionary:
+	if not result.get("ok",false) or not result.get("data") is Array or result["data"].size()!=1 or not result["data"][0] is Dictionary:
+		return {}
+	var row:Dictionary=result["data"][0]
+	var value:Variant=row.get("revision")
+	if not (value is int or value is float) or not is_finite(float(value)) or value<=0 or value!=int(value):
+		return {}
+	return row
+
 func _login() -> void:
+	if busy or is_queued_for_deletion() or is_instance_valid(undo_confirmation):return
 	busy = true
 	token = ""
 	revision = -1
@@ -212,31 +259,40 @@ func _login() -> void:
 	else:
 		notice.text = "클라우드 저장본을 확인하는 중입니다."
 		var remote := await _request("/rest/v1/sea_godot_campaigns?select=revision,updated_at", HTTPClient.METHOD_GET)
-		if remote.get("ok", false) and remote.get("data") is Array and remote["data"].size() <= 1:
-			revision = 0 if remote["data"].is_empty() else int(remote["data"][0]["revision"])
-			if revision > 0:
-				server_saved_at = _server_save_time(str(remote["data"][0].get("updated_at","")))
-			notice.text = "연결 성공 · 아직 서버에 저장본이 없습니다." if revision == 0 else "연결 성공 · "+_server_status(revision,server_saved_at)
+		var row:=_verified_row(remote)
+		if remote.get("ok",false) and remote.get("data") is Array and remote["data"].is_empty():
+			revision=0
+			notice.text="연결 성공 · 아직 서버에 저장본이 없습니다."
+		elif not row.is_empty():
+			revision=int(row["revision"])
+			server_saved_at=_server_save_time(str(row.get("updated_at","")))
+			notice.text="연결 성공 · "+_server_status(revision,server_saved_at)
 		else:
 			notice.text = "서버 저장소 초기화 또는 연결 확인 필요. 업로드 차단."
 	busy = false
 	_buttons()
 
 func _download() -> void:
-	if main.campaign.battle_active:
+	if busy or is_queued_for_deletion() or is_instance_valid(undo_confirmation) or token.is_empty() or revision<=0 or main.campaign.battle_active:
 		return
+	var expected_game:int=main.campaign.get_instance_id()
+	var expected_digest:String=main.saver.current_snapshot_digest()
+	var expected_payload:Dictionary=main.saver.snapshot(main.campaign)
 	busy = true
 	notice.text = "클라우드 저장본을 내려받는 중입니다."
 	_buttons()
 	var remote := await _request("/rest/v1/sea_godot_campaigns?select=revision,payload,updated_at", HTTPClient.METHOD_GET)
+	var row:=_verified_row(remote)
 	var restored = preload("res://scripts/core/campaign_state.gd").new()
-	if remote.get("ok", false) and remote.get("data") is Array and remote["data"].size() == 1 and remote["data"][0].get("payload") is Dictionary and main.saver.restore(restored, remote["data"][0]["payload"]):
+	if main.campaign.get_instance_id()!=expected_game or main.campaign.battle_active or main.saver.current_snapshot_digest()!=expected_digest or main.saver.snapshot(main.campaign)!=expected_payload:
+		notice.text = "불러오기 중 기기 진행이 바뀌었습니다. 현재 게임을 유지합니다."
+	elif not row.is_empty() and int(row["revision"])>=revision and row.get("payload") is Dictionary and main.saver.restore(restored,row["payload"]):
 		if not main.saver.save_before_cloud_replace(main.campaign):
 			notice.text = "현재 캠페인 백업 실패. 불러오기 중단."
 		elif main.saver.save(restored):
-			revision = int(remote["data"][0]["revision"])
+			revision = int(row["revision"])
 			_adopt(restored)
-			server_saved_at = _server_save_time(str(remote["data"][0].get("updated_at","")))
+			server_saved_at = _server_save_time(str(row.get("updated_at","")))
 			notice.text = "클라우드 복원 완료 · "+_server_status(revision,server_saved_at)
 		else:
 			notice.text = "로컬 저장 실패. 현재 캠페인은 유지됩니다."
@@ -246,23 +302,36 @@ func _download() -> void:
 	_buttons()
 
 func _upload() -> void:
+	if busy or is_queued_for_deletion() or is_instance_valid(undo_confirmation) or token.is_empty() or revision<0:return
 	if main.campaign.side.is_empty() or main.campaign.battle_active or not main.saver.save(main.campaign):
 		notice.text = "로컬 저장 실패. 업로드 중단."
 		return
 	busy = true
 	notice.text = "기기에 저장했습니다. 명시적으로 요청한 클라우드 업로드를 진행합니다."
 	_buttons()
-	var result := await _request("/rest/v1/rpc/sea_godot_save", HTTPClient.METHOD_POST, {"p_expected": revision, "p_payload": main.saver.snapshot(main.campaign)})
-	if result.get("ok", false) and result.get("data") is Array and result["data"].size() == 1 and int(result["data"][0]["revision"]) == revision + 1:
-		revision += 1
-		server_saved_at = ""
-		notice.text = "업로드 완료 · 서버 저장 버전 %d · 저장 시각 확인 중" % revision
-		var remote := await _request("/rest/v1/sea_godot_campaigns?select=revision,updated_at", HTTPClient.METHOD_GET)
-		if remote.get("ok",false) and remote.get("data") is Array and remote["data"].size()==1 and int(remote["data"][0].get("revision",0))==revision:
-			server_saved_at = _server_save_time(str(remote["data"][0].get("updated_at","")))
-		notice.text = "업로드 완료 · "+_server_status(revision,server_saved_at)
+	var expected_revision:=revision
+	var sent_campaign_id:int=main.campaign.get_instance_id()
+	var sent_payload:Dictionary=main.saver.snapshot(main.campaign)
+	var result := await _request("/rest/v1/rpc/sea_godot_save",HTTPClient.METHOD_POST,{"p_expected":expected_revision,"p_payload":sent_payload})
+	var ack:=_verified_row(result)
+	if not ack.is_empty() and int(ack["revision"])==expected_revision+1:
+		server_saved_at=""
+		notice.text="서버 저장 응답 수신 · 원본 재조회 중"
+		var remote:=await _request("/rest/v1/sea_godot_campaigns?select=revision,payload,updated_at",HTTPClient.METHOD_GET)
+		var row:=_verified_row(remote)
+		# Compare the exact JSON value sent rather than the potentially changed
+		# live campaign or a revision alone. No automatic retry on ambiguity.
+		if not row.is_empty() and int(row["revision"])==expected_revision+1 and row.get("payload") is Dictionary and row["payload"]==JSON.parse_string(JSON.stringify(sent_payload)):
+			revision=int(row["revision"])
+			server_saved_at=_server_save_time(str(row.get("updated_at","")))
+			notice.text="업로드 완료 · "+_server_status(revision,server_saved_at)
+			if main.campaign.get_instance_id()!=sent_campaign_id or main.saver.snapshot(main.campaign)!=sent_payload:
+				notice.text+="\n요청 뒤 바뀐 현재 진행은 서버에 포함되지 않았습니다. 필요하면 다시 업로드하세요."
+		else:
+			revision=-1
+			notice.text="서버 저장 응답은 받았으나 원본 재조회 불일치 또는 확인 실패. 재시도하지 않고 다시 로그인하여 확인하세요."
 	else:
-		revision = -1
-		notice.text = "충돌 또는 연결 실패. 자동 재시도하지 않습니다. 다시 로그인하여 확인하세요."
-	busy = false
+		revision=-1
+		notice.text="충돌 또는 연결 실패. 자동 재시도하지 않습니다. 다시 로그인하여 확인하세요."
+	busy=false
 	_buttons()
