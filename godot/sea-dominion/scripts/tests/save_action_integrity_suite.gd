@@ -202,6 +202,9 @@ func _run()->void:
 	cloud.undo_ok.pressed.emit()
 	await process_frame
 	check(save.list_campaign_archives().size()==archive_count,"repeated identical undo creates no duplicate archive")
+	var exact_digest:String=save.current_snapshot_digest()
+	var exact_count:int=save.list_campaign_archives().size()
+	check(save.archive_current_campaign(exact_digest) and save.archive_current_campaign(exact_digest) and save.list_campaign_archives().size()==exact_count and not save.read_campaign_archive(exact_digest).is_empty(),"identical exact-byte save reuses existing archive key")
 	# A matching revision without matching data is not a successful readback.
 	cloud.upload.pressed.emit()
 	cloud.response.emit({"ok":true,"data":[{"revision":5}]})

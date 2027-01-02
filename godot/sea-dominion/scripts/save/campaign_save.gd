@@ -90,6 +90,8 @@ func replace_cloud_campaign(game,restored,update_undo:bool) -> bool:
 	var had_undo:=FileAccess.file_exists(undo_path)
 	var old_undo:=FileAccess.get_file_as_string(undo_path) if had_undo else ""
 	var write_undo:=update_undo and not prior.is_empty() and prior!=old_undo
+	# Repeating the exact already-live/committed payload is not a replacement.
+	if prior==target and FileAccess.get_file_as_string(save_path)==target:return true
 	if not _stage_exact(active_tmp,target):return false
 	if write_undo and (not _stage_exact(undo_tmp,prior) or (had_undo and not _stage_exact(rollback_tmp,old_undo))):
 		for path in [active_tmp,undo_tmp,rollback_tmp]:_discard_stage(path)
@@ -97,6 +99,9 @@ func replace_cloud_campaign(game,restored,update_undo:bool) -> bool:
 	# Reuse the same archive index as new campaigns. Exact prior bytes (even
 	# fallback/undo snapshots) are retained; identical data uses one key.
 	var displaced: Array[String]=[prior]
+	# The canonical restored form may differ from legacy/source bytes. Keep it
+	# once too so a later identical restore does not create a new archive.
+	if not displaced.has(target):displaced.append(target)
 	for path in [save_path,save_path+".bak",undo_path]:
 		if FileAccess.file_exists(path):
 			var text:=FileAccess.get_file_as_string(path)
@@ -123,7 +128,7 @@ func replace_cloud_campaign(game,restored,update_undo:bool) -> bool:
 	return FileAccess.get_file_as_string(save_path)==target and (not write_undo or FileAccess.get_file_as_string(undo_path)==prior)
 
 func snapshot_modified_at(before_cloud:bool=false) -> int:
-	var paths: Array[String]=[save_path+".before-cloud"] if before_cloud else [save_path,save_path+".bak"]
+	var paths: Array=[save_path+".before-cloud"] if before_cloud else [save_path,save_path+".bak"]
 	for path in paths:
 		if FileAccess.file_exists(path) and _valid_snapshot(JSON.parse_string(FileAccess.get_file_as_string(path))):
 			return FileAccess.get_modified_time(path)
