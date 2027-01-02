@@ -104,6 +104,9 @@ func _fit_dialog() -> void:
 	move_to_center()
 
 func _request_close() -> void:
+	if is_instance_valid(undo_confirmation):
+		_cancel_undo()
+		return
 	if busy:
 		# A server write may already have happened even if its response is
 		# still pending. Keep the status available until the request settles.
@@ -114,7 +117,7 @@ func _request_close() -> void:
 
 func _buttons() -> void:
 	var action_pending:=busy or is_instance_valid(undo_confirmation)
-	close_button.disabled=busy
+	close_button.disabled=action_pending
 	close_button.text="처리 중 · 잠시 기다려 주세요" if busy else "닫기"
 	dialog_close_on_escape=not busy
 	login.disabled = action_pending
@@ -137,67 +140,94 @@ func _cancel_undo() -> void:
 		dialog.queue_free()
 	_buttons()
 
+func _local_time(before_cloud:bool=false) -> String:
+	var stamp:int=main.saver.snapshot_modified_at(before_cloud)
+	return Time.get_datetime_string_from_unix_time(stamp+9*3600,true)+" KST" if stamp>0 else "저장 시각 미확인"
+
+func _summary(data:Dictionary) -> String:
+	if data.is_empty():return "저장 없음"
+	var turn:=int(data["turn"])
+	var date:Array=preload("res://scripts/core/campaign_state.gd").date_for_turn(int(data["year"]),int(data.get("start_month",1)),turn)
+	return "%s · %d년 %02d월 · %d턴" % [main._nation_name(str(data["side"])),date[0],date[1],turn]
+
+func _local_summary() -> String:
+	if main.campaign.side.is_empty():
+		return _summary(main.saver.read_snapshot())+"\n기기 저장: "+_local_time()
+	return _summary(main.saver.snapshot(main.campaign))+"\n마지막 기기 저장: "+_local_time()
+
+func _confirm_replace(action:String,prompt:String,on_accept:Callable) -> void:
+	if busy or is_instance_valid(undo_confirmation):return
+	undo_confirmation=AcceptDialog.new()
+	var dialog:=undo_confirmation
+	dialog.title="캠페인 교체 확인"
+	add_child(dialog)
+	dialog.get_ok_button().hide()
+	var area:Vector2=main.get_viewport_rect().size
+	var width:=mini(420,int(area.x)-28)
+	var content:=VBoxContainer.new()
+	content.custom_minimum_size.x=width-24
+	dialog.add_child(content)
+	var scroll:=ScrollContainer.new()
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size=Vector2(width-24,minf(240,maxf(92,area.y-140)))
+	content.add_child(scroll)
+	undo_prompt=Label.new()
+	undo_prompt.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	undo_prompt.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	undo_prompt.text=prompt
+	scroll.add_child(undo_prompt)
+	var actions:=HBoxContainer.new()
+	content.add_child(actions)
+	undo_cancel=Button.new()
+	undo_cancel.text="취소"
+	undo_ok=Button.new()
+	undo_ok.text=action
+	for button in [undo_cancel,undo_ok]:
+		button.custom_minimum_size.y=44
+		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		actions.add_child(button)
+	undo_cancel.pressed.connect(func():
+		if dialog==undo_confirmation:_cancel_undo())
+	dialog.canceled.connect(func():
+		if dialog==undo_confirmation:_cancel_undo())
+	dialog.close_requested.connect(func():
+		if dialog==undo_confirmation:_cancel_undo())
+	undo_ok.pressed.connect(func():
+		if dialog!=undo_confirmation or not is_instance_valid(dialog) or dialog.is_queued_for_deletion():return
+		_cancel_undo()
+		on_accept.call())
+	_buttons()
+	dialog.popup_centered(Vector2i(width,int(scroll.custom_minimum_size.y)+90))
+	undo_cancel.grab_focus()
+
+func _unchanged(expected_game:int,expected_digest:String,expected_payload:Dictionary) -> bool:
+	return not busy and not main.campaign.battle_active and main.campaign.get_instance_id()==expected_game and main.saver.current_snapshot_digest()==expected_digest and main.saver.snapshot(main.campaign)==expected_payload
+
 func _confirm_undo() -> void:
-	if busy or is_queued_for_deletion() or main.campaign.battle_active or is_instance_valid(undo_confirmation):
-		return
-	var backup: Dictionary = main.saver.read_before_cloud()
+	if busy or is_queued_for_deletion() or main.campaign.battle_active or is_instance_valid(undo_confirmation):return
+	var backup:Dictionary=main.saver.read_before_cloud()
 	if backup.is_empty():
 		_buttons()
 		return
 	var expected_game:int=main.campaign.get_instance_id()
 	var expected_payload:Dictionary=main.saver.snapshot(main.campaign)
 	var expected_digest:String=main.saver.current_snapshot_digest()
-	undo_confirmation = AcceptDialog.new()
-	var dialog:=undo_confirmation
-	undo_confirmation.title = "기기 저장 되돌리기"
-	add_child(undo_confirmation)
-	undo_confirmation.get_ok_button().hide()
-	var dialog_width := mini(296,int(main.get_viewport_rect().size.x)-28)
-	var content := VBoxContainer.new()
-	content.custom_minimum_size.x = dialog_width-24
-	undo_confirmation.add_child(content)
-	undo_prompt = Label.new()
-	undo_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	undo_prompt.custom_minimum_size.x = dialog_width-24
-	undo_prompt.text = "%s · %d턴으로 돌아갈까요?\n현재 기기 진행을 바꿉니다.\n서버 저장은 그대로입니다." % [main._nation_name(str(backup["side"])),int(backup["turn"])]
-	content.add_child(undo_prompt)
-	var actions := HBoxContainer.new()
-	content.add_child(actions)
-	undo_cancel = Button.new()
-	undo_cancel.text = "취소"
-	undo_ok = Button.new()
-	undo_ok.text = "되돌리기"
-	for button in [undo_cancel,undo_ok]:
-		button.custom_minimum_size.y = 44
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		actions.add_child(button)
-	undo_cancel.pressed.connect(func():
-		if dialog==undo_confirmation:_cancel_undo())
-	undo_confirmation.canceled.connect(func():
-		if dialog==undo_confirmation:_cancel_undo())
-	undo_confirmation.close_requested.connect(func():
-		if dialog==undo_confirmation:_cancel_undo())
-	undo_ok.pressed.connect(func():
-		if dialog!=undo_confirmation or not is_instance_valid(dialog) or dialog.is_queued_for_deletion():return
-		_cancel_undo()
-		if busy or main.campaign.battle_active or main.campaign.get_instance_id()!=expected_game or main.saver.current_snapshot_digest()!=expected_digest or main.saver.snapshot(main.campaign)!=expected_payload:
+	var server_text:=_server_status(revision,server_saved_at) if revision>0 else "서버 저장 정보 미확인"
+	_confirm_replace("되돌리기","현재 기기\n"+_local_summary()+"\n\n복원할 기기 저장\n"+_summary(backup)+"\n복구본 저장: "+_local_time(true)+"\n\n"+server_text+" (변경 없음)\n기존 복구본은 보관함에 남습니다.",func():
+		if not _unchanged(expected_game,expected_digest,expected_payload):
 			notice.text="되돌리기 확인 중 기기 진행이 바뀌었습니다. 현재 게임을 유지합니다."
 			return
 		_restore_local_backup(backup))
-	_buttons()
-	undo_confirmation.popup_centered(Vector2i(dialog_width,180))
-	undo_cancel.grab_focus()
 
 func _restore_local_backup(expected: Dictionary) -> void:
-	if busy or main.campaign.battle_active:
-		return
-	var backup: Dictionary = main.saver.read_before_cloud()
-	var restored = preload("res://scripts/core/campaign_state.gd").new()
-	if backup.is_empty() or backup != expected or not main.saver.restore(restored,backup) or not main.saver.save(restored):
-		notice.text = "기기 저장을 되돌리지 못했습니다. 현재 캠페인을 유지합니다."
+	if busy or main.campaign.battle_active:return
+	var backup:Dictionary=main.saver.read_before_cloud()
+	var restored=preload("res://scripts/core/campaign_state.gd").new()
+	if backup.is_empty() or backup!=expected or not main.saver.restore(restored,backup) or not main.saver.replace_cloud_campaign(main.campaign,restored,false):
+		notice.text="기기 저장을 되돌리지 못했습니다. 현재 캠페인을 유지합니다."
 	else:
 		_adopt(restored)
-		notice.text = "복원 전 기기 저장으로 돌아왔습니다. 서버 저장은 그대로입니다."
+		notice.text="복원 전 기기 저장으로 돌아왔습니다. 기존 복구본은 보관함에 남고 서버 저장은 그대로입니다."
 	_buttons()
 
 func _request(path: String, method: int, payload: Dictionary = {}) -> Dictionary:
@@ -273,32 +303,39 @@ func _login() -> void:
 	_buttons()
 
 func _download() -> void:
-	if busy or is_queued_for_deletion() or is_instance_valid(undo_confirmation) or token.is_empty() or revision<=0 or main.campaign.battle_active:
-		return
+	if busy or is_queued_for_deletion() or is_instance_valid(undo_confirmation) or token.is_empty() or revision<=0 or main.campaign.battle_active:return
 	var expected_game:int=main.campaign.get_instance_id()
 	var expected_digest:String=main.saver.current_snapshot_digest()
 	var expected_payload:Dictionary=main.saver.snapshot(main.campaign)
-	busy = true
-	notice.text = "클라우드 저장본을 내려받는 중입니다."
+	var expected_revision:=revision
+	var expected_token:=token
+	busy=true
+	notice.text="클라우드 저장본을 내려받는 중입니다."
 	_buttons()
-	var remote := await _request("/rest/v1/sea_godot_campaigns?select=revision,payload,updated_at", HTTPClient.METHOD_GET)
+	var remote:=await _request("/rest/v1/sea_godot_campaigns?select=revision,payload,updated_at",HTTPClient.METHOD_GET)
 	var row:=_verified_row(remote)
-	var restored = preload("res://scripts/core/campaign_state.gd").new()
-	if main.campaign.get_instance_id()!=expected_game or main.campaign.battle_active or main.saver.current_snapshot_digest()!=expected_digest or main.saver.snapshot(main.campaign)!=expected_payload:
-		notice.text = "불러오기 중 기기 진행이 바뀌었습니다. 현재 게임을 유지합니다."
-	elif not row.is_empty() and int(row["revision"])>=revision and row.get("payload") is Dictionary and main.saver.restore(restored,row["payload"]):
-		if not main.saver.save_before_cloud_replace(main.campaign):
-			notice.text = "현재 캠페인 백업 실패. 불러오기 중단."
-		elif main.saver.save(restored):
-			revision = int(row["revision"])
-			_adopt(restored)
-			server_saved_at = _server_save_time(str(row.get("updated_at","")))
-			notice.text = "클라우드 복원 완료 · "+_server_status(revision,server_saved_at)
-		else:
-			notice.text = "로컬 저장 실패. 현재 캠페인은 유지됩니다."
+	var restored=preload("res://scripts/core/campaign_state.gd").new()
+	busy=false
+	if not _unchanged(expected_game,expected_digest,expected_payload):
+		notice.text="불러오기 중 기기 진행이 바뀌었습니다. 현재 게임을 유지합니다."
+	elif not row.is_empty() and int(row["revision"])>=expected_revision and row.get("payload") is Dictionary and main.saver.restore(restored,row["payload"]):
+		var downloaded_revision:=int(row["revision"])
+		var downloaded_time:=_server_save_time(str(row.get("updated_at","")))
+		notice.text="내려받은 저장본을 확인하세요. 아직 기기 저장을 변경하지 않았습니다."
+		_confirm_replace("불러오기","현재 기기\n"+_local_summary()+"\n\n내려받은 서버 저장\n"+_summary(row["payload"])+"\n"+_server_status(downloaded_revision,downloaded_time)+"\n\n확인한 버전으로 기기 진행을 바꿉니다. 기존 복구본은 보관함에 남습니다.",func():
+			if not _unchanged(expected_game,expected_digest,expected_payload) or revision!=expected_revision or token!=expected_token:
+				notice.text="불러오기 확인 중 기기 진행 또는 연결이 바뀌었습니다. 현재 게임을 유지합니다."
+				return
+			if not main.saver.replace_cloud_campaign(main.campaign,restored,true):
+				notice.text="기기 저장 또는 복구본 보호 실패. 불러오기 중단."
+			else:
+				revision=downloaded_revision
+				_adopt(restored)
+				server_saved_at=downloaded_time
+				notice.text="클라우드 복원 완료 · "+_server_status(revision,server_saved_at)
+			_buttons())
 	else:
-		notice.text = "클라우드 저장 검증 실패."
-	busy = false
+		notice.text="클라우드 저장 검증 실패."
 	_buttons()
 
 func _upload() -> void:

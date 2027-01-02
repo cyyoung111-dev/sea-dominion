@@ -74,6 +74,66 @@ func save_before_cloud_replace(game) -> bool:
 	var data: Dictionary = read_snapshot() if game.side.is_empty() else snapshot(game)
 	return data.is_empty() or _write_snapshot(save_path+".before-cloud",data,false)
 
+# Prepare all displaced snapshots before changing either recovery or live slots.
+# The ordinary rotating fallback remains available; historical versions are
+# immutable content-addressed archives visible in the existing archive menu.
+func replace_cloud_campaign(game,restored,update_undo:bool) -> bool:
+	if game.battle_active or restored.battle_active or not device_storage_available():return false
+	var target:=JSON.stringify(snapshot(restored))
+	if not _valid_snapshot(JSON.parse_string(target)):return false
+	var prior:=_current_snapshot_text() if game.side.is_empty() else JSON.stringify(snapshot(game))
+	if not prior.is_empty() and not _valid_snapshot(JSON.parse_string(prior)):return false
+	var active_tmp:=save_path+".tmp"
+	var undo_path:=save_path+".before-cloud"
+	var undo_tmp:=undo_path+".tmp"
+	var rollback_tmp:=undo_path+".rollback.tmp"
+	var had_undo:=FileAccess.file_exists(undo_path)
+	var old_undo:=FileAccess.get_file_as_string(undo_path) if had_undo else ""
+	var write_undo:=update_undo and not prior.is_empty() and prior!=old_undo
+	# Repeating the exact already-live/committed payload is not a replacement.
+	if prior==target and FileAccess.get_file_as_string(save_path)==target:return true
+	if not _stage_exact(active_tmp,target):return false
+	if write_undo and (not _stage_exact(undo_tmp,prior) or (had_undo and not _stage_exact(rollback_tmp,old_undo))):
+		for path in [active_tmp,undo_tmp,rollback_tmp]:_discard_stage(path)
+		return false
+	# Reuse the same archive index as new campaigns. Exact prior bytes (even
+	# fallback/undo snapshots) are retained; identical data uses one key.
+	var displaced: Array[String]=[prior]
+	# The canonical restored form may differ from legacy/source bytes. Keep it
+	# once too so a later identical restore does not create a new archive.
+	if not displaced.has(target):displaced.append(target)
+	for path in [save_path,save_path+".bak",undo_path]:
+		if FileAccess.file_exists(path):
+			var text:=FileAccess.get_file_as_string(path)
+			if _valid_snapshot(JSON.parse_string(text)) and not displaced.has(text):displaced.append(text)
+	for text in displaced:
+		if not _archive_text(text):
+			for path in [active_tmp,undo_tmp,rollback_tmp]:_discard_stage(path)
+			return false
+	if write_undo and DirAccess.rename_absolute(ProjectSettings.globalize_path(undo_tmp),ProjectSettings.globalize_path(undo_path))!=OK:
+		for path in [active_tmp,undo_tmp,rollback_tmp]:_discard_stage(path)
+		return false
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(active_tmp),ProjectSettings.globalize_path(save_path))!=OK:
+		if write_undo:
+			if had_undo:
+				# Old undo also remains in the verified archive if rename fails.
+				DirAccess.rename_absolute(ProjectSettings.globalize_path(rollback_tmp),ProjectSettings.globalize_path(undo_path))
+			else:
+				_discard_stage(undo_path)
+		for path in [active_tmp,undo_tmp,rollback_tmp]:_discard_stage(path)
+		_flush_device_storage()
+		return false
+	_discard_stage(rollback_tmp)
+	_flush_device_storage()
+	return FileAccess.get_file_as_string(save_path)==target and (not write_undo or FileAccess.get_file_as_string(undo_path)==prior)
+
+func snapshot_modified_at(before_cloud:bool=false) -> int:
+	var paths: Array=[save_path+".before-cloud"] if before_cloud else [save_path,save_path+".bak"]
+	for path in paths:
+		if FileAccess.file_exists(path) and _valid_snapshot(JSON.parse_string(FileAccess.get_file_as_string(path))):
+			return FileAccess.get_modified_time(path)
+	return 0
+
 func read_before_cloud() -> Dictionary:
 	var path := save_path+".before-cloud"
 	if not FileAccess.file_exists(path):
